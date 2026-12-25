@@ -35,7 +35,14 @@ public sealed class NativeFfiIntegrationTests
             if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
             {
                 Assert.Equal(ArchId.Aarch64, caps.Arch);
-                Assert.True(caps.GpuUnifiedMemory);
+                // Bare-metal Apple Silicon exposes unified AGX/macmon memory; macOS Virtualization VMs
+                // (such as GitHub macos-15 runners) honestly report GpuUnifiedMemory=false.
+                using var probe = client.SampleRaw(SamplingMask.SystemSummary | SamplingMask.Gpus);
+                var snap = ArenaReader.Parse(probe);
+                if (!snap.Host.IsVirtualMachine)
+                {
+                    Assert.True(caps.GpuUnifiedMemory);
+                }
             }
         }
         else if (OperatingSystem.IsLinux())
