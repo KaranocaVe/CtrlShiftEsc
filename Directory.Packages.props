@@ -15,7 +15,7 @@
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
     <!-- SQLite for local App History ledger (MIT) — patched against GHSA-2m69-gcr7-jv3q -->
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
 
     <!-- Testing (MIT / Apache-2.0) — xunit.v3 pinned to 3.2.2 per Avalonia.Headless.XUnit 12.2.2 constraint -->
