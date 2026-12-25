@@ -152,6 +152,14 @@ jobs:
         if: matrix.name == 'Linux x64'
         run: dotnet list CtrlShiftEsc.sln package --vulnerable --include-transitive
 
+      - name: Upload Native Core Binary (Windows ARM64)
+        if: matrix.rid == 'win-arm64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-core-win-arm64
+          path: core/target/aarch64-pc-windows-msvc/release/ctrlshiftesc_core.dll
+          retention-days: 3
+
       - name: Upload Visual Regression Artifacts on Failure
         if: failure() && matrix.run_tests
         uses: actions/upload-artifact@v4

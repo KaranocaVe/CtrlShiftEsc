@@ -65,7 +65,7 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
             await FeedTicksAsync(vm, 12);
 
             Assert.True(vm.IsNavPaneExpanded);
-            Assert.Equal(228.0, vm.NavPaneWidth);
+            Assert.Equal(240.0, vm.NavPaneWidth);
 
             // 1. Processes Dark (1180x740)
             FrameSnapshot darkFull = CaptureAndVerify(

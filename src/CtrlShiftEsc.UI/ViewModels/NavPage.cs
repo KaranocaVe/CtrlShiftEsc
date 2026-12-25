@@ -37,6 +37,8 @@ public interface IUiInteractionHost
     AppHistoryStore AppHistory { get; }
     PlatformCapabilities Capabilities { get; }
     bool IsDarkTheme { get; }
+    AppThemeOption? ActiveThemeOverride => null;
+    string? ActiveLanguageOverride => null;
 
     void ShowNotification(string severity, string title, string message);
     Task RequestImmediateRefreshAsync();

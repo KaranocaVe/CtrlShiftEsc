@@ -46,10 +46,10 @@ public sealed class TelemetryChartControl : Control
         AvaloniaProperty.Register<TelemetryChartControl, RingSeries?>(nameof(SecondarySeries));
 
     public static readonly StyledProperty<Color> StrokeColorProperty =
-        AvaloniaProperty.Register<TelemetryChartControl, Color>(nameof(StrokeColor), Color.Parse("#FF117DBB"));
+        AvaloniaProperty.Register<TelemetryChartControl, Color>(nameof(StrokeColor), Color.Parse("#FF006F91"));
 
     public static readonly StyledProperty<Color> FillColorProperty =
-        AvaloniaProperty.Register<TelemetryChartControl, Color>(nameof(FillColor), Color.FromArgb(0x26, 0x11, 0x7D, 0xBB));
+        AvaloniaProperty.Register<TelemetryChartControl, Color>(nameof(FillColor), Color.FromArgb(0x4D, 0x38, 0xBF, 0xEF));
 
     public static readonly StyledProperty<ChartSecondaryStyle> SecondaryStyleProperty =
         AvaloniaProperty.Register<TelemetryChartControl, ChartSecondaryStyle>(nameof(SecondaryStyle), ChartSecondaryStyle.None);
@@ -451,6 +451,7 @@ public sealed class TelemetryChartControl : Control
         public readonly SKPath SecondaryLinePath = new();
         public readonly SKPath SecondaryFillPath = new();
 
+        public readonly SKPaint BackgroundPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
         public readonly SKPaint GridPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
         public readonly SKPaint BorderPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
         public readonly SKPaint PrimaryStrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
@@ -470,11 +471,6 @@ public sealed class TelemetryChartControl : Control
         public float[] PrimaryScratch = new float[RingSeries.DefaultCapacity];
         public float[] SecondaryScratch = new float[RingSeries.DefaultCapacity];
 
-        private SKShader? _fillGradientShader;
-        private SKColor _cachedGradientColor;
-        private float _cachedGradientTop;
-        private float _cachedGradientBottom;
-
         public bool IsDisposed { get; private set; }
 
         public void EnsureScratchCapacity(int capacity)
@@ -490,34 +486,6 @@ public sealed class TelemetryChartControl : Control
             }
         }
 
-        public SKShader GetOrUpdateFillGradient(SKColor fillColor, float top, float bottom)
-        {
-            if (_fillGradientShader is not null &&
-                _cachedGradientColor == fillColor &&
-                MathF.Abs(_cachedGradientTop - top) < 0.5f &&
-                MathF.Abs(_cachedGradientBottom - bottom) < 0.5f)
-            {
-                return _fillGradientShader;
-            }
-
-            _fillGradientShader?.Dispose();
-
-            var bottomAlpha = (byte)Math.Clamp((int)(fillColor.Alpha * 0.25f), 0, 255);
-            var bottomColor = new SKColor(fillColor.Red, fillColor.Green, fillColor.Blue, bottomAlpha);
-
-            _fillGradientShader = SKShader.CreateLinearGradient(
-                new SKPoint(0, top),
-                new SKPoint(0, bottom),
-                [fillColor, bottomColor],
-                [0f, 1f],
-                SKShaderTileMode.Clamp);
-
-            _cachedGradientColor = fillColor;
-            _cachedGradientTop = top;
-            _cachedGradientBottom = bottom;
-            return _fillGradientShader;
-        }
-
         public void Dispose()
         {
             lock (Sync)
@@ -528,14 +496,13 @@ public sealed class TelemetryChartControl : Control
                 }
 
                 IsDisposed = true;
-                _fillGradientShader?.Dispose();
-                _fillGradientShader = null;
 
                 PrimaryLinePath.Dispose();
                 PrimaryFillPath.Dispose();
                 SecondaryLinePath.Dispose();
                 SecondaryFillPath.Dispose();
 
+                BackgroundPaint.Dispose();
                 GridPaint.Dispose();
                 BorderPaint.Dispose();
                 PrimaryStrokePaint.Dispose();
@@ -561,6 +528,19 @@ public sealed class TelemetryChartControl : Control
         RingSeries? secondarySeries,
         ChartRenderParams renderParams) : ICustomDrawOperation
     {
+        private static readonly SKColor LightCanvasSkColor = SKColors.White;
+        private static readonly SKColor DarkMainCanvasSkColor = new(0x19, 0x19, 0x19, 0xFF);
+        private static readonly SKColor DarkSparklineCanvasSkColor = new(0x29, 0x29, 0x29, 0xFF);
+        private static readonly SKColor LightGridSkColor = new(0xEB, 0xEB, 0xEB, 0xFF);
+        private static readonly SKColor DarkGridSkColor = new(0x2C, 0x2C, 0x2C, 0xFF);
+
+        private static readonly IImmutableBrush LightCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FFFFFFFF"));
+        private static readonly IImmutableBrush DarkMainCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FF191919"));
+        private static readonly IImmutableBrush DarkSparklineCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FF292929"));
+        private static readonly ImmutablePen LightGridPen = new(new ImmutableSolidColorBrush(Color.Parse("#FFEBEBEB")), 1.0);
+        private static readonly ImmutablePen DarkGridPen = new(new ImmutableSolidColorBrush(Color.Parse("#FF2C2C2C")), 1.0);
+        private static readonly ImmutableDashStyle SecondaryDashStyle = new([4.0, 3.0], 0.0);
+
         private readonly ulong _primaryTick = primarySeries?.TickIndex ?? 0;
         private readonly ulong _secondaryTick = secondarySeries?.TickIndex ?? 0;
 
@@ -648,18 +628,25 @@ public sealed class TelemetryChartControl : Control
                     }
                 }
 
-                var strokeSk = ToSkColor(renderParams.StrokeColor);
+                var strokeSk = ToSkColor(renderParams.StrokeColor).WithAlpha(0xFF);
                 var fillSk = ToSkColor(renderParams.FillColor);
                 var effectiveMax = (float)Math.Max(1e-6, renderParams.EffectiveMax);
 
                 canvas.Save();
                 canvas.ClipRect(new SKRect(0f, 0f, width, height));
 
-                // 1. Crisp 0.5px-snapped gridlines (scrolling vertical phase tied to TickIndex)
+                // 0. Opaque Win11 25H2 ChartView canvas background
+                resources.BackgroundPaint.Color = !renderParams.IsDarkTheme
+                    ? LightCanvasSkColor
+                    : renderParams.IsSparkline
+                        ? DarkSparklineCanvasSkColor
+                        : DarkMainCanvasSkColor;
+                canvas.DrawRect(0f, 0f, width, height, resources.BackgroundPaint);
+
+                // 1. Crisp 1px pixel-aligned neutral gray gridlines (scrolling vertical phase tied to TickIndex)
                 if (renderParams.ShowGrid)
                 {
-                    var gridAlpha = renderParams.IsDarkTheme ? (byte)0x29 : (byte)0x24;
-                    resources.GridPaint.Color = strokeSk.WithAlpha(gridAlpha);
+                    resources.GridPaint.Color = renderParams.IsDarkTheme ? DarkGridSkColor : LightGridSkColor;
                     resources.GridPaint.StrokeWidth = onePx;
 
                     var rows = renderParams.GridRows;
@@ -689,7 +676,7 @@ public sealed class TelemetryChartControl : Control
                     }
                 }
 
-                // 2. Primary area fill + stroke (gap-aware for float.NaN)
+                // 2. Primary flat translucent area fill + crisp opaque stroke (gap-aware for float.NaN)
                 if (primaryCount > 0)
                 {
                     BuildSeriesPaths(
@@ -705,15 +692,15 @@ public sealed class TelemetryChartControl : Control
                         resources.PrimaryFillPath,
                         buildFill: true);
 
-                    resources.PrimaryFillPaint.Shader = resources.GetOrUpdateFillGradient(fillSk, plotTop, plotBottom);
+                    resources.PrimaryFillPaint.Color = fillSk;
                     canvas.DrawPath(resources.PrimaryFillPath, resources.PrimaryFillPaint);
 
                     resources.PrimaryStrokePaint.Color = strokeSk;
-                    resources.PrimaryStrokePaint.StrokeWidth = renderParams.IsSparkline ? 1.25f : 1.5f;
+                    resources.PrimaryStrokePaint.StrokeWidth = renderParams.IsSparkline ? 1.0f : 1.25f;
                     canvas.DrawPath(resources.PrimaryLinePath, resources.PrimaryStrokePaint);
                 }
 
-                // 3. Secondary series (CPU kernel filled overlay OR Disk Write / Network Send dashed line)
+                // 3. Secondary series (CPU kernel flat translucent overlay OR Disk Write / Network Send dashed line)
                 if (secondaryCount > 0 && renderParams.SecondaryStyle != ChartSecondaryStyle.None)
                 {
                     var isFilledOverlay = renderParams.SecondaryStyle == ChartSecondaryStyle.FilledOverlay;
@@ -732,12 +719,11 @@ public sealed class TelemetryChartControl : Control
 
                     if (isFilledOverlay)
                     {
-                        var overlayAlpha = renderParams.IsDarkTheme ? (byte)0x61 : (byte)0x57;
-                        resources.SecondaryFillPaint.Color = strokeSk.WithAlpha(overlayAlpha);
+                        resources.SecondaryFillPaint.Color = fillSk;
                         canvas.DrawPath(resources.SecondaryFillPath, resources.SecondaryFillPaint);
 
                         resources.SecondaryStrokePaint.PathEffect = null;
-                        resources.SecondaryStrokePaint.Color = strokeSk.WithAlpha(0xCC);
+                        resources.SecondaryStrokePaint.Color = strokeSk;
                         resources.SecondaryStrokePaint.StrokeWidth = 1.0f;
                         canvas.DrawPath(resources.SecondaryLinePath, resources.SecondaryStrokePaint);
                     }
@@ -745,16 +731,13 @@ public sealed class TelemetryChartControl : Control
                     {
                         resources.SecondaryStrokePaint.PathEffect = resources.DashEffect;
                         resources.SecondaryStrokePaint.Color = strokeSk;
-                        resources.SecondaryStrokePaint.StrokeWidth = renderParams.IsSparkline ? 1.15f : 1.5f;
+                        resources.SecondaryStrokePaint.StrokeWidth = renderParams.IsSparkline ? 1.0f : 1.25f;
                         canvas.DrawPath(resources.SecondaryLinePath, resources.SecondaryStrokePaint);
                     }
                 }
 
-                // 4. Outer crisp 1px snapped border
-                var borderAlpha = renderParams.IsSparkline
-                    ? (byte)0x80
-                    : renderParams.IsDarkTheme ? (byte)0x8C : (byte)0x73;
-                resources.BorderPaint.Color = strokeSk.WithAlpha(borderAlpha);
+                // 4. Outer crisp 1px pixel-aligned 100% opaque border in StrokeColor (aero.msstyles parts 35/37/39/41/50)
+                resources.BorderPaint.Color = strokeSk;
                 resources.BorderPaint.StrokeWidth = onePx;
                 canvas.DrawRect(plotLeft, plotTop, plotWidth, plotHeight, resources.BorderPaint);
 
@@ -833,7 +816,7 @@ public sealed class TelemetryChartControl : Control
 
             // Highlight dot
             resources.DotPaint.Color = strokeSk;
-            resources.DotHaloPaint.Color = renderParams.IsDarkTheme ? new SKColor(0x20, 0x20, 0x20, 0xEE) : SKColors.White;
+            resources.DotHaloPaint.Color = renderParams.IsDarkTheme ? new SKColor(0x19, 0x19, 0x19, 0xEE) : SKColors.White;
             canvas.DrawCircle(sampleX, sampleY, 3.5f, resources.DotPaint);
             canvas.DrawCircle(sampleX, sampleY, 3.5f, resources.DotHaloPaint);
 
@@ -1003,118 +986,262 @@ public sealed class TelemetryChartControl : Control
                 primaryCount = primarySeries.CopyTo(primaryBuffer, out tickIndex);
             }
 
-            var strokeColor = renderParams.StrokeColor;
-            var effectiveMax = Math.Max(1e-6, renderParams.EffectiveMax);
-
-            // Grid fallback
-            if (renderParams.ShowGrid)
-            {
-                var gridAlpha = renderParams.IsDarkTheme ? (byte)0x29 : (byte)0x24;
-                var gridPen = new ImmutablePen(
-                    new ImmutableSolidColorBrush(Color.FromArgb(gridAlpha, strokeColor.R, strokeColor.G, strokeColor.B)),
-                    1.0);
-
-                for (var r = 1; r < renderParams.GridRows; r++)
-                {
-                    var y = height * r / renderParams.GridRows;
-                    context.DrawLine(gridPen, new Point(0, y), new Point(width, y));
-                }
-
-                var intervals = Math.Max(1, capacity - 1);
-                var stepSamples = Math.Max(1, intervals / renderParams.GridColumns);
-                var phase = (int)(tickIndex % (ulong)stepSamples);
-
-                for (var s = phase; s < intervals; s += stepSamples)
-                {
-                    if (s == 0)
-                    {
-                        continue;
-                    }
-
-                    var x = width * (1.0 - ((double)s / intervals));
-                    context.DrawLine(gridPen, new Point(x, 0), new Point(x, height));
-                }
-            }
-
-            // Primary polyline fallback
-            if (primaryCount > 1)
-            {
-                var linePen = new ImmutablePen(
-                    new ImmutableSolidColorBrush(strokeColor),
-                    renderParams.IsSparkline ? 1.25 : 1.5);
-
-                var intervals = Math.Max(1, capacity - 1);
-                var startSlot = capacity - primaryCount;
-                Point? prev = null;
-
-                for (var i = 0; i < primaryCount; i++)
-                {
-                    var v = primaryBuffer[i];
-                    if (!float.IsFinite(v))
-                    {
-                        prev = null;
-                        continue;
-                    }
-
-                    var x = width * (startSlot + i) / intervals;
-                    var y = height * (1.0 - Math.Clamp(v / effectiveMax, 0.0, 1.0));
-                    var pt = new Point(x, y);
-                    if (prev is { } p)
-                    {
-                        context.DrawLine(linePen, p, pt);
-                    }
-
-                    prev = pt;
-                }
-            }
-
-            // Secondary polyline fallback
+            float[]? secBuffer = null;
+            var secCount = 0;
             if (secondarySeries is not null && renderParams.SecondaryStyle != ChartSecondaryStyle.None)
             {
-                var secBuffer = new float[capacity];
-                var secCount = secondarySeries.CopyTo(secBuffer);
-                if (secCount > 1)
+                secBuffer = new float[capacity];
+                secCount = secondarySeries.CopyTo(secBuffer, out var secTick);
+                if (primarySeries is null)
                 {
-                    var dashStyle = renderParams.SecondaryStyle == ChartSecondaryStyle.DashedLine
-                        ? new ImmutableDashStyle([4.0, 3.0], 0.0)
-                        : null;
-                    var secPen = new ImmutablePen(
-                        new ImmutableSolidColorBrush(strokeColor),
-                        1.25,
-                        dashStyle);
+                    tickIndex = secTick;
+                }
+            }
+
+            var opaqueStrokeColor = Color.FromArgb(0xFF, renderParams.StrokeColor.R, renderParams.StrokeColor.G, renderParams.StrokeColor.B);
+            var strokeBrush = new ImmutableSolidColorBrush(opaqueStrokeColor);
+            var fillBrush = new ImmutableSolidColorBrush(renderParams.FillColor);
+            var effectiveMax = Math.Max(1e-6, renderParams.EffectiveMax);
+
+            var plotLeft = 0.5;
+            var plotTop = 0.5;
+            var plotRight = width - 0.5;
+            var plotBottom = height - 0.5;
+            var plotWidth = Math.Max(1.0, plotRight - plotLeft);
+            var plotHeight = Math.Max(1.0, plotBottom - plotTop);
+
+            using (context.PushClip(new Rect(0, 0, width, height)))
+            {
+                // 0. Opaque Win11 25H2 ChartView canvas background
+                var canvasBrush = !renderParams.IsDarkTheme
+                    ? LightCanvasBrush
+                    : renderParams.IsSparkline
+                        ? DarkSparklineCanvasBrush
+                        : DarkMainCanvasBrush;
+                context.FillRectangle(canvasBrush, new Rect(0, 0, width, height));
+
+                // 1. Crisp 1px pixel-aligned neutral gray gridlines
+                if (renderParams.ShowGrid)
+                {
+                    var gridPen = renderParams.IsDarkTheme ? DarkGridPen : LightGridPen;
+
+                    for (var r = 1; r < renderParams.GridRows; r++)
+                    {
+                        var y = Math.Floor(plotTop + (plotHeight * r / renderParams.GridRows)) + 0.5;
+                        context.DrawLine(gridPen, new Point(plotLeft, y), new Point(plotRight, y));
+                    }
 
                     var intervals = Math.Max(1, capacity - 1);
-                    var startSlot = capacity - secCount;
-                    Point? prev = null;
+                    var stepSamples = Math.Max(1, intervals / renderParams.GridColumns);
+                    var phase = (int)(tickIndex % (ulong)stepSamples);
 
-                    for (var i = 0; i < secCount; i++)
+                    for (var s = phase; s < intervals; s += stepSamples)
                     {
-                        var v = secBuffer[i];
-                        if (!float.IsFinite(v))
+                        if (s == 0)
                         {
-                            prev = null;
                             continue;
                         }
 
-                        var x = width * (startSlot + i) / intervals;
-                        var y = height * (1.0 - Math.Clamp(v / effectiveMax, 0.0, 1.0));
-                        var pt = new Point(x, y);
-                        if (prev is { } p)
+                        var x = Math.Floor(plotLeft + (plotWidth * (1.0 - ((double)s / intervals)))) + 0.5;
+                        if (x > plotLeft + 1.0 && x < plotRight - 1.0)
                         {
-                            context.DrawLine(secPen, p, pt);
+                            context.DrawLine(gridPen, new Point(x, plotTop), new Point(x, plotBottom));
+                        }
+                    }
+                }
+
+                // 2. Primary flat translucent area fill + opaque stroke
+                if (primaryCount > 1)
+                {
+                    DrawFallbackAreaFill(
+                        context,
+                        primaryBuffer.AsSpan(0, primaryCount),
+                        capacity,
+                        plotLeft,
+                        plotTop,
+                        plotWidth,
+                        plotHeight,
+                        plotBottom,
+                        effectiveMax,
+                        fillBrush);
+
+                    var linePen = new ImmutablePen(strokeBrush, renderParams.IsSparkline ? 1.0 : 1.25);
+                    DrawFallbackPolyline(
+                        context,
+                        primaryBuffer.AsSpan(0, primaryCount),
+                        capacity,
+                        plotLeft,
+                        plotTop,
+                        plotWidth,
+                        plotHeight,
+                        effectiveMax,
+                        linePen);
+                }
+
+                // 3. Secondary series (flat translucent overlay OR dashed stroke)
+                if (secBuffer is not null && secCount > 1)
+                {
+                    if (renderParams.SecondaryStyle == ChartSecondaryStyle.FilledOverlay)
+                    {
+                        DrawFallbackAreaFill(
+                            context,
+                            secBuffer.AsSpan(0, secCount),
+                            capacity,
+                            plotLeft,
+                            plotTop,
+                            plotWidth,
+                            plotHeight,
+                            plotBottom,
+                            effectiveMax,
+                            fillBrush);
+
+                        var secPen = new ImmutablePen(strokeBrush, 1.0);
+                        DrawFallbackPolyline(
+                            context,
+                            secBuffer.AsSpan(0, secCount),
+                            capacity,
+                            plotLeft,
+                            plotTop,
+                            plotWidth,
+                            plotHeight,
+                            effectiveMax,
+                            secPen);
+                    }
+                    else
+                    {
+                        var secPen = new ImmutablePen(
+                            strokeBrush,
+                            renderParams.IsSparkline ? 1.0 : 1.25,
+                            SecondaryDashStyle);
+                        DrawFallbackPolyline(
+                            context,
+                            secBuffer.AsSpan(0, secCount),
+                            capacity,
+                            plotLeft,
+                            plotTop,
+                            plotWidth,
+                            plotHeight,
+                            effectiveMax,
+                            secPen);
+                    }
+                }
+
+                // 4. Crisp 1px pixel-aligned 100% opaque outer border in StrokeColor
+                var borderPen = new ImmutablePen(strokeBrush, 1.0);
+                context.DrawRectangle(null, borderPen, new Rect(0.5, 0.5, width - 1.0, height - 1.0));
+            }
+        }
+
+        private static void DrawFallbackAreaFill(
+            ImmediateDrawingContext context,
+            ReadOnlySpan<float> samples,
+            int capacity,
+            double plotLeft,
+            double plotTop,
+            double plotWidth,
+            double plotHeight,
+            double plotBottom,
+            double effectiveMax,
+            IImmutableBrush fillBrush)
+        {
+            var intervals = Math.Max(1, capacity - 1);
+            var startSlot = capacity - samples.Length;
+            var minCol = (int)Math.Floor(plotLeft);
+            var maxCol = (int)Math.Floor(plotLeft + plotWidth);
+
+            var i = 0;
+            while (i < samples.Length)
+            {
+                if (!float.IsFinite(samples[i]))
+                {
+                    i++;
+                    continue;
+                }
+
+                var segStart = i;
+                while (i + 1 < samples.Length && float.IsFinite(samples[i + 1]))
+                {
+                    i++;
+                }
+
+                var segEnd = i;
+                i++;
+
+                if (segEnd <= segStart)
+                {
+                    continue;
+                }
+
+                var segLeftX = plotLeft + (plotWidth * (startSlot + segStart) / intervals);
+                var segRightX = plotLeft + (plotWidth * (startSlot + segEnd) / intervals);
+                var colStart = Math.Max(minCol, (int)Math.Floor(segLeftX));
+                var colEnd = Math.Min(maxCol, (int)Math.Floor(segRightX));
+
+                var cursor = segStart;
+                for (var col = colStart; col <= colEnd; col++)
+                {
+                    var sampleX = Math.Clamp(col + 0.5, segLeftX, segRightX);
+                    while (cursor + 1 < segEnd)
+                    {
+                        var nextX = plotLeft + (plotWidth * (startSlot + cursor + 1) / intervals);
+                        if (nextX >= sampleX)
+                        {
+                            break;
                         }
 
-                        prev = pt;
+                        cursor++;
+                    }
+
+                    var x0 = plotLeft + (plotWidth * (startSlot + cursor) / intervals);
+                    var x1 = plotLeft + (plotWidth * (startSlot + cursor + 1) / intervals);
+                    var v0 = samples[cursor];
+                    var v1 = samples[cursor + 1];
+                    var t = x1 > x0 ? Math.Clamp((sampleX - x0) / (x1 - x0), 0.0, 1.0) : 0.0;
+                    var value = v0 + ((v1 - v0) * t);
+                    var y = plotTop + ((1.0 - Math.Clamp(value / effectiveMax, 0.0, 1.0)) * plotHeight);
+                    var h = plotBottom - y;
+                    if (h > 0.0)
+                    {
+                        context.FillRectangle(fillBrush, new Rect(col, y, 1.0, h));
                     }
                 }
             }
+        }
 
-            // Border fallback
-            var borderAlpha = renderParams.IsSparkline ? (byte)0x80 : (byte)0x78;
-            var borderPen = new ImmutablePen(
-                new ImmutableSolidColorBrush(Color.FromArgb(borderAlpha, strokeColor.R, strokeColor.G, strokeColor.B)),
-                1.0);
-            context.DrawRectangle(null, borderPen, new Rect(0.5, 0.5, width - 1.0, height - 1.0));
+        private static void DrawFallbackPolyline(
+            ImmediateDrawingContext context,
+            ReadOnlySpan<float> samples,
+            int capacity,
+            double plotLeft,
+            double plotTop,
+            double plotWidth,
+            double plotHeight,
+            double effectiveMax,
+            ImmutablePen pen)
+        {
+            var intervals = Math.Max(1, capacity - 1);
+            var startSlot = capacity - samples.Length;
+            Point? prev = null;
+
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var v = samples[i];
+                if (!float.IsFinite(v))
+                {
+                    prev = null;
+                    continue;
+                }
+
+                var x = plotLeft + (plotWidth * (startSlot + i) / intervals);
+                var y = plotTop + ((1.0 - Math.Clamp(v / effectiveMax, 0.0, 1.0)) * plotHeight);
+                var pt = new Point(x, y);
+                if (prev is { } p)
+                {
+                    context.DrawLine(pen, p, pt);
+                }
+
+                prev = pt;
+            }
         }
 
         private static SKColor ToSkColor(Color c) => new(c.R, c.G, c.B, c.A);

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CtrlShiftEsc.Managed.Models;
@@ -34,6 +35,12 @@ public sealed partial class DetailRowViewModel : ObservableObject
     [ObservableProperty] private bool _isSuspended;
     [ObservableProperty] private bool _isEfficiencyMode;
     [ObservableProperty] private bool _isCritical;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAppIcon))]
+    private Bitmap? _appIcon;
+
+    public bool HasAppIcon => AppIcon is not null;
 
     public ProcessInfo? Raw { get; set; }
     public double SortCpu { get; set; }
@@ -126,6 +133,24 @@ public sealed partial class DetailsViewModel : ObservableObject
         UpdatePlatformHeaders();
         RebuildRows();
     }
+
+    public void RefreshIcons()
+    {
+        foreach (DetailRowViewModel row in _cache.Values)
+        {
+            if (row.Raw is { } proc && !string.IsNullOrWhiteSpace(proc.ExePath))
+            {
+                Bitmap? icon = NativeIconProvider.TryGetIcon(proc.ExePath);
+                if (!ReferenceEquals(row.AppIcon, icon))
+                {
+                    row.AppIcon = icon;
+                }
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void RunNewTask() => _host.OpenRunNewTaskDialog();
 
     [RelayCommand]
     private void SortBy(string column)
@@ -396,6 +421,7 @@ public sealed partial class DetailsViewModel : ObservableObject
             row.IsSuspended = proc.Status == ProcessStatus.Suspended;
             row.IsEfficiencyMode = proc.EfficiencyMode.IsAvailable && proc.EfficiencyMode.Value;
             row.IsCritical = PlatformFormatter.IsCriticalProcess(proc);
+            row.AppIcon = NativeIconProvider.TryGetIcon(proc.ExePath);
 
             row.SortCpu = proc.CpuPct.IsAvailable ? proc.CpuPct.Value : -1;
             row.SortMemory = proc.MemoryWorkingBytes.IsAvailable ? proc.MemoryWorkingBytes.Value : 0UL;
@@ -442,7 +468,7 @@ public sealed partial class DetailsViewModel : ObservableObject
 
         CountText = hasSearch
             ? LocalizationService.Instance.FormatString("Str.App.ShowingCount", desired.Count, snap.Processes.Count)
-            : $"{snap.Processes.Count}";
+            : string.Empty;
         IsEmptyState = Rows.Count == 0;
     }
 

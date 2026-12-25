@@ -1,4 +1,8 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using CtrlShiftEsc.UI.ViewModels;
 
 namespace CtrlShiftEsc.UI.Views;
 
@@ -7,5 +11,44 @@ public partial class UsersView : UserControl
     public UsersView()
     {
         InitializeComponent();
+    }
+
+    private void OnRunNewTaskClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is UsersViewModel vm)
+        {
+            vm.OpenRunNewTask();
+        }
+        else if (this.FindAncestorOfType<Window>()?.DataContext is MainWindowViewModel mainVm)
+        {
+            mainVm.OpenRunNewTaskDialog();
+        }
+    }
+
+    private void OnRowDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is UsersViewModel vm && vm.SelectedRow is { IsExpandable: true } row)
+        {
+            vm.ToggleExpandCommand.Execute(row);
+        }
+    }
+
+    private void OnListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not UsersViewModel vm || vm.SelectedRow is not { } row)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Right && row.IsExpandable && !row.IsExpanded)
+        {
+            vm.ToggleExpandCommand.Execute(row);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Left && row.IsExpandable && row.IsExpanded)
+        {
+            vm.ToggleExpandCommand.Execute(row);
+            e.Handled = true;
+        }
     }
 }

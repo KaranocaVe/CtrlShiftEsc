@@ -4,63 +4,113 @@
              x:Class="CtrlShiftEsc.UI.Views.AppHistoryView"
              x:DataType="vm:AppHistoryViewModel">
 
-  <Grid RowDefinitions="48,Auto,36,*">
+  <UserControl.Styles>
+    <Style Selector="Button.inline-link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0,1" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.inline-link:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.inline-link:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+    <Style Selector="Button.inline-link:pointerover TextBlock.link-text">
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
+  </UserControl.Styles>
 
-    <!-- Command Bar -->
-    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="16,0">
-      <TextBlock Grid.Column="0" Text="{DynamicResource Str.Nav.AppHistory}" Classes="page-title" />
+  <Grid RowDefinitions="Auto,Auto,32,*">
 
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-        <Button Classes="command-btn"
-                Classes.active="{Binding ShowAllProcesses}"
-                Command="{Binding ToggleShowAllProcessesCommand}">
-          <TextBlock Text="{DynamicResource Str.Cmd.ShowAllProcessesHistory}" VerticalAlignment="Center" />
-        </Button>
+    <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
+    <Border Grid.Row="0" Classes="page-commandbar">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Grid.Column="0"
+                   MinWidth="192"
+                   Text="{DynamicResource Str.Nav.AppHistory}"
+                   Classes="page-title" />
 
-        <Button Classes="command-btn"
-                Command="{Binding DeleteUsageHistoryCommand}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{DynamicResource Icon.Delete.Regular}" Width="14" Height="14" />
-            <TextBlock Text="{DynamicResource Str.Cmd.DeleteUsageHistory}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-      </StackPanel>
-    </Grid>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <Button Classes="command-btn"
+                  Command="{Binding RunNewTaskCommand}"
+                  ToolTip.Tip="{DynamicResource Str.Cmd.RunNewTask}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{DynamicResource Icon.Add.Regular}" Width="16" Height="16" />
+              <TextBlock Text="{DynamicResource Str.Cmd.RunNewTask}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
 
-    <!-- Local Provenance Banner -->
+          <Border Width="1" Height="18" Background="{DynamicResource CseDividerBrush}" Margin="2,0" />
+
+          <Button Classes="icon-btn"
+                  ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
+            <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="{DynamicResource Str.Cmd.ShowAllProcessesHistory}"
+                          ToggleType="CheckBox"
+                          IsChecked="{Binding ShowAllProcesses, Mode=OneWay}"
+                          Command="{Binding ToggleShowAllProcessesCommand}" />
+                <Separator />
+                <MenuItem Header="{DynamicResource Str.Cmd.DeleteUsageHistory}"
+                          Command="{Binding DeleteUsageHistoryCommand}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ===================== WIN11 UIFILE_30001 INFO BANNER (NO CARD BOX) ===================== -->
     <Border Grid.Row="1"
-            Classes="subtle-card"
-            Margin="16,0,16,8"
+            Background="Transparent"
+            BorderThickness="0"
+            Padding="13,12,16,12"
             ToolTip.Tip="{Binding ProvenanceTooltip}">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <PathIcon Data="{DynamicResource Icon.Info.Regular}" Width="14" Height="14"
-                  Foreground="{DynamicResource CseAccentBrush}" />
-        <TextBlock Text="{Binding ProvenanceBannerText}" Classes="caption" VerticalAlignment="Center" />
+      <StackPanel Spacing="0">
+        <TextBlock Text="{Binding ProvenanceBannerText}"
+                   Classes="caption"
+                   TextWrapping="Wrap" />
+        <Button Classes="inline-link"
+                Margin="0,2,0,0"
+                Command="{Binding DeleteUsageHistoryCommand}">
+          <TextBlock Text="{DynamicResource Str.Cmd.DeleteUsageHistory}"
+                     Classes="link-text" />
+        </Button>
       </StackPanel>
     </Border>
 
-    <!-- Column Headers -->
+    <!-- ===================== COLUMN HEADERS (32 DIP) ===================== -->
     <Border Grid.Row="2" Classes="table-header-bar">
       <Grid ColumnDefinitions="*,170,110,110,110">
-        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Left" Padding="14,0">
-          <TextBlock Text="{DynamicResource Str.Col.Name}" Classes="caption" FontWeight="SemiBold" />
+        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Left" Padding="10,4,6,4">
+          <TextBlock Text="{DynamicResource Str.Col.Name}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
-        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Publisher" HorizontalContentAlignment="Left">
-          <TextBlock Text="{DynamicResource Str.Col.Publisher}" Classes="caption" FontWeight="SemiBold" />
+        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Publisher" HorizontalContentAlignment="Left" Padding="8,4">
+          <TextBlock Text="{DynamicResource Str.Col.Publisher}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
-        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="CpuTime" HorizontalContentAlignment="Right">
-          <TextBlock Text="{DynamicResource Str.Col.CpuTime}" Classes="caption" FontWeight="SemiBold" />
+        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="CpuTime" HorizontalContentAlignment="Right" Padding="8,4">
+          <TextBlock Text="{DynamicResource Str.Col.CpuTime}" Classes="col-label" />
         </Button>
-        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Network" HorizontalContentAlignment="Right">
-          <TextBlock Text="{DynamicResource Str.Col.Network}" Classes="caption" FontWeight="SemiBold" />
+        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Network" HorizontalContentAlignment="Right" Padding="8,4">
+          <TextBlock Text="{DynamicResource Str.Col.Network}" Classes="col-label" />
         </Button>
-        <Button Grid.Column="4" Classes="col-header" BorderThickness="0" Command="{Binding SortByCommand}" CommandParameter="Disk" HorizontalContentAlignment="Right">
-          <TextBlock Text="{DynamicResource Str.Col.DiskIo}" Classes="caption" FontWeight="SemiBold" />
+        <Button Grid.Column="4" Classes="col-header" BorderThickness="0" Command="{Binding SortByCommand}" CommandParameter="Disk" HorizontalContentAlignment="Right" Padding="8,4">
+          <TextBlock Text="{DynamicResource Str.Col.DiskIo}" Classes="col-label" />
         </Button>
       </Grid>
     </Border>
 
-    <!-- Rows -->
+    <!-- ===================== ROWS (28 DIP DEFAULT) ===================== -->
     <Grid Grid.Row="3">
       <ListBox Classes="cse-table"
                ItemsSource="{Binding Rows}"
@@ -73,20 +123,32 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:AppHistoryRowViewModel">
             <Grid ColumnDefinitions="*,170,110,110,110"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=32}">
-              <Border Grid.Column="0" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="14,0,10,0">
-                <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=28}">
+              <Border Grid.Column="0" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0,8,0">
+                <TextBlock Text="{Binding Name}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
               </Border>
-              <Border Grid.Column="1" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
-                <TextBlock Text="{Binding Publisher}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Border Grid.Column="1" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="8,0">
+                <TextBlock Text="{Binding Publisher}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource CseTextSecondaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
               </Border>
-              <Border Grid.Column="2" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
+              <Border Grid.Column="2" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="8,0">
                 <TextBlock Text="{Binding CpuTimeText}" Classes="metric" HorizontalAlignment="Right" />
               </Border>
-              <Border Grid.Column="3" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
+              <Border Grid.Column="3" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="8,0">
                 <TextBlock Text="{Binding NetworkText}" Classes="metric" HorizontalAlignment="Right" />
               </Border>
-              <Border Grid.Column="4" Padding="10,0">
+              <Border Grid.Column="4" Padding="8,0">
                 <TextBlock Text="{Binding DiskText}" Classes="metric" HorizontalAlignment="Right" />
               </Border>
             </Grid>

@@ -8,108 +8,108 @@
         Title="{DynamicResource Str.App.Title}"
         Width="1180"
         Height="740"
-        MinWidth="600"
+        MinWidth="480"
         MinHeight="440"
         Topmost="{Binding AlwaysOnTop}"
         Background="{DynamicResource CseBackdropBrush}"
         TransparencyLevelHint="Mica, AcrylicBlur, Transparent"
         ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="48">
+        ExtendClientAreaTitleBarHeightHint="46">
 
-  <Grid RowDefinitions="48,*">
+  <Grid RowDefinitions="46,*">
 
-    <!-- ===================== INTEGRATED FLUENT 2 TITLE BAR (48px) ===================== -->
+    <!-- ===================== INTEGRATED WIN11 25H2 TITLE BAR (46 DIP) ===================== -->
     <Grid Grid.Row="0"
           x:Name="TitleBarGrid"
           ColumnDefinitions="Auto,*,Auto"
           Background="Transparent"
           PointerPressed="OnTitleBarPointerPressed">
 
-      <!-- Left: macOS Traffic-Light Safe Inset + Hamburger + App Identity -->
-      <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" Margin="8,0,12,0">
-        <!-- macOS native traffic-light safe spacing (76px) -->
-        <Border Width="68" IsVisible="{Binding IsMacOs}" />
+      <!-- Left: macOS Traffic-Light Safe Spacer + Minimal-Mode Hamburger + 16x16 App Icon + 12px Regular Title -->
+      <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- macOS native traffic-light safe spacer (76 DIP) -->
+        <Border Width="76" IsVisible="{Binding IsMacOs}" />
 
-        <Button Classes="icon-btn"
+        <!-- Minimal-mode Hamburger button (ONLY visible when < 540 DIP) -->
+        <Button Classes="nav-toggle"
+                Margin="4,0,0,0"
+                IsVisible="{Binding IsNavMinimalMode}"
                 Command="{Binding ToggleNavPaneCommand}"
                 ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
           <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
         </Button>
 
-        <Border Width="22" Height="22"
-                CornerRadius="5"
+        <!-- Crisp 16x16 App Icon (centered at x=24 DIP on Windows/Linux) -->
+        <Border Width="16" Height="16"
+                CornerRadius="3"
                 Background="{DynamicResource CseAccentBrush}"
-                Margin="4,0,2,0">
+                Margin="16,0,12,0"
+                VerticalAlignment="Center">
           <PathIcon Data="{DynamicResource Icon.Performance.Filled}"
-                    Width="13" Height="13"
+                    Width="10" Height="10"
                     Foreground="{DynamicResource CseTextOnAccentBrush}" />
         </Border>
 
+        <!-- App Title: 12px Regular, Padding="0,0,24,0", dims when window is inactive -->
         <TextBlock Text="{DynamicResource Str.App.Title}"
-                   FontSize="13"
-                   FontWeight="SemiBold"
-                   Foreground="{DynamicResource CseTextPrimaryBrush}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="12"
+                   FontWeight="Normal"
+                   Padding="0,0,24,0"
+                   Foreground="{DynamicResource CseTitleTextForegroundBrush}"
+                   Opacity="{Binding TitleTextOpacity}"
                    VerticalAlignment="Center" />
-
-        <Border Classes="pill-badge"
-                IsVisible="{Binding IsElevated}"
-                Margin="4,0,0,0">
-          <StackPanel Orientation="Horizontal" Spacing="4">
-            <PathIcon Data="{DynamicResource Icon.Shield.Filled}" Width="11" Height="11"
-                      Foreground="{DynamicResource CseAccentBrush}" />
-            <TextBlock Text="{DynamicResource Str.App.ElevatedBadge}" FontSize="11" Classes="caption" />
-          </StackPanel>
-        </Border>
       </StackPanel>
 
-      <!-- Center: Integrated Fluent Search Box (Alt+F / Cmd+F) -->
+      <!-- Center: Integrated Win11 25H2 FilterControl Search Box (Alt+F / Cmd+F) -->
       <Border Grid.Column="1"
-              MaxWidth="440"
+              Classes="search-shell"
+              MaxWidth="600"
               MinWidth="200"
               Height="32"
               HorizontalAlignment="Stretch"
               VerticalAlignment="Center"
-              Margin="16,0"
-              CornerRadius="5"
-              Background="{DynamicResource CseControlBrush}"
-              BorderBrush="{DynamicResource CseControlStrokeBrush}"
-              BorderThickness="1">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <PathIcon Grid.Column="0"
-                    Data="{DynamicResource Icon.Search.Regular}"
-                    Width="14" Height="14"
-                    Margin="10,0,6,0"
-                    Foreground="{DynamicResource CseTextTertiaryBrush}"
-                    VerticalAlignment="Center" />
+              Margin="12,0">
+        <Panel>
+          <Grid ColumnDefinitions="32,*,32">
+            <PathIcon Grid.Column="0"
+                      Data="{DynamicResource Icon.Search.Regular}"
+                      Width="12" Height="12"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Foreground="{DynamicResource CseTextSecondaryBrush}"
+                      IsHitTestVisible="False" />
 
-          <TextBox Grid.Column="1"
-                   x:Name="GlobalSearchBox"
-                   Text="{Binding SearchQuery, Mode=TwoWay}"
-                   PlaceholderText="{Binding SearchPlaceholder}"
-                   IsEnabled="{Binding IsSearchEnabled}"
-                   BorderThickness="0"
-                   Background="Transparent"
-                   FontSize="13"
-                   Padding="2,5,4,4"
-                   VerticalContentAlignment="Center" />
+            <TextBox Grid.Column="1"
+                     x:Name="GlobalSearchBox"
+                     Classes="search-input"
+                     Text="{Binding SearchQuery, Mode=TwoWay}"
+                     PlaceholderText="{Binding SearchPlaceholder}"
+                     IsEnabled="{Binding IsSearchEnabled}"
+                     Padding="0,5,4,5" />
 
-          <Button Grid.Column="2"
-                  Classes="icon-btn"
-                  Width="26" Height="26"
-                  Margin="0,0,3,0"
-                  Command="{Binding ClearSearchCommand}"
-                  IsVisible="{Binding SearchQuery, Converter={x:Static helpers:UiConverters.StringNotEmpty}}"
-                  ToolTip.Tip="{DynamicResource Str.App.ClearSearch}">
-            <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="11" Height="11"
-                      Foreground="{DynamicResource CseTextSecondaryBrush}" />
-          </Button>
-        </Grid>
+            <Button Grid.Column="2"
+                    Classes="icon-btn"
+                    Width="32" Height="30"
+                    Command="{Binding ClearSearchCommand}"
+                    IsVisible="{Binding SearchQuery, Converter={x:Static helpers:UiConverters.StringNotEmpty}}"
+                    ToolTip.Tip="{DynamicResource Str.App.ClearSearch}">
+              <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="10" Height="10"
+                        Foreground="{DynamicResource CseTextSecondaryBrush}" />
+            </Button>
+          </Grid>
+
+          <!-- Rest 1px bottom elevation hairline -->
+          <Border Classes="search-rest-underline" />
+
+          <!-- Focused 2px bottom accent underline -->
+          <Border Classes="search-focus-bar" />
+        </Panel>
       </Border>
 
-      <!-- Right: Live Status Pill + Pause/Refresh/Pin Quick Controls -->
-      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="4" Margin="8,0,12,0">
-        <!-- Paused / Paused (Ctrl) Badge -->
-        <Border Classes="paused-badge" IsVisible="{Binding ShowPausedBadge}" Margin="0,0,4,0">
+      <!-- Right: Subtle Paused Badge + Windows Caption-Buttons Safe Spacer (144 DIP) -->
+      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+        <Border Classes="paused-badge" IsVisible="{Binding ShowPausedBadge}" Margin="0,0,12,0">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <PathIcon Data="{DynamicResource Icon.Pause.Filled}" Width="10" Height="10"
                       Foreground="{DynamicResource CseCautionBrush}" />
@@ -118,52 +118,33 @@
           </StackPanel>
         </Border>
 
-        <!-- Pause / Resume Button -->
-        <Button Classes="icon-btn"
-                Command="{Binding TogglePauseCommand}"
-                ToolTip.Tip="{DynamicResource Str.Cmd.UpdateSpeed}">
-          <Panel>
-            <PathIcon Data="{DynamicResource Icon.Play.Filled}" Width="14" Height="14"
-                      Foreground="{DynamicResource CseAccentBrush}"
-                      IsVisible="{Binding IsExplicitlyPaused}" />
-            <PathIcon Data="{DynamicResource Icon.Pause.Regular}" Width="14" Height="14"
-                      IsVisible="{Binding !IsExplicitlyPaused}" />
-          </Panel>
-        </Button>
-
-        <!-- Refresh Now (F5) -->
-        <Button Classes="icon-btn"
-                Command="{Binding RefreshNowCommand}"
-                ToolTip.Tip="{DynamicResource Str.Cmd.RefreshNow}">
-          <PathIcon Data="{DynamicResource Icon.Refresh.Regular}" Width="14" Height="14" />
-        </Button>
-
-        <!-- Always on Top Pin -->
-        <Button Classes="icon-btn"
-                Command="{Binding ToggleAlwaysOnTopCommand}"
-                ToolTip.Tip="{DynamicResource Str.Settings.AlwaysOnTop}">
-          <Panel>
-            <PathIcon Data="{DynamicResource Icon.Pin.Filled}" Width="14" Height="14"
-                      Foreground="{DynamicResource CseAccentBrush}"
-                      IsVisible="{Binding AlwaysOnTop}" />
-            <PathIcon Data="{DynamicResource Icon.Pin.Regular}" Width="14" Height="14"
-                      IsVisible="{Binding !AlwaysOnTop}" />
-          </Panel>
-        </Button>
+        <!-- Safe spacer for Windows native/Fluent Minimize, Maximize, Close caption buttons -->
+        <Border Width="144" IsVisible="{Binding IsWindows}" />
       </StackPanel>
     </Grid>
 
-    <!-- ===================== NAVIGATION RAIL + ROUNDED CONTENT SURFACE ===================== -->
+    <!-- ===================== NAVIGATION RAIL + PAGE CONTENT HOST ===================== -->
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
 
-      <!-- ADAPTIVE COLLAPSIBLE NAVIGATION RAIL (228px expanded / 48px compact / 0px minimal) -->
+      <!-- ADAPTIVE WIN11 25H2 NAVIGATION RAIL (240px expanded / 48px compact / 0px minimal) -->
       <Grid Grid.Column="0"
             Width="{Binding NavPaneWidth}"
-            RowDefinitions="*,Auto"
-            Margin="0,4,0,8">
+            RowDefinitions="Auto,*,Auto"
+            Margin="0,0,0,4">
+
+        <!-- Hamburger Toggle Button at TOP of NavigationView Rail (hidden in Minimal mode) -->
+        <Button Grid.Row="0"
+                Classes="nav-toggle"
+                Margin="4,2,4,4"
+                HorizontalAlignment="Left"
+                IsVisible="{Binding !IsNavMinimalMode}"
+                Command="{Binding ToggleNavPaneCommand}"
+                ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
+          <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
+        </Button>
 
         <!-- Primary 7 Pages -->
-        <ItemsControl Grid.Row="0" ItemsSource="{Binding NavItems}">
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding NavItems}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:NavItemViewModel">
               <Button Classes="nav-item"
@@ -171,28 +152,28 @@
                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNavPageCommand}"
                       CommandParameter="{Binding Page}"
                       ToolTip.Tip="{Binding Title}">
-                <Grid ColumnDefinitions="6,32,*">
-                  <!-- Crisp 3x16 Accent Active Pill -->
+                <Grid ColumnDefinitions="40,*">
+                  <!-- Crisp 3x16 Accent Active Pill (CornerRadius=2) -->
                   <Border Grid.Column="0"
                           Width="3" Height="16"
-                          CornerRadius="1.5"
+                          CornerRadius="2"
                           Background="{DynamicResource CseAccentBrush}"
                           HorizontalAlignment="Left"
                           VerticalAlignment="Center"
                           IsVisible="{Binding IsSelected}" />
 
-                  <!-- Filled (selected) / Regular (unselected) Fluent Icon -->
-                  <PathIcon Grid.Column="1"
+                  <!-- Filled (selected) / Regular (unselected) 16x16 Fluent Icon centered in 40px box -->
+                  <PathIcon Grid.Column="0"
                             Data="{Binding ActiveIcon}"
                             Width="16" Height="16"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center" />
 
-                  <!-- Label (visible when expanded) -->
-                  <TextBlock Grid.Column="2"
+                  <!-- Label (14px Regular, Margin="4,-1,8,-1") -->
+                  <TextBlock Grid.Column="1"
                              Text="{Binding Title}"
                              VerticalAlignment="Center"
-                             Margin="4,0,10,0"
+                             Margin="4,-1,8,-1"
                              TextTrimming="CharacterEllipsis"
                              IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNavPaneExpanded}" />
                 </Grid>
@@ -201,31 +182,57 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- Bottom Pinned Settings -->
-        <StackPanel Grid.Row="1" Spacing="4">
-          <Border Height="1" Background="{DynamicResource CseDividerBrush}" Margin="10,2" />
+        <!-- Footer: 1px Separator + Optional Elevated Badge + Settings -->
+        <StackPanel Grid.Row="2" Spacing="0">
+          <Border Height="1" Background="{DynamicResource CseDividerBrush}" Margin="10,3,10,4" />
+
+          <!-- Optional Administrator / Elevated Badge -->
+          <Border Height="36"
+                  Margin="4,2"
+                  CornerRadius="4"
+                  IsVisible="{Binding IsElevated}"
+                  ToolTip.Tip="{DynamicResource Str.App.ElevatedBadge}">
+            <Grid ColumnDefinitions="40,*">
+              <PathIcon Grid.Column="0"
+                        Data="{DynamicResource Icon.Shield.Filled}"
+                        Width="16" Height="16"
+                        Foreground="{DynamicResource CseAccentBrush}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1"
+                         Text="{DynamicResource Str.App.ElevatedBadge}"
+                         FontSize="14"
+                         Foreground="{DynamicResource CseTextSecondaryBrush}"
+                         VerticalAlignment="Center"
+                         Margin="4,-1,8,-1"
+                         TextTrimming="CharacterEllipsis"
+                         IsVisible="{Binding IsNavPaneExpanded}" />
+            </Grid>
+          </Border>
+
+          <!-- Settings Nav Item -->
           <Button Classes="nav-item"
                   Classes.selected="{Binding SettingsNavItem.IsSelected}"
                   Command="{Binding SelectNavPageCommand}"
                   CommandParameter="{Binding SettingsNavItem.Page}"
                   ToolTip.Tip="{Binding SettingsNavItem.Title}">
-            <Grid ColumnDefinitions="6,32,*">
+            <Grid ColumnDefinitions="40,*">
               <Border Grid.Column="0"
                       Width="3" Height="16"
-                      CornerRadius="1.5"
+                      CornerRadius="2"
                       Background="{DynamicResource CseAccentBrush}"
                       HorizontalAlignment="Left"
                       VerticalAlignment="Center"
                       IsVisible="{Binding SettingsNavItem.IsSelected}" />
-              <PathIcon Grid.Column="1"
+              <PathIcon Grid.Column="0"
                         Data="{Binding SettingsNavItem.ActiveIcon}"
                         Width="16" Height="16"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center" />
-              <TextBlock Grid.Column="2"
+              <TextBlock Grid.Column="1"
                          Text="{Binding SettingsNavItem.Title}"
                          VerticalAlignment="Center"
-                         Margin="4,0,10,0"
+                         Margin="4,-1,8,-1"
                          TextTrimming="CharacterEllipsis"
                          IsVisible="{Binding IsNavPaneExpanded}" />
             </Grid>
@@ -233,15 +240,65 @@
         </StackPanel>
       </Grid>
 
-      <!-- ROUNDED LAYERFILLCONTENT SURFACE -->
-      <Border Grid.Column="1" Classes="content-layer">
-        <Grid RowDefinitions="Auto,*">
+      <!-- PAGE HOST: OPAQUE ROUNDED FRAME FOR 7 DATA PAGES vs. TRANSPARENT BACKDROP FOR SETTINGS -->
+      <Panel Grid.Column="1">
 
-          <!-- Dismissible Inline Fluent InfoBar Banner -->
+        <!-- Standard 7 Data Pages inside Opaque Top-Left Rounded Content Layer (#FFFFFF Light / #191919 Dark) -->
+        <Border Classes="content-layer" IsVisible="{Binding !IsSettingsSelected}">
+          <Grid RowDefinitions="Auto,*">
+
+            <!-- Dismissible Inline Fluent InfoBar Banner -->
+            <Border Grid.Row="0"
+                    IsVisible="{Binding BannerVisible}"
+                    Margin="12,10,12,0"
+                    CornerRadius="4"
+                    Background="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityBackgroundBrush}}"
+                    BorderBrush="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
+                    BorderThickness="1"
+                    Padding="12,8">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <PathIcon Grid.Column="0"
+                          Data="{DynamicResource Icon.Info.Filled}"
+                          Width="16" Height="16"
+                          Foreground="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
+                          VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding BannerTitle}" FontSize="13" FontWeight="SemiBold"
+                             Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                  <TextBlock Text="{Binding BannerMessage}" FontSize="13"
+                             Foreground="{DynamicResource CseTextSecondaryBrush}"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button Grid.Column="2"
+                        Classes="icon-btn"
+                        Width="24" Height="24"
+                        Command="{Binding DismissNotificationCommand}">
+                  <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="11" Height="11" />
+                </Button>
+              </Grid>
+            </Border>
+
+            <!-- Active Data Page Host -->
+            <Panel Grid.Row="1">
+              <views:ProcessesView DataContext="{Binding ProcessesVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsProcessesSelected}" />
+              <views:PerformanceView DataContext="{Binding PerformanceVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPerformanceSelected}" />
+              <views:AppHistoryView DataContext="{Binding AppHistoryVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsAppHistorySelected}" />
+              <views:StartupAppsView DataContext="{Binding StartupAppsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsStartupAppsSelected}" />
+              <views:UsersView DataContext="{Binding UsersVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsUsersSelected}" />
+              <views:DetailsView DataContext="{Binding DetailsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsDetailsSelected}" />
+              <views:ServicesView DataContext="{Binding ServicesVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsServicesSelected}" />
+            </Panel>
+          </Grid>
+        </Border>
+
+        <!-- Settings Page: Transparent directly over Window Mica Backdrop (SettingsBorderOverlayStyle) -->
+        <Grid Background="Transparent"
+              RowDefinitions="Auto,*"
+              IsVisible="{Binding IsSettingsSelected}">
           <Border Grid.Row="0"
                   IsVisible="{Binding BannerVisible}"
-                  Margin="12,10,12,0"
-                  CornerRadius="6"
+                  Margin="24,10,24,0"
+                  CornerRadius="4"
                   Background="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityBackgroundBrush}}"
                   BorderBrush="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
                   BorderThickness="1"
@@ -268,29 +325,19 @@
             </Grid>
           </Border>
 
-          <!-- Active Page Host -->
-          <Panel Grid.Row="1">
-            <views:ProcessesView DataContext="{Binding ProcessesVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsProcessesSelected}" />
-            <views:PerformanceView DataContext="{Binding PerformanceVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPerformanceSelected}" />
-            <views:AppHistoryView DataContext="{Binding AppHistoryVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsAppHistorySelected}" />
-            <views:StartupAppsView DataContext="{Binding StartupAppsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsStartupAppsSelected}" />
-            <views:UsersView DataContext="{Binding UsersVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsUsersSelected}" />
-            <views:DetailsView DataContext="{Binding DetailsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsDetailsSelected}" />
-            <views:ServicesView DataContext="{Binding ServicesVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsServicesSelected}" />
-            <views:SettingsView DataContext="{Binding SettingsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSettingsSelected}" />
-          </Panel>
+          <views:SettingsView Grid.Row="1" DataContext="{Binding SettingsVm}" />
         </Grid>
-      </Border>
+      </Panel>
 
-      <!-- Minimal-Mode Overlay Drawer (<= 640px) -->
+      <!-- Minimal-Mode Overlay Drawer (< 540 DIP) -->
       <Border Grid.Column="0" Grid.ColumnSpan="2"
-              Width="236"
+              Width="240"
               HorizontalAlignment="Left"
               Background="{DynamicResource CseFlyoutBackgroundBrush}"
               BorderBrush="{DynamicResource CseControlStrokeBrush}"
               BorderThickness="0,1,1,0"
               CornerRadius="0,8,0,0"
-              Padding="4,8"
+              Padding="0,4"
               IsVisible="{Binding IsOverlayDrawerOpen}">
         <Grid RowDefinitions="*,Auto">
           <ItemsControl Grid.Row="0" ItemsSource="{Binding NavItems}">
@@ -300,26 +347,35 @@
                         Classes.selected="{Binding IsSelected}"
                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNavPageCommand}"
                         CommandParameter="{Binding Page}">
-                  <Grid ColumnDefinitions="6,32,*">
-                    <Border Grid.Column="0" Width="3" Height="16" CornerRadius="1.5" Background="{DynamicResource CseAccentBrush}" IsVisible="{Binding IsSelected}" />
-                    <PathIcon Grid.Column="1" Data="{Binding ActiveIcon}" Width="16" Height="16" HorizontalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Text="{Binding Title}" VerticalAlignment="Center" Margin="4,0,10,0" />
+                  <Grid ColumnDefinitions="40,*">
+                    <Border Grid.Column="0" Width="3" Height="16" CornerRadius="2" Background="{DynamicResource CseAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding IsSelected}" />
+                    <PathIcon Grid.Column="0" Data="{Binding ActiveIcon}" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" Margin="4,-1,8,-1" TextTrimming="CharacterEllipsis" />
                   </Grid>
                 </Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Button Grid.Row="1"
-                  Classes="nav-item"
-                  Classes.selected="{Binding SettingsNavItem.IsSelected}"
-                  Command="{Binding SelectNavPageCommand}"
-                  CommandParameter="{Binding SettingsNavItem.Page}">
-            <Grid ColumnDefinitions="6,32,*">
-              <Border Grid.Column="0" Width="3" Height="16" CornerRadius="1.5" Background="{DynamicResource CseAccentBrush}" IsVisible="{Binding SettingsNavItem.IsSelected}" />
-              <PathIcon Grid.Column="1" Data="{Binding SettingsNavItem.ActiveIcon}" Width="16" Height="16" HorizontalAlignment="Center" />
-              <TextBlock Grid.Column="2" Text="{Binding SettingsNavItem.Title}" VerticalAlignment="Center" Margin="4,0,10,0" />
-            </Grid>
-          </Button>
+
+          <StackPanel Grid.Row="1" Spacing="0">
+            <Border Height="1" Background="{DynamicResource CseDividerBrush}" Margin="10,3,10,4" />
+            <Border Height="36" Margin="4,2" CornerRadius="4" IsVisible="{Binding IsElevated}">
+              <Grid ColumnDefinitions="40,*">
+                <PathIcon Grid.Column="0" Data="{DynamicResource Icon.Shield.Filled}" Width="16" Height="16" Foreground="{DynamicResource CseAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{DynamicResource Str.App.ElevatedBadge}" FontSize="14" Foreground="{DynamicResource CseTextSecondaryBrush}" VerticalAlignment="Center" Margin="4,-1,8,-1" />
+              </Grid>
+            </Border>
+            <Button Classes="nav-item"
+                    Classes.selected="{Binding SettingsNavItem.IsSelected}"
+                    Command="{Binding SelectNavPageCommand}"
+                    CommandParameter="{Binding SettingsNavItem.Page}">
+              <Grid ColumnDefinitions="40,*">
+                <Border Grid.Column="0" Width="3" Height="16" CornerRadius="2" Background="{DynamicResource CseAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding SettingsNavItem.IsSelected}" />
+                <PathIcon Grid.Column="0" Data="{Binding SettingsNavItem.ActiveIcon}" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding SettingsNavItem.Title}" VerticalAlignment="Center" Margin="4,-1,8,-1" TextTrimming="CharacterEllipsis" />
+              </Grid>
+            </Button>
+          </StackPanel>
         </Grid>
       </Border>
     </Grid>

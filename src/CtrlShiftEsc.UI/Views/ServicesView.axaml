@@ -1,99 +1,131 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
-             xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
              x:Class="CtrlShiftEsc.UI.Views.ServicesView"
              x:DataType="vm:ServicesViewModel">
 
-  <Grid RowDefinitions="48,36,*">
+  <Grid RowDefinitions="Auto,32,*">
 
-    <!-- Command Bar -->
-    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="16,0">
-      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <TextBlock Text="{DynamicResource Str.Nav.Services}" Classes="page-title" />
-        <Border Classes="pill-badge" IsVisible="{Binding BackendBadgeText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
-          <TextBlock Text="{Binding BackendBadgeText}" Classes="caption" />
-        </Border>
-        <Border Classes="pill-badge" IsVisible="{Binding CountText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
-          <TextBlock Text="{Binding CountText}" Classes="caption" FontFeatures="+tnum" />
-        </Border>
+    <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
+    <Border Grid.Row="0" Classes="page-commandbar">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Column="0" MinWidth="192" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <TextBlock Text="{DynamicResource Str.Nav.Services}" Classes="page-title" />
 
-        <!-- Scope Segmented Filter -->
-        <Border Background="{DynamicResource CseCardSecondaryBrush}"
-                BorderBrush="{DynamicResource CseControlStrokeBrush}"
-                BorderThickness="1"
-                CornerRadius="6"
-                Padding="2"
-                Margin="6,0,0,0">
-          <StackPanel Orientation="Horizontal" Spacing="2">
-            <Button Classes="scope-pill" Classes.selected="{Binding IsScopeAll}"
-                    Content="{DynamicResource Str.Services.ScopeAll}"
-                    Command="{Binding SetScopeCommand}" CommandParameter="all" />
-            <Button Classes="scope-pill" Classes.selected="{Binding IsScopeSystem}"
-                    Content="{DynamicResource Str.Services.ScopeSystem}"
-                    Command="{Binding SetScopeCommand}" CommandParameter="system" />
-            <Button Classes="scope-pill" Classes.selected="{Binding IsScopeUser}"
-                    Content="{DynamicResource Str.Services.ScopeUser}"
-                    Command="{Binding SetScopeCommand}" CommandParameter="user" />
-          </StackPanel>
-        </Border>
-      </StackPanel>
+          <!-- Scope Segmented Filter (non-Windows launchd / systemd only) -->
+          <Border Background="{DynamicResource CseCardSecondaryBrush}"
+                  BorderBrush="{DynamicResource CseControlStrokeBrush}"
+                  BorderThickness="1"
+                  CornerRadius="6"
+                  Padding="2"
+                  IsVisible="{Binding ShowScopeFilter}">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Classes="scope-pill" Classes.selected="{Binding IsScopeAll}"
+                      Content="{DynamicResource Str.Services.ScopeAll}"
+                      Command="{Binding SetScopeCommand}" CommandParameter="all" />
+              <Button Classes="scope-pill" Classes.selected="{Binding IsScopeSystem}"
+                      Content="{DynamicResource Str.Services.ScopeSystem}"
+                      Command="{Binding SetScopeCommand}" CommandParameter="system" />
+              <Button Classes="scope-pill" Classes.selected="{Binding IsScopeUser}"
+                      Content="{DynamicResource Str.Services.ScopeUser}"
+                      Command="{Binding SetScopeCommand}" CommandParameter="user" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
 
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-        <Button Classes="command-btn"
-                Command="{Binding StartServiceCommand}"
-                IsEnabled="{Binding CanStartSelected}"
-                ToolTip.Tip="{Binding SelectedActionTooltip}">
-          <StackPanel Orientation="Horizontal" Spacing="5">
-            <PathIcon Data="{DynamicResource Icon.Play.Regular}" Width="13" Height="13" />
-            <TextBlock Text="{DynamicResource Str.Cmd.Start}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <Button Classes="command-btn"
+                  Command="{Binding RunNewTaskCommand}"
+                  ToolTip.Tip="{DynamicResource Str.Cmd.RunNewTask}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{DynamicResource Icon.Add.Regular}" Width="16" Height="16" />
+              <TextBlock Text="{DynamicResource Str.Cmd.RunNewTask}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
 
-        <Button Classes="command-btn"
-                Command="{Binding StopServiceCommand}"
-                IsEnabled="{Binding CanStopSelected}"
-                ToolTip.Tip="{Binding SelectedActionTooltip}">
-          <StackPanel Orientation="Horizontal" Spacing="5">
-            <PathIcon Data="{DynamicResource Icon.Stop.Regular}" Width="13" Height="13" />
-            <TextBlock Text="{DynamicResource Str.Cmd.Stop}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
+          <Border Width="1" Height="18" Background="{DynamicResource CseDividerBrush}" Margin="2,0" />
 
-        <Button Classes="command-btn"
-                Command="{Binding RestartServiceCommand}"
-                IsEnabled="{Binding CanRestartSelected}"
-                ToolTip.Tip="{Binding SelectedActionTooltip}">
-          <StackPanel Orientation="Horizontal" Spacing="5">
-            <PathIcon Data="{DynamicResource Icon.ArrowSync.Regular}" Width="13" Height="13" />
-            <TextBlock Text="{DynamicResource Str.Cmd.Restart}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-      </StackPanel>
-    </Grid>
+          <Button Classes="command-btn"
+                  Command="{Binding StartServiceCommand}"
+                  IsEnabled="{Binding CanStartSelected}"
+                  ToolTip.Tip="{Binding SelectedActionTooltip}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{DynamicResource Icon.Play.Regular}" Width="14" Height="14" />
+              <TextBlock Text="{DynamicResource Str.Cmd.Start}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
 
-    <!-- Single-Line Header (36px) -->
+          <Button Classes="command-btn"
+                  Command="{Binding StopServiceCommand}"
+                  IsEnabled="{Binding CanStopSelected}"
+                  ToolTip.Tip="{Binding SelectedActionTooltip}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{DynamicResource Icon.Stop.Regular}" Width="14" Height="14" />
+              <TextBlock Text="{DynamicResource Str.Cmd.Stop}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Classes="command-btn"
+                  Command="{Binding RestartServiceCommand}"
+                  IsEnabled="{Binding CanRestartSelected}"
+                  ToolTip.Tip="{Binding SelectedActionTooltip}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{DynamicResource Icon.ArrowSync.Regular}" Width="14" Height="14" />
+              <TextBlock Text="{DynamicResource Str.Cmd.Restart}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Border Width="1" Height="18" Background="{DynamicResource CseDividerBrush}" Margin="2,0" />
+
+          <Button Classes="command-btn"
+                  Command="{Binding OpenServicesAppCommand}"
+                  ToolTip.Tip="{DynamicResource Str.Cmd.OpenServices}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{DynamicResource Icon.Services.Regular}" Width="16" Height="16" />
+              <TextBlock Text="{DynamicResource Str.Cmd.OpenServices}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Classes="icon-btn"
+                  ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
+            <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="{DynamicResource Str.Cmd.GoToDetails}"
+                          Command="{Binding GoToDetailsCommand}"
+                          IsEnabled="{Binding CanGoToDetails}" />
+                <MenuItem Header="{DynamicResource Str.Cmd.SearchOnline}"
+                          Command="{Binding SearchOnlineCommand}"
+                          IsEnabled="{Binding HasSelection}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ===================== WIN11 SERVICES HEADER (32 DIP) ===================== -->
     <Border Grid.Row="1" Classes="table-header-bar">
-      <Grid ColumnDefinitions="*,70,116,112,130">
-        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Left" Padding="14,0">
-          <TextBlock Text="{Binding NameColumnHeader}" Classes="caption" FontWeight="SemiBold" />
+      <Grid ColumnDefinitions="164,66,*,104,176">
+        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Left" Padding="10,4,6,4">
+          <TextBlock Text="{Binding NameColumnHeader}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
-        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Pid" HorizontalContentAlignment="Right">
-          <TextBlock Text="{DynamicResource Str.Col.Pid}" Classes="caption" FontWeight="SemiBold" />
+        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Pid" HorizontalContentAlignment="Right" Padding="6,4">
+          <TextBlock Text="{DynamicResource Str.Col.Pid}" Classes="col-label" />
         </Button>
-        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Status" HorizontalContentAlignment="Left">
-          <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="caption" FontWeight="SemiBold" />
+        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Description" HorizontalContentAlignment="Left" Padding="8,4">
+          <TextBlock Text="{DynamicResource Str.Col.Description}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
-        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Domain" HorizontalContentAlignment="Left">
-          <TextBlock Text="{Binding DomainColumnHeader}" Classes="caption" FontWeight="SemiBold" />
+        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Status" HorizontalContentAlignment="Left" Padding="8,4">
+          <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
-        <Button Grid.Column="4" Classes="col-header" BorderThickness="0" Command="{Binding SortByCommand}" CommandParameter="StartupType" HorizontalContentAlignment="Left">
-          <TextBlock Text="{DynamicResource Str.Col.StartupMode}" Classes="caption" FontWeight="SemiBold" />
+        <Button Grid.Column="4" Classes="col-header" BorderThickness="0" Command="{Binding SortByCommand}" CommandParameter="Group" HorizontalContentAlignment="Left" Padding="8,4">
+          <TextBlock Text="{Binding GroupColumnHeader}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
       </Grid>
     </Border>
 
-    <!-- Rows -->
+    <!-- ===================== FLAT SERVICE ROWS (24 DIP DEFAULT) ===================== -->
     <Grid Grid.Row="2">
       <ListBox Classes="cse-table"
                ItemsSource="{Binding Rows}"
@@ -111,39 +143,72 @@
             <MenuItem Header="{DynamicResource Str.Cmd.Restart}" Command="{Binding RestartServiceCommand}" IsEnabled="{Binding CanRestartSelected}" />
             <Separator />
             <MenuItem Header="{DynamicResource Str.Cmd.GoToDetails}" Command="{Binding GoToDetailsCommand}" IsEnabled="{Binding CanGoToDetails}" />
-            <MenuItem Header="{DynamicResource Str.Cmd.Copy}" Command="{Binding CopyNameCommand}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.SearchOnline}" Command="{Binding SearchOnlineCommand}" IsEnabled="{Binding HasSelection}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.Copy}" Command="{Binding CopyNameCommand}" IsEnabled="{Binding HasSelection}" />
           </ContextMenu>
         </ListBox.ContextMenu>
 
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:ServiceRowViewModel">
-            <Grid ColumnDefinitions="*,70,116,112,130"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=32}"
+            <Grid ColumnDefinitions="164,66,*,104,176"
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=24}"
                   ToolTip.Tip="{Binding ReadOnlyTooltip}">
-              <Border Grid.Column="0" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="14,0,10,0">
+              <!-- Name -->
+              <Border Grid.Column="0" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0,6,0">
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  <PathIcon Grid.Column="1" Data="{DynamicResource Icon.Shield.Regular}"
-                            Width="12" Height="12" Margin="6,0,0,0"
+                  <TextBlock Grid.Column="0"
+                             Text="{Binding Name}"
+                             FontFamily="{DynamicResource CseUiFontFamily}"
+                             FontSize="12"
+                             FontWeight="Normal"
+                             Foreground="{DynamicResource CseTextPrimaryBrush}"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding Name}" />
+                  <PathIcon Grid.Column="1"
+                            Data="{DynamicResource Icon.Shield.Regular}"
+                            Width="12" Height="12"
+                            Margin="6,0,0,0"
                             Foreground="{DynamicResource CseTextTertiaryBrush}"
                             IsVisible="{Binding IsReadOnly}"
                             ToolTip.Tip="{Binding ReadOnlyTooltip}" />
                 </Grid>
               </Border>
-              <Border Grid.Column="1" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0,10,0">
+              <!-- PID -->
+              <Border Grid.Column="1" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0">
                 <TextBlock Text="{Binding PidText}" Classes="metric" HorizontalAlignment="Right" />
               </Border>
-              <Border Grid.Column="2" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <Ellipse Width="7" Height="7" Fill="{Binding RawStatus, Converter={x:Static helpers:UiConverters.ServiceStatusBrush}}" />
-                  <TextBlock Text="{Binding StatusText}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+              <!-- Description -->
+              <Border Grid.Column="2" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="8,0">
+                <TextBlock Text="{Binding Description}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding Description}" />
               </Border>
-              <Border Grid.Column="3" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
-                <TextBlock Text="{Binding Domain}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <!-- Status (clean plain 12px Regular text, NO dot) -->
+              <Border Grid.Column="3" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="8,0">
+                <TextBlock Text="{Binding StatusText}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
               </Border>
-              <Border Grid.Column="4" Padding="10,0">
-                <TextBlock Text="{Binding StartupType}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <!-- Group (Win11 svchost group / macOS Domain / Linux Scope) -->
+              <Border Grid.Column="4" Padding="8,0">
+                <TextBlock Text="{Binding GroupText}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding GroupText}" />
               </Border>
             </Grid>
           </DataTemplate>

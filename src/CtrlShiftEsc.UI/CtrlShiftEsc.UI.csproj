@@ -15,8 +15,6 @@
     <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="Avalonia.Themes.Fluent2" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
-    <PackageReference Include="ProDataGrid" />
-    <PackageReference Include="ProDataGrid.SourceGenerators" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>

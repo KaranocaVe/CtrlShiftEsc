@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CtrlShiftEsc.Managed.Models;
@@ -33,6 +34,19 @@ public sealed partial class ProcessRowViewModel : ObservableObject
     public bool IsAppGroup => Kind == ProcessRowKind.AppGroup;
     public bool IsProcessRow => Kind == ProcessRowKind.Process;
     public bool IsMetricRow => Kind != ProcessRowKind.TierHeader;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAppIcon))]
+    [NotifyPropertyChangedFor(nameof(ShowFallbackIcon))]
+    private Bitmap? _appIcon;
+
+    public bool HasAppIcon => AppIcon is not null;
+    public bool ShowFallbackIcon => IsMetricRow && AppIcon is null;
+
+    [ObservableProperty]
+    private double _effectiveRowHeight = 28;
+
+    public string? IconExePath { get; set; }
 
     [ObservableProperty]
     private int _depth;
@@ -250,6 +264,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
     public bool IsSortedByDisk => SortColumn == "Disk";
     public bool IsSortedByNetwork => SortColumn == "Network";
     public bool IsSortedByGpu => SortColumn == "Gpu";
+    public bool IsSortedByPower => SortColumn == "Power";
 
     partial void OnGroupByTypeChanged(bool value)
     {
@@ -294,6 +309,21 @@ public sealed partial class ProcessesViewModel : ObservableObject
     public void RefreshVisualThemeOrLocalization()
     {
         RebuildRows();
+    }
+
+    public void RefreshIcons()
+    {
+        foreach (ProcessRowViewModel row in _rowCache.Values)
+        {
+            if (row.IsMetricRow && !string.IsNullOrEmpty(row.IconExePath))
+            {
+                Bitmap? icon = NativeIconProvider.TryGetIcon(row.IconExePath);
+                if (!ReferenceEquals(row.AppIcon, icon))
+                {
+                    row.AppIcon = icon;
+                }
+            }
+        }
     }
 
     public void UpdateSnapshot(SystemSnapshot snapshot)
@@ -646,6 +676,9 @@ public sealed partial class ProcessesViewModel : ObservableObject
         bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
         HeatmapPaletteOption palette = _host.Settings.Current.HeatmapPalette;
         bool isDark = _host.IsDarkTheme;
+        bool compact = _host.Settings.Current.Density == RowDensityOption.Compact;
+        double parentRowHeight = compact ? 22 : 28;
+        double childRowHeight = compact ? 20 : 22;
         ulong totalRam = Math.Max(1UL, snap.Memory.TotalBytes);
 
         // Preserve selection identity
@@ -685,6 +718,9 @@ public sealed partial class ProcessesViewModel : ObservableObject
                 bool tierExpanded = hasSearch || _expandedKeys.Contains(tierKey);
                 ProcessRowViewModel tierRow = GetOrCreateRow(tierKey, ProcessRowKind.TierHeader);
                 tierRow.Depth = 0;
+                tierRow.EffectiveRowHeight = 36;
+                tierRow.IconExePath = null;
+                tierRow.AppIcon = null;
                 tierRow.Tier = tier;
                 tierRow.Name = PlatformFormatter.FormatTierName(tier, snap.Host.Platform);
                 tierRow.CountBadge = $"({tierProcs.Count})";
@@ -701,7 +737,18 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
                 if (tierExpanded)
                 {
-                    AppendGroupedOrFlatNodes(desired, tierProcs, tier, baseDepth: 0, hasSearch, snap, totalRam, palette, isDark);
+                    AppendGroupedOrFlatNodes(
+                        desired,
+                        tierProcs,
+                        tier,
+                        baseDepth: 0,
+                        hasSearch,
+                        snap,
+                        totalRam,
+                        palette,
+                        isDark,
+                        parentRowHeight,
+                        childRowHeight);
                 }
             }
         }
@@ -710,7 +757,15 @@ public sealed partial class ProcessesViewModel : ObservableObject
             var sorted = SortProcessList(matched);
             foreach (ProcessInfo p in sorted)
             {
-                desired.Add(PopulateSingleProcessRow(p, depth: 0, snap, totalRam, palette, isDark));
+                desired.Add(PopulateSingleProcessRow(
+                    p,
+                    depth: 0,
+                    snap,
+                    totalRam,
+                    palette,
+                    isDark,
+                    parentRowHeight,
+                    childRowHeight));
             }
         }
 
@@ -738,7 +793,9 @@ public sealed partial class ProcessesViewModel : ObservableObject
         SystemSnapshot snap,
         ulong totalRam,
         HeatmapPaletteOption palette,
-        bool isDark)
+        bool isDark,
+        double parentRowHeight,
+        double childRowHeight)
     {
         var byGroup = new Dictionary<string, List<ProcessInfo>>(StringComparer.OrdinalIgnoreCase);
         foreach (ProcessInfo p in tierProcs)
@@ -758,14 +815,34 @@ public sealed partial class ProcessesViewModel : ObservableObject
         {
             if (members.Count == 1)
             {
-                ProcessRowViewModel single = PopulateSingleProcessRow(members[0], baseDepth, snap, totalRam, palette, isDark);
+                ProcessRowViewModel single = PopulateSingleProcessRow(
+                    members[0],
+                    baseDepth,
+                    snap,
+                    totalRam,
+                    palette,
+                    isDark,
+                    parentRowHeight,
+                    childRowHeight);
                 nodes.Add((single, null));
             }
             else
             {
                 string groupRowKey = $"group:{tier}:{gk}";
                 bool isExpanded = hasSearch || _expandedKeys.Contains(groupRowKey);
-                ProcessRowViewModel groupRow = PopulateGroupRow(groupRowKey, gk, tier, members, baseDepth, isExpanded, snap, totalRam, palette, isDark);
+                ProcessRowViewModel groupRow = PopulateGroupRow(
+                    groupRowKey,
+                    gk,
+                    tier,
+                    members,
+                    baseDepth,
+                    isExpanded,
+                    snap,
+                    totalRam,
+                    palette,
+                    isDark,
+                    parentRowHeight,
+                    childRowHeight);
                 nodes.Add((groupRow, members));
             }
         }
@@ -780,7 +857,15 @@ public sealed partial class ProcessesViewModel : ObservableObject
                 var sortedChildren = SortProcessList(children);
                 foreach (ProcessInfo child in sortedChildren)
                 {
-                    output.Add(PopulateSingleProcessRow(child, baseDepth + 1, snap, totalRam, palette, isDark));
+                    output.Add(PopulateSingleProcessRow(
+                        child,
+                        baseDepth + 1,
+                        snap,
+                        totalRam,
+                        palette,
+                        isDark,
+                        parentRowHeight,
+                        childRowHeight));
                 }
             }
         }
@@ -796,10 +881,13 @@ public sealed partial class ProcessesViewModel : ObservableObject
         SystemSnapshot snap,
         ulong totalRam,
         HeatmapPaletteOption palette,
-        bool isDark)
+        bool isDark,
+        double parentRowHeight,
+        double childRowHeight)
     {
         ProcessRowViewModel row = GetOrCreateRow(rowKey, ProcessRowKind.AppGroup);
         row.Depth = depth;
+        row.EffectiveRowHeight = depth >= 1 ? childRowHeight : parentRowHeight;
         row.Tier = tier;
         row.Pid = 0;
         row.StartTimeNs = 0;
@@ -808,11 +896,11 @@ public sealed partial class ProcessesViewModel : ObservableObject
         row.IsExpandable = true;
         row.IsExpanded = isExpanded;
 
-        string displayTitle = members[0].DisplayName;
-        if (string.IsNullOrWhiteSpace(displayTitle))
-        {
-            displayTitle = groupKey;
-        }
+        string? iconPath = members.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.ExePath))?.ExePath;
+        row.IconExePath = iconPath;
+        row.AppIcon = NativeIconProvider.TryGetIcon(iconPath);
+
+        string displayTitle = members.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.DisplayName))?.DisplayName ?? groupKey;
 
         row.Name = displayTitle;
         row.CountBadge = $"({members.Count})";
@@ -916,11 +1004,14 @@ public sealed partial class ProcessesViewModel : ObservableObject
         SystemSnapshot snap,
         ulong totalRam,
         HeatmapPaletteOption palette,
-        bool isDark)
+        bool isDark,
+        double parentRowHeight,
+        double childRowHeight)
     {
         string rowKey = $"proc:{proc.Pid}:{proc.StartTimeNs}";
         ProcessRowViewModel row = GetOrCreateRow(rowKey, ProcessRowKind.Process);
         row.Depth = depth;
+        row.EffectiveRowHeight = depth >= 1 ? childRowHeight : parentRowHeight;
         row.Tier = proc.Tier;
         row.Pid = proc.Pid;
         row.StartTimeNs = proc.StartTimeNs;
@@ -928,6 +1019,8 @@ public sealed partial class ProcessesViewModel : ObservableObject
         row.GroupMembers = null;
         row.IsExpandable = false;
         row.IsExpanded = false;
+        row.IconExePath = proc.ExePath;
+        row.AppIcon = NativeIconProvider.TryGetIcon(proc.ExePath);
         row.Name = string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.Name : proc.DisplayName;
         row.CountBadge = string.Empty;
         row.IsEfficiencyMode = proc.EfficiencyMode.IsAvailable && proc.EfficiencyMode.Value;
@@ -1145,6 +1238,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
                 "Disk" => GetTotalDisk(a).CompareTo(GetTotalDisk(b)),
                 "Network" => GetTotalNet(a).CompareTo(GetTotalNet(b)),
                 "Gpu" => (a.GpuPct.IsAvailable ? a.GpuPct.Value : -1).CompareTo(b.GpuPct.IsAvailable ? b.GpuPct.Value : -1),
+                "Power" => GetPowerScore(a).CompareTo(GetPowerScore(b)),
                 _ => (a.CpuPct.IsAvailable ? a.CpuPct.Value : -1).CompareTo(b.CpuPct.IsAvailable ? b.CpuPct.Value : -1),
             };
             if (cmp == 0)
@@ -1168,6 +1262,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
             "Disk" => a.SortDiskBytesPerSec.CompareTo(b.SortDiskBytesPerSec),
             "Network" => a.SortNetworkBytesPerSec.CompareTo(b.SortNetworkBytesPerSec),
             "Gpu" => a.SortGpu.CompareTo(b.SortGpu),
+            "Power" => a.SortPowerScore.CompareTo(b.SortPowerScore),
             _ => a.SortCpu.CompareTo(b.SortCpu),
         };
 
@@ -1183,6 +1278,14 @@ public sealed partial class ProcessesViewModel : ObservableObject
     private static double GetTotalNet(ProcessInfo p) =>
         (p.NetRxBytesPerSec.IsAvailable ? p.NetRxBytesPerSec.Value : 0) +
         (p.NetTxBytesPerSec.IsAvailable ? p.NetTxBytesPerSec.Value : 0);
+
+    private static double GetPowerScore(ProcessInfo p)
+    {
+        double cpuVal = p.CpuPct.IsAvailable ? p.CpuPct.Value : 0;
+        double gpuVal = p.GpuPct.IsAvailable ? p.GpuPct.Value : 0;
+        double diskVal = GetTotalDisk(p);
+        return cpuVal + (gpuVal * 0.8) + ((diskVal / (1024.0 * 1024.0)) * 0.3);
+    }
 
     private static bool MatchesSearch(ProcessInfo p, string q)
     {
@@ -1312,5 +1415,6 @@ public sealed partial class ProcessesViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSortedByDisk));
         OnPropertyChanged(nameof(IsSortedByNetwork));
         OnPropertyChanged(nameof(IsSortedByGpu));
+        OnPropertyChanged(nameof(IsSortedByPower));
     }
 }

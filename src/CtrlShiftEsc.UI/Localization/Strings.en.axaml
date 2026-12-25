@@ -28,6 +28,7 @@
   <!-- ===================== COMMAND BAR & CONTEXT ACTIONS ===================== -->
   <sys:String x:Key="Str.Cmd.RunNewTask">Run new task</sys:String>
   <sys:String x:Key="Str.Cmd.EndTask">End task</sys:String>
+  <sys:String x:Key="Str.Cmd.RestartTask">Restart task</sys:String>
   <sys:String x:Key="Str.Cmd.EndProcessTree">End process tree</sys:String>
   <sys:String x:Key="Str.Cmd.EfficiencyMode">Efficiency mode</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">See more</sys:String>
@@ -54,6 +55,7 @@
   <sys:String x:Key="Str.Cmd.ShowGraphs">Show graphs</sys:String>
   <sys:String x:Key="Str.Cmd.DeleteUsageHistory">Delete usage history</sys:String>
   <sys:String x:Key="Str.Cmd.ShowAllProcessesHistory">Show history for all processes</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenApp">Open app</sys:String>
   <sys:String x:Key="Str.Cmd.Enable">Enable</sys:String>
   <sys:String x:Key="Str.Cmd.Disable">Disable</sys:String>
   <sys:String x:Key="Str.Cmd.Disconnect">Disconnect</sys:String>
@@ -300,13 +302,13 @@
 
   <sys:String x:Key="Str.Settings.RowDensity">Row density</sys:String>
   <sys:String x:Key="Str.Settings.RowDensityDesc">Adjust vertical row height across process and service tables.</sys:String>
-  <sys:String x:Key="Str.Settings.DensityDefault">Default (32px)</sys:String>
-  <sys:String x:Key="Str.Settings.DensityCompact">Compact (24px)</sys:String>
+  <sys:String x:Key="Str.Settings.DensityDefault">Default (28px)</sys:String>
+  <sys:String x:Key="Str.Settings.DensityCompact">Compact (22px)</sys:String>
 
   <sys:String x:Key="Str.Settings.HeatmapStyle">Processes heatmap style</sys:String>
   <sys:String x:Key="Str.Settings.HeatmapStyleDesc">Choose the intensity color palette for Processes resource cells.</sys:String>
-  <sys:String x:Key="Str.Settings.HeatmapAmber">Classic Amber</sys:String>
-  <sys:String x:Key="Str.Settings.HeatmapAccent">System Accent (Win11)</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapAmber">Classic amber</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapAccent">System accent (Win11)</sys:String>
 
   <sys:String x:Key="Str.Settings.ShowFullAccountName">Show full account name</sys:String>
   <sys:String x:Key="Str.Settings.ShowFullAccountNameDesc">Display full domain or account identity on Users and Details pages.</sys:String>
@@ -323,6 +325,8 @@
   <sys:String x:Key="Str.Settings.OpenLogsFolder">Open logs folder</sys:String>
   <sys:String x:Key="Str.Settings.ExportDiagnostics">Export diagnostics</sys:String>
   <sys:String x:Key="Str.Settings.ClearAppHistory">Clear App history database</sys:String>
+  <sys:String x:Key="Str.Settings.ResetSettings">Reset settings</sys:String>
+  <sys:String x:Key="Str.Settings.ResetToDefault">Reset to default</sys:String>
   <sys:String x:Key="Str.Settings.RestoreDefaults">Restore defaults</sys:String>
   <sys:String x:Key="Str.Settings.RestoreDefaultsDesc">Reset preferences, table column layouts, and window bounds to factory defaults.</sys:String>
   <sys:String x:Key="Str.Settings.AboutDesc">Cross-platform Fluent 2 system monitor with native OS telemetry semantics.</sys:String>

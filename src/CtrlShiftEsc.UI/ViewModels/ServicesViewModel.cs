@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CtrlShiftEsc.Managed.Models;
+using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
 
 namespace CtrlShiftEsc.UI.ViewModels;
@@ -18,13 +20,14 @@ public sealed partial class ServiceRowViewModel : ObservableObject
 
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private string _displayName = string.Empty;
-    [ObservableProperty] private string _pidText = "—";
+    [ObservableProperty] private string _pidText = string.Empty;
     [ObservableProperty] private uint? _pid;
     [ObservableProperty] private string _description = string.Empty;
     [ObservableProperty] private string _statusText = string.Empty;
     [ObservableProperty] private string _rawStatus = string.Empty;
     [ObservableProperty] private string _startupType = string.Empty;
     [ObservableProperty] private string _domain = string.Empty;
+    [ObservableProperty] private string _groupText = string.Empty;
     [ObservableProperty] private bool _isReadOnly;
     [ObservableProperty] private bool _canStart;
     [ObservableProperty] private bool _canStop;
@@ -51,6 +54,7 @@ public sealed partial class ServicesViewModel : ObservableObject
     public ObservableCollection<ServiceRowViewModel> Rows { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
     [NotifyPropertyChangedFor(nameof(CanStartSelected))]
     [NotifyPropertyChangedFor(nameof(CanStopSelected))]
     [NotifyPropertyChangedFor(nameof(CanRestartSelected))]
@@ -65,13 +69,14 @@ public sealed partial class ServicesViewModel : ObservableObject
     private string _selectedScope = "all";
 
     [ObservableProperty] private string _nameColumnHeader = "Name";
-    [ObservableProperty] private string _domainColumnHeader = "Domain";
-    [ObservableProperty] private string _backendBadgeText = string.Empty;
-    [ObservableProperty] private string _sortColumn = "Status";
-    [ObservableProperty] private bool _sortDescending = true;
+    [ObservableProperty] private string _groupColumnHeader = "Group";
+    [ObservableProperty] private string _sortColumn = "Name";
+    [ObservableProperty] private bool _sortDescending;
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private bool _isEmptyState;
 
+    public bool ShowScopeFilter => _host.Capabilities.ServicesBackend != ServicesBackendKind.WindowsScm;
+    public bool HasSelection => SelectedRow?.Raw is not null;
     public bool IsScopeAll => SelectedScope == "all";
     public bool IsScopeSystem => SelectedScope == "system";
     public bool IsScopeUser => SelectedScope == "user";
@@ -89,20 +94,19 @@ public sealed partial class ServicesViewModel : ObservableObject
         {
             case ServicesBackendKind.MacOsLaunchd:
                 NameColumnHeader = loc.GetString("Str.Col.Label", "Label");
-                DomainColumnHeader = loc.GetString("Str.Col.Domain", "Domain");
-                BackendBadgeText = "launchd";
+                GroupColumnHeader = loc.GetString("Str.Col.Domain", "Domain");
                 break;
             case ServicesBackendKind.LinuxSystemd:
                 NameColumnHeader = loc.GetString("Str.Col.Unit", "Unit");
-                DomainColumnHeader = loc.GetString("Str.Col.Scope", "Scope");
-                BackendBadgeText = "systemd";
+                GroupColumnHeader = loc.GetString("Str.Col.Scope", "Scope");
                 break;
             default:
                 NameColumnHeader = loc.GetString("Str.Col.Name", "Name");
-                DomainColumnHeader = loc.GetString("Str.Col.Group", "Group");
-                BackendBadgeText = "SCM";
+                GroupColumnHeader = loc.GetString("Str.Col.Group", "Group");
                 break;
         }
+
+        OnPropertyChanged(nameof(ShowScopeFilter));
     }
 
     public void SetSearchQuery(string query)
@@ -139,6 +143,9 @@ public sealed partial class ServicesViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void RunNewTask() => _host.OpenRunNewTaskDialog();
+
+    [RelayCommand]
     private void SetScope(string scope)
     {
         _filterPid = null;
@@ -172,11 +179,42 @@ public sealed partial class ServicesViewModel : ObservableObject
     private Task RestartServiceAsync() => ExecuteServiceActionAsync(ServiceActionKind.Restart);
 
     [RelayCommand]
+    private void OpenServicesApp()
+    {
+        var loc = LocalizationService.Instance;
+        string title = loc.GetString("Str.Cmd.OpenServices", "Open Services");
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("services.msc") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                _host.ShowNotification("error", title, ex.Message);
+            }
+        }
+        else
+        {
+            _host.ShowNotification("info", title, "Windows Services console (services.msc) is only available on Windows.");
+        }
+    }
+
+    [RelayCommand]
     private void GoToDetails()
     {
         if (SelectedRow?.Pid is uint pid && pid > 0)
         {
             _host.NavigateToDetails(pid);
+        }
+    }
+
+    [RelayCommand]
+    private void SearchOnline()
+    {
+        if (SelectedRow is not null && !string.IsNullOrWhiteSpace(SelectedRow.Name))
+        {
+            ShellLauncher.SearchOnline(SelectedRow.Name);
         }
     }
 
@@ -224,6 +262,7 @@ public sealed partial class ServicesViewModel : ObservableObject
 
         var loc = LocalizationService.Instance;
         IReadOnlyList<ServiceInfo> services = _lastSnapshot.Services;
+        bool isWindowsScm = _host.Capabilities.ServicesBackend == ServicesBackendKind.WindowsScm;
         bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
         string? prevKey = SelectedRow?.Key;
 
@@ -235,7 +274,7 @@ public sealed partial class ServicesViewModel : ObservableObject
                 continue;
             }
 
-            if (!MatchesScope(svc, SelectedScope))
+            if (ShowScopeFilter && !MatchesScope(svc, SelectedScope))
             {
                 continue;
             }
@@ -256,14 +295,26 @@ public sealed partial class ServicesViewModel : ObservableObject
             row.Name = svc.Name;
             row.DisplayName = string.IsNullOrWhiteSpace(svc.DisplayName) ? svc.Name : svc.DisplayName;
             row.Pid = svc.Pid;
-            row.PidText = svc.Pid is uint p && p > 0 ? p.ToString(CultureInfo.CurrentUICulture) : MetricFormatter.UnavailableDash;
-            row.Description = !string.IsNullOrWhiteSpace(svc.Description)
-                ? svc.Description
-                : svc.Group ?? svc.StartupType;
+            row.PidText = svc.Pid is uint p && p > 0 ? p.ToString(CultureInfo.CurrentUICulture) : string.Empty;
+            if (isWindowsScm)
+            {
+                row.Description = !string.IsNullOrWhiteSpace(svc.Description)
+                    ? svc.Description
+                    : svc.DisplayName;
+                row.GroupText = svc.Group ?? string.Empty;
+            }
+            else
+            {
+                row.Description = !string.IsNullOrWhiteSpace(svc.Description)
+                    ? svc.Description
+                    : svc.StartupType;
+                row.GroupText = svc.Domain ?? string.Empty;
+            }
+
             row.RawStatus = svc.Status;
             row.StatusText = LocalizeStatus(svc.Status, loc);
-            row.StartupType = string.IsNullOrWhiteSpace(svc.StartupType) ? MetricFormatter.UnavailableDash : svc.StartupType;
-            row.Domain = string.IsNullOrWhiteSpace(svc.Domain) ? MetricFormatter.UnavailableDash : svc.Domain;
+            row.StartupType = string.IsNullOrWhiteSpace(svc.StartupType) ? string.Empty : svc.StartupType;
+            row.Domain = svc.Domain ?? string.Empty;
             row.IsReadOnly = svc.IsReadOnly;
             row.CanStart = svc.CanStart;
             row.CanStop = svc.CanStop;
@@ -280,7 +331,8 @@ public sealed partial class ServicesViewModel : ObservableObject
             {
                 "Name" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name),
                 "Pid" => (a.Pid ?? 0U).CompareTo(b.Pid ?? 0U),
-                "Domain" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Domain, b.Domain),
+                "Description" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Description, b.Description),
+                "Group" or "Domain" => StringComparer.CurrentCultureIgnoreCase.Compare(a.GroupText, b.GroupText),
                 "StartupType" => StringComparer.CurrentCultureIgnoreCase.Compare(a.StartupType, b.StartupType),
                 _ => RankStatus(a.RawStatus).CompareTo(RankStatus(b.RawStatus)),
             };
@@ -292,25 +344,44 @@ public sealed partial class ServicesViewModel : ObservableObject
             return SortDescending ? -cmp : cmp;
         });
 
-        Rows.Clear();
-        foreach (ServiceRowViewModel r in desired)
-        {
-            Rows.Add(r);
-        }
+        ReconcileCollection(desired);
 
         if (prevKey is not null)
         {
             SelectedRow = Rows.FirstOrDefault(r => string.Equals(r.Key, prevKey, StringComparison.Ordinal));
         }
 
-        CountText = hasSearch || SelectedScope != "all" || _filterPid.HasValue
+        CountText = hasSearch || _filterPid.HasValue
             ? loc.FormatString("Str.App.ShowingCount", desired.Count, services.Count)
-            : $"{services.Count}";
+            : string.Empty;
         IsEmptyState = Rows.Count == 0;
+        OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(CanStartSelected));
         OnPropertyChanged(nameof(CanStopSelected));
         OnPropertyChanged(nameof(CanRestartSelected));
         OnPropertyChanged(nameof(CanGoToDetails));
+    }
+
+    private void ReconcileCollection(List<ServiceRowViewModel> desired)
+    {
+        int common = Math.Min(Rows.Count, desired.Count);
+        for (int i = 0; i < common; i++)
+        {
+            if (!ReferenceEquals(Rows[i], desired[i]))
+            {
+                Rows[i] = desired[i];
+            }
+        }
+
+        for (int i = common; i < desired.Count; i++)
+        {
+            Rows.Add(desired[i]);
+        }
+
+        while (Rows.Count > desired.Count)
+        {
+            Rows.RemoveAt(Rows.Count - 1);
+        }
     }
 
     private static bool MatchesScope(ServiceInfo svc, string scope)
@@ -349,6 +420,11 @@ public sealed partial class ServicesViewModel : ObservableObject
             return true;
         }
 
+        if (!string.IsNullOrEmpty(svc.Group) && svc.Group.Contains(q, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         if (svc.Pid is uint p && uint.TryParse(q, out uint pidQ) && p == pidQ)
         {
             return true;
@@ -377,7 +453,7 @@ public sealed partial class ServicesViewModel : ObservableObject
             "pending" => loc.GetString("Str.Status.Pending", "Pending"),
             "paused" => loc.GetString("Str.Status.Paused", "Paused"),
             "loaded (idle)" or "idle" or "loaded" => loc.GetString("Str.Status.LoadedIdle", "Loaded (Idle)"),
-            _ => string.IsNullOrWhiteSpace(status) ? MetricFormatter.UnavailableDash : status,
+            _ => string.IsNullOrWhiteSpace(status) ? string.Empty : status,
         };
     }
 }

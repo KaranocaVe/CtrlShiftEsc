@@ -42,7 +42,7 @@ public sealed class ViewModelAndServiceTests : IDisposable
         service.Current.Theme = AppThemeOption.Dark;
         service.Current.Language = "zh-CN";
         service.Current.Density = RowDensityOption.Compact;
-        service.Current.HeatmapPalette = HeatmapPaletteOption.SystemAccent;
+        service.Current.HeatmapPalette = HeatmapPaletteOption.ClassicAmber;
         service.Current.GroupProcessesByType = false;
         service.Current.CpuShowLogicalProcessors = true;
         service.Current.WindowBounds.Width = 1440;
@@ -65,7 +65,7 @@ public sealed class ViewModelAndServiceTests : IDisposable
         Assert.Equal(AppThemeOption.Dark, reloaded.Current.Theme);
         Assert.Equal("zh-CN", reloaded.Current.Language);
         Assert.Equal(RowDensityOption.Compact, reloaded.Current.Density);
-        Assert.Equal(HeatmapPaletteOption.SystemAccent, reloaded.Current.HeatmapPalette);
+        Assert.Equal(HeatmapPaletteOption.ClassicAmber, reloaded.Current.HeatmapPalette);
         Assert.False(reloaded.Current.GroupProcessesByType);
         Assert.True(reloaded.Current.CpuShowLogicalProcessors);
         Assert.Equal(1440, reloaded.Current.WindowBounds.Width);
@@ -81,7 +81,7 @@ public sealed class ViewModelAndServiceTests : IDisposable
         Assert.Equal(AppThemeOption.System, reloaded.Current.Theme);
         Assert.Equal("system", reloaded.Current.Language);
         Assert.Equal(RowDensityOption.Default, reloaded.Current.Density);
-        Assert.Equal(HeatmapPaletteOption.ClassicAmber, reloaded.Current.HeatmapPalette);
+        Assert.Equal(HeatmapPaletteOption.SystemAccent, reloaded.Current.HeatmapPalette);
         Assert.True(reloaded.Current.GroupProcessesByType);
         Assert.False(reloaded.Current.CpuShowLogicalProcessors);
 
@@ -390,28 +390,38 @@ public sealed class ViewModelAndServiceTests : IDisposable
         Assert.False(pvm.IsEmptySearchResult);
         Assert.Equal(3, pvm.Rows.Count(r => r.IsTierHeader));
 
-        // Heatmap tier boundaries & brush contrast across palettes/themes
-        Assert.Equal(0, HeatmapHelper.ComputeCpuOrGpuTier(0.4));
+        // Win11 25H2 6-tier heatmap boundaries & brush contrast across palettes/themes
+        Assert.Equal(0, HeatmapHelper.ComputeCpuOrGpuTier(0.9));
         Assert.Equal(1, HeatmapHelper.ComputeCpuOrGpuTier(1.0));
-        Assert.Equal(2, HeatmapHelper.ComputeCpuOrGpuTier(12.0));
-        Assert.Equal(3, HeatmapHelper.ComputeCpuOrGpuTier(35.0));
-        Assert.Equal(4, HeatmapHelper.ComputeCpuOrGpuTier(65.0));
+        Assert.Equal(1, HeatmapHelper.ComputeCpuOrGpuTier(39.9));
+        Assert.Equal(2, HeatmapHelper.ComputeCpuOrGpuTier(40.0));
+        Assert.Equal(2, HeatmapHelper.ComputeCpuOrGpuTier(59.9));
+        Assert.Equal(3, HeatmapHelper.ComputeCpuOrGpuTier(60.0));
+        Assert.Equal(3, HeatmapHelper.ComputeCpuOrGpuTier(79.9));
+        Assert.Equal(4, HeatmapHelper.ComputeCpuOrGpuTier(80.0));
+        Assert.Equal(4, HeatmapHelper.ComputeCpuOrGpuTier(99.9));
+        Assert.Equal(5, HeatmapHelper.ComputeCpuOrGpuTier(100.0));
         Assert.Equal(0, HeatmapHelper.ComputeCpuOrGpuTier(double.NaN));
 
-        Assert.Equal(0, HeatmapHelper.ComputeMemoryTier(0.2));
-        Assert.Equal(1, HeatmapHelper.ComputeMemoryTier(2.5));
-        Assert.Equal(2, HeatmapHelper.ComputeMemoryTier(10.0));
-        Assert.Equal(3, HeatmapHelper.ComputeMemoryTier(25.0));
-        Assert.Equal(4, HeatmapHelper.ComputeMemoryTier(50.0));
+        Assert.Equal(0, HeatmapHelper.ComputeMemoryTier(0.9));
+        Assert.Equal(1, HeatmapHelper.ComputeMemoryTier(1.0));
+        Assert.Equal(2, HeatmapHelper.ComputeMemoryTier(40.0));
+        Assert.Equal(3, HeatmapHelper.ComputeMemoryTier(60.0));
+        Assert.Equal(4, HeatmapHelper.ComputeMemoryTier(80.0));
+        Assert.Equal(5, HeatmapHelper.ComputeMemoryTier(100.0));
 
         Assert.Equal(0, HeatmapHelper.ComputeDiskTier(50_000));
         Assert.Equal(4, HeatmapHelper.ComputeDiskTier(150.0 * 1024 * 1024));
+        Assert.Equal(5, HeatmapHelper.ComputeDiskTier(300.0 * 1024 * 1024));
         Assert.Equal(0, HeatmapHelper.ComputeNetworkTier(5_000));
         Assert.Equal(4, HeatmapHelper.ComputeNetworkTier(25.0 * 1000 * 1000)); // 200 Mbps
+        Assert.Equal(5, HeatmapHelper.ComputeNetworkTier(75.0 * 1000 * 1000)); // 600 Mbps
 
         Assert.Same(Brushes.Transparent, HeatmapHelper.GetBackgroundBrush(0, HeatmapPaletteOption.ClassicAmber, isDark: true));
         Assert.NotSame(Brushes.Transparent, HeatmapHelper.GetBackgroundBrush(4, HeatmapPaletteOption.ClassicAmber, isDark: true));
         Assert.NotSame(Brushes.Transparent, HeatmapHelper.GetBackgroundBrush(4, HeatmapPaletteOption.SystemAccent, isDark: false));
+        Assert.NotSame(Brushes.Transparent, HeatmapHelper.GetBackgroundBrush(5, HeatmapPaletteOption.SystemAccent, isDark: false));
+        Assert.NotSame(Brushes.Transparent, HeatmapHelper.GetBackgroundBrush(5, HeatmapPaletteOption.SystemAccent, isDark: true));
 
         // Verify heatmap tiers flow onto ProcessRowViewModel cells
         Assert.Contains(pvm.Rows, r => r.IsMetricRow && r.MemoryHeatTier >= 1 && !ReferenceEquals(r.MemoryHeatBrush, Brushes.Transparent));

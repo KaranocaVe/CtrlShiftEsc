@@ -28,6 +28,7 @@
   <!-- ===================== 命令栏与右键菜单操作 ===================== -->
   <sys:String x:Key="Str.Cmd.RunNewTask">运行新任务</sys:String>
   <sys:String x:Key="Str.Cmd.EndTask">结束任务</sys:String>
+  <sys:String x:Key="Str.Cmd.RestartTask">重新启动任务</sys:String>
   <sys:String x:Key="Str.Cmd.EndProcessTree">结束进程树</sys:String>
   <sys:String x:Key="Str.Cmd.EfficiencyMode">效率模式</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">查看更多</sys:String>
@@ -54,6 +55,7 @@
   <sys:String x:Key="Str.Cmd.ShowGraphs">显示图形</sys:String>
   <sys:String x:Key="Str.Cmd.DeleteUsageHistory">删除使用历史记录</sys:String>
   <sys:String x:Key="Str.Cmd.ShowAllProcessesHistory">显示所有进程的历史记录</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenApp">打开应用</sys:String>
   <sys:String x:Key="Str.Cmd.Enable">启用</sys:String>
   <sys:String x:Key="Str.Cmd.Disable">禁用</sys:String>
   <sys:String x:Key="Str.Cmd.Disconnect">断开连接</sys:String>
@@ -300,8 +302,8 @@
 
   <sys:String x:Key="Str.Settings.RowDensity">行密度</sys:String>
   <sys:String x:Key="Str.Settings.RowDensityDesc">调整进程与服务等数据表格的垂直行高。</sys:String>
-  <sys:String x:Key="Str.Settings.DensityDefault">默认 (32px)</sys:String>
-  <sys:String x:Key="Str.Settings.DensityCompact">紧凑 (24px)</sys:String>
+  <sys:String x:Key="Str.Settings.DensityDefault">默认 (28px)</sys:String>
+  <sys:String x:Key="Str.Settings.DensityCompact">紧凑 (22px)</sys:String>
 
   <sys:String x:Key="Str.Settings.HeatmapStyle">进程热图配色</sys:String>
   <sys:String x:Key="Str.Settings.HeatmapStyleDesc">选择进程页面资源占用单元格的强度配色方案。</sys:String>
@@ -323,6 +325,8 @@
   <sys:String x:Key="Str.Settings.OpenLogsFolder">打开日志文件夹</sys:String>
   <sys:String x:Key="Str.Settings.ExportDiagnostics">导出诊断包</sys:String>
   <sys:String x:Key="Str.Settings.ClearAppHistory">清除应用历史数据库</sys:String>
+  <sys:String x:Key="Str.Settings.ResetSettings">重置设置</sys:String>
+  <sys:String x:Key="Str.Settings.ResetToDefault">重置为默认值</sys:String>
   <sys:String x:Key="Str.Settings.RestoreDefaults">恢复默认设置</sys:String>
   <sys:String x:Key="Str.Settings.RestoreDefaultsDesc">将偏好设置、可见列配置和窗口尺寸重置为出厂默认值。</sys:String>
   <sys:String x:Key="Str.Settings.AboutDesc">遵循原生操作系统遥测语义的跨平台 Fluent 2 系统监视器。</sys:String>

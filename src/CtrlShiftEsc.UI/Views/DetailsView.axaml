@@ -5,92 +5,108 @@
              x:Class="CtrlShiftEsc.UI.Views.DetailsView"
              x:DataType="vm:DetailsViewModel">
 
-  <Grid RowDefinitions="48,36,*">
+  <Grid RowDefinitions="Auto,32,*">
 
-    <!-- Command Bar -->
-    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="16,0">
-      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <TextBlock Text="{DynamicResource Str.Nav.Details}" Classes="page-title" />
-        <Border Classes="pill-badge" IsVisible="{Binding CountText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
-          <TextBlock Text="{Binding CountText}" Classes="caption" FontFeatures="+tnum" />
-        </Border>
-      </StackPanel>
+    <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
+    <Border Grid.Row="0" Classes="page-commandbar">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Column="0" MinWidth="192" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="{DynamicResource Str.Nav.Details}" Classes="page-title" />
+          <Border Classes="pill-badge"
+                  IsVisible="{Binding CountText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
+            <TextBlock Text="{Binding CountText}" Classes="caption" FontFeatures="+tnum" />
+          </Border>
+        </StackPanel>
 
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-        <Button Classes="command-btn"
-                Command="{Binding EndTaskCommand}"
-                IsEnabled="{Binding HasSelection}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{DynamicResource Icon.EndTask.Regular}" Width="14" Height="14" />
-            <TextBlock Text="{DynamicResource Str.Cmd.EndTask}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+          <Button Classes="command-btn"
+                  Command="{Binding RunNewTaskCommand}"
+                  ToolTip.Tip="{DynamicResource Str.Cmd.RunNewTask}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{DynamicResource Icon.Add.Regular}" Width="16" Height="16" />
+              <TextBlock Text="{DynamicResource Str.Cmd.RunNewTask}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
 
-        <Button Classes="command-btn"
-                Command="{Binding EndProcessTreeCommand}"
-                IsEnabled="{Binding HasSelection}">
-          <TextBlock Text="{DynamicResource Str.Cmd.EndProcessTree}" VerticalAlignment="Center" />
-        </Button>
+          <Border Width="1" Height="18" Background="{DynamicResource CseDividerBrush}" Margin="2,0" />
 
-        <Button Classes="command-btn"
-                Command="{Binding SetAffinityCommand}"
-                IsEnabled="{Binding CanSetAffinity}"
-                ToolTip.Tip="{Binding AffinityDisabledTooltip}">
-          <TextBlock Text="{DynamicResource Str.Cmd.SetAffinity}" VerticalAlignment="Center" />
-        </Button>
+          <Button Classes="command-btn"
+                  Command="{Binding EndTaskCommand}"
+                  IsEnabled="{Binding HasSelection}"
+                  ToolTip.Tip="{DynamicResource Str.Cmd.EndTask}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{DynamicResource Icon.EndTask.Regular}" Width="16" Height="16" />
+              <TextBlock Text="{DynamicResource Str.Cmd.EndTask}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
 
-        <Button Classes="command-btn"
-                Command="{Binding ToggleEfficiencyModeCommand}"
-                IsEnabled="{Binding CanToggleEfficiencyMode}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <PathIcon Data="{DynamicResource Icon.Leaf.Regular}" Width="14" Height="14"
-                      Foreground="{DynamicResource CseSuccessBrush}" />
-            <TextBlock Text="{DynamicResource Str.Cmd.EfficiencyMode}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-      </StackPanel>
-    </Grid>
+          <Button Classes="icon-btn"
+                  ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
+            <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="{DynamicResource Str.Cmd.Properties}"
+                          Command="{Binding ShowPropertiesCommand}"
+                          IsEnabled="{Binding HasSelection}" />
+                <Separator />
+                <MenuItem Header="{DynamicResource Str.Cmd.EndProcessTree}"
+                          Command="{Binding EndProcessTreeCommand}"
+                          IsEnabled="{Binding HasSelection}" />
+                <MenuItem Header="{DynamicResource Str.Cmd.SetAffinity}"
+                          Command="{Binding SetAffinityCommand}"
+                          IsEnabled="{Binding CanSetAffinity}"
+                          ToolTip.Tip="{Binding AffinityDisabledTooltip}" />
+                <MenuItem Header="{DynamicResource Str.Cmd.EfficiencyMode}"
+                          Command="{Binding ToggleEfficiencyModeCommand}"
+                          IsEnabled="{Binding CanToggleEfficiencyMode}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
 
-    <!-- Flat High-Density Single-Line Header (36px) -->
+    <!-- ===================== FLAT COLUMN HEADER BAR (32 DIP) ===================== -->
     <Border Grid.Row="1" Classes="table-header-bar">
-      <Grid ColumnDefinitions="154,56,66,86,54,96,64,106,92,56,*">
+      <Grid ColumnDefinitions="160,50,62,78,48,88,64,108,86,86,*">
         <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Left" Padding="10,4,6,4">
-          <TextBlock Text="{DynamicResource Str.Col.Name}" Classes="caption" FontWeight="SemiBold" />
+          <TextBlock Text="{DynamicResource Str.Col.Name}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
         <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Pid" HorizontalContentAlignment="Right" Padding="6,4">
-          <TextBlock Text="{DynamicResource Str.Col.Pid}" Classes="caption" FontWeight="SemiBold" />
+          <TextBlock Text="{DynamicResource Str.Col.Pid}" Classes="col-label" />
         </Button>
         <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Status" HorizontalContentAlignment="Left" Padding="6,4">
-          <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="caption" FontWeight="SemiBold" />
+          <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
         <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="User" HorizontalContentAlignment="Left" Padding="6,4">
-          <TextBlock Text="{DynamicResource Str.Col.UserName}" Classes="caption" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{DynamicResource Str.Col.UserName}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
         <Button Grid.Column="4" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Cpu" HorizontalContentAlignment="Right" Padding="6,4">
-          <TextBlock Text="{DynamicResource Str.Col.Cpu}" Classes="caption" FontWeight="SemiBold" />
+          <TextBlock Text="{DynamicResource Str.Col.Cpu}" Classes="col-label" />
         </Button>
         <Button Grid.Column="5" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Memory" HorizontalContentAlignment="Right" Padding="6,4">
-          <TextBlock Text="{DynamicResource Str.Col.Memory}" Classes="caption" FontWeight="SemiBold" />
+          <TextBlock Text="{DynamicResource Str.Col.Memory}" Classes="col-label" />
         </Button>
         <Button Grid.Column="6" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Threads" HorizontalContentAlignment="Right" Padding="6,4">
-          <TextBlock Text="{DynamicResource Str.Col.Threads}" Classes="caption" FontWeight="SemiBold" />
+          <TextBlock Text="{DynamicResource Str.Col.Threads}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
         <Button Grid.Column="7" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Handles" HorizontalContentAlignment="Right" Padding="6,4">
-          <TextBlock Text="{Binding HandlesColumnHeader}" Classes="caption" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding HandlesColumnHeader}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
         <Button Grid.Column="8" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Priority" HorizontalContentAlignment="Left" Padding="6,4">
-          <TextBlock Text="{DynamicResource Str.Col.BasePriority}" Classes="caption" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{DynamicResource Str.Col.BasePriority}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
-        <Button Grid.Column="9" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Arch" HorizontalContentAlignment="Left" Padding="6,4">
-          <TextBlock Text="Arch" Classes="caption" FontWeight="SemiBold" />
+        <Button Grid.Column="9" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Arch" HorizontalContentAlignment="Left" Padding="6,4"
+                ToolTip.Tip="{DynamicResource Str.Col.Architecture}">
+          <TextBlock Text="{DynamicResource Str.Col.Architecture}" Classes="col-label" TextTrimming="CharacterEllipsis" />
         </Button>
-        <Border Grid.Column="10" Padding="8,4">
-          <TextBlock Text="{DynamicResource Str.Col.CommandLine}" Classes="caption" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Border Grid.Column="10" Padding="6,4">
+          <TextBlock Text="{DynamicResource Str.Col.CommandLine}" Classes="col-label" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </Border>
       </Grid>
     </Border>
 
-    <!-- Flat Virtualized PID Rows (No Grouping / No Heatmaps) -->
+    <!-- ===================== FLAT VIRTUALIZED PID ROWS (24 DIP DEFAULT) ===================== -->
     <Grid Grid.Row="2">
       <ListBox Classes="cse-table"
                ItemsSource="{Binding Rows}"
@@ -130,42 +146,102 @@
 
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:DetailRowViewModel">
-            <Grid ColumnDefinitions="154,56,66,86,54,96,64,106,92,56,*"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=28}">
-              <Border Grid.Column="0" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0,6,0">
-                <TextBlock Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+            <Grid ColumnDefinitions="160,50,62,78,48,88,64,108,86,86,*"
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=24}">
+              <!-- Name + 16x16 Native AppIcon -->
+              <Border Grid.Column="0" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="8,0,6,0">
+                <Grid ColumnDefinitions="16,*" ColumnSpacing="6">
+                  <Panel Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
+                    <Image Source="{Binding AppIcon}"
+                           Width="16" Height="16"
+                           IsVisible="{Binding HasAppIcon}" />
+                    <PathIcon Data="{DynamicResource Icon.Window.Regular}"
+                              Width="13" Height="13"
+                              Foreground="{DynamicResource CseTextTertiaryBrush}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              IsVisible="{Binding !HasAppIcon}" />
+                  </Panel>
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding Name}"
+                             FontFamily="{DynamicResource CseUiFontFamily}"
+                             FontSize="12"
+                             FontWeight="Normal"
+                             Foreground="{DynamicResource CseTextPrimaryBrush}"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding Name}" />
+                </Grid>
               </Border>
-              <Border Grid.Column="1" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0">
-                <TextBlock Text="{Binding PidText}" Classes="metric" FontSize="12.5" HorizontalAlignment="Right" />
+              <!-- PID -->
+              <Border Grid.Column="1" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0">
+                <TextBlock Text="{Binding PidText}" Classes="metric" HorizontalAlignment="Right" />
               </Border>
-              <Border Grid.Column="2" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0">
-                <TextBlock Text="{Binding StatusText}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <!-- Status -->
+              <Border Grid.Column="2" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0">
+                <TextBlock Text="{Binding StatusText}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
               </Border>
-              <Border Grid.Column="3" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0">
-                <TextBlock Text="{Binding UserName}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <!-- User name -->
+              <Border Grid.Column="3" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0">
+                <TextBlock Text="{Binding UserName}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
               </Border>
-              <Border Grid.Column="4" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0">
-                <TextBlock Text="{Binding CpuText}" Classes="metric" FontSize="12.5" HorizontalAlignment="Right" />
+              <!-- CPU -->
+              <Border Grid.Column="4" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0">
+                <TextBlock Text="{Binding CpuText}" Classes="metric" HorizontalAlignment="Right" />
               </Border>
-              <Border Grid.Column="5" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0">
-                <TextBlock Text="{Binding MemoryText}" Classes="metric" FontSize="12.5" HorizontalAlignment="Right" />
+              <!-- Memory -->
+              <Border Grid.Column="5" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0">
+                <TextBlock Text="{Binding MemoryText}" Classes="metric" HorizontalAlignment="Right" />
               </Border>
-              <Border Grid.Column="6" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0">
-                <TextBlock Text="{Binding ThreadsText}" Classes="metric" FontSize="12.5" HorizontalAlignment="Right" />
+              <!-- Threads -->
+              <Border Grid.Column="6" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0">
+                <TextBlock Text="{Binding ThreadsText}" Classes="metric" HorizontalAlignment="Right" />
               </Border>
-              <Border Grid.Column="7" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0" ToolTip.Tip="{Binding HandlesTooltip}">
-                <TextBlock Text="{Binding HandlesText}" Classes="metric" FontSize="12.5" HorizontalAlignment="Right" />
+              <!-- Handles / File descriptors -->
+              <Border Grid.Column="7" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="4,0,6,0" ToolTip.Tip="{Binding HandlesTooltip}">
+                <TextBlock Text="{Binding HandlesText}" Classes="metric" HorizontalAlignment="Right" />
               </Border>
-              <Border Grid.Column="8" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0">
-                <TextBlock Text="{Binding PriorityText}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <!-- Base priority -->
+              <Border Grid.Column="8" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0">
+                <TextBlock Text="{Binding PriorityText}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
               </Border>
-              <Border Grid.Column="9" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0">
-                <TextBlock Text="{Binding ArchText}" Classes="caption" VerticalAlignment="Center" />
+              <!-- Architecture -->
+              <Border Grid.Column="9" BorderBrush="{DynamicResource CseColumnDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0">
+                <TextBlock Text="{Binding ArchText}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
               </Border>
-              <Border Grid.Column="10" Padding="8,0">
-                <TextBlock Text="{Binding CommandLine}" Classes="mono" FontSize="11.5"
+              <!-- Command line (clean 12px Regular secondary text) -->
+              <Border Grid.Column="10" Padding="6,0">
+                <TextBlock Text="{Binding CommandLine}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
                            Foreground="{DynamicResource CseTextSecondaryBrush}"
-                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding CommandLine}" />
               </Border>
             </Grid>

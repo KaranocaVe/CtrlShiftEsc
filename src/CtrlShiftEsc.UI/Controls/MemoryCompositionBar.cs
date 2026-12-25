@@ -11,12 +11,25 @@ using CtrlShiftEsc.UI.Localization;
 namespace CtrlShiftEsc.UI.Controls;
 
 /// <summary>
-/// Windows 11 Task Manager 4-segment Memory Composition bar (<c>In use</c>, <c>Modified</c>,
-/// <c>Standby</c>, <c>Free</c>) with distinct opacity fills (<c>0.72</c>, <c>0.38</c>, <c>0.18</c>, <c>0.0</c>),
-/// crisp 1px border, hover segment highlight, and localized explanatory tooltips.
+/// Windows 11 25H2 Task Manager 4-segment Memory Composition bar (<c>In use</c>, <c>Modified</c>,
+/// <c>Standby</c>, <c>Free</c>; <c>BarchartMemoryHolder height="52rp"</c>) with exact opaque canvas,
+/// crisp 1px opaque Memory Blue frame and vertical segment dividers, hover highlight, and localized tooltips.
 /// </summary>
 public sealed class MemoryCompositionBar : Control
 {
+    private static readonly Color LightMemoryAccentColor = Color.Parse("#FF095BDE");
+    private static readonly Color DarkMemoryAccentColor = Color.Parse("#FF5C9EFA");
+    private static readonly Color LightSegmentBaseColor = Color.Parse("#FF4C9AFF");
+    private static readonly Color LightSegment0HoverColor = Color.Parse("#FF338BFF");
+
+    private static readonly IImmutableBrush LightCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FFFFFFFF"));
+    private static readonly IImmutableBrush DarkCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FF191919"));
+
+    private static readonly byte[] LightSegmentAlphas = [0xFF, 0x59, 0x26, 0x00];
+    private static readonly byte[] LightHoverAlphas = [0xFF, 0x7A, 0x40, 0x14];
+    private static readonly byte[] DarkSegmentAlphas = [0x73, 0x40, 0x1F, 0x00];
+    private static readonly byte[] DarkHoverAlphas = [0x96, 0x5E, 0x38, 0x14];
+
     public static readonly StyledProperty<ulong> InUseBytesProperty =
         AvaloniaProperty.Register<MemoryCompositionBar, ulong>(nameof(InUseBytes));
 
@@ -33,10 +46,7 @@ public sealed class MemoryCompositionBar : Control
         AvaloniaProperty.Register<MemoryCompositionBar, ulong>(nameof(TotalBytes));
 
     public static readonly StyledProperty<Color> AccentColorProperty =
-        AvaloniaProperty.Register<MemoryCompositionBar, Color>(nameof(AccentColor), Color.Parse("#FF8B12AE"));
-
-    private static readonly double[] SegmentOpacities = [0.72, 0.38, 0.18, 0.00];
-    private static readonly double[] HoverOpacities = [0.86, 0.52, 0.30, 0.08];
+        AvaloniaProperty.Register<MemoryCompositionBar, Color>(nameof(AccentColor), LightMemoryAccentColor);
 
     private int _hoveredSegment = -1;
 
@@ -53,7 +63,7 @@ public sealed class MemoryCompositionBar : Control
 
     public MemoryCompositionBar()
     {
-        MinHeight = 28;
+        MinHeight = 52;
         ClipToBounds = true;
     }
 
@@ -97,8 +107,8 @@ public sealed class MemoryCompositionBar : Control
     {
         var width = double.IsFinite(availableSize.Width) ? availableSize.Width : 240.0;
         var height = double.IsFinite(availableSize.Height) && availableSize.Height > 0
-            ? Math.Max(MinHeight, Math.Min(availableSize.Height, 48.0))
-            : 28.0;
+            ? Math.Max(MinHeight, Math.Min(availableSize.Height, 52.0))
+            : 52.0;
         return new Size(width, height);
     }
 
@@ -168,8 +178,24 @@ public sealed class MemoryCompositionBar : Control
             return;
         }
 
-        var accent = AccentColor;
         var isDark = ActualThemeVariant == ThemeVariant.Dark;
+        var effectiveAccent = isDark && !IsSet(AccentColorProperty)
+            ? DarkMemoryAccentColor
+            : AccentColor;
+        var opaqueAccent = Color.FromArgb(0xFF, effectiveAccent.R, effectiveAccent.G, effectiveAccent.B);
+        var accentBrush = new ImmutableSolidColorBrush(opaqueAccent);
+        var dividerPen = new ImmutablePen(accentBrush, 1.0);
+
+        // Win11 25H2: Light uses #4C9AFF segment base (TASKMANAGER p=22) with #095BDE frame;
+        // Dark uses #5C9EFA segment base with #5C9EFA frame. Custom accent colors fall back cleanly.
+        var useWin11LightFill = !isDark && opaqueAccent == LightMemoryAccentColor;
+        var fillBase = useWin11LightFill ? LightSegmentBaseColor : opaqueAccent;
+        var alphas = isDark ? DarkSegmentAlphas : LightSegmentAlphas;
+        var hoverAlphas = isDark ? DarkHoverAlphas : LightHoverAlphas;
+
+        // Opaque canvas background (#FFFFFFFF Light / #FF191919 Dark)
+        context.FillRectangle(isDark ? DarkCanvasBrush : LightCanvasBrush, new Rect(0.0, 0.0, width, height));
+
         var innerLeft = 1.0;
         var innerTop = 1.0;
         var innerWidth = Math.Max(0.0, width - 2.0);
@@ -177,9 +203,6 @@ public sealed class MemoryCompositionBar : Control
 
         Span<double> widths = stackalloc double[4];
         ComputeSegmentWidths(innerWidth, widths);
-
-        var dividerColor = Color.FromArgb(isDark ? (byte)0x55 : (byte)0x48, accent.R, accent.G, accent.B);
-        var dividerPen = new ImmutablePen(new ImmutableSolidColorBrush(dividerColor), 1.0);
 
         var cursorX = innerLeft;
         for (var i = 0; i < 4; i++)
@@ -191,18 +214,20 @@ public sealed class MemoryCompositionBar : Control
             }
 
             var isHovered = i == _hoveredSegment;
-            var opacity = isHovered ? HoverOpacities[i] : SegmentOpacities[i];
+            var alpha = isHovered ? hoverAlphas[i] : alphas[i];
             var rect = new Rect(cursorX, innerTop, segW, innerHeight);
 
-            if (opacity > 0.0)
+            if (alpha > 0)
             {
-                var alpha = (byte)Math.Clamp((int)Math.Round(opacity * 255.0), 0, 255);
-                var fillBrush = new ImmutableSolidColorBrush(Color.FromArgb(alpha, accent.R, accent.G, accent.B));
+                var fillColor = isHovered && i == 0 && useWin11LightFill
+                    ? LightSegment0HoverColor
+                    : Color.FromArgb(alpha, fillBase.R, fillBase.G, fillBase.B);
+                var fillBrush = new ImmutableSolidColorBrush(fillColor);
                 context.FillRectangle(fillBrush, rect);
             }
 
-            // Crisp separator between adjacent non-empty segments
-            if (cursorX > innerLeft + 0.5)
+            // Crisp 1px vertical left divider in 100% opaque AccentColor for Modified, Standby, Free
+            if (i > 0 && cursorX > innerLeft + 0.5)
             {
                 var snapX = Math.Floor(cursorX) + 0.5;
                 context.DrawLine(dividerPen, new Point(snapX, innerTop), new Point(snapX, innerTop + innerHeight));
@@ -210,7 +235,7 @@ public sealed class MemoryCompositionBar : Control
 
             if (isHovered)
             {
-                var highlightPen = new ImmutablePen(new ImmutableSolidColorBrush(accent), 1.5);
+                var highlightPen = new ImmutablePen(accentBrush, 1.5);
                 var insetRect = new Rect(
                     rect.X + 0.75,
                     rect.Y + 0.75,
@@ -222,12 +247,8 @@ public sealed class MemoryCompositionBar : Control
             cursorX += segW;
         }
 
-        // Crisp 1px outer frame matching Win11 Task Manager memory bar
-        var borderAlpha = isDark ? (byte)0x99 : (byte)0x8C;
-        var borderPen = new ImmutablePen(
-            new ImmutableSolidColorBrush(Color.FromArgb(borderAlpha, accent.R, accent.G, accent.B)),
-            1.0);
-        context.DrawRectangle(null, borderPen, new Rect(0.5, 0.5, width - 1.0, height - 1.0));
+        // Crisp 100% opaque 1px outer frame in AccentColor (#FF095BDE Light / #FF5C9EFA Dark)
+        context.DrawRectangle(null, dividerPen, new Rect(0.5, 0.5, width - 1.0, height - 1.0));
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)

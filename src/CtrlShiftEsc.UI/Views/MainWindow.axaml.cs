@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
@@ -19,9 +21,24 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // Suppress Avalonia 12's drawn window title text while preserving native/Fluent caption buttons.
+        // Only macOS exposes a FullScreenButton in window chrome; Windows/Linux use Minimize/Maximize/Close only.
+        TitleBarDecorations decorations =
+            TitleBarDecorations.MinimizeButton |
+            TitleBarDecorations.MaximizeButton |
+            TitleBarDecorations.CloseButton;
+        if (OperatingSystem.IsMacOS())
+        {
+            decorations |= TitleBarDecorations.FullScreenButton;
+        }
+
+        WindowDrawnDecorations.SetTitleBarDecorations(this, decorations);
+
         DataContextChanged += OnDataContextChanged;
         SizeChanged += OnWindowSizeChanged;
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        Activated += OnWindowActivated;
         Deactivated += OnWindowDeactivated;
         Closing += OnWindowClosing;
 
@@ -112,9 +129,21 @@ public partial class MainWindow : Window
         _vm?.NotifyThemeVariantChanged();
     }
 
+    private void OnWindowActivated(object? sender, EventArgs e)
+    {
+        if (_vm is not null)
+        {
+            _vm.IsWindowActive = true;
+        }
+    }
+
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
-        _vm?.SetCtrlFreeze(false);
+        if (_vm is not null)
+        {
+            _vm.SetCtrlFreeze(false);
+            _vm.IsWindowActive = false;
+        }
     }
 
     private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -124,8 +153,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Only drag when clicking empty chrome, not interactive controls
-        if (e.Source is Button or TextBox)
+        // Only drag when clicking non-interactive chrome regions, not buttons or search input.
+        if (e.Source is Visual sourceVisual &&
+            (sourceVisual.FindAncestorOfType<Button>(includeSelf: true) is not null ||
+             sourceVisual.FindAncestorOfType<TextBox>(includeSelf: true) is not null))
         {
             return;
         }

@@ -138,11 +138,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject
         });
 
         string? selectedKey = SelectedRow?.AppKey;
-        Rows.Clear();
-        foreach (AppHistoryRowViewModel row in list)
-        {
-            Rows.Add(row);
-        }
+        ReconcileCollection(list);
 
         if (selectedKey is not null)
         {
@@ -151,6 +147,31 @@ public sealed partial class AppHistoryViewModel : ObservableObject
 
         IsEmptyState = Rows.Count == 0;
     }
+
+    private void ReconcileCollection(List<AppHistoryRowViewModel> desired)
+    {
+        int common = Math.Min(Rows.Count, desired.Count);
+        for (int i = 0; i < common; i++)
+        {
+            if (!ReferenceEquals(Rows[i], desired[i]))
+            {
+                Rows[i] = desired[i];
+            }
+        }
+
+        for (int i = common; i < desired.Count; i++)
+        {
+            Rows.Add(desired[i]);
+        }
+
+        while (Rows.Count > desired.Count)
+        {
+            Rows.RemoveAt(Rows.Count - 1);
+        }
+    }
+
+    [RelayCommand]
+    private void RunNewTask() => _host.OpenRunNewTaskDialog();
 
     [RelayCommand]
     private void SortBy(string column)

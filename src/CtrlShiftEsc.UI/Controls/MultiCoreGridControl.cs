@@ -28,10 +28,10 @@ public sealed class MultiCoreGridControl : Control
         AvaloniaProperty.Register<MultiCoreGridControl, IReadOnlyList<RingSeries>?>(nameof(KernelSeriesList));
 
     public static readonly StyledProperty<Color> StrokeColorProperty =
-        AvaloniaProperty.Register<MultiCoreGridControl, Color>(nameof(StrokeColor), Color.Parse("#FF117DBB"));
+        AvaloniaProperty.Register<MultiCoreGridControl, Color>(nameof(StrokeColor), Color.Parse("#FF006F91"));
 
     public static readonly StyledProperty<Color> FillColorProperty =
-        AvaloniaProperty.Register<MultiCoreGridControl, Color>(nameof(FillColor), Color.FromArgb(0x26, 0x11, 0x7D, 0xBB));
+        AvaloniaProperty.Register<MultiCoreGridControl, Color>(nameof(FillColor), Color.FromArgb(0x4D, 0x38, 0xBF, 0xEF));
 
     public static readonly StyledProperty<bool> ShowKernelTimesProperty =
         AvaloniaProperty.Register<MultiCoreGridControl, bool>(nameof(ShowKernelTimes), false);
@@ -43,7 +43,7 @@ public sealed class MultiCoreGridControl : Control
         AvaloniaProperty.Register<MultiCoreGridControl, bool>(nameof(ShowGrid), true);
 
     public static readonly StyledProperty<double> CellSpacingProperty =
-        AvaloniaProperty.Register<MultiCoreGridControl, double>(nameof(CellSpacing), 6.0);
+        AvaloniaProperty.Register<MultiCoreGridControl, double>(nameof(CellSpacing), 4.0);
 
     public static readonly StyledProperty<double> MaxValueProperty =
         AvaloniaProperty.Register<MultiCoreGridControl, double>(nameof(MaxValue), 100.0);
@@ -339,6 +339,11 @@ public sealed class MultiCoreGridControl : Control
         }
 
         var (rows, cols) = ComputeGridDimensions(count, size.Width / size.Height);
+        if (cols > 8)
+        {
+            spacing = Math.Min(spacing, 4.0);
+        }
+
         var cellW = (size.Width - (spacing * (cols - 1))) / cols;
         var cellH = (size.Height - (spacing * (rows - 1))) / rows;
         if (cellW <= 1.0 || cellH <= 1.0)
@@ -384,12 +389,13 @@ public sealed class MultiCoreGridControl : Control
         public readonly SKPath KernelLinePath = new();
         public readonly SKPath KernelFillPath = new();
 
+        public readonly SKPaint BackgroundPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
         public readonly SKPaint GridPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
         public readonly SKPaint BorderPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
         public readonly SKPaint StrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
         public readonly SKPaint FillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
         public readonly SKPaint KernelFillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
-        public readonly SKPaint KernelStrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 0.9f };
+        public readonly SKPaint KernelStrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 1.0f };
         public readonly SKPaint LabelPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
 
         public readonly SKFont LabelFont = new(SKTypeface.Default, 10f) { Subpixel = true };
@@ -427,6 +433,7 @@ public sealed class MultiCoreGridControl : Control
                 KernelLinePath.Dispose();
                 KernelFillPath.Dispose();
 
+                BackgroundPaint.Dispose();
                 GridPaint.Dispose();
                 BorderPaint.Dispose();
                 StrokePaint.Dispose();
@@ -445,6 +452,18 @@ public sealed class MultiCoreGridControl : Control
         IReadOnlyList<RingSeries>? kernelSeriesList,
         MultiCoreRenderParams renderParams) : ICustomDrawOperation
     {
+        private static readonly SKColor LightCanvasSkColor = SKColors.White;
+        private static readonly SKColor DarkCanvasSkColor = new(0x19, 0x19, 0x19, 0xFF);
+        private static readonly SKColor LightGridSkColor = new(0xEB, 0xEB, 0xEB, 0xFF);
+        private static readonly SKColor DarkGridSkColor = new(0x2C, 0x2C, 0x2C, 0xFF);
+        private static readonly SKColor LightLabelSkColor = new(0x70, 0x70, 0x70, 0xFF);
+        private static readonly SKColor DarkLabelSkColor = new(0x8F, 0x8F, 0x8F, 0xFF);
+
+        private static readonly IImmutableBrush LightCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FFFFFFFF"));
+        private static readonly IImmutableBrush DarkCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FF191919"));
+        private static readonly ImmutablePen LightGridPen = new(new ImmutableSolidColorBrush(Color.Parse("#FFEBEBEB")), 1.0);
+        private static readonly ImmutablePen DarkGridPen = new(new ImmutableSolidColorBrush(Color.Parse("#FF2C2C2C")), 1.0);
+
         private static readonly string[] DefaultCoreLabels = CreateDefaultCoreLabels(256);
         private static readonly string[] CachedPercentLabels = CreatePercentLabels();
 
@@ -568,24 +587,20 @@ public sealed class MultiCoreGridControl : Control
                 static float Snap(float v, float s, float invS, float half) =>
                     (MathF.Floor(v * s) * invS) + half;
 
-                var strokeSk = new SKColor(renderParams.StrokeColor.R, renderParams.StrokeColor.G, renderParams.StrokeColor.B, renderParams.StrokeColor.A);
+                var strokeSk = new SKColor(renderParams.StrokeColor.R, renderParams.StrokeColor.G, renderParams.StrokeColor.B, 0xFF);
                 var fillSk = new SKColor(renderParams.FillColor.R, renderParams.FillColor.G, renderParams.FillColor.B, renderParams.FillColor.A);
                 var effectiveMax = (float)Math.Max(1e-6, renderParams.MaxValue);
 
-                var gridAlpha = renderParams.IsDarkTheme ? (byte)0x24 : (byte)0x1E;
-                var normalBorderAlpha = renderParams.IsDarkTheme ? (byte)0x84 : (byte)0x6E;
-                var kernelAlpha = renderParams.IsDarkTheme ? (byte)0x5C : (byte)0x50;
-
-                resources.GridPaint.Color = strokeSk.WithAlpha(gridAlpha);
+                resources.BackgroundPaint.Color = renderParams.IsDarkTheme ? DarkCanvasSkColor : LightCanvasSkColor;
+                resources.GridPaint.Color = renderParams.IsDarkTheme ? DarkGridSkColor : LightGridSkColor;
                 resources.GridPaint.StrokeWidth = onePx;
                 resources.FillPaint.Color = fillSk;
                 resources.StrokePaint.Color = strokeSk;
                 resources.StrokePaint.StrokeWidth = count > 32 ? 1.0f : 1.25f;
-                resources.KernelFillPaint.Color = strokeSk.WithAlpha(kernelAlpha);
-                resources.KernelStrokePaint.Color = strokeSk.WithAlpha(0xBA);
-                resources.LabelPaint.Color = renderParams.IsDarkTheme
-                    ? new SKColor(0xFF, 0xFF, 0xFF, 0xA8)
-                    : new SKColor(0x1A, 0x1A, 0x1A, 0x9E);
+                resources.KernelFillPaint.Color = fillSk;
+                resources.KernelStrokePaint.Color = strokeSk;
+                resources.KernelStrokePaint.StrokeWidth = 1.0f;
+                resources.LabelPaint.Color = renderParams.IsDarkTheme ? DarkLabelSkColor : LightLabelSkColor;
 
                 var drawInteriorGrid = renderParams.ShowGrid && cellW >= 44f && cellH >= 32f;
                 var drawLabels = renderParams.ShowCoreLabels && cellW >= 36f && cellH >= 24f;
@@ -609,8 +624,12 @@ public sealed class MultiCoreGridControl : Control
                     resources.EnsureScratchCapacity(capacity);
                     var sampleCount = series.CopyTo(resources.SampleScratch.AsSpan(0, capacity), out var tickIndex);
 
+                    var cellRect = new SKRect(left - halfPx, top - halfPx, right + halfPx, bottom + halfPx);
                     canvas.Save();
-                    canvas.ClipRect(new SKRect(left - halfPx, top - halfPx, right + halfPx, bottom + halfPx));
+                    canvas.ClipRect(cellRect);
+
+                    // 0. Opaque Win11 25H2 ChartView cell canvas background
+                    canvas.DrawRect(cellRect, resources.BackgroundPaint);
 
                     // Subtle 4x4 interior grid when tiles have sufficient size
                     if (drawInteriorGrid)
@@ -706,10 +725,10 @@ public sealed class MultiCoreGridControl : Control
                         }
                     }
 
-                    // Crisp snapped border (highlighted on hover)
+                    // Crisp 100% opaque 1px snapped border in StrokeColor (thickened on hover)
                     var isHovered = i == renderParams.HoveredCoreIndex;
-                    resources.BorderPaint.Color = isHovered ? strokeSk : strokeSk.WithAlpha(normalBorderAlpha);
-                    resources.BorderPaint.StrokeWidth = isHovered ? onePx * 1.5f : onePx;
+                    resources.BorderPaint.Color = strokeSk;
+                    resources.BorderPaint.StrokeWidth = isHovered ? onePx * 2f : onePx;
                     canvas.DrawRect(left, top, tileW, tileH, resources.BorderPaint);
 
                     canvas.Restore();
@@ -793,6 +812,11 @@ public sealed class MultiCoreGridControl : Control
 
             var (rows, cols) = ComputeGridDimensions(count, width / height);
             var spacing = renderParams.CellSpacing;
+            if (cols > 8)
+            {
+                spacing = Math.Min(spacing, 4.0);
+            }
+
             var cellW = (width - (spacing * (cols - 1))) / cols;
             var cellH = (height - (spacing * (rows - 1))) / rows;
             if (cellW <= 2.0 || cellH <= 2.0)
@@ -800,53 +824,208 @@ public sealed class MultiCoreGridControl : Control
                 return;
             }
 
-            var strokeColor = renderParams.StrokeColor;
-            var linePen = new ImmutablePen(new ImmutableSolidColorBrush(strokeColor), 1.2);
-            var borderPen = new ImmutablePen(
-                new ImmutableSolidColorBrush(Color.FromArgb(0x78, strokeColor.R, strokeColor.G, strokeColor.B)),
-                1.0);
+            var opaqueStroke = Color.FromArgb(0xFF, renderParams.StrokeColor.R, renderParams.StrokeColor.G, renderParams.StrokeColor.B);
+            var strokeBrush = new ImmutableSolidColorBrush(opaqueStroke);
+            var fillBrush = new ImmutableSolidColorBrush(renderParams.FillColor);
+            var canvasBrush = renderParams.IsDarkTheme ? DarkCanvasBrush : LightCanvasBrush;
+            var gridPen = renderParams.IsDarkTheme ? DarkGridPen : LightGridPen;
+            var linePen = new ImmutablePen(strokeBrush, count > 32 ? 1.0 : 1.25);
+            var kernelPen = new ImmutablePen(strokeBrush, 1.0);
+            var borderPen = new ImmutablePen(strokeBrush, 1.0);
+            var hoverBorderPen = new ImmutablePen(strokeBrush, 2.0);
             var effectiveMax = Math.Max(1e-6, renderParams.MaxValue);
+            var drawInteriorGrid = renderParams.ShowGrid && cellW >= 44.0 && cellH >= 32.0;
 
             for (var i = 0; i < count; i++)
             {
                 var row = i / cols;
                 var col = i % cols;
-                var left = col * (cellW + spacing);
-                var top = row * (cellH + spacing);
+                var cellLeft = col * (cellW + spacing);
+                var cellTop = row * (cellH + spacing);
+                var plotLeft = Math.Floor(cellLeft) + 0.5;
+                var plotTop = Math.Floor(cellTop) + 0.5;
+                var plotRight = Math.Floor(cellLeft + cellW - 1.0) + 0.5;
+                var plotBottom = Math.Floor(cellTop + cellH - 1.0) + 0.5;
+                var tileW = Math.Max(1.0, plotRight - plotLeft);
+                var tileH = Math.Max(1.0, plotBottom - plotTop);
 
                 var series = seriesList[i];
                 var cap = series.Capacity;
                 var buf = new float[cap];
-                var n = series.CopyTo(buf);
+                var n = series.CopyTo(buf, out var tickIndex);
 
-                if (n > 1)
+                using (context.PushClip(new Rect(cellLeft, cellTop, cellW, cellH)))
                 {
-                    var intervals = Math.Max(1, cap - 1);
-                    var startSlot = cap - n;
-                    Point? prev = null;
+                    // 0. Opaque Win11 25H2 ChartView cell canvas background
+                    context.FillRectangle(canvasBrush, new Rect(cellLeft, cellTop, cellW, cellH));
 
-                    for (var s = 0; s < n; s++)
+                    // 1. Neutral gray interior gridlines
+                    if (drawInteriorGrid)
                     {
-                        var v = buf[s];
-                        if (!float.IsFinite(v))
+                        const int gridDivs = 4;
+                        for (var r = 1; r < gridDivs; r++)
                         {
-                            prev = null;
-                            continue;
+                            var y = Math.Floor(plotTop + (tileH * r / gridDivs)) + 0.5;
+                            context.DrawLine(gridPen, new Point(plotLeft, y), new Point(plotRight, y));
                         }
 
-                        var x = left + (cellW * (startSlot + s) / intervals);
-                        var y = top + (cellH * (1.0 - Math.Clamp(v / effectiveMax, 0.0, 1.0)));
-                        var pt = new Point(x, y);
-                        if (prev is { } p)
+                        var intervals = Math.Max(1, cap - 1);
+                        var stepSamples = Math.Max(1, intervals / gridDivs);
+                        var phase = (int)(tickIndex % (ulong)stepSamples);
+                        for (var s = phase; s < intervals; s += stepSamples)
                         {
-                            context.DrawLine(linePen, p, pt);
-                        }
+                            if (s == 0)
+                            {
+                                continue;
+                            }
 
-                        prev = pt;
+                            var x = Math.Floor(plotLeft + (tileW * (1.0 - ((double)s / intervals)))) + 0.5;
+                            if (x > plotLeft + 1.0 && x < plotRight - 1.0)
+                            {
+                                context.DrawLine(gridPen, new Point(x, plotTop), new Point(x, plotBottom));
+                            }
+                        }
                     }
+
+                    // 2. Flat translucent primary area fill + opaque stroke
+                    if (n > 1)
+                    {
+                        DrawFallbackTileFill(context, buf.AsSpan(0, n), cap, plotLeft, plotTop, tileW, tileH, plotBottom, effectiveMax, fillBrush);
+                        DrawFallbackTilePolyline(context, buf.AsSpan(0, n), cap, plotLeft, plotTop, tileW, tileH, effectiveMax, linePen);
+                    }
+
+                    // 3. Optional kernel times overlay
+                    if (renderParams.ShowKernelTimes &&
+                        kernelSeriesList is not null &&
+                        i < kernelSeriesList.Count)
+                    {
+                        var kSeries = kernelSeriesList[i];
+                        var kCap = kSeries.Capacity;
+                        var kBuf = new float[kCap];
+                        var kCount = kSeries.CopyTo(kBuf);
+                        if (kCount > 1)
+                        {
+                            DrawFallbackTileFill(context, kBuf.AsSpan(0, kCount), kCap, plotLeft, plotTop, tileW, tileH, plotBottom, effectiveMax, fillBrush);
+                            DrawFallbackTilePolyline(context, kBuf.AsSpan(0, kCount), kCap, plotLeft, plotTop, tileW, tileH, effectiveMax, kernelPen);
+                        }
+                    }
+
+                    // 4. Crisp 100% opaque 1px cell border
+                    var pen = i == renderParams.HoveredCoreIndex ? hoverBorderPen : borderPen;
+                    context.DrawRectangle(null, pen, new Rect(plotLeft, plotTop, tileW, tileH));
+                }
+            }
+        }
+
+        private static void DrawFallbackTileFill(
+            ImmediateDrawingContext context,
+            ReadOnlySpan<float> samples,
+            int capacity,
+            double left,
+            double top,
+            double width,
+            double height,
+            double bottom,
+            double effectiveMax,
+            IImmutableBrush fillBrush)
+        {
+            var intervals = Math.Max(1, capacity - 1);
+            var startSlot = capacity - samples.Length;
+            var minCol = (int)Math.Floor(left);
+            var maxCol = (int)Math.Floor(left + width);
+
+            var i = 0;
+            while (i < samples.Length)
+            {
+                if (!float.IsFinite(samples[i]))
+                {
+                    i++;
+                    continue;
                 }
 
-                context.DrawRectangle(null, borderPen, new Rect(left + 0.5, top + 0.5, cellW - 1.0, cellH - 1.0));
+                var segStart = i;
+                while (i + 1 < samples.Length && float.IsFinite(samples[i + 1]))
+                {
+                    i++;
+                }
+
+                var segEnd = i;
+                i++;
+
+                if (segEnd <= segStart)
+                {
+                    continue;
+                }
+
+                var segLeftX = left + (width * (startSlot + segStart) / intervals);
+                var segRightX = left + (width * (startSlot + segEnd) / intervals);
+                var colStart = Math.Max(minCol, (int)Math.Floor(segLeftX));
+                var colEnd = Math.Min(maxCol, (int)Math.Floor(segRightX));
+
+                var cursor = segStart;
+                for (var col = colStart; col <= colEnd; col++)
+                {
+                    var sampleX = Math.Clamp(col + 0.5, segLeftX, segRightX);
+                    while (cursor + 1 < segEnd)
+                    {
+                        var nextX = left + (width * (startSlot + cursor + 1) / intervals);
+                        if (nextX >= sampleX)
+                        {
+                            break;
+                        }
+
+                        cursor++;
+                    }
+
+                    var x0 = left + (width * (startSlot + cursor) / intervals);
+                    var x1 = left + (width * (startSlot + cursor + 1) / intervals);
+                    var v0 = samples[cursor];
+                    var v1 = samples[cursor + 1];
+                    var t = x1 > x0 ? Math.Clamp((sampleX - x0) / (x1 - x0), 0.0, 1.0) : 0.0;
+                    var value = v0 + ((v1 - v0) * t);
+                    var y = top + ((1.0 - Math.Clamp(value / effectiveMax, 0.0, 1.0)) * height);
+                    var h = bottom - y;
+                    if (h > 0.0)
+                    {
+                        context.FillRectangle(fillBrush, new Rect(col, y, 1.0, h));
+                    }
+                }
+            }
+        }
+
+        private static void DrawFallbackTilePolyline(
+            ImmediateDrawingContext context,
+            ReadOnlySpan<float> samples,
+            int capacity,
+            double left,
+            double top,
+            double width,
+            double height,
+            double effectiveMax,
+            ImmutablePen pen)
+        {
+            var intervals = Math.Max(1, capacity - 1);
+            var startSlot = capacity - samples.Length;
+            Point? prev = null;
+
+            for (var s = 0; s < samples.Length; s++)
+            {
+                var v = samples[s];
+                if (!float.IsFinite(v))
+                {
+                    prev = null;
+                    continue;
+                }
+
+                var x = left + (width * (startSlot + s) / intervals);
+                var y = top + (height * (1.0 - Math.Clamp(v / effectiveMax, 0.0, 1.0)));
+                var pt = new Point(x, y);
+                if (prev is { } p)
+                {
+                    context.DrawLine(pen, p, pt);
+                }
+
+                prev = pt;
             }
         }
     }

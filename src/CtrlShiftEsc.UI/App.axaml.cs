@@ -70,8 +70,9 @@ public partial class App : Application
         NavPage? pageOverride = !string.IsNullOrWhiteSpace(_launchOptions.InitialPage)
             ? MainWindowViewModel.ParsePageName(_launchOptions.InitialPage)
             : null;
+        (AppThemeOption? themeOverride, string? langOverride) = ParseLaunchOverrides();
 
-        var vm = new MainWindowViewModel(client, settings, history, pageOverride);
+        var vm = new MainWindowViewModel(client, settings, history, pageOverride, themeOverride, langOverride);
         var window = CreateMainWindow(vm);
         MainViewModel = vm;
         MainWindowInstance = window;
@@ -113,8 +114,9 @@ public partial class App : Application
             NavPage? pageOverride = !string.IsNullOrWhiteSpace(_launchOptions.InitialPage)
                 ? MainWindowViewModel.ParsePageName(_launchOptions.InitialPage)
                 : null;
+            (AppThemeOption? themeOverride, string? langOverride) = ParseLaunchOverrides();
 
-            var vm = new MainWindowViewModel(_coreClient, _settings, _appHistory, pageOverride);
+            var vm = new MainWindowViewModel(_coreClient, _settings, _appHistory, pageOverride, themeOverride, langOverride);
             MainWindow window = CreateMainWindow(vm);
             MainViewModel = vm;
             MainWindowInstance = window;
@@ -175,17 +177,12 @@ public partial class App : Application
         return window;
     }
 
-    private void ApplyInitialPreferences()
+    private (AppThemeOption? ThemeOverride, string? LanguageOverride) ParseLaunchOverrides()
     {
-        if (_settings is null)
-        {
-            return;
-        }
-
-        AppThemeOption theme = _settings.Current.Theme;
+        AppThemeOption? themeOverride = null;
         if (!string.IsNullOrWhiteSpace(_launchOptions.ThemeOverride))
         {
-            theme = _launchOptions.ThemeOverride.Trim().ToLowerInvariant() switch
+            themeOverride = _launchOptions.ThemeOverride.Trim().ToLowerInvariant() switch
             {
                 "light" => AppThemeOption.Light,
                 "dark" => AppThemeOption.Dark,
@@ -193,12 +190,23 @@ public partial class App : Application
             };
         }
 
-        ApplyTheme(theme);
+        string? langOverride = !string.IsNullOrWhiteSpace(_launchOptions.LanguageOverride)
+            ? _launchOptions.LanguageOverride.Trim()
+            : null;
 
-        string lang = !string.IsNullOrWhiteSpace(_launchOptions.LanguageOverride)
-            ? _launchOptions.LanguageOverride
-            : _settings.Current.Language;
-        LocalizationService.Instance.SetLanguage(lang);
+        return (themeOverride, langOverride);
+    }
+
+    private void ApplyInitialPreferences()
+    {
+        if (_settings is null)
+        {
+            return;
+        }
+
+        (AppThemeOption? themeOverride, string? langOverride) = ParseLaunchOverrides();
+        ApplyTheme(themeOverride ?? _settings.Current.Theme);
+        LocalizationService.Instance.SetLanguage(langOverride ?? _settings.Current.Language);
     }
 
     private void ScheduleScreenshotCapture(

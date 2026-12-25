@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>CtrlShiftEsc.App</RootNamespace>
     <AssemblyName>CtrlShiftEsc</AssemblyName>
+    <ApplicationIcon>Assets/CtrlShiftEsc.ico</ApplicationIcon>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest Condition="'$(OS)' == 'Windows_NT'">app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

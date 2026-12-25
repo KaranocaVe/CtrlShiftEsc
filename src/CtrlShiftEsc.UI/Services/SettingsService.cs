@@ -53,7 +53,7 @@ public sealed class AppSettings
     public AppThemeOption Theme { get; set; } = AppThemeOption.System;
     public string Language { get; set; } = "system";
     public RowDensityOption Density { get; set; } = RowDensityOption.Default;
-    public HeatmapPaletteOption HeatmapPalette { get; set; } = HeatmapPaletteOption.ClassicAmber;
+    public HeatmapPaletteOption HeatmapPalette { get; set; } = HeatmapPaletteOption.SystemAccent;
     public bool ShowFullAccountName { get; set; }
     public bool ShowHistoryForAllProcesses { get; set; }
     public bool ConfirmEndCriticalProcess { get; set; } = true;

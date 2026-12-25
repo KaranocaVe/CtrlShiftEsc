@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CtrlShiftEsc.Managed;
 using CtrlShiftEsc.Managed.Models;
+using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
 using CtrlShiftEsc.UI.Services;
 
@@ -13,6 +14,11 @@ namespace CtrlShiftEsc.UI.ViewModels;
 
 public sealed partial class MainWindowViewModel : ObservableObject, IUiInteractionHost, IDisposable
 {
+    public const double OpenPaneLength = 240;
+    public const double CompactPaneLength = 48;
+    public const double CompactModeThresholdWidth = 540;
+    public const double ExpandedModeThresholdWidth = 800;
+
     private readonly ICoreClient _coreClient;
     private readonly SettingsService _settings;
     private readonly AppHistoryStore _appHistory;
@@ -25,6 +31,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private CancellationTokenSource? _searchDebounceCts;
     private DateTimeOffset _lastHistoryFlushUtc = DateTimeOffset.UtcNow;
     private SystemSnapshot? _latestSnapshot;
+    private AppThemeOption _lastSettingsTheme;
+    private string _lastSettingsLanguage;
     private bool _hasBufferedFrozenSnapshot;
     private bool _wasExplicitlyPaused;
     private bool _firstSnapshotFired;
@@ -35,12 +43,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         ICoreClient coreClient,
         SettingsService settings,
         AppHistoryStore appHistory,
-        NavPage? initialPageOverride = null)
+        NavPage? initialPageOverride = null,
+        AppThemeOption? themeOverride = null,
+        string? languageOverride = null)
     {
         _coreClient = coreClient;
         _settings = settings;
         _appHistory = appHistory;
         _capabilities = coreClient.GetCapabilities();
+        _lastSettingsTheme = settings.Current.Theme;
+        _lastSettingsLanguage = settings.Current.Language;
+        ActiveThemeOverride = themeOverride;
+        ActiveLanguageOverride = !string.IsNullOrWhiteSpace(languageOverride) ? languageOverride.Trim() : null;
 
         IsElevated = _capabilities.PrivilegeLevel == PrivilegeLevel.Elevated;
         IsMacOs = OperatingSystem.IsMacOS();
@@ -76,12 +90,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         UpdatePauseState();
 
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
+        NativeIconProvider.IconsUpdated += OnNativeIconsUpdated;
     }
 
     public ICoreClient CoreClient => _coreClient;
     public SettingsService Settings => _settings;
     public AppHistoryStore AppHistory => _appHistory;
     public PlatformCapabilities Capabilities => _capabilities;
+    public AppThemeOption? ActiveThemeOverride { get; private set; }
+    public string? ActiveLanguageOverride { get; private set; }
 
     public bool IsDarkTheme
     {
@@ -92,11 +109,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
                 return app.ActualThemeVariant == ThemeVariant.Dark;
             }
 
-            return _settings.Current.Theme == AppThemeOption.Dark;
+            return (ActiveThemeOverride ?? _settings.Current.Theme) == AppThemeOption.Dark;
         }
     }
 
     public bool IsMacOs { get; }
+    public bool IsWindows => OperatingSystem.IsWindows();
     public bool IsElevated { get; }
 
     public ObservableCollection<NavItemViewModel> NavItems { get; }
@@ -164,7 +182,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     [ObservableProperty]
     private bool _isOverlayDrawerOpen;
 
-    public double NavPaneWidth => IsNavMinimalMode ? 0 : (IsNavPaneExpanded ? 228 : 48);
+    public double NavPaneWidth => IsNavMinimalMode ? 0 : (IsNavPaneExpanded ? OpenPaneLength : CompactPaneLength);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitleTextOpacity))]
+    private bool _isWindowActive = true;
+
+    public double TitleTextOpacity => IsWindowActive ? 1.0 : 0.55;
 
     [ObservableProperty]
     private string _searchQuery = string.Empty;
@@ -191,10 +215,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private bool _alwaysOnTop;
 
     [ObservableProperty]
-    private double _rowHeight = 32;
+    private double _rowHeight = 28;
 
     [ObservableProperty]
-    private double _detailsRowHeight = 28;
+    private double _childRowHeight = 22;
+
+    [ObservableProperty]
+    private double _detailsRowHeight = 24;
 
     [ObservableProperty]
     private bool _bannerVisible;
@@ -280,12 +307,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     public void UpdateResponsiveLayout(double windowWidth)
     {
-        if (windowWidth <= 640)
+        if (windowWidth < CompactModeThresholdWidth)
         {
             IsNavMinimalMode = true;
             IsNavPaneExpanded = false;
         }
-        else if (windowWidth < 1008)
+        else if (windowWidth < ExpandedModeThresholdWidth)
         {
             IsNavMinimalMode = false;
             IsNavPaneExpanded = false;
@@ -496,8 +523,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         UpdatePauseState();
         PerformanceVm.UpdateTimeWindowLabel();
 
-        LocalizationService.Instance.SetLanguage(s.Language);
-        ThemeChangeRequested?.Invoke(s.Theme);
+        if (s.Theme != _lastSettingsTheme)
+        {
+            _lastSettingsTheme = s.Theme;
+            ActiveThemeOverride = null;
+        }
+
+        if (!string.Equals(s.Language, _lastSettingsLanguage, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastSettingsLanguage = s.Language;
+            ActiveLanguageOverride = null;
+        }
+
+        LocalizationService.Instance.SetLanguage(ActiveLanguageOverride ?? s.Language);
+        ThemeChangeRequested?.Invoke(ActiveThemeOverride ?? s.Theme);
 
         ProcessesVm.RefreshVisualThemeOrLocalization();
         UsersVm.RefreshVisualThemeOrLocalization();
@@ -797,8 +836,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private void UpdateDensityHeights()
     {
         bool compact = _settings.Current.Density == RowDensityOption.Compact;
-        RowHeight = compact ? 24 : 32;
-        DetailsRowHeight = compact ? 24 : 28;
+        RowHeight = compact ? 22 : 28;
+        ChildRowHeight = compact ? 20 : 22;
+        DetailsRowHeight = compact ? 20 : 24;
+    }
+
+    private void OnNativeIconsUpdated()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        ProcessesVm.RefreshVisualThemeOrLocalization();
+        DetailsVm.RefreshLocalization();
+        StartupAppsVm.RefreshLocalization();
+        UsersVm.RefreshVisualThemeOrLocalization();
     }
 
     private void PropagateSearchToActivePage(string query)
@@ -845,6 +898,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
         _disposed = true;
         LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+        NativeIconProvider.IconsUpdated -= OnNativeIconsUpdated;
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
         _pollingCts?.Cancel();

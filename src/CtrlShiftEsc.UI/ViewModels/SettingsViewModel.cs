@@ -50,6 +50,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _confirmEfficiencyMode;
     [ObservableProperty] private string _selectedLogLevel = "Warn";
 
+    [ObservableProperty] private bool _isWindowManagementExpanded = true;
+    [ObservableProperty] private bool _isOtherOptionsExpanded = true;
+
     [ObservableProperty] private string _versionText = string.Empty;
     [ObservableProperty] private string _platformSummaryText = string.Empty;
     [ObservableProperty] private string _abiVersionText = string.Empty;
@@ -61,13 +64,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         try
         {
             AppSettings s = _host.Settings.Current;
+            AppThemeOption effectiveTheme = _host.ActiveThemeOverride ?? s.Theme;
+            string effectiveLang = !string.IsNullOrWhiteSpace(_host.ActiveLanguageOverride)
+                ? _host.ActiveLanguageOverride
+                : s.Language;
+
             SelectedStartPage = StartPageChoices.FirstOrDefault(c => string.Equals(c.Value, s.DefaultStartPage, StringComparison.OrdinalIgnoreCase)) ?? StartPageChoices.FirstOrDefault();
             SelectedUpdateSpeed = UpdateSpeedChoices.FirstOrDefault(c => c.Value == s.UpdateSpeed) ?? UpdateSpeedChoices.FirstOrDefault();
             AlwaysOnTop = s.AlwaysOnTop;
             MinimizeOnUse = s.MinimizeOnUse;
             HideWhenMinimized = s.HideWhenMinimized;
-            SelectedTheme = ThemeChoices.FirstOrDefault(c => c.Value == s.Theme) ?? ThemeChoices.FirstOrDefault();
-            SelectedLanguage = LanguageChoices.FirstOrDefault(c => string.Equals(c.Value, s.Language, StringComparison.OrdinalIgnoreCase)) ?? LanguageChoices.FirstOrDefault();
+            SelectedTheme = ThemeChoices.FirstOrDefault(c => c.Value == effectiveTheme) ?? ThemeChoices.FirstOrDefault();
+            SelectedLanguage = ResolveLanguageChoice(effectiveLang);
             SelectedDensity = DensityChoices.FirstOrDefault(c => c.Value == s.Density) ?? DensityChoices.FirstOrDefault();
             SelectedHeatmap = HeatmapChoices.FirstOrDefault(c => c.Value == s.HeatmapPalette) ?? HeatmapChoices.FirstOrDefault();
             ShowFullAccountName = s.ShowFullAccountName;
@@ -96,6 +104,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             var loc = LocalizationService.Instance;
             AppSettings s = _host.Settings.Current;
+            AppThemeOption effectiveTheme = _host.ActiveThemeOverride ?? s.Theme;
+            string effectiveLang = !string.IsNullOrWhiteSpace(_host.ActiveLanguageOverride)
+                ? _host.ActiveLanguageOverride
+                : s.Language;
 
             StartPageChoices.Clear();
             StartPageChoices.Add(new("processes", loc.GetString("Str.Nav.Processes", "Processes")));
@@ -123,17 +135,17 @@ public sealed partial class SettingsViewModel : ObservableObject
             LanguageChoices.Add(new("zh-CN", loc.GetString("Str.Settings.LanguageZhCn", "简体中文")));
 
             DensityChoices.Clear();
-            DensityChoices.Add(new(RowDensityOption.Default, loc.GetString("Str.Settings.DensityDefault", "Default (32px)")));
-            DensityChoices.Add(new(RowDensityOption.Compact, loc.GetString("Str.Settings.DensityCompact", "Compact (24px)")));
+            DensityChoices.Add(new(RowDensityOption.Default, loc.GetString("Str.Settings.DensityDefault", "Default (28px)")));
+            DensityChoices.Add(new(RowDensityOption.Compact, loc.GetString("Str.Settings.DensityCompact", "Compact (22px)")));
 
             HeatmapChoices.Clear();
-            HeatmapChoices.Add(new(HeatmapPaletteOption.ClassicAmber, loc.GetString("Str.Settings.HeatmapAmber", "Classic Amber")));
-            HeatmapChoices.Add(new(HeatmapPaletteOption.SystemAccent, loc.GetString("Str.Settings.HeatmapAccent", "System Accent (Win11)")));
+            HeatmapChoices.Add(new(HeatmapPaletteOption.ClassicAmber, loc.GetString("Str.Settings.HeatmapAmber", "Classic amber")));
+            HeatmapChoices.Add(new(HeatmapPaletteOption.SystemAccent, loc.GetString("Str.Settings.HeatmapAccent", "System accent (Win11)")));
 
             SelectedStartPage = StartPageChoices.FirstOrDefault(c => string.Equals(c.Value, s.DefaultStartPage, StringComparison.OrdinalIgnoreCase)) ?? StartPageChoices[0];
             SelectedUpdateSpeed = UpdateSpeedChoices.FirstOrDefault(c => c.Value == s.UpdateSpeed) ?? UpdateSpeedChoices[1];
-            SelectedTheme = ThemeChoices.FirstOrDefault(c => c.Value == s.Theme) ?? ThemeChoices[0];
-            SelectedLanguage = LanguageChoices.FirstOrDefault(c => string.Equals(c.Value, s.Language, StringComparison.OrdinalIgnoreCase)) ?? LanguageChoices[0];
+            SelectedTheme = ThemeChoices.FirstOrDefault(c => c.Value == effectiveTheme) ?? ThemeChoices[0];
+            SelectedLanguage = ResolveLanguageChoice(effectiveLang);
             SelectedDensity = DensityChoices.FirstOrDefault(c => c.Value == s.Density) ?? DensityChoices[0];
             SelectedHeatmap = HeatmapChoices.FirstOrDefault(c => c.Value == s.HeatmapPalette) ?? HeatmapChoices[0];
         }
@@ -141,6 +153,30 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _suppressSave = false;
         }
+    }
+
+    private SettingChoice<string>? ResolveLanguageChoice(string language)
+    {
+        SettingChoice<string>? exact = LanguageChoices.FirstOrDefault(
+            c => string.Equals(c.Value, language, StringComparison.OrdinalIgnoreCase));
+        if (exact is not null)
+        {
+            return exact;
+        }
+
+        if (language.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+        {
+            return LanguageChoices.FirstOrDefault(c => string.Equals(c.Value, "zh-CN", StringComparison.OrdinalIgnoreCase))
+                ?? LanguageChoices.FirstOrDefault();
+        }
+
+        if (language.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+        {
+            return LanguageChoices.FirstOrDefault(c => string.Equals(c.Value, "en", StringComparison.OrdinalIgnoreCase))
+                ?? LanguageChoices.FirstOrDefault();
+        }
+
+        return LanguageChoices.FirstOrDefault();
     }
 
     partial void OnSelectedStartPageChanged(SettingChoice<string>? value) => Persist(s => { if (value is not null) s.DefaultStartPage = value.Value; });
@@ -157,6 +193,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnConfirmEndCriticalProcessChanged(bool value) => Persist(s => s.ConfirmEndCriticalProcess = value);
     partial void OnConfirmEfficiencyModeChanged(bool value) => Persist(s => s.ConfirmEfficiencyMode = value);
     partial void OnSelectedLogLevelChanged(string value) => Persist(s => s.LogLevel = value);
+
+    [RelayCommand]
+    private void ToggleWindowManagement() => IsWindowManagementExpanded = !IsWindowManagementExpanded;
+
+    [RelayCommand]
+    private void ToggleOtherOptions() => IsOtherOptionsExpanded = !IsOtherOptionsExpanded;
 
     [RelayCommand]
     private void OpenLogsFolder()

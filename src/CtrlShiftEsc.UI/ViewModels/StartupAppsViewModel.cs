@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CtrlShiftEsc.Managed.Models;
@@ -26,6 +27,12 @@ public sealed partial class StartupAppRowViewModel : ObservableObject
     [ObservableProperty] private bool _canToggle;
     [ObservableProperty] private string? _toggleDisabledTooltip;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAppIcon))]
+    private Bitmap? _appIcon;
+
+    public bool HasAppIcon => AppIcon is not null;
+
     public StartupAppInfo? Raw { get; set; }
 }
 
@@ -44,6 +51,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject
     public ObservableCollection<StartupAppRowViewModel> Rows { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
     [NotifyPropertyChangedFor(nameof(CanEnableSelected))]
     [NotifyPropertyChangedFor(nameof(CanDisableSelected))]
     [NotifyPropertyChangedFor(nameof(SelectedToggleTooltip))]
@@ -61,6 +69,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject
     [ObservableProperty]
     private bool _isEmptyState;
 
+    public bool HasSelection => SelectedRow?.Raw is not null;
     public bool CanEnableSelected => SelectedRow is { CanToggle: true, Enabled: false };
     public bool CanDisableSelected => SelectedRow is { CanToggle: true, Enabled: true };
     public string? SelectedToggleTooltip => SelectedRow?.ToggleDisabledTooltip;
@@ -84,6 +93,25 @@ public sealed partial class StartupAppsViewModel : ObservableObject
     }
 
     public void RefreshLocalization() => RebuildRows();
+
+    public void RefreshIcons()
+    {
+        foreach (StartupAppRowViewModel row in _cache.Values)
+        {
+            if (row.Raw is { } item && !string.IsNullOrWhiteSpace(item.Command))
+            {
+                string path = ExtractPathFromCommand(item.Command);
+                Bitmap? icon = NativeIconProvider.TryGetIcon(path);
+                if (!ReferenceEquals(row.AppIcon, icon))
+                {
+                    row.AppIcon = icon;
+                }
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void RunNewTask() => _host.OpenRunNewTaskDialog();
 
     [RelayCommand]
     private void SortBy(string column)
@@ -208,6 +236,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject
             row.ImpactText = PlatformFormatter.FormatStartupImpact(item.Impact);
             row.SourceText = item.Source;
             row.CommandText = item.Command;
+            row.AppIcon = NativeIconProvider.TryGetIcon(ExtractPathFromCommand(item.Command));
             row.ToggleDisabledTooltip = item.CanToggle
                 ? null
                 : loc.GetString("Str.Services.SipProtectedTooltip", "This startup item is system-protected and read-only.");
@@ -228,11 +257,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         });
 
         string? selectedId = SelectedRow?.Id;
-        Rows.Clear();
-        foreach (StartupAppRowViewModel r in desired)
-        {
-            Rows.Add(r);
-        }
+        ReconcileCollection(desired);
 
         if (selectedId is not null)
         {
@@ -241,10 +266,33 @@ public sealed partial class StartupAppsViewModel : ObservableObject
 
         SummaryCountText = hasSearch
             ? loc.FormatString("Str.App.ShowingCount", desired.Count, items.Count)
-            : $"{items.Count}";
+            : string.Empty;
         IsEmptyState = Rows.Count == 0;
+        OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(CanEnableSelected));
         OnPropertyChanged(nameof(CanDisableSelected));
+    }
+
+    private void ReconcileCollection(List<StartupAppRowViewModel> desired)
+    {
+        int common = Math.Min(Rows.Count, desired.Count);
+        for (int i = 0; i < common; i++)
+        {
+            if (!ReferenceEquals(Rows[i], desired[i]))
+            {
+                Rows[i] = desired[i];
+            }
+        }
+
+        for (int i = common; i < desired.Count; i++)
+        {
+            Rows.Add(desired[i]);
+        }
+
+        while (Rows.Count > desired.Count)
+        {
+            Rows.RemoveAt(Rows.Count - 1);
+        }
     }
 
     private static string ExtractPathFromCommand(string cmd)
@@ -260,7 +308,22 @@ public sealed partial class StartupAppsViewModel : ObservableObject
             int end = trimmed.IndexOf('"', 1);
             if (end > 1)
             {
-                return trimmed[1..end];
+                string quoted = trimmed[1..end];
+                return OperatingSystem.IsWindows() && quoted.Contains('%')
+                    ? Environment.ExpandEnvironmentVariables(quoted)
+                    : quoted;
+            }
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            int exeIdx = trimmed.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+            if (exeIdx > 0)
+            {
+                string exePath = trimmed[..(exeIdx + 4)];
+                return exePath.Contains('%')
+                    ? Environment.ExpandEnvironmentVariables(exePath)
+                    : exePath;
             }
         }
 

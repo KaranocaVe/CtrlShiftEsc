@@ -1,9 +1,20 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- ===================== TYPOGRAPHY CLASSES ===================== -->
+  <!-- ===================== TYPOGRAPHY CLASSES (Win11 25H2) ===================== -->
 
+  <!-- BodyStrongTextBlockStyle: 14px SemiBold for standard data page headers -->
   <Style Selector="TextBlock.page-title">
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LineHeight" Value="20" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- SubtitleTextBlockStyle: 20px SemiBold for Settings page header -->
+  <Style Selector="TextBlock.settings-title">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="20" />
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -12,11 +23,21 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <!-- TASKMANAGER part 14: 29px Regular -->
   <Style Selector="TextBlock.perf-title">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="24" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LineHeight" Value="32" />
+    <Setter Property="FontSize" Value="29" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="36" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <!-- TASKMANAGER part 15: 16px Regular -->
+  <Style Selector="TextBlock.perf-subtitle">
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="22" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
@@ -28,38 +49,70 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
+  <!-- TASKMANAGER part 19: 21px Regular -->
   <Style Selector="TextBlock.kpi-value">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="20" />
+    <Setter Property="FontSize" Value="21" />
     <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="LineHeight" Value="26" />
+    <Setter Property="LineHeight" Value="28" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
+  <!-- TASKMANAGER part 17: 12px Regular -->
   <Style Selector="TextBlock.kpi-label">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="16" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseChartTextBrush}" />
   </Style>
 
-  <Style Selector="TextBlock.metric">
+  <!-- TASKMANAGER part 44: 11px Regular -->
+  <Style Selector="TextBlock.chart-axis">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="FontFeatures" Value="+tnum" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="14" />
+    <Setter Property="Foreground" Value="{DynamicResource CseChartTextBrush}" />
   </Style>
 
+  <!-- TEXTSTYLE part 1: 16px Regular -->
   <Style Selector="TextBlock.header-summary">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="16" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="22" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <!-- TEXTSTYLE part 4 / ThemeMap[9]: 12px Regular -->
+  <Style Selector="TextBlock.col-label">
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="16" />
+    <Setter Property="Foreground" Value="{DynamicResource CseColumnHeaderTextBrush}" />
+  </Style>
+
+  <!-- TASKMANAGER part 16: 16px Regular -->
+  <Style Selector="TextBlock.group-header">
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="22" />
+    <Setter Property="Foreground" Value="{DynamicResource CseGroupHeaderTextBrush}" />
+  </Style>
+
+  <!-- TEXTSTYLE part 4: 12px Regular tabular figures -->
+  <Style Selector="TextBlock.metric">
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontFeatures" Value="+tnum" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="TextBlock.caption">
@@ -76,6 +129,14 @@
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="16" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextTertiaryBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.link-text">
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="16" />
+    <Setter Property="Foreground" Value="{DynamicResource CseLinkTextBrush}" />
   </Style>
 
   <Style Selector="TextBlock.mono">
@@ -95,19 +156,53 @@
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
+  <Style Selector="Border.page-commandbar">
+    <Setter Property="Height" Value="52" />
+    <Setter Property="Padding" Value="16,0,8,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDividerBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+
   <Style Selector="Border.settings-card">
+    <Setter Property="MinHeight" Value="69" />
     <Setter Property="Background" Value="{DynamicResource CseCardBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="22,14,16,14" />
+  </Style>
+
+  <Style Selector="Border.settings-expander-header">
+    <Setter Property="MinHeight" Value="67" />
+    <Setter Property="Background" Value="{DynamicResource CseCardBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="22,14,8,14" />
+  </Style>
+
+  <Style Selector="Border.settings-expander-header.expanded">
+    <Setter Property="CornerRadius" Value="4,4,0,0" />
+  </Style>
+
+  <Style Selector="Border.settings-expander-row">
+    <Setter Property="MinHeight" Value="48" />
+    <Setter Property="Padding" Value="63,8,16,8" />
+    <Setter Property="Background" Value="{DynamicResource CseCardBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
+    <Setter Property="BorderThickness" Value="1,0,1,1" />
+  </Style>
+
+  <Style Selector="Border.settings-expander-row.last">
+    <Setter Property="CornerRadius" Value="0,0,4,4" />
   </Style>
 
   <Style Selector="Border.subtle-card">
     <Setter Property="Background" Value="{DynamicResource CseCardSecondaryBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Padding" Value="12,8" />
   </Style>
 
@@ -131,8 +226,87 @@
 
   <Style Selector="Border.table-header-bar">
     <Setter Property="Background" Value="{DynamicResource CseHeaderBackgroundBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseDividerBrush}" />
-    <Setter Property="BorderThickness" Value="0,1,0,1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnHeaderDividerBottomBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+
+  <!-- ===================== FILTER CONTROL (TITLEBAR SEARCH BOX) ===================== -->
+
+  <Style Selector="Border.search-shell">
+    <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+
+  <Style Selector="Border.search-shell:pointerover">
+    <Setter Property="Background" Value="{DynamicResource CseControlHoverBrush}" />
+  </Style>
+
+  <Style Selector="Border.search-shell:focus-within">
+    <Setter Property="Background" Value="{DynamicResource CseControlInputActiveBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+  </Style>
+
+  <Style Selector="Border.search-shell Border.search-rest-underline">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Background" Value="{DynamicResource CseControlStrokeSecondaryBrush}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="Border.search-shell:focus-within Border.search-rest-underline">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+
+  <Style Selector="Border.search-shell Border.search-focus-bar">
+    <Setter Property="Height" Value="2" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+
+  <Style Selector="Border.search-shell:focus-within Border.search-focus-bar">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="TextBox.search-input">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Padding" Value="0,5,4,5" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="TextBox.search-input /template/ Border">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="TextBox.search-input:pointerover /template/ Border">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="TextBox.search-input:focus /template/ Border">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="TextBox.search-input:disabled /template/ Border">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <!-- ===================== COMMAND BAR & SUBTLE BUTTONS ===================== -->
@@ -146,7 +320,7 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -202,19 +376,43 @@
     <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
   </Style>
 
+  <!-- NavigationView Hamburger Toggle Button (40x36) -->
+  <Style Selector="Button.nav-toggle">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="MinWidth" Value="40" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.nav-toggle:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+  </Style>
+
+  <Style Selector="Button.nav-toggle:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+  </Style>
+
   <!-- ===================== TABLE COLUMN HEADER BUTTONS ===================== -->
 
   <Style Selector="Button.col-header">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseDividerBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnDividerBrush}" />
     <Setter Property="BorderThickness" Value="0,0,1,0" />
     <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="Padding" Value="8,4" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseColumnHeaderTextBrush}" />
   </Style>
 
   <Style Selector="Button.col-header:pointerover /template/ ContentPresenter">
@@ -257,11 +455,11 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
-  <!-- ===================== NAVIGATION RAIL ITEMS ===================== -->
+  <!-- ===================== NAVIGATION RAIL ITEMS (WinUI 36px / 40px pitch) ===================== -->
 
   <Style Selector="Button.nav-item">
-    <Setter Property="Height" Value="40" />
-    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="MinHeight" Value="36" />
     <Setter Property="Margin" Value="4,2" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Background" Value="Transparent" />
@@ -289,7 +487,7 @@
 
   <Style Selector="Button.nav-item.selected">
     <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="Normal" />
   </Style>
 
   <Style Selector="Button.nav-item.selected /template/ ContentPresenter">
@@ -298,7 +496,7 @@
   </Style>
 
   <Style Selector="Button.nav-item.selected:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
@@ -315,12 +513,12 @@
   <Style Selector="ListBox.cse-table ListBoxItem">
     <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="0" />
-    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="MinHeight" Value="22" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Stretch" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseDividerBrush}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="Template">
       <ControlTemplate>
@@ -339,7 +537,7 @@
   </Style>
 
   <Style Selector="ListBox.cse-table ListBoxItem:pointerover /template/ Border#PART_Border">
-    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
   </Style>
 
   <Style Selector="ListBox.cse-table ListBoxItem:selected /template/ Border#PART_Border">
@@ -355,7 +553,7 @@
   <Style Selector="ListBox.perf-sidebar">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="6,4" />
+    <Setter Property="Padding" Value="3,7,0,0" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
 
@@ -381,18 +579,18 @@
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem:pointerover /template/ Border#PART_TileBorder">
-    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem:selected /template/ Border#PART_TileBorder">
-    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
   </Style>
 
   <!-- ===================== TREE CHEVRON BUTTON ===================== -->
 
   <Style Selector="Button.tree-chevron">
-    <Setter Property="Width" Value="20" />
-    <Setter Property="Height" Value="20" />
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CtrlShiftEsc.Managed.Models;
@@ -22,6 +23,15 @@ public sealed partial class UserTreeRowViewModel : ObservableObject
     public bool IsUserSession { get; }
     public bool IsProcessRow => !IsUserSession;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAppIcon))]
+    [NotifyPropertyChangedFor(nameof(ShowFallbackIcon))]
+    private Bitmap? _appIcon;
+
+    public bool HasAppIcon => AppIcon is not null;
+    public bool ShowFallbackIcon => IsProcessRow && AppIcon is null;
+
+    [ObservableProperty] private double _effectiveRowHeight = 28;
     [ObservableProperty] private int _depth;
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private string _countBadge = string.Empty;
@@ -45,6 +55,7 @@ public sealed partial class UserTreeRowViewModel : ObservableObject
     [ObservableProperty] private IBrush _networkHeatBrush = Brushes.Transparent;
     [ObservableProperty] private IBrush _networkForegroundBrush = Brushes.Transparent;
 
+    public string? IconExePath { get; set; }
     public UserSessionInfo? RawUser { get; set; }
     public ProcessInfo? RawProcess { get; set; }
 }
@@ -68,6 +79,8 @@ public sealed partial class UsersViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanDisconnect))]
     [NotifyPropertyChangedFor(nameof(DisconnectTooltip))]
     [NotifyPropertyChangedFor(nameof(CanEndSelectedProcess))]
+    [NotifyPropertyChangedFor(nameof(CanOpenFileLocation))]
+    [NotifyPropertyChangedFor(nameof(CanSearchOnline))]
     private UserTreeRowViewModel? _selectedRow;
 
     [ObservableProperty] private string _totalCpuSummary = "0%";
@@ -75,6 +88,17 @@ public sealed partial class UsersViewModel : ObservableObject
     [ObservableProperty] private string _totalDiskSummary = "0%";
     [ObservableProperty] private string _totalNetworkSummary = "0%";
     [ObservableProperty] private bool _isEmptyState;
+
+    [ObservableProperty] private string _sortColumn = "Cpu";
+    [ObservableProperty] private bool _sortDescending = true;
+
+    public bool IsSortedByUser => SortColumn == "User";
+    public bool IsSortedBySessionId => SortColumn == "SessionId";
+    public bool IsSortedByStatus => SortColumn == "Status";
+    public bool IsSortedByCpu => SortColumn == "Cpu";
+    public bool IsSortedByMemory => SortColumn == "Memory";
+    public bool IsSortedByDisk => SortColumn == "Disk";
+    public bool IsSortedByNetwork => SortColumn == "Network";
 
     public bool CanDisconnect =>
         _host.Capabilities.Platform != PlatformId.MacOs &&
@@ -86,6 +110,10 @@ public sealed partial class UsersViewModel : ObservableObject
             : LocalizationService.Instance.GetString("Str.Cmd.Disconnect", "Disconnect");
 
     public bool CanEndSelectedProcess => SelectedRow is { IsProcessRow: true, RawProcess: not null };
+    public bool CanOpenFileLocation => SelectedRow is { IsProcessRow: true, RawProcess.ExePath.Length: > 0 };
+    public bool CanSearchOnline => SelectedRow is { IsProcessRow: true, RawProcess: not null };
+
+    public void OpenRunNewTask() => _host.OpenRunNewTaskDialog();
 
     public void SetSearchQuery(string query)
     {
@@ -114,12 +142,46 @@ public sealed partial class UsersViewModel : ObservableObject
 
         double maxDisk = snapshot.Disks.Where(d => d.ActiveTimePct.IsAvailable).Select(d => d.ActiveTimePct.Value).DefaultIfEmpty(0).Max();
         TotalDiskSummary = string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", Math.Clamp(maxDisk, 0, 100));
-        TotalNetworkSummary = "0%";
+
+        double netPct = ComputeSystemNetworkPercent(snapshot.Networks);
+        TotalNetworkSummary = string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", Math.Clamp(netPct, 0, 100));
 
         RebuildRows();
     }
 
     public void RefreshVisualThemeOrLocalization() => RebuildRows();
+
+    public void RefreshIcons()
+    {
+        foreach (UserTreeRowViewModel row in _cache.Values)
+        {
+            if (row.IsProcessRow && !string.IsNullOrEmpty(row.IconExePath))
+            {
+                Bitmap? icon = NativeIconProvider.TryGetIcon(row.IconExePath);
+                if (!ReferenceEquals(row.AppIcon, icon))
+                {
+                    row.AppIcon = icon;
+                }
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void SortBy(string column)
+    {
+        if (string.Equals(SortColumn, column, StringComparison.Ordinal))
+        {
+            SortDescending = !SortDescending;
+        }
+        else
+        {
+            SortColumn = column;
+            SortDescending = column != "User" && column != "Status";
+        }
+
+        NotifySortProperties();
+        RebuildRows();
+    }
 
     [RelayCommand]
     private void ToggleExpand(UserTreeRowViewModel? row)
@@ -179,6 +241,26 @@ public sealed partial class UsersViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private void OpenFileLocation()
+    {
+        string? exe = SelectedRow?.RawProcess?.ExePath;
+        (bool ok, string msg) = ShellLauncher.OpenFileLocation(exe);
+        if (!ok)
+        {
+            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
+        }
+    }
+
+    [RelayCommand]
+    private void SearchOnline()
+    {
+        if (SelectedRow is { IsProcessRow: true } row && !string.IsNullOrWhiteSpace(row.Name))
+        {
+            ShellLauncher.SearchOnline(row.Name);
+        }
+    }
+
     private void RebuildRows()
     {
         if (_lastSnapshot is null)
@@ -191,6 +273,9 @@ public sealed partial class UsersViewModel : ObservableObject
         bool fullName = _host.Settings.Current.ShowFullAccountName;
         HeatmapPaletteOption palette = _host.Settings.Current.HeatmapPalette;
         bool isDark = _host.IsDarkTheme;
+        bool compact = _host.Settings.Current.Density == RowDensityOption.Compact;
+        double userRowHeight = compact ? 22 : 28;
+        double childRowHeight = compact ? 20 : 22;
         ulong totalRam = Math.Max(1UL, snap.Memory.TotalBytes);
 
         // Auto-expand first user session on first load for immediate richness
@@ -206,9 +291,8 @@ public sealed partial class UsersViewModel : ObservableObject
         {
             var userProcs = snap.Processes
                 .Where(p => MatchesUser(p, user))
-                .OrderByDescending(p => p.CpuPct.IsAvailable ? p.CpuPct.Value : -1)
-                .ThenByDescending(p => p.MemoryWorkingBytes.IsAvailable ? p.MemoryWorkingBytes.Value : 0UL)
                 .ToList();
+            SortProcessList(userProcs);
 
             var filteredProcs = hasSearch
                 ? userProcs.Where(p =>
@@ -227,6 +311,9 @@ public sealed partial class UsersViewModel : ObservableObject
 
             UserTreeRowViewModel uRow = GetOrCreate(userKey, isUserSession: true);
             uRow.Depth = 0;
+            uRow.EffectiveRowHeight = userRowHeight;
+            uRow.IconExePath = null;
+            uRow.AppIcon = null;
             uRow.RawUser = user;
             uRow.RawProcess = null;
             uRow.Name = fullName && !string.IsNullOrWhiteSpace(user.DomainOrHost)
@@ -258,6 +345,9 @@ public sealed partial class UsersViewModel : ObservableObject
                     string pKey = $"{userKey}:proc:{proc.Pid}:{proc.StartTimeNs}";
                     UserTreeRowViewModel pRow = GetOrCreate(pKey, isUserSession: false);
                     pRow.Depth = 1;
+                    pRow.EffectiveRowHeight = childRowHeight;
+                    pRow.IconExePath = proc.ExePath;
+                    pRow.AppIcon = NativeIconProvider.TryGetIcon(proc.ExePath);
                     pRow.RawUser = user;
                     pRow.RawProcess = proc;
                     pRow.Name = string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.Name : proc.DisplayName;
@@ -286,18 +376,129 @@ public sealed partial class UsersViewModel : ObservableObject
             }
         }
 
-        Rows.Clear();
-        foreach (UserTreeRowViewModel r in desired)
-        {
-            Rows.Add(r);
-        }
+        ReconcileCollection(desired);
 
         if (prevKey is not null)
         {
-            SelectedRow = Rows.FirstOrDefault(r => string.Equals(r.RowKey, prevKey, StringComparison.Ordinal));
+            UserTreeRowViewModel? restored = Rows.FirstOrDefault(r => string.Equals(r.RowKey, prevKey, StringComparison.Ordinal));
+            if (!ReferenceEquals(SelectedRow, restored))
+            {
+                SelectedRow = restored;
+            }
         }
 
         IsEmptyState = Rows.Count == 0;
+    }
+
+    private void ReconcileCollection(List<UserTreeRowViewModel> desired)
+    {
+        int common = Math.Min(Rows.Count, desired.Count);
+        for (int i = 0; i < common; i++)
+        {
+            if (!ReferenceEquals(Rows[i], desired[i]))
+            {
+                Rows[i] = desired[i];
+            }
+        }
+
+        for (int i = common; i < desired.Count; i++)
+        {
+            Rows.Add(desired[i]);
+        }
+
+        while (Rows.Count > desired.Count)
+        {
+            Rows.RemoveAt(Rows.Count - 1);
+        }
+
+        if (_cache.Count > Math.Max(512, desired.Count * 3))
+        {
+            var desiredSet = new HashSet<string>(desired.Count, StringComparer.Ordinal);
+            foreach (UserTreeRowViewModel r in desired)
+            {
+                desiredSet.Add(r.RowKey);
+            }
+
+            foreach (string key in _cache.Keys.ToList())
+            {
+                if (!desiredSet.Contains(key) && !_expandedUserKeys.Contains(key))
+                {
+                    _cache.Remove(key);
+                }
+            }
+        }
+    }
+
+    private void SortProcessList(List<ProcessInfo> procs)
+    {
+        procs.Sort((a, b) =>
+        {
+            int cmp = SortColumn switch
+            {
+                "User" => StringComparer.CurrentCultureIgnoreCase.Compare(
+                    string.IsNullOrWhiteSpace(a.DisplayName) ? a.Name : a.DisplayName,
+                    string.IsNullOrWhiteSpace(b.DisplayName) ? b.Name : b.DisplayName),
+                "SessionId" => a.Pid.CompareTo(b.Pid),
+                "Status" => a.Status.CompareTo(b.Status),
+                "Memory" => (a.MemoryWorkingBytes.IsAvailable ? (double)a.MemoryWorkingBytes.Value : -1)
+                    .CompareTo(b.MemoryWorkingBytes.IsAvailable ? (double)b.MemoryWorkingBytes.Value : -1),
+                "Disk" => GetTotalDisk(a).CompareTo(GetTotalDisk(b)),
+                "Network" => GetTotalNet(a).CompareTo(GetTotalNet(b)),
+                _ => (a.CpuPct.IsAvailable ? a.CpuPct.Value : -1)
+                    .CompareTo(b.CpuPct.IsAvailable ? b.CpuPct.Value : -1),
+            };
+
+            if (cmp == 0)
+            {
+                cmp = (a.MemoryWorkingBytes.IsAvailable ? a.MemoryWorkingBytes.Value : 0UL)
+                    .CompareTo(b.MemoryWorkingBytes.IsAvailable ? b.MemoryWorkingBytes.Value : 0UL);
+                if (cmp != 0)
+                {
+                    return -cmp;
+                }
+
+                return StringComparer.CurrentCultureIgnoreCase.Compare(a.DisplayName, b.DisplayName);
+            }
+
+            return SortDescending ? -cmp : cmp;
+        });
+    }
+
+    private static double GetTotalDisk(ProcessInfo p) =>
+        (p.DiskReadBytesPerSec.IsAvailable ? p.DiskReadBytesPerSec.Value : 0) +
+        (p.DiskWriteBytesPerSec.IsAvailable ? p.DiskWriteBytesPerSec.Value : 0);
+
+    private static double GetTotalNet(ProcessInfo p) =>
+        (p.NetRxBytesPerSec.IsAvailable ? p.NetRxBytesPerSec.Value : 0) +
+        (p.NetTxBytesPerSec.IsAvailable ? p.NetTxBytesPerSec.Value : 0);
+
+    private static double ComputeSystemNetworkPercent(IReadOnlyList<NetworkInfo> networks)
+    {
+        double totalThroughputBps = 0;
+        double totalCapacityBps = 0;
+        foreach (NetworkInfo n in networks)
+        {
+            if (n.InterfaceType == NetworkInterfaceType.Loopback || n.OperState != NetworkOperState.Up)
+            {
+                continue;
+            }
+
+            double rate = ((n.RxBytesPerSec.IsAvailable ? n.RxBytesPerSec.Value : 0) +
+                           (n.TxBytesPerSec.IsAvailable ? n.TxBytesPerSec.Value : 0)) * 8.0;
+            totalThroughputBps += rate;
+
+            double link = n.LinkSpeedRxBps.IsAvailable && n.LinkSpeedRxBps.Value > 0
+                ? n.LinkSpeedRxBps.Value
+                : 1_000_000_000.0;
+            totalCapacityBps += link;
+        }
+
+        if (totalCapacityBps <= 0)
+        {
+            return 0;
+        }
+
+        return Math.Min(100.0, (totalThroughputBps * 100.0) / totalCapacityBps);
     }
 
     private UserTreeRowViewModel GetOrCreate(string key, bool isUserSession)
@@ -362,5 +563,16 @@ public sealed partial class UsersViewModel : ObservableObject
         int netTier = net.IsAvailable ? HeatmapHelper.ComputeNetworkTier(net.Value) : 0;
         row.NetworkHeatBrush = HeatmapHelper.GetBackgroundBrush(netTier, palette, isDark);
         row.NetworkForegroundBrush = HeatmapHelper.GetForegroundBrush(netTier, palette, isDark, !net.IsAvailable);
+    }
+
+    private void NotifySortProperties()
+    {
+        OnPropertyChanged(nameof(IsSortedByUser));
+        OnPropertyChanged(nameof(IsSortedBySessionId));
+        OnPropertyChanged(nameof(IsSortedByStatus));
+        OnPropertyChanged(nameof(IsSortedByCpu));
+        OnPropertyChanged(nameof(IsSortedByMemory));
+        OnPropertyChanged(nameof(IsSortedByDisk));
+        OnPropertyChanged(nameof(IsSortedByNetwork));
     }
 }

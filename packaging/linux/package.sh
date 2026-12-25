@@ -14,6 +14,7 @@ trap 'rm -rf "${STAGE}"' EXIT
 PKG_DIR="${STAGE}/CtrlShiftEsc-${VERSION}-${RID}"
 mkdir -p "${PKG_DIR}"
 cp -a "${PUBLISH_DIR}/." "${PKG_DIR}/"
+find "${PKG_DIR}" -type f \( -name '*.pdb' -o -name '*.dbg' \) -delete
 if [ -f "${PKG_DIR}/CtrlShiftEsc" ] && [ ! -f "${PKG_DIR}/ctrlshiftesc" ]; then
   ln -sf CtrlShiftEsc "${PKG_DIR}/ctrlshiftesc"
 elif [ -f "${PKG_DIR}/CtrlShiftEsc.App" ] && [ ! -f "${PKG_DIR}/ctrlshiftesc" ]; then
