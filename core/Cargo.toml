@@ -1,0 +1,79 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/platform",
+    "crates/cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/KaranocaVe/CtrlShiftEsc"
+authors = ["CtrlShiftEsc Contributors"]
+
+[workspace.dependencies]
+bitflags = { version = "2.9", features = ["serde"] }
+clap = { version = "4.5", features = ["derive"] }
+libc = "0.2"
+mach2 = "0.8"
+macmon = { version = "0.13", default-features = false }
+nix = { version = "0.31", default-features = false, features = ["process", "sched", "signal", "user"] }
+nvml-wrapper = { version = "0.13", features = ["legacy-functions"] }
+objc2-core-foundation = "0.3"
+objc2-io-kit = "0.3"
+plist = "1.11"
+procfs = "0.18"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sysctl = "0.7"
+sysinfo = { version = "0.40.5", default-features = false, features = [
+    "component",
+    "disk",
+    "multithread",
+    "network",
+    "system",
+    "user",
+] }
+thiserror = "2.0"
+windows = { version = "0.101", features = [
+    "Wdk_System_SystemInformation",
+    "Wdk_System_Threading",
+    "Win32_Foundation",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_Memory",
+    "Win32_System_Performance",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Services",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+style = { level = "warn", priority = -1 }
+complexity = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"

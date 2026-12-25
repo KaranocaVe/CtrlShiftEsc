@@ -1,0 +1,22 @@
+[package]
+name = "cse-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "CLI inspection and benchmark tool for CtrlShiftEsc telemetry engine"
+
+[[bin]]
+name = "cse-cli"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+ctrlshiftesc-core = { path = "../core" }
+ctrlshiftesc-platform = { path = "../platform" }
+serde_json.workspace = true
+
+[lints]
+workspace = true

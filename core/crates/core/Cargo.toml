@@ -1,0 +1,17 @@
+[package]
+name = "ctrlshiftesc-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Cross-platform domain model, history ring, delta guard, and telemetry engine for CtrlShiftEsc"
+
+[dependencies]
+bitflags.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

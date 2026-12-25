@@ -1,0 +1,38 @@
+[package]
+name = "ctrlshiftesc-platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "OS-native telemetry collectors and process/service controls for CtrlShiftEsc"
+
+[dependencies]
+ctrlshiftesc-core = { path = "../core" }
+sysinfo.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc.workspace = true
+mach2.workspace = true
+objc2-core-foundation.workspace = true
+objc2-io-kit.workspace = true
+plist.workspace = true
+sysctl.workspace = true
+sysinfo = { workspace = true, features = ["gpu"] }
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+macmon.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+nix.workspace = true
+nvml-wrapper.workspace = true
+procfs.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+nvml-wrapper.workspace = true
+windows.workspace = true
+
+[lints]
+workspace = true
