@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
     <!-- Avalonia 12.2.2 + Official Fluent 2 Theme (MIT) -->
@@ -17,8 +18,9 @@
     <!-- MVVM (MIT) -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
-    <!-- SQLite for local App History ledger (MIT) -->
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.1" />
+    <!-- SQLite for local App History ledger (MIT) — patched against GHSA-2m69-gcr7-jv3q -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
 
     <!-- Testing (MIT / Apache-2.0) — xunit.v3 pinned to 3.2.2 per Avalonia.Headless.XUnit 12.2.2 constraint -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />

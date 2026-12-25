@@ -45,11 +45,11 @@ jobs:
       - name: Clippy (strict)
         working-directory: core
         run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@cargo-deny
       - name: License & advisory policy (cargo-deny)
-        uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          manifest-path: core/Cargo.toml
-          arguments: --config core/deny.toml check licenses advisories bans
+        working-directory: core
+        run: cargo deny --config deny.toml check licenses advisories bans sources
 
   build-and-test:
     name: Build & Test (${{ matrix.name }})
