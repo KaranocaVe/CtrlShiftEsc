@@ -1,0 +1,67 @@
+# Rust build artifacts
+/core/target/
+target/
+**/*.rs.bk
+*.pdb
+
+# .NET / Avalonia build artifacts
+bin/
+obj/
+artifacts/
+publish/
+TestResults/
+*.user
+*.suo
+*.cache
+*.nupkg
+*.snupkg
+*.binlog
+.vs/
+.idea/
+.vscode/*.log
+
+# Generated native libraries copied during local builds
+**/runtimes/**/native/*.dll
+**/runtimes/**/native/*.dylib
+**/runtimes/**/native/*.so
+*.dylib
+*.so
+*.dll
+!tests/fixtures/**
+
+# Packaging outputs
+dist/
+*.dmg
+*.pkg
+*.app/
+*.AppImage
+*.deb
+*.rpm
+*.msi
+*.zip
+*.tar.gz
+
+# Benchmarks & temporary outputs
+benchmarks/results/
+*.profraw
+*.profdata
+*.trace/
+*.dmp
+*.log
+
+# OS & local environment hygiene
+.DS_Store
+Thumbs.db
+Desktop.ini
+.env
+.env.*
+*.local
+*.vmwarevm/
+*.vmdk
+*.vmx
+*.key
+*.pem
+*.p12
+*.pfx
+*.cer
+*.mobileprovision

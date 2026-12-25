@@ -1,0 +1,24 @@
+name: Feature Request
+description: Propose a new capability, metric, or UX enhancement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem & Motivation
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Proposed Scope & Acceptance Criteria
+    validations:
+      required: true
+  - type: checkboxes
+    id: platforms
+    attributes:
+      label: Platform Impact
+      options:
+        - label: macOS
+        - label: Windows
+        - label: Linux
