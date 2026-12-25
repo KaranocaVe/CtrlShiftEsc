@@ -1,0 +1,21 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="CtrlShiftEsc.UI.App"
+             RequestedThemeVariant="Default">
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://CtrlShiftEsc.UI/Assets/FluentIcons.axaml" />
+        <ResourceInclude Source="avares://CtrlShiftEsc.UI/Design/FluentTokens.axaml" />
+        <ResourceInclude Source="avares://CtrlShiftEsc.UI/Localization/Strings.en.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <Fluent2Theme />
+    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent2.v2.xaml" />
+    <StyleInclude Source="avares://CtrlShiftEsc.UI/Design/FluentStyles.axaml" />
+  </Application.Styles>
+</Application>

@@ -1,0 +1,48 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CtrlShiftEsc.UI.Views.Dialogs.AffinityDialog"
+        Title="{DynamicResource Str.Dialog.Affinity.Title}"
+        Width="380"
+        Height="420"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CseFlyoutBackgroundBrush}">
+
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="20,18">
+    <TextBlock Grid.Row="0"
+               x:Name="HeaderText"
+               Classes="page-title"
+               FontSize="17"
+               Margin="0,0,0,8" />
+
+    <CheckBox Grid.Row="1"
+              x:Name="AllProcessorsCheck"
+              Content="{DynamicResource Str.Dialog.Affinity.AllProcessors}"
+              IsChecked="True"
+              IsCheckedChanged="OnAllCheckChanged"
+              Margin="0,0,0,8" />
+
+    <Border Grid.Row="2" Classes="settings-card" Padding="10">
+      <ScrollViewer>
+        <StackPanel x:Name="CpuCheckList" Spacing="4" />
+      </ScrollViewer>
+    </Border>
+
+    <StackPanel Grid.Row="3"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Spacing="8"
+                Margin="0,14,0,0">
+      <Button x:Name="OkButton"
+              Content="{DynamicResource Str.Dialog.Ok}"
+              MinWidth="88"
+              Classes="accent"
+              IsDefault="True"
+              Click="OnOkClick" />
+      <Button Content="{DynamicResource Str.Dialog.Cancel}"
+              MinWidth="88"
+              IsCancel="True"
+              Click="OnCancelClick" />
+    </StackPanel>
+  </Grid>
+</Window>

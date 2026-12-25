@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
+             x:Class="CtrlShiftEsc.UI.Views.AppHistoryView"
+             x:DataType="vm:AppHistoryViewModel">
+
+  <Grid RowDefinitions="48,Auto,36,*">
+
+    <!-- Command Bar -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="16,0">
+      <TextBlock Grid.Column="0" Text="{DynamicResource Str.Nav.AppHistory}" Classes="page-title" />
+
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <Button Classes="command-btn"
+                Classes.active="{Binding ShowAllProcesses}"
+                Command="{Binding ToggleShowAllProcessesCommand}">
+          <TextBlock Text="{DynamicResource Str.Cmd.ShowAllProcessesHistory}" VerticalAlignment="Center" />
+        </Button>
+
+        <Button Classes="command-btn"
+                Command="{Binding DeleteUsageHistoryCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{DynamicResource Icon.Delete.Regular}" Width="14" Height="14" />
+            <TextBlock Text="{DynamicResource Str.Cmd.DeleteUsageHistory}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Grid>
+
+    <!-- Local Provenance Banner -->
+    <Border Grid.Row="1"
+            Classes="subtle-card"
+            Margin="16,0,16,8"
+            ToolTip.Tip="{Binding ProvenanceTooltip}">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <PathIcon Data="{DynamicResource Icon.Info.Regular}" Width="14" Height="14"
+                  Foreground="{DynamicResource CseAccentBrush}" />
+        <TextBlock Text="{Binding ProvenanceBannerText}" Classes="caption" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
+
+    <!-- Column Headers -->
+    <Border Grid.Row="2" Classes="table-header-bar">
+      <Grid ColumnDefinitions="*,170,110,110,110">
+        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Left" Padding="14,0">
+          <TextBlock Text="{DynamicResource Str.Col.Name}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Publisher" HorizontalContentAlignment="Left">
+          <TextBlock Text="{DynamicResource Str.Col.Publisher}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="CpuTime" HorizontalContentAlignment="Right">
+          <TextBlock Text="{DynamicResource Str.Col.CpuTime}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Network" HorizontalContentAlignment="Right">
+          <TextBlock Text="{DynamicResource Str.Col.Network}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+        <Button Grid.Column="4" Classes="col-header" BorderThickness="0" Command="{Binding SortByCommand}" CommandParameter="Disk" HorizontalContentAlignment="Right">
+          <TextBlock Text="{DynamicResource Str.Col.DiskIo}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- Rows -->
+    <Grid Grid.Row="3">
+      <ListBox Classes="cse-table"
+               ItemsSource="{Binding Rows}"
+               SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:AppHistoryRowViewModel">
+            <Grid ColumnDefinitions="*,170,110,110,110"
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=32}">
+              <Border Grid.Column="0" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="14,0,10,0">
+                <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Border>
+              <Border Grid.Column="1" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
+                <TextBlock Text="{Binding Publisher}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Border>
+              <Border Grid.Column="2" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
+                <TextBlock Text="{Binding CpuTimeText}" Classes="metric" HorizontalAlignment="Right" />
+              </Border>
+              <Border Grid.Column="3" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
+                <TextBlock Text="{Binding NetworkText}" Classes="metric" HorizontalAlignment="Right" />
+              </Border>
+              <Border Grid.Column="4" Padding="10,0">
+                <TextBlock Text="{Binding DiskText}" Classes="metric" HorizontalAlignment="Right" />
+              </Border>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
+                 Classes="caption"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 IsVisible="{Binding IsEmptyState}" />
+    </Grid>
+  </Grid>
+</UserControl>

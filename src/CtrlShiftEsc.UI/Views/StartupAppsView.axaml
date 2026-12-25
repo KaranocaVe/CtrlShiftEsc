@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
+             xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
+             x:Class="CtrlShiftEsc.UI.Views.StartupAppsView"
+             x:DataType="vm:StartupAppsViewModel">
+
+  <Grid RowDefinitions="48,36,*">
+
+    <!-- Command Bar -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="16,0">
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <TextBlock Text="{DynamicResource Str.Nav.StartupApps}" Classes="page-title" />
+        <Border Classes="pill-badge" IsVisible="{Binding SummaryCountText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
+          <TextBlock Text="{Binding SummaryCountText}" Classes="caption" FontFeatures="+tnum" />
+        </Border>
+      </StackPanel>
+
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Button Classes="command-btn"
+                Command="{Binding EnableSelectedCommand}"
+                IsEnabled="{Binding CanEnableSelected}"
+                ToolTip.Tip="{Binding SelectedToggleTooltip}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{DynamicResource Icon.Checkmark.Regular}" Width="14" Height="14" />
+            <TextBlock Text="{DynamicResource Str.Cmd.Enable}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="command-btn"
+                Command="{Binding DisableSelectedCommand}"
+                IsEnabled="{Binding CanDisableSelected}"
+                ToolTip.Tip="{Binding SelectedToggleTooltip}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="14" Height="14" />
+            <TextBlock Text="{DynamicResource Str.Cmd.Disable}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="command-btn"
+                Command="{Binding OpenFileLocationCommand}"
+                IsEnabled="{Binding SelectedRow, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{DynamicResource Icon.FolderOpen.Regular}" Width="14" Height="14" />
+            <TextBlock Text="{DynamicResource Str.Cmd.OpenFileLocation}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Grid>
+
+    <!-- Column Headers -->
+    <Border Grid.Row="1" Classes="table-header-bar">
+      <Grid ColumnDefinitions="*,150,96,112,170">
+        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Left" Padding="14,0">
+          <TextBlock Text="{DynamicResource Str.Col.Name}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Publisher" HorizontalContentAlignment="Left">
+          <TextBlock Text="{DynamicResource Str.Col.Publisher}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Status" HorizontalContentAlignment="Left">
+          <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Impact" HorizontalContentAlignment="Left">
+          <TextBlock Text="{DynamicResource Str.Col.StartupImpact}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+        <Button Grid.Column="4" Classes="col-header" BorderThickness="0" Command="{Binding SortByCommand}" CommandParameter="Source" HorizontalContentAlignment="Left">
+          <TextBlock Text="{DynamicResource Str.Col.StartupType}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- Rows -->
+    <Grid Grid.Row="2">
+      <ListBox Classes="cse-table"
+               ItemsSource="{Binding Rows}"
+               SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="{DynamicResource Str.Cmd.Enable}" Command="{Binding EnableSelectedCommand}" IsEnabled="{Binding CanEnableSelected}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.Disable}" Command="{Binding DisableSelectedCommand}" IsEnabled="{Binding CanDisableSelected}" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str.Cmd.OpenFileLocation}" Command="{Binding OpenFileLocationCommand}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.SearchOnline}" Command="{Binding SearchOnlineCommand}" />
+          </ContextMenu>
+        </ListBox.ContextMenu>
+
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:StartupAppRowViewModel">
+            <Grid ColumnDefinitions="*,150,96,112,170"
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=32}"
+                  ToolTip.Tip="{Binding CommandText}">
+              <Border Grid.Column="0" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="14,0,10,0">
+                <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Border>
+              <Border Grid.Column="1" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
+                <TextBlock Text="{Binding Publisher}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Border>
+              <Border Grid.Column="2" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Ellipse Width="7" Height="7" Fill="{Binding StatusText, Converter={x:Static helpers:UiConverters.ServiceStatusBrush}}" />
+                  <TextBlock Text="{Binding StatusText}" FontSize="13" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="3" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
+                <TextBlock Text="{Binding ImpactText}" Classes="caption" VerticalAlignment="Center" />
+              </Border>
+              <Border Grid.Column="4" Padding="10,0">
+                <TextBlock Text="{Binding SourceText}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </Border>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
+                 Classes="caption"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 IsVisible="{Binding IsEmptyState}" />
+    </Grid>
+  </Grid>
+</UserControl>

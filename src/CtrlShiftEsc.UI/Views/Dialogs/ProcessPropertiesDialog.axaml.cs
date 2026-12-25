@@ -1,0 +1,60 @@
+using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using CtrlShiftEsc.Managed.Models;
+using CtrlShiftEsc.UI.Helpers;
+using CtrlShiftEsc.UI.Localization;
+
+namespace CtrlShiftEsc.UI.Views.Dialogs;
+
+public partial class ProcessPropertiesDialog : Window
+{
+    private readonly string? _exePath;
+
+    public ProcessPropertiesDialog()
+    {
+        InitializeComponent();
+    }
+
+    public ProcessPropertiesDialog(ProcessInfo proc, PlatformId platform) : this()
+    {
+        _exePath = proc.ExePath;
+        Title = $"{proc.DisplayName} — {LocalizationService.Instance.GetString("Str.Cmd.Properties", "Properties")}";
+        ProcessTitleText.Text = string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.Name : proc.DisplayName;
+        ProcessSubtitleText.Text = $"{proc.Name} · {proc.GroupKey}";
+
+        PidValue.Text = proc.Pid.ToString(CultureInfo.CurrentUICulture);
+        ParentPidValue.Text = proc.ParentPid?.ToString(CultureInfo.CurrentUICulture) ?? MetricFormatter.UnavailableDash;
+        StatusValue.Text = PlatformFormatter.FormatProcessStatus(proc.Status);
+        UserValue.Text = string.IsNullOrWhiteSpace(proc.User) ? MetricFormatter.UnavailableDash : proc.User;
+        ArchValue.Text = PlatformFormatter.FormatArchitecture(proc.Arch);
+        PriorityValue.Text = PlatformFormatter.FormatPriority(proc.PriorityRaw, platform);
+        ElevatedValue.Text = proc.IsElevated.IsAvailable
+            ? (proc.IsElevated.Value
+                ? LocalizationService.Instance.GetString("Str.Status.Yes", "Yes")
+                : LocalizationService.Instance.GetString("Str.Status.No", "No"))
+            : MetricFormatter.UnavailableDash;
+
+        CpuValue.Text = PlatformFormatter.FormatMetricPercent(proc.CpuPct).Text;
+        CpuTimeValue.Text = proc.CpuTimeMs.IsAvailable
+            ? PlatformFormatter.FormatCpuTime(proc.CpuTimeMs.Value)
+            : MetricFormatter.UnavailableDash;
+        MemoryValue.Text = PlatformFormatter.FormatMetricBytes(proc.MemoryWorkingBytes).Text;
+        VirtualValue.Text = PlatformFormatter.FormatMetricBytes(proc.MemoryVirtualBytes).Text;
+        ThreadsValue.Text = PlatformFormatter.FormatMetricCount(proc.ThreadCount).Text;
+
+        ExePathValue.Text = string.IsNullOrWhiteSpace(proc.ExePath) ? MetricFormatter.UnavailableDash : proc.ExePath;
+        CmdLineValue.Text = string.IsNullOrWhiteSpace(proc.CommandLine) ? MetricFormatter.UnavailableDash : proc.CommandLine;
+        OpenLocationBtn.IsEnabled = !string.IsNullOrWhiteSpace(_exePath);
+    }
+
+    private void OnOpenLocationClick(object? sender, RoutedEventArgs e)
+    {
+        ShellLauncher.OpenFileLocation(_exePath);
+    }
+
+    private void OnCloseClick(object? sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+}

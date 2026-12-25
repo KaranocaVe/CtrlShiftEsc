@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CtrlShiftEsc.UI.Views.Dialogs.ConfirmActionDialog"
+        Width="440"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CseFlyoutBackgroundBrush}">
+
+  <Border Padding="24,20"
+          BorderBrush="{DynamicResource CseCardStrokeBrush}"
+          BorderThickness="1">
+    <StackPanel Spacing="14">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <PathIcon x:Name="HeaderIcon"
+                  Data="{DynamicResource Icon.Warning.Filled}"
+                  Width="20" Height="20"
+                  Foreground="{DynamicResource CseCautionBrush}" />
+        <TextBlock x:Name="TitleText"
+                   Classes="page-title"
+                   FontSize="17"
+                   TextWrapping="Wrap"
+                   MaxWidth="360" />
+      </StackPanel>
+
+      <TextBlock x:Name="BodyText"
+                 TextWrapping="Wrap"
+                 FontSize="13"
+                 LineHeight="19"
+                 Foreground="{DynamicResource CseTextSecondaryBrush}" />
+
+      <CheckBox x:Name="ConfirmCheckBox"
+                IsVisible="False"
+                IsCheckedChanged="OnCheckChanged" />
+
+      <StackPanel Orientation="Horizontal"
+                  HorizontalAlignment="Right"
+                  Spacing="8"
+                  Margin="0,6,0,0">
+        <Button x:Name="ConfirmButton"
+                MinWidth="104"
+                IsDefault="True"
+                Click="OnConfirmClick" />
+        <Button x:Name="CancelButton"
+                Content="{DynamicResource Str.Dialog.Cancel}"
+                MinWidth="92"
+                IsCancel="True"
+                Click="OnCancelClick" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

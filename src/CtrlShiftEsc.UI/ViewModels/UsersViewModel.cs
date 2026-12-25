@@ -1,0 +1,366 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CtrlShiftEsc.Managed.Models;
+using CtrlShiftEsc.UI.Helpers;
+using CtrlShiftEsc.UI.Localization;
+using CtrlShiftEsc.UI.Services;
+
+namespace CtrlShiftEsc.UI.ViewModels;
+
+public sealed partial class UserTreeRowViewModel : ObservableObject
+{
+    public UserTreeRowViewModel(string rowKey, bool isUserSession)
+    {
+        RowKey = rowKey;
+        IsUserSession = isUserSession;
+    }
+
+    public string RowKey { get; }
+    public bool IsUserSession { get; }
+    public bool IsProcessRow => !IsUserSession;
+
+    [ObservableProperty] private int _depth;
+    [ObservableProperty] private string _name = string.Empty;
+    [ObservableProperty] private string _countBadge = string.Empty;
+    [ObservableProperty] private string _sessionIdText = string.Empty;
+    [ObservableProperty] private string _statusText = string.Empty;
+    [ObservableProperty] private string _clientText = string.Empty;
+    [ObservableProperty] private bool _isExpandable;
+    [ObservableProperty] private bool _isExpanded;
+
+    [ObservableProperty] private string _cpuText = string.Empty;
+    [ObservableProperty] private string _memoryText = string.Empty;
+    [ObservableProperty] private string _diskText = string.Empty;
+    [ObservableProperty] private string _networkText = string.Empty;
+
+    [ObservableProperty] private IBrush _cpuHeatBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _cpuForegroundBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _memoryHeatBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _memoryForegroundBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _diskHeatBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _diskForegroundBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _networkHeatBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _networkForegroundBrush = Brushes.Transparent;
+
+    public UserSessionInfo? RawUser { get; set; }
+    public ProcessInfo? RawProcess { get; set; }
+}
+
+public sealed partial class UsersViewModel : ObservableObject
+{
+    private readonly IUiInteractionHost _host;
+    private readonly Dictionary<string, UserTreeRowViewModel> _cache = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _expandedUserKeys = new(StringComparer.Ordinal);
+    private SystemSnapshot? _lastSnapshot;
+    private string _searchQuery = string.Empty;
+
+    public UsersViewModel(IUiInteractionHost host)
+    {
+        _host = host;
+    }
+
+    public ObservableCollection<UserTreeRowViewModel> Rows { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDisconnect))]
+    [NotifyPropertyChangedFor(nameof(DisconnectTooltip))]
+    [NotifyPropertyChangedFor(nameof(CanEndSelectedProcess))]
+    private UserTreeRowViewModel? _selectedRow;
+
+    [ObservableProperty] private string _totalCpuSummary = "0%";
+    [ObservableProperty] private string _totalMemorySummary = "0%";
+    [ObservableProperty] private string _totalDiskSummary = "0%";
+    [ObservableProperty] private string _totalNetworkSummary = "0%";
+    [ObservableProperty] private bool _isEmptyState;
+
+    public bool CanDisconnect =>
+        _host.Capabilities.Platform != PlatformId.MacOs &&
+        SelectedRow is { IsUserSession: true };
+
+    public string DisconnectTooltip =>
+        _host.Capabilities.Platform == PlatformId.MacOs
+            ? "Session disconnect is not supported on macOS."
+            : LocalizationService.Instance.GetString("Str.Cmd.Disconnect", "Disconnect");
+
+    public bool CanEndSelectedProcess => SelectedRow is { IsProcessRow: true, RawProcess: not null };
+
+    public void SetSearchQuery(string query)
+    {
+        string normalized = query.Trim();
+        if (string.Equals(_searchQuery, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _searchQuery = normalized;
+        RebuildRows();
+    }
+
+    public void UpdateSnapshot(SystemSnapshot snapshot)
+    {
+        _lastSnapshot = snapshot;
+
+        TotalCpuSummary = snapshot.Cpu.TotalUsagePct.IsAvailable
+            ? string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", Math.Clamp(snapshot.Cpu.TotalUsagePct.Value, 0, 100))
+            : MetricFormatter.UnavailableDash;
+
+        double memPct = snapshot.Memory.TotalBytes > 0
+            ? (snapshot.Memory.UsedBytes * 100.0) / snapshot.Memory.TotalBytes
+            : 0;
+        TotalMemorySummary = string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", Math.Clamp(memPct, 0, 100));
+
+        double maxDisk = snapshot.Disks.Where(d => d.ActiveTimePct.IsAvailable).Select(d => d.ActiveTimePct.Value).DefaultIfEmpty(0).Max();
+        TotalDiskSummary = string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", Math.Clamp(maxDisk, 0, 100));
+        TotalNetworkSummary = "0%";
+
+        RebuildRows();
+    }
+
+    public void RefreshVisualThemeOrLocalization() => RebuildRows();
+
+    [RelayCommand]
+    private void ToggleExpand(UserTreeRowViewModel? row)
+    {
+        if (row is null || !row.IsExpandable)
+        {
+            return;
+        }
+
+        if (!_expandedUserKeys.Remove(row.RowKey))
+        {
+            _expandedUserKeys.Add(row.RowKey);
+        }
+
+        RebuildRows();
+    }
+
+    [RelayCommand]
+    private async Task EndSelectedProcessAsync()
+    {
+        if (SelectedRow?.RawProcess is not { } proc)
+        {
+            return;
+        }
+
+        try
+        {
+            await _host.CoreClient.ExecuteProcessActionAsync(proc.Pid, proc.StartTimeNs, ProcessActionKind.Terminate);
+            _host.ShowNotification("success", LocalizationService.Instance.GetString("Str.Cmd.EndTask", "End task"), $"Sent termination signal to {proc.DisplayName} (PID {proc.Pid}).");
+            await _host.RequestImmediateRefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _host.ShowNotification("error", LocalizationService.Instance.GetString("Str.Cmd.EndTask", "End task"), ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void DisconnectSession()
+    {
+        if (!CanDisconnect)
+        {
+            _host.ShowNotification("info", LocalizationService.Instance.GetString("Str.Cmd.Disconnect", "Disconnect"), DisconnectTooltip);
+            return;
+        }
+
+        _host.ShowNotification("info", LocalizationService.Instance.GetString("Str.Cmd.Disconnect", "Disconnect"), "Session disconnect requires OS session manager privileges.");
+    }
+
+    [RelayCommand]
+    private void ManageUserAccounts()
+    {
+        (bool ok, string msg) = ShellLauncher.OpenManageUserAccounts();
+        if (!ok)
+        {
+            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.ManageUserAccounts", "Manage user accounts"), msg);
+        }
+    }
+
+    private void RebuildRows()
+    {
+        if (_lastSnapshot is null)
+        {
+            return;
+        }
+
+        SystemSnapshot snap = _lastSnapshot;
+        bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
+        bool fullName = _host.Settings.Current.ShowFullAccountName;
+        HeatmapPaletteOption palette = _host.Settings.Current.HeatmapPalette;
+        bool isDark = _host.IsDarkTheme;
+        ulong totalRam = Math.Max(1UL, snap.Memory.TotalBytes);
+
+        // Auto-expand first user session on first load for immediate richness
+        if (_expandedUserKeys.Count == 0 && snap.Users.Count > 0)
+        {
+            _expandedUserKeys.Add($"user:{snap.Users[0].SessionId}:{snap.Users[0].Username}");
+        }
+
+        string? prevKey = SelectedRow?.RowKey;
+        var desired = new List<UserTreeRowViewModel>(snap.Users.Count * 4);
+
+        foreach (UserSessionInfo user in snap.Users)
+        {
+            var userProcs = snap.Processes
+                .Where(p => MatchesUser(p, user))
+                .OrderByDescending(p => p.CpuPct.IsAvailable ? p.CpuPct.Value : -1)
+                .ThenByDescending(p => p.MemoryWorkingBytes.IsAvailable ? p.MemoryWorkingBytes.Value : 0UL)
+                .ToList();
+
+            var filteredProcs = hasSearch
+                ? userProcs.Where(p =>
+                    p.DisplayName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                    p.Name.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                    user.Username.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
+                : userProcs;
+
+            if (hasSearch && !user.Username.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) && filteredProcs.Count == 0)
+            {
+                continue;
+            }
+
+            string userKey = $"user:{user.SessionId}:{user.Username}";
+            bool isExpanded = hasSearch || _expandedUserKeys.Contains(userKey);
+
+            UserTreeRowViewModel uRow = GetOrCreate(userKey, isUserSession: true);
+            uRow.Depth = 0;
+            uRow.RawUser = user;
+            uRow.RawProcess = null;
+            uRow.Name = fullName && !string.IsNullOrWhiteSpace(user.DomainOrHost)
+                ? $"{user.DomainOrHost}\\{user.Username}"
+                : user.Username;
+            uRow.CountBadge = $"({(user.ProcessCount > 0 ? user.ProcessCount : userProcs.Count)})";
+            uRow.SessionIdText = string.IsNullOrWhiteSpace(user.SessionId) ? MetricFormatter.UnavailableDash : user.SessionId;
+            uRow.StatusText = string.IsNullOrWhiteSpace(user.Status) ? LocalizationService.Instance.GetString("Str.Status.Active", "Active") : user.Status;
+            uRow.ClientText = string.IsNullOrWhiteSpace(user.TtyOrStation) ? MetricFormatter.UnavailableDash : user.TtyOrStation;
+            uRow.IsExpandable = filteredProcs.Count > 0;
+            uRow.IsExpanded = isExpanded;
+
+            ApplyMetrics(
+                uRow,
+                user.CpuPct,
+                user.MemoryBytes,
+                user.DiskBytesPerSec,
+                user.NetworkBytesPerSec,
+                totalRam,
+                palette,
+                isDark);
+
+            desired.Add(uRow);
+
+            if (isExpanded)
+            {
+                foreach (ProcessInfo proc in filteredProcs.Take(60))
+                {
+                    string pKey = $"{userKey}:proc:{proc.Pid}:{proc.StartTimeNs}";
+                    UserTreeRowViewModel pRow = GetOrCreate(pKey, isUserSession: false);
+                    pRow.Depth = 1;
+                    pRow.RawUser = user;
+                    pRow.RawProcess = proc;
+                    pRow.Name = string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.Name : proc.DisplayName;
+                    pRow.CountBadge = string.Empty;
+                    pRow.SessionIdText = proc.Pid.ToString(CultureInfo.CurrentUICulture);
+                    pRow.StatusText = PlatformFormatter.FormatProcessStatus(proc.Status);
+                    pRow.ClientText = string.Empty;
+                    pRow.IsExpandable = false;
+                    pRow.IsExpanded = false;
+
+                    MetricValue<double> disk = (proc.DiskReadBytesPerSec.IsAvailable || proc.DiskWriteBytesPerSec.IsAvailable)
+                        ? MetricValue<double>.Available(
+                            (proc.DiskReadBytesPerSec.IsAvailable ? proc.DiskReadBytesPerSec.Value : 0) +
+                            (proc.DiskWriteBytesPerSec.IsAvailable ? proc.DiskWriteBytesPerSec.Value : 0))
+                        : MetricValue<double>.Unavailable(proc.DiskReadBytesPerSec.Availability);
+
+                    MetricValue<double> net = (proc.NetRxBytesPerSec.IsAvailable || proc.NetTxBytesPerSec.IsAvailable)
+                        ? MetricValue<double>.Available(
+                            (proc.NetRxBytesPerSec.IsAvailable ? proc.NetRxBytesPerSec.Value : 0) +
+                            (proc.NetTxBytesPerSec.IsAvailable ? proc.NetTxBytesPerSec.Value : 0))
+                        : MetricValue<double>.Unavailable(proc.NetRxBytesPerSec.Availability);
+
+                    ApplyMetrics(pRow, proc.CpuPct, proc.MemoryWorkingBytes, disk, net, totalRam, palette, isDark);
+                    desired.Add(pRow);
+                }
+            }
+        }
+
+        Rows.Clear();
+        foreach (UserTreeRowViewModel r in desired)
+        {
+            Rows.Add(r);
+        }
+
+        if (prevKey is not null)
+        {
+            SelectedRow = Rows.FirstOrDefault(r => string.Equals(r.RowKey, prevKey, StringComparison.Ordinal));
+        }
+
+        IsEmptyState = Rows.Count == 0;
+    }
+
+    private UserTreeRowViewModel GetOrCreate(string key, bool isUserSession)
+    {
+        if (!_cache.TryGetValue(key, out UserTreeRowViewModel? existing))
+        {
+            existing = new UserTreeRowViewModel(key, isUserSession);
+            _cache[key] = existing;
+        }
+
+        return existing;
+    }
+
+    private static bool MatchesUser(ProcessInfo proc, UserSessionInfo user)
+    {
+        if (proc.Uid.HasValue && user.Uid.HasValue)
+        {
+            return proc.Uid.Value == user.Uid.Value;
+        }
+
+        if (!string.IsNullOrWhiteSpace(proc.User) && !string.IsNullOrWhiteSpace(user.Username))
+        {
+            return string.Equals(proc.User, user.Username, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return false;
+    }
+
+    private static void ApplyMetrics(
+        UserTreeRowViewModel row,
+        MetricValue<double> cpu,
+        MetricValue<ulong> mem,
+        MetricValue<double> disk,
+        MetricValue<double> net,
+        ulong totalRam,
+        HeatmapPaletteOption palette,
+        bool isDark)
+    {
+        row.CpuText = cpu.IsAvailable ? MetricFormatter.FormatPercent(cpu.Value, decimals: 1) : MetricFormatter.UnavailableDash;
+        int cpuTier = cpu.IsAvailable ? HeatmapHelper.ComputeCpuOrGpuTier(cpu.Value) : 0;
+        row.CpuHeatBrush = HeatmapHelper.GetBackgroundBrush(cpuTier, palette, isDark);
+        row.CpuForegroundBrush = HeatmapHelper.GetForegroundBrush(cpuTier, palette, isDark, !cpu.IsAvailable);
+
+        row.MemoryText = mem.IsAvailable
+            ? string.Format(CultureInfo.CurrentUICulture, "{0:N1} MB", mem.Value / (1024.0 * 1024.0))
+            : MetricFormatter.UnavailableDash;
+        double memPct = mem.IsAvailable ? (mem.Value * 100.0) / totalRam : 0;
+        int memTier = mem.IsAvailable ? HeatmapHelper.ComputeMemoryTier(memPct) : 0;
+        row.MemoryHeatBrush = HeatmapHelper.GetBackgroundBrush(memTier, palette, isDark);
+        row.MemoryForegroundBrush = HeatmapHelper.GetForegroundBrush(memTier, palette, isDark, !mem.IsAvailable);
+
+        row.DiskText = disk.IsAvailable
+            ? string.Format(CultureInfo.CurrentUICulture, "{0:F1} MB/s", disk.Value / (1024.0 * 1024.0))
+            : MetricFormatter.UnavailableDash;
+        int diskTier = disk.IsAvailable ? HeatmapHelper.ComputeDiskTier(disk.Value) : 0;
+        row.DiskHeatBrush = HeatmapHelper.GetBackgroundBrush(diskTier, palette, isDark);
+        row.DiskForegroundBrush = HeatmapHelper.GetForegroundBrush(diskTier, palette, isDark, !disk.IsAvailable);
+
+        row.NetworkText = net.IsAvailable
+            ? string.Format(CultureInfo.CurrentUICulture, "{0:F1} Mbps", (net.Value * 8.0) / 1_000_000.0)
+            : MetricFormatter.UnavailableDash;
+        int netTier = net.IsAvailable ? HeatmapHelper.ComputeNetworkTier(net.Value) : 0;
+        row.NetworkHeatBrush = HeatmapHelper.GetBackgroundBrush(netTier, palette, isDark);
+        row.NetworkForegroundBrush = HeatmapHelper.GetForegroundBrush(netTier, palette, isDark, !net.IsAvailable);
+    }
+}

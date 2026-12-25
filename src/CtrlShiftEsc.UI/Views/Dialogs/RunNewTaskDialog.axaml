@@ -1,0 +1,63 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CtrlShiftEsc.UI.Views.Dialogs.RunNewTaskDialog"
+        Title="{DynamicResource Str.Dialog.RunTask.Title}"
+        Width="460"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CseFlyoutBackgroundBrush}">
+
+  <Border Padding="24,20"
+          BorderBrush="{DynamicResource CseCardStrokeBrush}"
+          BorderThickness="1">
+    <StackPanel Spacing="16">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <PathIcon Data="{DynamicResource Icon.Add.Filled}"
+                  Width="20" Height="20"
+                  Foreground="{DynamicResource CseAccentBrush}" />
+        <TextBlock Text="{DynamicResource Str.Dialog.RunTask.Title}"
+                   Classes="page-title"
+                   FontSize="18" />
+      </StackPanel>
+
+      <TextBlock Text="{DynamicResource Str.Dialog.RunTask.Body}"
+                 TextWrapping="Wrap"
+                 FontSize="13"
+                 Foreground="{DynamicResource CseTextSecondaryBrush}" />
+
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+        <TextBlock Grid.Column="0"
+                   Text="{DynamicResource Str.Dialog.RunTask.OpenLabel}"
+                   VerticalAlignment="Center"
+                   FontSize="13"
+                   Foreground="{DynamicResource CseTextPrimaryBrush}" />
+        <ComboBox Grid.Column="1"
+                  x:Name="CommandInput"
+                  IsEditable="True"
+                  HorizontalAlignment="Stretch"
+                  PlaceholderText="e.g. open -a Calculator or zsh" />
+      </Grid>
+
+      <CheckBox x:Name="RunElevatedCheckBox"
+                Content="{DynamicResource Str.Dialog.RunTask.RunElevated}" />
+
+      <StackPanel Orientation="Horizontal"
+                  HorizontalAlignment="Right"
+                  Spacing="8"
+                  Margin="0,4,0,0">
+        <Button x:Name="OkButton"
+                Content="{DynamicResource Str.Dialog.Ok}"
+                MinWidth="92"
+                Classes="accent"
+                IsDefault="True"
+                Click="OnOkClick" />
+        <Button x:Name="CancelButton"
+                Content="{DynamicResource Str.Dialog.Cancel}"
+                MinWidth="92"
+                IsCancel="True"
+                Click="OnCancelClick" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

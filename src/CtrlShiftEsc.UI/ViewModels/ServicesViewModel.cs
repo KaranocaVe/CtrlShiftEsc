@@ -1,0 +1,383 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CtrlShiftEsc.Managed.Models;
+using CtrlShiftEsc.UI.Localization;
+
+namespace CtrlShiftEsc.UI.ViewModels;
+
+public sealed partial class ServiceRowViewModel : ObservableObject
+{
+    public ServiceRowViewModel(string key)
+    {
+        Key = key;
+    }
+
+    public string Key { get; }
+
+    [ObservableProperty] private string _name = string.Empty;
+    [ObservableProperty] private string _displayName = string.Empty;
+    [ObservableProperty] private string _pidText = "—";
+    [ObservableProperty] private uint? _pid;
+    [ObservableProperty] private string _description = string.Empty;
+    [ObservableProperty] private string _statusText = string.Empty;
+    [ObservableProperty] private string _rawStatus = string.Empty;
+    [ObservableProperty] private string _startupType = string.Empty;
+    [ObservableProperty] private string _domain = string.Empty;
+    [ObservableProperty] private bool _isReadOnly;
+    [ObservableProperty] private bool _canStart;
+    [ObservableProperty] private bool _canStop;
+    [ObservableProperty] private bool _canRestart;
+    [ObservableProperty] private string? _readOnlyTooltip;
+
+    public ServiceInfo? Raw { get; set; }
+}
+
+public sealed partial class ServicesViewModel : ObservableObject
+{
+    private readonly IUiInteractionHost _host;
+    private readonly Dictionary<string, ServiceRowViewModel> _cache = new(StringComparer.Ordinal);
+    private SystemSnapshot? _lastSnapshot;
+    private string _searchQuery = string.Empty;
+    private uint? _filterPid;
+
+    public ServicesViewModel(IUiInteractionHost host)
+    {
+        _host = host;
+        UpdatePlatformHeaders();
+    }
+
+    public ObservableCollection<ServiceRowViewModel> Rows { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanStartSelected))]
+    [NotifyPropertyChangedFor(nameof(CanStopSelected))]
+    [NotifyPropertyChangedFor(nameof(CanRestartSelected))]
+    [NotifyPropertyChangedFor(nameof(CanGoToDetails))]
+    [NotifyPropertyChangedFor(nameof(SelectedActionTooltip))]
+    private ServiceRowViewModel? _selectedRow;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsScopeAll))]
+    [NotifyPropertyChangedFor(nameof(IsScopeSystem))]
+    [NotifyPropertyChangedFor(nameof(IsScopeUser))]
+    private string _selectedScope = "all";
+
+    [ObservableProperty] private string _nameColumnHeader = "Name";
+    [ObservableProperty] private string _domainColumnHeader = "Domain";
+    [ObservableProperty] private string _backendBadgeText = string.Empty;
+    [ObservableProperty] private string _sortColumn = "Status";
+    [ObservableProperty] private bool _sortDescending = true;
+    [ObservableProperty] private string _countText = string.Empty;
+    [ObservableProperty] private bool _isEmptyState;
+
+    public bool IsScopeAll => SelectedScope == "all";
+    public bool IsScopeSystem => SelectedScope == "system";
+    public bool IsScopeUser => SelectedScope == "user";
+
+    public bool CanStartSelected => SelectedRow is { IsReadOnly: false, CanStart: true };
+    public bool CanStopSelected => SelectedRow is { IsReadOnly: false, CanStop: true };
+    public bool CanRestartSelected => SelectedRow is { IsReadOnly: false, CanRestart: true };
+    public bool CanGoToDetails => SelectedRow?.Pid is uint p && p > 0;
+    public string? SelectedActionTooltip => SelectedRow?.ReadOnlyTooltip;
+
+    public void UpdatePlatformHeaders()
+    {
+        var loc = LocalizationService.Instance;
+        switch (_host.Capabilities.ServicesBackend)
+        {
+            case ServicesBackendKind.MacOsLaunchd:
+                NameColumnHeader = loc.GetString("Str.Col.Label", "Label");
+                DomainColumnHeader = loc.GetString("Str.Col.Domain", "Domain");
+                BackendBadgeText = "launchd";
+                break;
+            case ServicesBackendKind.LinuxSystemd:
+                NameColumnHeader = loc.GetString("Str.Col.Unit", "Unit");
+                DomainColumnHeader = loc.GetString("Str.Col.Scope", "Scope");
+                BackendBadgeText = "systemd";
+                break;
+            default:
+                NameColumnHeader = loc.GetString("Str.Col.Name", "Name");
+                DomainColumnHeader = loc.GetString("Str.Col.Group", "Group");
+                BackendBadgeText = "SCM";
+                break;
+        }
+    }
+
+    public void SetSearchQuery(string query)
+    {
+        string normalized = query.Trim();
+        _filterPid = null;
+        if (string.Equals(_searchQuery, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _searchQuery = normalized;
+        RebuildRows();
+    }
+
+    public void FilterByPid(uint pid)
+    {
+        _filterPid = pid;
+        SelectedScope = "all";
+        RebuildRows();
+    }
+
+    public void UpdateSnapshot(SystemSnapshot snapshot)
+    {
+        _lastSnapshot = snapshot;
+        UpdatePlatformHeaders();
+        RebuildRows();
+    }
+
+    public void RefreshLocalization()
+    {
+        UpdatePlatformHeaders();
+        RebuildRows();
+    }
+
+    [RelayCommand]
+    private void SetScope(string scope)
+    {
+        _filterPid = null;
+        SelectedScope = scope;
+        RebuildRows();
+    }
+
+    [RelayCommand]
+    private void SortBy(string column)
+    {
+        if (SortColumn == column)
+        {
+            SortDescending = !SortDescending;
+        }
+        else
+        {
+            SortColumn = column;
+            SortDescending = column is "Status" or "Pid";
+        }
+
+        RebuildRows();
+    }
+
+    [RelayCommand]
+    private Task StartServiceAsync() => ExecuteServiceActionAsync(ServiceActionKind.Start);
+
+    [RelayCommand]
+    private Task StopServiceAsync() => ExecuteServiceActionAsync(ServiceActionKind.Stop);
+
+    [RelayCommand]
+    private Task RestartServiceAsync() => ExecuteServiceActionAsync(ServiceActionKind.Restart);
+
+    [RelayCommand]
+    private void GoToDetails()
+    {
+        if (SelectedRow?.Pid is uint pid && pid > 0)
+        {
+            _host.NavigateToDetails(pid);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopyNameAsync()
+    {
+        if (SelectedRow is not null)
+        {
+            await _host.CopyToClipboardAsync(SelectedRow.Name, $"Copied '{SelectedRow.Name}' to clipboard.");
+        }
+    }
+
+    private async Task ExecuteServiceActionAsync(ServiceActionKind action)
+    {
+        if (SelectedRow?.Raw is not { } svc)
+        {
+            return;
+        }
+
+        var loc = LocalizationService.Instance;
+        if (svc.IsReadOnly)
+        {
+            _host.ShowNotification("warning", loc.GetString("Str.Nav.Services", "Services"), SelectedRow.ReadOnlyTooltip ?? "Service is read-only.");
+            return;
+        }
+
+        try
+        {
+            await _host.CoreClient.ExecuteServiceActionAsync(svc.Name, action, svc.Domain);
+            _host.ShowNotification("success", loc.GetString("Str.Nav.Services", "Services"), $"Executed '{action}' on {svc.Name}.");
+            await _host.RequestImmediateRefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _host.ShowNotification("error", loc.GetString("Str.Nav.Services", "Services"), ex.Message);
+        }
+    }
+
+    private void RebuildRows()
+    {
+        if (_lastSnapshot is null)
+        {
+            return;
+        }
+
+        var loc = LocalizationService.Instance;
+        IReadOnlyList<ServiceInfo> services = _lastSnapshot.Services;
+        bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
+        string? prevKey = SelectedRow?.Key;
+
+        var desired = new List<ServiceRowViewModel>(services.Count);
+        foreach (ServiceInfo svc in services)
+        {
+            if (_filterPid.HasValue && svc.Pid != _filterPid.Value)
+            {
+                continue;
+            }
+
+            if (!MatchesScope(svc, SelectedScope))
+            {
+                continue;
+            }
+
+            if (hasSearch && !MatchesSearch(svc, _searchQuery))
+            {
+                continue;
+            }
+
+            string key = $"{svc.Domain}:{svc.Name}";
+            if (!_cache.TryGetValue(key, out ServiceRowViewModel? row))
+            {
+                row = new ServiceRowViewModel(key);
+                _cache[key] = row;
+            }
+
+            row.Raw = svc;
+            row.Name = svc.Name;
+            row.DisplayName = string.IsNullOrWhiteSpace(svc.DisplayName) ? svc.Name : svc.DisplayName;
+            row.Pid = svc.Pid;
+            row.PidText = svc.Pid is uint p && p > 0 ? p.ToString(CultureInfo.CurrentUICulture) : MetricFormatter.UnavailableDash;
+            row.Description = !string.IsNullOrWhiteSpace(svc.Description)
+                ? svc.Description
+                : svc.Group ?? svc.StartupType;
+            row.RawStatus = svc.Status;
+            row.StatusText = LocalizeStatus(svc.Status, loc);
+            row.StartupType = string.IsNullOrWhiteSpace(svc.StartupType) ? MetricFormatter.UnavailableDash : svc.StartupType;
+            row.Domain = string.IsNullOrWhiteSpace(svc.Domain) ? MetricFormatter.UnavailableDash : svc.Domain;
+            row.IsReadOnly = svc.IsReadOnly;
+            row.CanStart = svc.CanStart;
+            row.CanStop = svc.CanStop;
+            row.CanRestart = svc.CanRestart;
+            row.ReadOnlyTooltip = svc.IsReadOnly
+                ? loc.GetString("Str.Services.SipProtectedTooltip", "Protected by OS security policy; read-only.")
+                : null;
+            desired.Add(row);
+        }
+
+        desired.Sort((a, b) =>
+        {
+            int cmp = SortColumn switch
+            {
+                "Name" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name),
+                "Pid" => (a.Pid ?? 0U).CompareTo(b.Pid ?? 0U),
+                "Domain" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Domain, b.Domain),
+                "StartupType" => StringComparer.CurrentCultureIgnoreCase.Compare(a.StartupType, b.StartupType),
+                _ => RankStatus(a.RawStatus).CompareTo(RankStatus(b.RawStatus)),
+            };
+            if (cmp == 0)
+            {
+                return StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+            }
+
+            return SortDescending ? -cmp : cmp;
+        });
+
+        Rows.Clear();
+        foreach (ServiceRowViewModel r in desired)
+        {
+            Rows.Add(r);
+        }
+
+        if (prevKey is not null)
+        {
+            SelectedRow = Rows.FirstOrDefault(r => string.Equals(r.Key, prevKey, StringComparison.Ordinal));
+        }
+
+        CountText = hasSearch || SelectedScope != "all" || _filterPid.HasValue
+            ? loc.FormatString("Str.App.ShowingCount", desired.Count, services.Count)
+            : $"{services.Count}";
+        IsEmptyState = Rows.Count == 0;
+        OnPropertyChanged(nameof(CanStartSelected));
+        OnPropertyChanged(nameof(CanStopSelected));
+        OnPropertyChanged(nameof(CanRestartSelected));
+        OnPropertyChanged(nameof(CanGoToDetails));
+    }
+
+    private static bool MatchesScope(ServiceInfo svc, string scope)
+    {
+        if (scope == "all")
+        {
+            return true;
+        }
+
+        string dom = (svc.Domain ?? string.Empty).ToLowerInvariant();
+        if (scope == "user")
+        {
+            return dom.Contains("user") || dom.Contains("gui");
+        }
+
+        if (scope == "system")
+        {
+            return dom.Contains("system") || dom.Contains("daemon") || dom.Contains("scm") || (!dom.Contains("user") && !dom.Contains("gui"));
+        }
+
+        return true;
+    }
+
+    private static bool MatchesSearch(ServiceInfo svc, string q)
+    {
+        if (svc.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+            svc.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+            svc.Domain.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+            svc.Status.Contains(q, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrEmpty(svc.Description) && svc.Description.Contains(q, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (svc.Pid is uint p && uint.TryParse(q, out uint pidQ) && p == pidQ)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static int RankStatus(string status)
+    {
+        string lower = (status ?? string.Empty).ToLowerInvariant();
+        if (lower.Contains("running") || lower.Contains("active")) return 3;
+        if (lower.Contains("failed")) return 2;
+        if (lower.Contains("pending") || lower.Contains("paused")) return 1;
+        return 0;
+    }
+
+    private static string LocalizeStatus(string status, LocalizationService loc)
+    {
+        string lower = (status ?? string.Empty).Trim().ToLowerInvariant();
+        return lower switch
+        {
+            "running" => loc.GetString("Str.Status.Running", "Running"),
+            "stopped" => loc.GetString("Str.Status.Stopped", "Stopped"),
+            "failed" => loc.GetString("Str.Status.Failed", "Failed"),
+            "pending" => loc.GetString("Str.Status.Pending", "Pending"),
+            "paused" => loc.GetString("Str.Status.Paused", "Paused"),
+            "loaded (idle)" or "idle" or "loaded" => loc.GetString("Str.Status.LoadedIdle", "Loaded (Idle)"),
+            _ => string.IsNullOrWhiteSpace(status) ? MetricFormatter.UnavailableDash : status,
+        };
+    }
+}

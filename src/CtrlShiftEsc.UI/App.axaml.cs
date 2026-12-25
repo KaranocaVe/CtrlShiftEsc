@@ -1,0 +1,268 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using CtrlShiftEsc.Managed;
+using CtrlShiftEsc.UI.Localization;
+using CtrlShiftEsc.UI.Services;
+using CtrlShiftEsc.UI.ViewModels;
+using CtrlShiftEsc.UI.Views;
+
+namespace CtrlShiftEsc.UI;
+
+public sealed record AppLaunchOptions(
+    string? FixturePath = null,
+    string? InitialPage = null,
+    string? InitialPerfTile = null,
+    string? ThemeOverride = null,
+    string? LanguageOverride = null,
+    string? ScreenshotPath = null,
+    int? SmokeExitMs = null,
+    double? WindowWidth = null,
+    double? WindowHeight = null);
+
+public partial class App : Application
+{
+    private ICoreClient? _coreClient;
+    private SettingsService? _settings;
+    private AppHistoryStore? _appHistory;
+    private AppLaunchOptions _launchOptions = new();
+    private bool _ownsClient;
+
+    public static Func<App, (ICoreClient Client, SettingsService Settings, AppHistoryStore History, AppLaunchOptions Options)>? BootstrapFactory { get; set; }
+
+    public MainWindow? MainWindowInstance { get; private set; }
+    public MainWindowViewModel? MainViewModel { get; private set; }
+    public bool IsAutomationRun =>
+        !string.IsNullOrWhiteSpace(_launchOptions.ScreenshotPath) ||
+        (_launchOptions.SmokeExitMs is int ms && ms > 0);
+
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    public void InitializeForDesktop(
+        ICoreClient client,
+        SettingsService settings,
+        AppHistoryStore history,
+        AppLaunchOptions? options = null,
+        bool ownsClient = true)
+    {
+        _coreClient = client;
+        _settings = settings;
+        _appHistory = history;
+        _launchOptions = options ?? new AppLaunchOptions();
+        _ownsClient = ownsClient;
+    }
+
+    public MainWindow InitializeForHeadless(
+        ICoreClient client,
+        SettingsService settings,
+        AppHistoryStore history,
+        AppLaunchOptions? options = null)
+    {
+        InitializeForDesktop(client, settings, history, options, ownsClient: false);
+        ApplyInitialPreferences();
+
+        NavPage? pageOverride = !string.IsNullOrWhiteSpace(_launchOptions.InitialPage)
+            ? MainWindowViewModel.ParsePageName(_launchOptions.InitialPage)
+            : null;
+
+        var vm = new MainWindowViewModel(client, settings, history, pageOverride);
+        var window = CreateMainWindow(vm);
+        MainViewModel = vm;
+        MainWindowInstance = window;
+        return window;
+    }
+
+    public void ApplyTheme(AppThemeOption theme)
+    {
+        RequestedThemeVariant = theme switch
+        {
+            AppThemeOption.Light => ThemeVariant.Light,
+            AppThemeOption.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default,
+        };
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            if (_coreClient is null && BootstrapFactory is not null)
+            {
+                (ICoreClient c, SettingsService s, AppHistoryStore h, AppLaunchOptions o) = BootstrapFactory(this);
+                InitializeForDesktop(c, s, h, o, ownsClient: true);
+            }
+
+            _settings ??= new SettingsService();
+            _appHistory ??= new AppHistoryStore();
+            if (_coreClient is null)
+            {
+                _coreClient = !string.IsNullOrWhiteSpace(_launchOptions.FixturePath)
+                    ? FixtureCoreClient.FromFile(_launchOptions.FixturePath)
+                    : new NativeCoreClient();
+                _ownsClient = true;
+            }
+
+            ApplyInitialPreferences();
+
+            NavPage? pageOverride = !string.IsNullOrWhiteSpace(_launchOptions.InitialPage)
+                ? MainWindowViewModel.ParsePageName(_launchOptions.InitialPage)
+                : null;
+
+            var vm = new MainWindowViewModel(_coreClient, _settings, _appHistory, pageOverride);
+            MainWindow window = CreateMainWindow(vm);
+            MainViewModel = vm;
+            MainWindowInstance = window;
+            desktop.MainWindow = window;
+
+            desktop.ShutdownRequested += (_, _) => DisposeServices();
+
+            if (!string.IsNullOrWhiteSpace(_launchOptions.ScreenshotPath))
+            {
+                ScheduleScreenshotCapture(desktop, window, vm, _launchOptions.ScreenshotPath);
+            }
+            else if (_launchOptions.SmokeExitMs is int smokeMs && smokeMs > 0)
+            {
+                ScheduleSmokeExit(desktop, smokeMs);
+            }
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    private MainWindow CreateMainWindow(MainWindowViewModel vm)
+    {
+        var window = new MainWindow
+        {
+            DataContext = vm,
+        };
+
+        if (_launchOptions.WindowWidth is double w && w >= window.MinWidth)
+        {
+            window.Width = w;
+        }
+
+        if (_launchOptions.WindowHeight is double h && h >= window.MinHeight)
+        {
+            window.Height = h;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_launchOptions.InitialPerfTile))
+        {
+            vm.FirstSnapshotApplied += (_, _) =>
+            {
+                PerformanceSubsystemKind? kind = _launchOptions.InitialPerfTile.Trim().ToLowerInvariant() switch
+                {
+                    "cpu" => PerformanceSubsystemKind.Cpu,
+                    "memory" or "mem" => PerformanceSubsystemKind.Memory,
+                    "disk" => PerformanceSubsystemKind.Disk,
+                    "network" or "net" => PerformanceSubsystemKind.Network,
+                    "gpu" => PerformanceSubsystemKind.Gpu,
+                    _ => null,
+                };
+                if (kind.HasValue)
+                {
+                    vm.PerformanceVm.SelectTileByKind(kind.Value);
+                }
+            };
+        }
+
+        return window;
+    }
+
+    private void ApplyInitialPreferences()
+    {
+        if (_settings is null)
+        {
+            return;
+        }
+
+        AppThemeOption theme = _settings.Current.Theme;
+        if (!string.IsNullOrWhiteSpace(_launchOptions.ThemeOverride))
+        {
+            theme = _launchOptions.ThemeOverride.Trim().ToLowerInvariant() switch
+            {
+                "light" => AppThemeOption.Light,
+                "dark" => AppThemeOption.Dark,
+                _ => AppThemeOption.System,
+            };
+        }
+
+        ApplyTheme(theme);
+
+        string lang = !string.IsNullOrWhiteSpace(_launchOptions.LanguageOverride)
+            ? _launchOptions.LanguageOverride
+            : _settings.Current.Language;
+        LocalizationService.Instance.SetLanguage(lang);
+    }
+
+    private void ScheduleScreenshotCapture(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        MainWindow window,
+        MainWindowViewModel vm,
+        string outputPath)
+    {
+        var firstSnapTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.FirstSnapshotApplied += (_, _) => firstSnapTcs.TrySetResult(true);
+
+        _ = Task.Run(async () =>
+        {
+            // Wait for initial live snapshot (up to 6s) plus several live ticks so charts render real curves
+            await Task.WhenAny(firstSnapTcs.Task, Task.Delay(6000)).ConfigureAwait(false);
+            await Task.Delay(_coreClient is NativeCoreClient ? 3500 : 400).ConfigureAwait(false);
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                try
+                {
+                    window.UpdateLayout();
+                    int pxW = Math.Max(1, (int)Math.Round(window.Bounds.Width > 0 ? window.Bounds.Width : window.Width));
+                    int pxH = Math.Max(1, (int)Math.Round(window.Bounds.Height > 0 ? window.Bounds.Height : window.Height));
+                    string? dir = Path.GetDirectoryName(outputPath);
+                    if (!string.IsNullOrEmpty(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+
+                    using var rtb = new RenderTargetBitmap(new PixelSize(pxW, pxH), new Vector(96, 96));
+                    rtb.Render(window);
+                    rtb.Save(outputPath, new PngBitmapEncoderOptions());
+                    Console.WriteLine($"[CtrlShiftEsc] Saved screenshot: {outputPath} ({pxW}x{pxH})");
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"[CtrlShiftEsc] Screenshot capture failed: {ex}");
+                    desktop.Shutdown(1);
+                    return;
+                }
+
+                desktop.Shutdown(0);
+            });
+        });
+    }
+
+    private static void ScheduleSmokeExit(IClassicDesktopStyleApplicationLifetime desktop, int ms)
+    {
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(ms).ConfigureAwait(false);
+            await Dispatcher.UIThread.InvokeAsync(() => desktop.Shutdown(0));
+        });
+    }
+
+    private void DisposeServices()
+    {
+        MainViewModel?.Dispose();
+        MainViewModel = null;
+        _appHistory?.Dispose();
+        if (_ownsClient)
+        {
+            _coreClient?.Dispose();
+        }
+    }
+}

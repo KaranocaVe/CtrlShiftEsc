@@ -103,6 +103,14 @@
     <Setter Property="Padding" Value="16,12" />
   </Style>
 
+  <Style Selector="Border.subtle-card">
+    <Setter Property="Background" Value="{DynamicResource CseCardSecondaryBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
+
   <Style Selector="Border.paused-badge">
     <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
@@ -112,7 +120,22 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- ===================== COMMAND BAR BUTTONS ===================== -->
+  <Style Selector="Border.pill-badge">
+    <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.table-header-bar">
+    <Setter Property="Background" Value="{DynamicResource CseHeaderBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDividerBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,1" />
+  </Style>
+
+  <!-- ===================== COMMAND BAR & SUBTLE BUTTONS ===================== -->
 
   <Style Selector="Button.command-btn">
     <Setter Property="Height" Value="32" />
@@ -148,13 +171,99 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
   </Style>
 
+  <Style Selector="Button.command-btn.active">
+    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+  </Style>
+
+  <Style Selector="Button.command-btn.active /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+  </Style>
+
+  <Style Selector="Button.icon-btn">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.icon-btn:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+  </Style>
+
+  <Style Selector="Button.icon-btn:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+  </Style>
+
+  <!-- ===================== TABLE COLUMN HEADER BUTTONS ===================== -->
+
+  <Style Selector="Button.col-header">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDividerBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.col-header:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+  </Style>
+
+  <Style Selector="Button.col-header:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+  </Style>
+
+  <!-- ===================== SEGMENTED SCOPE PILLS ===================== -->
+
+  <Style Selector="Button.scope-pill">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.scope-pill:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.scope-pill.selected">
+    <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.scope-pill.selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
   <!-- ===================== NAVIGATION RAIL ITEMS ===================== -->
 
   <Style Selector="Button.nav-item">
     <Setter Property="Height" Value="40" />
     <Setter Property="MinHeight" Value="40" />
     <Setter Property="Margin" Value="4,2" />
-    <Setter Property="Padding" Value="10,0,12,0" />
+    <Setter Property="Padding" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -164,7 +273,7 @@
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
@@ -191,6 +300,109 @@
   <Style Selector="Button.nav-item.selected:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <!-- ===================== VIRTUALIZED FLUENT TABLES (LISTBOX) ===================== -->
+
+  <Style Selector="ListBox.cse-table">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDividerBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="PART_Border"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}">
+          <ContentPresenter x:Name="PART_ContentPresenter"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Content="{TemplateBinding Content}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ListBox.cse-table ListBoxItem:pointerover /template/ Border#PART_Border">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ListBoxItem:selected /template/ Border#PART_Border">
+    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ListBoxItem:selected:pointerover /template/ Border#PART_Border">
+    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+  </Style>
+
+  <!-- ===================== PERFORMANCE SIDEBAR TILES ===================== -->
+
+  <Style Selector="ListBox.perf-sidebar">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,4" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+
+  <Style Selector="ListBox.perf-sidebar ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0,2" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="PART_TileBorder"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter x:Name="PART_ContentPresenter"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Content="{TemplateBinding Content}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:pointerover /template/ Border#PART_TileBorder">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:selected /template/ Border#PART_TileBorder">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+  </Style>
+
+  <!-- ===================== TREE CHEVRON BUTTON ===================== -->
+
+  <Style Selector="Button.tree-chevron">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.tree-chevron:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
   </Style>
 
 </Styles>

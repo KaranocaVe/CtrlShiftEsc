@@ -1,0 +1,89 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CtrlShiftEsc.UI.Views.Dialogs.ProcessPropertiesDialog"
+        Title="{DynamicResource Str.Cmd.Properties}"
+        Width="540"
+        Height="520"
+        CanResize="True"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CseFlyoutBackgroundBrush}">
+
+  <Grid RowDefinitions="Auto,*,Auto" Margin="20,18">
+    <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,14">
+      <TextBlock x:Name="ProcessTitleText" Classes="page-title" />
+      <TextBlock x:Name="ProcessSubtitleText" Classes="caption" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Spacing="10">
+        <Border Classes="settings-card">
+          <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Col.Pid}" Classes="caption" />
+            <TextBlock Grid.Row="0" Grid.Column="1" x:Name="PidValue" Classes="metric" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Col.ParentPid}" Classes="caption" />
+            <TextBlock Grid.Row="1" Grid.Column="1" x:Name="ParentPidValue" Classes="metric" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Col.Status}" Classes="caption" />
+            <TextBlock Grid.Row="2" Grid.Column="1" x:Name="StatusValue" Classes="metric" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Col.UserName}" Classes="caption" />
+            <TextBlock Grid.Row="3" Grid.Column="1" x:Name="UserValue" Classes="metric" />
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Str.Col.Architecture}" Classes="caption" />
+            <TextBlock Grid.Row="4" Grid.Column="1" x:Name="ArchValue" Classes="metric" />
+
+            <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Str.Col.BasePriority}" Classes="caption" />
+            <TextBlock Grid.Row="5" Grid.Column="1" x:Name="PriorityValue" Classes="metric" />
+
+            <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Str.Col.Elevated}" Classes="caption" />
+            <TextBlock Grid.Row="6" Grid.Column="1" x:Name="ElevatedValue" Classes="metric" />
+          </Grid>
+        </Border>
+
+        <Border Classes="settings-card">
+          <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Col.Cpu}" Classes="caption" />
+            <TextBlock Grid.Row="0" Grid.Column="1" x:Name="CpuValue" Classes="metric" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Col.CpuTime}" Classes="caption" />
+            <TextBlock Grid.Row="1" Grid.Column="1" x:Name="CpuTimeValue" Classes="metric" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Col.WorkingSet}" Classes="caption" />
+            <TextBlock Grid.Row="2" Grid.Column="1" x:Name="MemoryValue" Classes="metric" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Col.VirtualSize}" Classes="caption" />
+            <TextBlock Grid.Row="3" Grid.Column="1" x:Name="VirtualValue" Classes="metric" />
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Str.Col.Threads}" Classes="caption" />
+            <TextBlock Grid.Row="4" Grid.Column="1" x:Name="ThreadsValue" Classes="metric" />
+          </Grid>
+        </Border>
+
+        <Border Classes="settings-card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{DynamicResource Str.Col.BinaryPath}" Classes="caption" />
+            <SelectableTextBlock x:Name="ExePathValue" Classes="mono" TextWrapping="Wrap" />
+            <TextBlock Text="{DynamicResource Str.Col.CommandLine}" Classes="caption" Margin="0,6,0,0" />
+            <SelectableTextBlock x:Name="CmdLineValue" Classes="mono" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <StackPanel Grid.Row="2"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Spacing="8"
+                Margin="0,14,0,0">
+      <Button x:Name="OpenLocationBtn"
+              Content="{DynamicResource Str.Cmd.OpenFileLocation}"
+              Click="OnOpenLocationClick" />
+      <Button Content="{DynamicResource Str.Dialog.Close}"
+              MinWidth="88"
+              IsDefault="True"
+              IsCancel="True"
+              Click="OnCloseClick" />
+    </StackPanel>
+  </Grid>
+</Window>

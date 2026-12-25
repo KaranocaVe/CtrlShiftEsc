@@ -1,0 +1,58 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using CtrlShiftEsc.UI.ViewModels;
+
+namespace CtrlShiftEsc.UI.Views.Dialogs;
+
+public partial class ConfirmActionDialog : Window
+{
+    private readonly bool _requireCheck;
+
+    public ConfirmActionDialog()
+    {
+        InitializeComponent();
+    }
+
+    public ConfirmActionDialog(ConfirmDialogRequest request) : this()
+    {
+        _requireCheck = request.RequireCheckBoxToConfirm;
+        Title = request.Title;
+        TitleText.Text = request.Title;
+        BodyText.Text = request.Body;
+        ConfirmButton.Content = request.ConfirmButtonText;
+
+        if (request.IsDestructive)
+        {
+            HeaderIcon.Foreground = new SolidColorBrush(Color.Parse("#FFC42B1C"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.CheckBoxText))
+        {
+            ConfirmCheckBox.Content = request.CheckBoxText;
+            ConfirmCheckBox.IsVisible = true;
+            if (_requireCheck)
+            {
+                ConfirmButton.IsEnabled = false;
+            }
+        }
+    }
+
+    private void OnCheckChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_requireCheck)
+        {
+            ConfirmButton.IsEnabled = ConfirmCheckBox.IsChecked == true;
+        }
+    }
+
+    private void OnConfirmClick(object? sender, RoutedEventArgs e)
+    {
+        Close(new ConfirmDialogResult(true, ConfirmCheckBox.IsChecked == true));
+    }
+
+    private void OnCancelClick(object? sender, RoutedEventArgs e)
+    {
+        Close(new ConfirmDialogResult(false, false));
+    }
+}

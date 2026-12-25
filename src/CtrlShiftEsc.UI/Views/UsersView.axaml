@@ -1,0 +1,160 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
+             xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
+             x:Class="CtrlShiftEsc.UI.Views.UsersView"
+             x:DataType="vm:UsersViewModel">
+
+  <Grid RowDefinitions="48,52,*">
+
+    <!-- Command Bar -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="16,0">
+      <TextBlock Grid.Column="0" Text="{DynamicResource Str.Nav.Users}" Classes="page-title" />
+
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Button Classes="command-btn"
+                Command="{Binding EndSelectedProcessCommand}"
+                IsEnabled="{Binding CanEndSelectedProcess}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{DynamicResource Icon.EndTask.Regular}" Width="14" Height="14" />
+            <TextBlock Text="{DynamicResource Str.Cmd.EndTask}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="command-btn"
+                Command="{Binding DisconnectSessionCommand}"
+                IsEnabled="{Binding CanDisconnect}"
+                ToolTip.Tip="{Binding DisconnectTooltip}">
+          <TextBlock Text="{DynamicResource Str.Cmd.Disconnect}" VerticalAlignment="Center" />
+        </Button>
+
+        <Button Classes="command-btn"
+                Command="{Binding ManageUserAccountsCommand}">
+          <TextBlock Text="{DynamicResource Str.Cmd.ManageUserAccounts}" VerticalAlignment="Center" />
+        </Button>
+      </StackPanel>
+    </Grid>
+
+    <!-- Dual-Line Summary Header (52px) -->
+    <Border Grid.Row="1" Classes="table-header-bar">
+      <Grid ColumnDefinitions="*,84,96,90,108,94,94">
+        <Border Grid.Column="0" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="14,0,10,7">
+          <TextBlock Text="{DynamicResource Str.Col.User}" Classes="caption" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+        </Border>
+        <Border Grid.Column="1" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0,8,7">
+          <TextBlock Text="{DynamicResource Str.Col.SessionId}" Classes="caption" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+        </Border>
+        <Border Grid.Column="2" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0,8,7">
+          <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="caption" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+        </Border>
+        <Border Grid.Column="3" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,4,10,5">
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="{Binding TotalCpuSummary}" Classes="header-summary" HorizontalAlignment="Right" />
+            <TextBlock Text="{DynamicResource Str.Col.Cpu}" Classes="caption" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="4" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,4,10,5">
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="{Binding TotalMemorySummary}" Classes="header-summary" HorizontalAlignment="Right" />
+            <TextBlock Text="{DynamicResource Str.Col.Memory}" Classes="caption" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="5" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,4,10,5">
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="{Binding TotalDiskSummary}" Classes="header-summary" HorizontalAlignment="Right" />
+            <TextBlock Text="{DynamicResource Str.Col.Disk}" Classes="caption" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="6" Padding="6,4,10,5">
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="{Binding TotalNetworkSummary}" Classes="header-summary" HorizontalAlignment="Right" />
+            <TextBlock Text="{DynamicResource Str.Col.Network}" Classes="caption" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- User Tree Rows -->
+    <Grid Grid.Row="2">
+      <ListBox Classes="cse-table"
+               ItemsSource="{Binding Rows}"
+               SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:UserTreeRowViewModel">
+            <Grid ColumnDefinitions="*,84,96,90,108,94,94"
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=32}">
+              <Border Grid.Column="0" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="8,0">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto"
+                      Margin="{Binding Depth, Converter={x:Static helpers:UiConverters.IndentToMargin}}">
+                  <Button Grid.Column="0" Classes="tree-chevron"
+                          IsVisible="{Binding IsExpandable}"
+                          Command="{Binding $parent[UserControl].((vm:UsersViewModel)DataContext).ToggleExpandCommand}"
+                          CommandParameter="{Binding}"
+                          Margin="0,0,4,0">
+                    <Panel>
+                      <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="11" Height="11" IsVisible="{Binding IsExpanded}" />
+                      <PathIcon Data="{DynamicResource Icon.ChevronRight.Regular}" Width="11" Height="11" IsVisible="{Binding !IsExpanded}" />
+                    </Panel>
+                  </Button>
+                  <Border Grid.Column="0" Width="24" IsVisible="{Binding !IsExpandable}" />
+
+                  <PathIcon Grid.Column="1"
+                            Data="{DynamicResource Icon.Users.Filled}"
+                            Width="14" Height="14"
+                            Margin="0,0,8,0"
+                            Foreground="{DynamicResource CseAccentBrush}"
+                            IsVisible="{Binding IsUserSession}" />
+
+                  <TextBlock Grid.Column="2"
+                             Text="{Binding Name}"
+                             FontSize="13"
+                             FontWeight="{Binding IsUserSession, Converter={x:Static helpers:UiConverters.BoolToFontWeight}}"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" />
+
+                  <TextBlock Grid.Column="3"
+                             Text="{Binding CountBadge}"
+                             Classes="caption"
+                             FontFeatures="+tnum"
+                             Margin="6,0,0,0"
+                             VerticalAlignment="Center"
+                             IsVisible="{Binding CountBadge, Converter={x:Static helpers:UiConverters.StringNotEmpty}}" />
+                </Grid>
+              </Border>
+
+              <Border Grid.Column="1" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
+                <TextBlock Text="{Binding SessionIdText}" Classes="metric" />
+              </Border>
+              <Border Grid.Column="2" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="10,0">
+                <TextBlock Text="{Binding StatusText}" Classes="caption" VerticalAlignment="Center" />
+              </Border>
+              <Border Grid.Column="3" Background="{Binding CpuHeatBrush}" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0,10,0">
+                <TextBlock Text="{Binding CpuText}" Classes="metric" Foreground="{Binding CpuForegroundBrush}" HorizontalAlignment="Right" />
+              </Border>
+              <Border Grid.Column="4" Background="{Binding MemoryHeatBrush}" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0,10,0">
+                <TextBlock Text="{Binding MemoryText}" Classes="metric" Foreground="{Binding MemoryForegroundBrush}" HorizontalAlignment="Right" />
+              </Border>
+              <Border Grid.Column="5" Background="{Binding DiskHeatBrush}" BorderBrush="{DynamicResource CseDividerBrush}" BorderThickness="0,0,1,0" Padding="6,0,10,0">
+                <TextBlock Text="{Binding DiskText}" Classes="metric" Foreground="{Binding DiskForegroundBrush}" HorizontalAlignment="Right" />
+              </Border>
+              <Border Grid.Column="6" Background="{Binding NetworkHeatBrush}" Padding="6,0,10,0">
+                <TextBlock Text="{Binding NetworkText}" Classes="metric" Foreground="{Binding NetworkForegroundBrush}" HorizontalAlignment="Right" />
+              </Border>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
+                 Classes="caption"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 IsVisible="{Binding IsEmptyState}" />
+    </Grid>
+  </Grid>
+</UserControl>

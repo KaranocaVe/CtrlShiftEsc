@@ -1,0 +1,267 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
+             x:Class="CtrlShiftEsc.UI.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+  <Grid RowDefinitions="48,*">
+    <!-- Page Header -->
+    <Grid Grid.Row="0" Margin="24,0">
+      <TextBlock Text="{DynamicResource Str.Nav.Settings}" Classes="page-title" />
+    </Grid>
+
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Margin="24,4,24,32" Spacing="16">
+
+        <!-- ==================== GENERAL ==================== -->
+        <StackPanel Spacing="6">
+          <TextBlock Text="{DynamicResource Str.Settings.General}" Classes="section-title" Margin="2,0,0,2" />
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.DefaultStartPage}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.DefaultStartPageDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ComboBox Grid.Column="1" MinWidth="188" VerticalAlignment="Center"
+                        ItemsSource="{Binding StartPageChoices}"
+                        SelectedItem="{Binding SelectedStartPage, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ISettingChoice">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+          </Border>
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.UpdateSpeed}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.UpdateSpeedDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ComboBox Grid.Column="1" MinWidth="188" VerticalAlignment="Center"
+                        ItemsSource="{Binding UpdateSpeedChoices}"
+                        SelectedItem="{Binding SelectedUpdateSpeed, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ISettingChoice">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <!-- ==================== APPEARANCE ==================== -->
+        <StackPanel Spacing="6">
+          <TextBlock Text="{DynamicResource Str.Settings.Appearance}" Classes="section-title" Margin="2,0,0,2" />
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.AppTheme}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.AppThemeDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ComboBox Grid.Column="1" MinWidth="188" VerticalAlignment="Center"
+                        ItemsSource="{Binding ThemeChoices}"
+                        SelectedItem="{Binding SelectedTheme, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ISettingChoice">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+          </Border>
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.Language}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.LanguageDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ComboBox Grid.Column="1" MinWidth="188" VerticalAlignment="Center"
+                        ItemsSource="{Binding LanguageChoices}"
+                        SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ISettingChoice">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+          </Border>
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.RowDensity}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.RowDensityDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ComboBox Grid.Column="1" MinWidth="188" VerticalAlignment="Center"
+                        ItemsSource="{Binding DensityChoices}"
+                        SelectedItem="{Binding SelectedDensity, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ISettingChoice">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+          </Border>
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.HeatmapStyle}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.HeatmapStyleDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ComboBox Grid.Column="1" MinWidth="188" VerticalAlignment="Center"
+                        ItemsSource="{Binding HeatmapChoices}"
+                        SelectedItem="{Binding SelectedHeatmap, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ISettingChoice">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <!-- ==================== WINDOW MANAGEMENT ==================== -->
+        <StackPanel Spacing="6">
+          <TextBlock Text="{DynamicResource Str.Settings.WindowManagement}" Classes="section-title" Margin="2,0,0,2" />
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.AlwaysOnTop}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.AlwaysOnTopDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding AlwaysOnTop, Mode=TwoWay}" OnContent="" OffContent="" />
+            </Grid>
+          </Border>
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.MinimizeOnUse}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.MinimizeOnUseDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding MinimizeOnUse, Mode=TwoWay}" OnContent="" OffContent="" />
+            </Grid>
+          </Border>
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.HideWhenMinimized}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.HideWhenMinimizedDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding HideWhenMinimized, Mode=TwoWay}" OnContent="" OffContent="" />
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <!-- ==================== OTHER OPTIONS ==================== -->
+        <StackPanel Spacing="6">
+          <TextBlock Text="{DynamicResource Str.Settings.OtherOptions}" Classes="section-title" Margin="2,0,0,2" />
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.ShowFullAccountName}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.ShowFullAccountNameDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowFullAccountName, Mode=TwoWay}" OnContent="" OffContent="" />
+            </Grid>
+          </Border>
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.ShowHistoryAllProcesses}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.ShowHistoryAllProcessesDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowHistoryForAllProcesses, Mode=TwoWay}" OnContent="" OffContent="" />
+            </Grid>
+          </Border>
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.ConfirmEndCritical}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.ConfirmEndCriticalDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ConfirmEndCriticalProcess, Mode=TwoWay}" OnContent="" OffContent="" />
+            </Grid>
+          </Border>
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.ConfirmEfficiencyMode}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.ConfirmEfficiencyModeDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ConfirmEfficiencyMode, Mode=TwoWay}" OnContent="" OffContent="" />
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <!-- ==================== DIAGNOSTICS & DATA ==================== -->
+        <StackPanel Spacing="6">
+          <TextBlock Text="{DynamicResource Str.Settings.DiagnosticsData}" Classes="section-title" Margin="2,0,0,2" />
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.DiagnosticLogging}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.DiagnosticLoggingDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <ComboBox MinWidth="104" ItemsSource="{Binding LogLevelChoices}" SelectedItem="{Binding SelectedLogLevel, Mode=TwoWay}" />
+                <Button Content="{DynamicResource Str.Settings.OpenLogsFolder}" Command="{Binding OpenLogsFolderCommand}" />
+                <Button Content="{DynamicResource Str.Settings.ClearAppHistory}" Command="{Binding ClearAppHistoryCommand}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{DynamicResource Str.Settings.RestoreDefaults}" FontSize="14" />
+                <TextBlock Text="{DynamicResource Str.Settings.RestoreDefaultsDesc}" Classes="caption" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="1" VerticalAlignment="Center"
+                      Content="{DynamicResource Str.Settings.RestoreDefaults}"
+                      Command="{Binding RestoreDefaultsCommand}" />
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <!-- ==================== ABOUT ==================== -->
+        <StackPanel Spacing="6">
+          <TextBlock Text="{DynamicResource Str.Settings.About}" Classes="section-title" Margin="2,0,0,2" />
+
+          <Border Classes="settings-card">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock Text="{Binding VersionText}" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="{DynamicResource Str.Settings.AboutDesc}" Classes="caption" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding PlatformSummaryText}" Classes="tertiary" FontFeatures="+tnum" Margin="0,4,0,0" />
+                <TextBlock Text="{Binding AbiVersionText}" Classes="tertiary" FontFeatures="+tnum" />
+              </StackPanel>
+              <Button Grid.Column="1" VerticalAlignment="Center"
+                      Content="{DynamicResource Str.Settings.CopyVersionInfo}"
+                      Command="{Binding CopyVersionInfoCommand}" />
+            </Grid>
+          </Border>
+        </StackPanel>
+
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

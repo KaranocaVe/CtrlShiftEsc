@@ -1,0 +1,389 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
+             xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
+             x:Class="CtrlShiftEsc.UI.Views.ProcessesView"
+             x:DataType="vm:ProcessesViewModel">
+
+  <Grid RowDefinitions="48,52,*">
+
+    <!-- ===================== PAGE COMMAND BAR (48px) ===================== -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="16,0">
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <TextBlock Text="{DynamicResource Str.Nav.Processes}" Classes="page-title" />
+        <Border Classes="pill-badge"
+                IsVisible="{Binding MatchCountText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
+          <TextBlock Text="{Binding MatchCountText}" Classes="caption" FontFeatures="+tnum" />
+        </Border>
+      </StackPanel>
+
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Button Classes="command-btn"
+                Click="OnRunNewTaskClick"
+                ToolTip.Tip="{DynamicResource Str.Cmd.RunNewTask}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{DynamicResource Icon.Add.Regular}" Width="14" Height="14" />
+            <TextBlock Text="{DynamicResource Str.Cmd.RunNewTask}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="command-btn"
+                Command="{Binding EndTaskCommand}"
+                IsEnabled="{Binding CanEndSelectedTask}"
+                ToolTip.Tip="{DynamicResource Str.Cmd.EndTask}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{DynamicResource Icon.EndTask.Regular}" Width="14" Height="14" />
+            <TextBlock Text="{DynamicResource Str.Cmd.EndTask}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="command-btn"
+                Command="{Binding ToggleEfficiencyModeCommand}"
+                IsEnabled="{Binding CanToggleEfficiencyMode}"
+                ToolTip.Tip="{DynamicResource Str.Cmd.EfficiencyMode}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <PathIcon Data="{DynamicResource Icon.Leaf.Regular}" Width="14" Height="14"
+                      Foreground="{DynamicResource CseSuccessBrush}" />
+            <TextBlock Text="{DynamicResource Str.Cmd.EfficiencyMode}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Border Width="1" Height="18" Background="{DynamicResource CseDividerBrush}" Margin="4,0" />
+
+        <Button Classes="command-btn"
+                Classes.active="{Binding GroupByType}"
+                Command="{Binding ToggleGroupByTypeCommand}"
+                ToolTip.Tip="{DynamicResource Str.Cmd.GroupByType}">
+          <TextBlock Text="{DynamicResource Str.Cmd.GroupByType}" VerticalAlignment="Center" />
+        </Button>
+
+        <Button Classes="icon-btn"
+                ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
+          <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="{DynamicResource Str.Cmd.ExpandAll}" Command="{Binding ExpandAllCommand}" />
+              <MenuItem Header="{DynamicResource Str.Cmd.CollapseAll}" Command="{Binding CollapseAllCommand}" />
+              <Separator />
+              <MenuItem Header="{DynamicResource Str.Cmd.ResourceValues}">
+                <MenuItem Header="Memory (%)"
+                          ToggleType="CheckBox"
+                          IsChecked="{Binding ShowMemoryAsPercent, Mode=OneWay}"
+                          Command="{Binding ToggleMemoryPercentCommand}" />
+                <MenuItem Header="Disk (%)"
+                          ToggleType="CheckBox"
+                          IsChecked="{Binding ShowDiskAsPercent, Mode=OneWay}"
+                          Command="{Binding ToggleDiskPercentCommand}" />
+                <MenuItem Header="Network (%)"
+                          ToggleType="CheckBox"
+                          IsChecked="{Binding ShowNetworkAsPercent, Mode=OneWay}"
+                          Command="{Binding ToggleNetworkPercentCommand}" />
+              </MenuItem>
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </StackPanel>
+    </Grid>
+
+    <!-- ===================== TWO-LINE SUMMARY HEADER BAR (52px) ===================== -->
+    <Border Grid.Row="1" Classes="table-header-bar">
+      <Grid ColumnDefinitions="*,86,76,102,84,84,68,106">
+        <!-- Name -->
+        <Button Grid.Column="0" Classes="col-header"
+                Command="{Binding SortByCommand}" CommandParameter="Name"
+                HorizontalContentAlignment="Left" VerticalContentAlignment="Bottom" Padding="14,0,10,7">
+          <TextBlock Text="{DynamicResource Str.Col.Name}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+
+        <!-- Status -->
+        <Button Grid.Column="1" Classes="col-header"
+                Command="{Binding SortByCommand}" CommandParameter="Status"
+                HorizontalContentAlignment="Left" VerticalContentAlignment="Bottom" Padding="10,0,8,7">
+          <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="caption" FontWeight="SemiBold" />
+        </Button>
+
+        <!-- CPU -->
+        <Button Grid.Column="2" Classes="col-header"
+                Command="{Binding SortByCommand}" CommandParameter="Cpu"
+                HorizontalContentAlignment="Right" Padding="6,4,10,5">
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="{Binding TotalCpuSummary}" Classes="header-summary" HorizontalAlignment="Right" />
+            <TextBlock Text="{DynamicResource Str.Col.Cpu}" Classes="caption" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Button>
+
+        <!-- Memory -->
+        <Button Grid.Column="3" Classes="col-header"
+                Command="{Binding SortByCommand}" CommandParameter="Memory"
+                HorizontalContentAlignment="Right" Padding="6,4,10,5">
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="{Binding TotalMemorySummary}" Classes="header-summary" HorizontalAlignment="Right" />
+            <TextBlock Text="{DynamicResource Str.Col.Memory}" Classes="caption" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Button>
+
+        <!-- Disk -->
+        <Button Grid.Column="4" Classes="col-header"
+                Command="{Binding SortByCommand}" CommandParameter="Disk"
+                HorizontalContentAlignment="Right" Padding="6,4,10,5">
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="{Binding TotalDiskSummary}" Classes="header-summary" HorizontalAlignment="Right" />
+            <TextBlock Text="{DynamicResource Str.Col.Disk}" Classes="caption" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Button>
+
+        <!-- Network -->
+        <Button Grid.Column="5" Classes="col-header"
+                Command="{Binding SortByCommand}" CommandParameter="Network"
+                HorizontalContentAlignment="Right" Padding="6,4,10,5">
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="{Binding TotalNetworkSummary}" Classes="header-summary" HorizontalAlignment="Right" />
+            <TextBlock Text="{DynamicResource Str.Col.Network}" Classes="caption" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Button>
+
+        <!-- GPU -->
+        <Button Grid.Column="6" Classes="col-header"
+                Command="{Binding SortByCommand}" CommandParameter="Gpu"
+                HorizontalContentAlignment="Right" Padding="6,4,10,5">
+          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="{Binding TotalGpuSummary}" Classes="header-summary" HorizontalAlignment="Right" />
+            <TextBlock Text="{DynamicResource Str.Col.Gpu}" Classes="caption" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Button>
+
+        <!-- Power usage -->
+        <Button Grid.Column="7" Classes="col-header" BorderThickness="0"
+                Command="{Binding SortByCommand}" CommandParameter="Cpu"
+                HorizontalContentAlignment="Left" VerticalContentAlignment="Bottom" Padding="10,0,8,7">
+          <TextBlock Text="{DynamicResource Str.Col.PowerUsage}" Classes="caption" FontWeight="SemiBold"
+                     TextTrimming="CharacterEllipsis" />
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- ===================== VIRTUALIZED PROCESS TREE TABLE ===================== -->
+    <Grid Grid.Row="2">
+      <ListBox x:Name="ProcessListBox"
+               Classes="cse-table"
+               ItemsSource="{Binding Rows}"
+               SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+               DoubleTapped="OnRowDoubleTapped"
+               KeyDown="OnListKeyDown">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+
+        <ListBox.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="{DynamicResource Str.Cmd.EndTask}"
+                      Command="{Binding EndTaskCommand}"
+                      IsEnabled="{Binding CanEndSelectedTask}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.EndProcessTree}"
+                      Command="{Binding EndProcessTreeCommand}"
+                      IsEnabled="{Binding CanGoToDetails}" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str.Cmd.EfficiencyMode}"
+                      Command="{Binding ToggleEfficiencyModeCommand}"
+                      IsEnabled="{Binding CanToggleEfficiencyMode}" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str.Cmd.OpenFileLocation}"
+                      Command="{Binding OpenFileLocationCommand}"
+                      IsEnabled="{Binding CanOpenFileLocation}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.GoToDetails}"
+                      Command="{Binding GoToDetailsCommand}"
+                      IsEnabled="{Binding CanGoToDetails}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.Properties}"
+                      Command="{Binding ShowPropertiesCommand}"
+                      IsEnabled="{Binding HasSelectedProcess}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.SearchOnline}"
+                      Command="{Binding SearchOnlineCommand}"
+                      IsEnabled="{Binding HasSelectedProcess}" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str.Cmd.Copy}"
+                      Command="{Binding CopySelectedRowCommand}"
+                      IsEnabled="{Binding HasSelectedProcess}" />
+          </ContextMenu>
+        </ListBox.ContextMenu>
+
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ProcessRowViewModel">
+            <Grid ColumnDefinitions="*,86,76,102,84,84,68,106"
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=32}">
+
+              <!-- Tier Header subtle tint -->
+              <Border Grid.ColumnSpan="8"
+                      Background="{DynamicResource CseCardSecondaryBrush}"
+                      IsVisible="{Binding IsTierHeader}" />
+
+              <!-- Name + Tree Chevron + Indent + Count -->
+              <Border Grid.Column="0"
+                      BorderBrush="{DynamicResource CseDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      Padding="8,0,8,0">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto"
+                      Margin="{Binding Depth, Converter={x:Static helpers:UiConverters.IndentToMargin}}">
+                  <!-- Expand/Collapse Chevron -->
+                  <Button Grid.Column="0"
+                          Classes="tree-chevron"
+                          IsVisible="{Binding IsExpandable}"
+                          Command="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ToggleRowExpandedCommand}"
+                          CommandParameter="{Binding}"
+                          Margin="0,0,4,0">
+                    <Panel>
+                      <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
+                                Width="11" Height="11"
+                                Foreground="{DynamicResource CseTextSecondaryBrush}"
+                                IsVisible="{Binding IsExpanded}" />
+                      <PathIcon Data="{DynamicResource Icon.ChevronRight.Regular}"
+                                Width="11" Height="11"
+                                Foreground="{DynamicResource CseTextSecondaryBrush}"
+                                IsVisible="{Binding !IsExpanded}" />
+                    </Panel>
+                  </Button>
+                  <Border Grid.Column="0" Width="24" IsVisible="{Binding !IsExpandable}" />
+
+                  <!-- App / Process indicator icon -->
+                  <PathIcon Grid.Column="1"
+                            Data="{DynamicResource Icon.Window.Regular}"
+                            Width="13" Height="13"
+                            Margin="0,0,7,0"
+                            Foreground="{DynamicResource CseAccentBrush}"
+                            IsVisible="{Binding IsMetricRow}" />
+
+                  <!-- Process / Group / Tier Name -->
+                  <TextBlock Grid.Column="2"
+                             Text="{Binding Name}"
+                             FontSize="13"
+                             FontWeight="{Binding IsTierHeader, Converter={x:Static helpers:UiConverters.BoolToFontWeight}}"
+                             Foreground="{DynamicResource CseTextPrimaryBrush}"
+                             TextTrimming="CharacterEllipsis"
+                             VerticalAlignment="Center"
+                             ToolTip.Tip="{Binding Name}" />
+
+                  <!-- Group count e.g. (14) -->
+                  <TextBlock Grid.Column="3"
+                             Text="{Binding CountBadge}"
+                             Classes="caption"
+                             FontFeatures="+tnum"
+                             Margin="6,0,0,0"
+                             VerticalAlignment="Center"
+                             IsVisible="{Binding CountBadge, Converter={x:Static helpers:UiConverters.StringNotEmpty}}" />
+                </Grid>
+              </Border>
+
+              <!-- Status + Efficiency Leaf -->
+              <Border Grid.Column="1"
+                      BorderBrush="{DynamicResource CseDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      Padding="8,0">
+                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.Leaf.Filled}"
+                            Width="13" Height="13"
+                            Foreground="{DynamicResource CseSuccessBrush}"
+                            IsVisible="{Binding IsEfficiencyMode}"
+                            ToolTip.Tip="{DynamicResource Str.Status.EfficiencyMode}" />
+                  <TextBlock Text="{Binding StatusText}"
+                             Classes="caption"
+                             TextTrimming="CharacterEllipsis"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+
+              <!-- CPU (Heatmap Cell) -->
+              <Border Grid.Column="2"
+                      Background="{Binding CpuHeatBrush}"
+                      BorderBrush="{DynamicResource CseDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      Padding="6,0,10,0"
+                      ToolTip.Tip="{Binding CpuTooltip}">
+                <TextBlock Text="{Binding CpuText}"
+                           Classes="metric"
+                           Foreground="{Binding CpuForegroundBrush}"
+                           HorizontalAlignment="Right" />
+              </Border>
+
+              <!-- Memory (Heatmap Cell) -->
+              <Border Grid.Column="3"
+                      Background="{Binding MemoryHeatBrush}"
+                      BorderBrush="{DynamicResource CseDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      Padding="6,0,10,0"
+                      ToolTip.Tip="{Binding MemoryTooltip}">
+                <TextBlock Text="{Binding MemoryText}"
+                           Classes="metric"
+                           Foreground="{Binding MemoryForegroundBrush}"
+                           HorizontalAlignment="Right" />
+              </Border>
+
+              <!-- Disk (Heatmap Cell) -->
+              <Border Grid.Column="4"
+                      Background="{Binding DiskHeatBrush}"
+                      BorderBrush="{DynamicResource CseDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      Padding="6,0,10,0"
+                      ToolTip.Tip="{Binding DiskTooltip}">
+                <TextBlock Text="{Binding DiskText}"
+                           Classes="metric"
+                           Foreground="{Binding DiskForegroundBrush}"
+                           HorizontalAlignment="Right" />
+              </Border>
+
+              <!-- Network (Heatmap Cell) -->
+              <Border Grid.Column="5"
+                      Background="{Binding NetworkHeatBrush}"
+                      BorderBrush="{DynamicResource CseDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      Padding="6,0,10,0"
+                      ToolTip.Tip="{Binding NetworkTooltip}">
+                <TextBlock Text="{Binding NetworkText}"
+                           Classes="metric"
+                           Foreground="{Binding NetworkForegroundBrush}"
+                           HorizontalAlignment="Right" />
+              </Border>
+
+              <!-- GPU (Heatmap Cell) -->
+              <Border Grid.Column="6"
+                      Background="{Binding GpuHeatBrush}"
+                      BorderBrush="{DynamicResource CseDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      Padding="6,0,10,0"
+                      ToolTip.Tip="{Binding GpuTooltip}">
+                <TextBlock Text="{Binding GpuText}"
+                           Classes="metric"
+                           Foreground="{Binding GpuForegroundBrush}"
+                           HorizontalAlignment="Right" />
+              </Border>
+
+              <!-- Power Usage -->
+              <Border Grid.Column="7" Padding="10,0,8,0">
+                <TextBlock Text="{Binding PowerUsageText}"
+                           Classes="caption"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+              </Border>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <!-- Empty Search State -->
+      <StackPanel IsVisible="{Binding IsEmptySearchResult}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Spacing="10">
+        <PathIcon Data="{DynamicResource Icon.Search.Regular}"
+                  Width="28" Height="28"
+                  Foreground="{DynamicResource CseTextTertiaryBrush}" />
+        <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
+                   Classes="section-title"
+                   HorizontalAlignment="Center" />
+        <Button Content="{DynamicResource Str.App.ClearSearch}"
+                HorizontalAlignment="Center"
+                Click="OnClearSearchClick" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>
