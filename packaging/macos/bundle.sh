@@ -66,6 +66,11 @@ EOF
 SIGN_ID="${CODESIGN_IDENTITY:--}"
 if [ "${SIGN_ID}" = "-" ]; then
   echo "INFO: CODESIGN_IDENTITY not set — applying ad-hoc signature (not notarized for Gatekeeper)."
+  # Strip any pre-existing upstream CMS timestamps (e.g. .NET runtime dylibs) before ad-hoc signing
+  # to avoid macOS 15 codesign's "timestamps differ by N seconds" rejection on upstream signatures.
+  while IFS= read -r -d '' f; do
+    codesign --remove-signature "$f" 2>/dev/null || true
+  done < <(find "${APP_DIR}/Contents/MacOS" -type f -name "*.dylib" -print0)
   find "${APP_DIR}/Contents/MacOS" -type f ! -name "CtrlShiftEsc" -exec codesign --force --timestamp=none --sign - {} +
   codesign --force --timestamp=none --sign - "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
   codesign --force --timestamp=none --sign - "${APP_DIR}"
