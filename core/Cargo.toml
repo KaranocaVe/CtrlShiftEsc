@@ -13,7 +13,6 @@ edition = "2024"
 rust-version = "1.95"
 license = "MIT"
 repository = "https://github.com/KaranocaVe/CtrlShiftEsc"
-authors = ["CtrlShiftEsc Contributors"]
 
 [workspace.dependencies]
 bitflags = { version = "2.9", features = ["serde"] }

@@ -41,5 +41,11 @@ RUN curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
     && rm -f /tmp/dotnet-install.sh \
     && dotnet --version
 
+# Install python3 for JSON schema/snapshot validation and controlled workload tests
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 --version
+
 WORKDIR /workspace
 CMD ["/bin/bash"]

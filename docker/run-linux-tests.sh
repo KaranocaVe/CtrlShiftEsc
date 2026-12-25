@@ -9,14 +9,15 @@ PLATFORM="${LINUX_TEST_PLATFORM:-linux/arm64}"
 IMAGE_TAG="ctrlshiftesc-linux-test:${PLATFORM//\//-}"
 
 echo "==> Building Docker test image (${IMAGE_TAG}) for ${PLATFORM}"
-docker build --platform "${PLATFORM}" -t "${IMAGE_TAG}" -f "${REPO_ROOT}/docker/Dockerfile.linux-test" "${REPO_ROOT}"
+docker build --platform "${PLATFORM}" -t "${IMAGE_TAG}" -f "${REPO_ROOT}/docker/Dockerfile.linux-test" "${REPO_ROOT}/docker"
 
 echo "==> Running full Linux build + test suite in container (${PLATFORM})"
 docker run --rm --platform "${PLATFORM}" \
   -v "${REPO_ROOT}:/src:ro" \
   "${IMAGE_TAG}" \
   bash -euo pipefail -c '
-    cp -a /src /workspace/repo
+    mkdir -p /workspace/repo
+    tar --exclude=./core/target --exclude="*/bin" --exclude="*/obj" --exclude=./.git -cf - -C /src . | tar -xf - -C /workspace/repo
     cd /workspace/repo
 
     echo "--- Environment ---"
@@ -30,7 +31,7 @@ docker run --rm --platform "${PLATFORM}" \
       cargo fmt --check
       cargo clippy --workspace --all-targets -- -D warnings
       cargo test --workspace
-      cargo build --release -p ctrlshiftesc-ffi -p ctrlshiftesc-cli
+      cargo build --release -p ctrlshiftesc-ffi -p cse-cli
       ./target/release/cse-cli capabilities
       ./target/release/cse-cli info
       ./target/release/cse-cli snapshot --top 5

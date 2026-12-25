@@ -144,13 +144,14 @@ impl LinuxProvider {
         let physical_cores = self.base.physical_cores();
 
         let first_cpu = self.base.system.cpus().first();
-        let model_name = first_cpu
-            .map(|c| c.brand().trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "Unknown CPU".to_string());
         let vendor_id = first_cpu
             .map(|c| c.vendor_id().trim().to_string())
             .unwrap_or_default();
+        let model_name = first_cpu
+            .map(|c| c.brand().trim().to_string())
+            .filter(|s| !s.is_empty())
+            .or_else(|| read_linux_cpu_model_fallback(&vendor_id))
+            .unwrap_or_else(|| "Unknown CPU".to_string());
 
         let (user_pct, kernel_pct) = match (self.prev_cpu, read_proc_stat_cpu()) {
             (Some(prev), Some(curr)) => {
@@ -182,13 +183,14 @@ impl LinuxProvider {
             _ => (MetricValue::unsupported(), MetricValue::unsupported()),
         };
 
+        let cpuinfo_mhz = read_proc_cpuinfo_mhz();
         let mut freq_sum = 0.0_f64;
         let mut freq_count = 0_u32;
         let mut cores = Vec::new();
         for (idx, cpu) in self.base.system.cpus().iter().enumerate() {
-            let f = cpu.frequency();
-            if f > 0 {
-                freq_sum += f as f64;
+            let f_mhz = read_linux_cpu_freq_mhz(idx, &cpuinfo_mhz);
+            if let Some(f) = f_mhz {
+                freq_sum += f;
                 freq_count += 1;
             }
             if mask.contains(SamplingMask::CPU_CORES) {
@@ -202,11 +204,8 @@ impl LinuxProvider {
                     tier: CoreTier::Standard,
                     usage_pct: MetricValue::available(f64::from(cpu.usage()).clamp(0.0, 100.0)),
                     scaled_usage_pct: MetricValue::unsupported(),
-                    frequency_mhz: if f > 0 {
-                        MetricValue::available(f as f64)
-                    } else {
-                        MetricValue::unsupported()
-                    },
+                    frequency_mhz: f_mhz
+                        .map_or_else(MetricValue::unsupported, MetricValue::available),
                     max_frequency_mhz: max_f
                         .map_or_else(MetricValue::unsupported, MetricValue::available),
                 });
@@ -336,13 +335,11 @@ impl LinuxProvider {
                 mem.reclaimable_bytes = MetricValue::available(srec);
             }
             mem.non_paged_pool_bytes = MetricValue::available(mi.slab);
-            if let Some(committed) = mi.committed_as {
-                mem.committed_bytes = MetricValue::available(committed);
-            }
+            mem.committed_bytes = MetricValue::available(mi.committed_as);
             if let Some(limit) = mi.commit_limit {
                 mem.commit_limit_bytes = MetricValue::available(limit);
             }
-            if let Some(zswap) = mi.zswap {
+            if let Some(zswap) = mi.z_swap {
                 mem.compressed_bytes = MetricValue::available(zswap);
             }
             mem.swap_total_bytes = mi.swap_total;
@@ -479,14 +476,17 @@ impl LinuxProvider {
 
             let matching_vols: Vec<&DiskSnapshot> = volumes
                 .iter()
-                .filter(|v| v.name.contains(&ds.name))
+                .filter(|v| volume_belongs_to_block_device(&v.name, &ds.name))
                 .collect();
+            let mut seen_mounts = HashSet::new();
             let mount_points: Vec<String> = matching_vols
                 .iter()
-                .flat_map(|v| v.mount_points.iter().cloned())
+                .flat_map(|v| v.mount_points.iter())
+                .filter(|m| seen_mounts.insert((*m).clone()))
+                .cloned()
                 .collect();
             let is_system_disk = mount_points.iter().any(|m| m == "/");
-            let avail = matching_vols.iter().map(|v| v.available_bytes).sum();
+            let avail = deduplicate_disk_available_bytes(&matching_vols, total_bytes);
             let fs_name = matching_vols
                 .first()
                 .map(|v| v.file_system.clone())
@@ -923,13 +923,17 @@ impl LinuxProvider {
 
 impl PlatformProvider for LinuxProvider {
     fn capabilities(&self) -> PlatformCapabilities {
+        let has_gpu = self.nvml.is_some() || has_drm_gpu_card();
+        let cpu_live_frequency = Path::new("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")
+            .exists()
+            || Path::new("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq").exists()
+            || !read_proc_cpuinfo_mhz().is_empty();
         PlatformCapabilities {
             platform: PlatformId::Linux,
             arch: ArchId::current(),
             privilege_level: Self::privilege_level(),
             cpu_per_core: true,
-            cpu_live_frequency: Path::new("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")
-                .exists(),
+            cpu_live_frequency,
             cpu_cache_info: self.cache_sizes.l1_bytes.is_some()
                 || self.cache_sizes.l2_bytes.is_some(),
             cpu_temperature: read_linux_cpu_temperature().is_some(),
@@ -938,11 +942,11 @@ impl PlatformProvider for LinuxProvider {
             memory_pressure: Path::new("/proc/pressure/memory").exists(),
             memory_hardware_info: false,
             disk_iops_latency: Path::new("/proc/diskstats").exists(),
-            gpu_utilization: self.nvml.is_some() || Path::new("/sys/class/drm").exists(),
+            gpu_utilization: has_gpu,
             gpu_engines: self.nvml.is_some(),
             gpu_unified_memory: false,
-            gpu_temperature: self.nvml.is_some() || Path::new("/sys/class/drm").exists(),
-            gpu_power: self.nvml.is_some() || Path::new("/sys/class/drm").exists(),
+            gpu_temperature: has_gpu,
+            gpu_power: has_gpu,
             process_gpu: self.nvml.is_some(),
             process_network: false,
             process_threads: true,
@@ -965,6 +969,18 @@ impl PlatformProvider for LinuxProvider {
         let mut info = self
             .base
             .collect_host_info(PlatformId::Linux, Self::privilege_level());
+        if info.cpu_model.is_empty() || info.cpu_model == "Unknown CPU" {
+            let vendor_id = self
+                .base
+                .system
+                .cpus()
+                .first()
+                .map(|c| c.vendor_id().trim())
+                .unwrap_or_default();
+            if let Some(model) = read_linux_cpu_model_fallback(vendor_id) {
+                info.cpu_model = model;
+            }
+        }
         info.is_virtual_machine = self.is_vm;
         info.virtualization_enabled = self
             .virtualization_enabled
@@ -1000,7 +1016,9 @@ impl PlatformProvider for LinuxProvider {
         };
 
         let networks = if mask.contains(SamplingMask::NETWORKS) {
-            self.base.collect_networks(ctx)
+            let mut nets = self.base.collect_networks(ctx);
+            nets.retain(|n| n.name != "bonding_masters");
+            nets
         } else {
             Vec::new()
         };
@@ -1353,21 +1371,96 @@ fn parse_size_with_suffix(s: &str) -> Option<u64> {
     }
 }
 
+fn read_proc_cpuinfo_mhz() -> Vec<f64> {
+    let Ok(content) = fs::read_to_string("/proc/cpuinfo") else {
+        return Vec::new();
+    };
+    content
+        .lines()
+        .filter_map(|line| {
+            let (key, val) = line.split_once(':')?;
+            if key.trim().eq_ignore_ascii_case("cpu mhz") {
+                val.trim().parse::<f64>().ok().filter(|&v| v > 0.0)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+fn read_linux_cpu_freq_mhz(idx: usize, cpuinfo_mhz: &[f64]) -> Option<f64> {
+    if let Some(khz) = read_sysfs_u64(&format!(
+        "/sys/devices/system/cpu/cpu{idx}/cpufreq/scaling_cur_freq"
+    )) && khz > 0
+    {
+        return Some(khz as f64 / 1000.0);
+    }
+    if let Some(khz) = read_sysfs_u64(&format!(
+        "/sys/devices/system/cpu/cpu{idx}/cpufreq/cpuinfo_cur_freq"
+    )) && khz > 0
+    {
+        return Some(khz as f64 / 1000.0);
+    }
+    cpuinfo_mhz.get(idx).copied().filter(|&v| v > 0.0)
+}
+
+fn read_linux_cpu_model_fallback(vendor_id: &str) -> Option<String> {
+    let content = fs::read_to_string("/proc/cpuinfo").ok()?;
+    let mut implementer: Option<String> = None;
+    let mut arch: Option<String> = None;
+    for line in content.lines() {
+        let Some((key, val)) = line.split_once(':') else {
+            continue;
+        };
+        let k = key.trim();
+        let v = val.trim();
+        if (k.eq_ignore_ascii_case("model name") || k == "Model") && !v.is_empty() {
+            return Some(v.to_string());
+        }
+        if k == "CPU implementer" && implementer.is_none() && !v.is_empty() {
+            implementer = Some(v.to_ascii_lowercase());
+        } else if k == "CPU architecture" && arch.is_none() && !v.is_empty() {
+            arch = Some(v.to_string());
+        }
+    }
+    let vendor = if !vendor_id.is_empty() {
+        vendor_id
+    } else {
+        match implementer.as_deref() {
+            Some("0x41") => "ARM",
+            Some("0x42") => "Broadcom",
+            Some("0x43") => "Cavium",
+            Some("0x4e") => "NVIDIA",
+            Some("0x51") => "Qualcomm",
+            Some("0x61") => "Apple",
+            Some("0x69") => "Intel",
+            Some("0xc0") => "Ampere",
+            _ => return arch.map(|a| format!("ARMv{a} Processor")),
+        }
+    };
+    match arch {
+        Some(a) => Some(format!("{vendor} ARMv{a}")),
+        None => Some(format!("{vendor} Processor")),
+    }
+}
+
 fn read_linux_cpu_flags() -> (Option<bool>, bool) {
     let Ok(cpuinfo) = fs::read_to_string("/proc/cpuinfo") else {
-        return (None, false);
+        return (None, Path::new("/sys/hypervisor/type").exists());
     };
     let mut virt = None;
-    let mut is_vm = false;
+    let mut is_vm = Path::new("/sys/hypervisor/type").exists();
     for line in cpuinfo.lines() {
-        if let Some(flags) = line
-            .strip_prefix("flags")
-            .or_else(|| line.strip_prefix("Features"))
-        {
+        if let Some(flags) = line.strip_prefix("flags") {
             let has_vmx_svm = flags.split_whitespace().any(|f| f == "vmx" || f == "svm");
             let has_hypervisor = flags.split_whitespace().any(|f| f == "hypervisor");
             virt = Some(has_vmx_svm);
-            is_vm = has_hypervisor;
+            is_vm |= has_hypervisor;
+            break;
+        }
+        if let Some(features) = line.strip_prefix("Features") {
+            // ARM/ARM64 does not expose x86 vmx/svm flags in /proc/cpuinfo.
+            is_vm |= features.split_whitespace().any(|f| f == "hypervisor");
             break;
         }
     }
@@ -1395,27 +1488,42 @@ fn detect_container_runtime() -> Option<String> {
     None
 }
 
+fn parse_cgroup_limit_file(path: &Path, max_exclusive: u64) -> Option<u64> {
+    let s = fs::read_to_string(path).ok()?;
+    let trimmed = s.trim();
+    if trimmed == "max" {
+        return None;
+    }
+    trimmed
+        .parse::<u64>()
+        .ok()
+        .filter(|&v| v > 0 && v < max_exclusive)
+}
+
 fn read_cgroup_memory_limit() -> Option<u64> {
-    // cgroups v2
-    if let Ok(s) = fs::read_to_string("/sys/fs/cgroup/memory.max") {
-        let trimmed = s.trim();
-        if trimmed != "max"
-            && let Ok(v) = trimmed.parse::<u64>()
-            && v > 0
-            && v < (1_u64 << 60)
-        {
-            return Some(v);
+    // cgroups v2 (private cgroup namespace root)
+    if let Some(v) = parse_cgroup_limit_file(Path::new("/sys/fs/cgroup/memory.max"), 1_u64 << 60) {
+        return Some(v);
+    }
+    // cgroups v2 (nested cgroup path from /proc/self/cgroup: `0::/<relpath>`)
+    if let Ok(cg) = fs::read_to_string("/proc/self/cgroup") {
+        for line in cg.lines() {
+            if let Some(rel) = line.strip_prefix("0::/") {
+                let rel = rel.trim();
+                if !rel.is_empty() {
+                    let p = Path::new("/sys/fs/cgroup").join(rel).join("memory.max");
+                    if let Some(v) = parse_cgroup_limit_file(&p, 1_u64 << 60) {
+                        return Some(v);
+                    }
+                }
+            }
         }
     }
     // cgroups v1
-    if let Ok(s) = fs::read_to_string("/sys/fs/cgroup/memory/memory.limit_in_bytes")
-        && let Ok(v) = s.trim().parse::<u64>()
-        && v > 0
-        && v < (1_u64 << 50)
-    {
-        return Some(v);
-    }
-    None
+    parse_cgroup_limit_file(
+        Path::new("/sys/fs/cgroup/memory/memory.limit_in_bytes"),
+        1_u64 << 50,
+    )
 }
 
 fn read_linux_open_fds() -> Option<u64> {
@@ -1543,19 +1651,41 @@ fn read_drm_hwmon(dev_dir: &Path) -> (Option<f64>, Option<f64>, Option<f64>) {
     let Ok(entries) = fs::read_dir(&hwmon_root) else {
         return (None, None, None);
     };
+    let mut temp = None;
+    let mut power = None;
+    let mut clock = None;
     for entry in entries.flatten() {
         let p = entry.path();
-        let temp = read_sysfs_u64(&p.join("temp1_input").to_string_lossy())
-            .map(|m| m as f64 / 1000.0)
-            .filter(|&c| (5.0..=140.0).contains(&c));
-        let power = read_sysfs_u64(&p.join("power1_average").to_string_lossy())
-            .or_else(|| read_sysfs_u64(&p.join("power1_input").to_string_lossy()))
-            .map(|uw| uw as f64 / 1_000_000.0);
-        let clock = read_sysfs_u64(&p.join("freq1_input").to_string_lossy())
-            .map(|hz| hz as f64 / 1_000_000.0);
-        return (temp, power, clock);
+        if temp.is_none() {
+            temp = read_sysfs_u64(&p.join("temp1_input").to_string_lossy())
+                .map(|m| m as f64 / 1000.0)
+                .filter(|&c| (5.0..=140.0).contains(&c));
+        }
+        if power.is_none() {
+            power = read_sysfs_u64(&p.join("power1_average").to_string_lossy())
+                .or_else(|| read_sysfs_u64(&p.join("power1_input").to_string_lossy()))
+                .map(|uw| uw as f64 / 1_000_000.0);
+        }
+        if clock.is_none() {
+            clock = read_sysfs_u64(&p.join("freq1_input").to_string_lossy())
+                .map(|hz| hz as f64 / 1_000_000.0);
+        }
+        if temp.is_some() && power.is_some() && clock.is_some() {
+            break;
+        }
     }
-    (None, None, None)
+    (temp, power, clock)
+}
+
+fn has_drm_gpu_card() -> bool {
+    let Ok(entries) = fs::read_dir("/sys/class/drm") else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let name = entry.file_name();
+        let s = name.to_string_lossy();
+        s.starts_with("card") && !s.contains('-') && entry.path().join("device").exists()
+    })
 }
 
 fn is_physical_block_device(name: &str) -> bool {
@@ -1564,14 +1694,54 @@ fn is_physical_block_device(name: &str) -> bool {
         || name.starts_with("dm-")
         || name.starts_with("sr")
         || name.starts_with("zram")
+        || name.starts_with("nbd")
     {
         return false;
     }
-    // Exclude partition devices (e.g. nvme0n1p1, sda1, vda1).
-    if name.starts_with("nvme") {
+    // Exclude partition devices (e.g. nvme0n1p1, mmcblk0p1, sda1, vda1).
+    if name.starts_with("nvme") || name.starts_with("mmcblk") {
         !name.contains('p')
     } else {
         !name.chars().last().is_some_and(|c| c.is_ascii_digit())
+    }
+}
+
+fn volume_belongs_to_block_device(vol_name: &str, dev_name: &str) -> bool {
+    let base = Path::new(vol_name)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or(vol_name);
+    if base == dev_name {
+        return true;
+    }
+    let Some(suffix) = base.strip_prefix(dev_name) else {
+        return false;
+    };
+    if dev_name.chars().last().is_some_and(|c| c.is_ascii_digit()) {
+        suffix
+            .strip_prefix('p')
+            .is_some_and(|digits| !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
+    } else {
+        !suffix.is_empty() && suffix.chars().all(|c| c.is_ascii_digit())
+    }
+}
+
+fn deduplicate_disk_available_bytes(vols: &[&DiskSnapshot], total_bytes: u64) -> u64 {
+    let mut by_partition: HashMap<&str, u64> = HashMap::new();
+    for v in vols {
+        by_partition
+            .entry(v.name.as_str())
+            .and_modify(|cur| *cur = (*cur).max(v.available_bytes))
+            .or_insert(v.available_bytes);
+    }
+    let sum: u64 = by_partition
+        .values()
+        .copied()
+        .fold(0_u64, u64::saturating_add);
+    if total_bytes > 0 {
+        sum.min(total_bytes)
+    } else {
+        sum
     }
 }
 
@@ -1849,4 +2019,97 @@ fn collect_systemd_services() -> Vec<ServiceInfo> {
         });
     }
     services
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filters_physical_block_devices_accurately() {
+        assert!(is_physical_block_device("vda"));
+        assert!(is_physical_block_device("sda"));
+        assert!(is_physical_block_device("nvme0n1"));
+        assert!(is_physical_block_device("mmcblk0"));
+
+        assert!(!is_physical_block_device("vda1"));
+        assert!(!is_physical_block_device("sda12"));
+        assert!(!is_physical_block_device("nvme0n1p1"));
+        assert!(!is_physical_block_device("mmcblk0p2"));
+        assert!(!is_physical_block_device("loop0"));
+        assert!(!is_physical_block_device("ram0"));
+        assert!(!is_physical_block_device("dm-0"));
+        assert!(!is_physical_block_device("sr0"));
+        assert!(!is_physical_block_device("zram0"));
+        assert!(!is_physical_block_device("nbd0"));
+    }
+
+    #[test]
+    fn matches_volumes_to_owning_block_device() {
+        assert!(volume_belongs_to_block_device("/dev/vda", "vda"));
+        assert!(volume_belongs_to_block_device("/dev/vda1", "vda"));
+        assert!(!volume_belongs_to_block_device("/dev/vdaa1", "vda"));
+        assert!(!volume_belongs_to_block_device("/dev/vdb1", "vda"));
+
+        assert!(volume_belongs_to_block_device("/dev/nvme0n1", "nvme0n1"));
+        assert!(volume_belongs_to_block_device("/dev/nvme0n1p1", "nvme0n1"));
+        assert!(!volume_belongs_to_block_device(
+            "/dev/nvme0n10p1",
+            "nvme0n1"
+        ));
+    }
+
+    #[test]
+    fn deduplicates_bind_mounted_partition_available_bytes() {
+        let m1 = DiskSnapshot {
+            name: "/dev/vda1".to_string(),
+            available_bytes: 900_000_000_000,
+            ..DiskSnapshot::default()
+        };
+        let m2 = DiskSnapshot {
+            name: "/dev/vda1".to_string(),
+            available_bytes: 900_000_000_000,
+            ..DiskSnapshot::default()
+        };
+        let m3 = DiskSnapshot {
+            name: "/dev/vda2".to_string(),
+            available_bytes: 50_000_000_000,
+            ..DiskSnapshot::default()
+        };
+        let vols = vec![&m1, &m2, &m3];
+        // Duplicate bind mounts of /dev/vda1 must only be counted once.
+        assert_eq!(
+            deduplicate_disk_available_bytes(&vols, 1_000_000_000_000),
+            950_000_000_000
+        );
+        // Clamps to total disk capacity if reported free exceeds total.
+        assert_eq!(
+            deduplicate_disk_available_bytes(&vols, 920_000_000_000),
+            920_000_000_000
+        );
+    }
+
+    #[test]
+    fn parses_self_proc_stat_fields() {
+        let fields = read_proc_stat_fields(std::process::id());
+        assert!(fields.is_some());
+        if let Some(f) = fields {
+            assert!(f.num_threads >= 1);
+            assert!(f.start_time_ticks > 0);
+        }
+    }
+
+    #[test]
+    fn parses_desktop_entries_and_updates_hidden() {
+        let sample = "[Desktop Entry]\nName=Demo\nExec=/usr/bin/demo\nHidden=false\n";
+        let (name, exec, hidden, gnome_enabled) = parse_desktop_file(sample);
+        assert_eq!(name.as_deref(), Some("Demo"));
+        assert_eq!(exec.as_deref(), Some("/usr/bin/demo"));
+        assert!(!hidden);
+        assert!(gnome_enabled);
+
+        let disabled = set_desktop_entry_hidden(sample, "true");
+        let (_, _, hidden_after, _) = parse_desktop_file(&disabled);
+        assert!(hidden_after);
+    }
 }
