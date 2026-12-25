@@ -25,7 +25,7 @@
     <!-- Testing (MIT / Apache-2.0) — xunit.v3 pinned to 3.2.2 per Avalonia.Headless.XUnit 12.2.2 constraint -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.2" />
-    <PackageVersion Include="xunit.v3" Version="3.2.2" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
 </Project>
