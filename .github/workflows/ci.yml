@@ -154,7 +154,7 @@ jobs:
 
       - name: Upload Native Core Binary (Windows ARM64)
         if: matrix.rid == 'win-arm64'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: native-core-win-arm64
           path: core/target/aarch64-pc-windows-msvc/release/ctrlshiftesc_core.dll
@@ -162,7 +162,7 @@ jobs:
 
       - name: Upload Visual Regression Artifacts on Failure
         if: failure() && matrix.run_tests
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-artifacts-${{ matrix.rid }}
           path: |
