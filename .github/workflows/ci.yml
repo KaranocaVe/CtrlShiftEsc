@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  rust-lint-and-audit:
+    name: Rust Lint, Deny & Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core -> target
+      - name: Check formatting
+        working-directory: core
+        run: cargo fmt --all -- --check
+      - name: Clippy (strict)
+        working-directory: core
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: License & advisory policy (cargo-deny)
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: core/Cargo.toml
+          arguments: --config core/deny.toml check licenses advisories bans
+
+  build-and-test:
+    name: Build & Test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS ARM64
+            os: macos-15
+            rust_target: aarch64-apple-darwin
+            rid: osx-arm64
+            lib_name: libctrlshiftesc_core.dylib
+            run_tests: true
+          - name: macOS x64 (cross)
+            os: macos-15
+            rust_target: x86_64-apple-darwin
+            rid: osx-x64
+            lib_name: libctrlshiftesc_core.dylib
+            run_tests: false
+          - name: Windows x64
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            rid: win-x64
+            lib_name: ctrlshiftesc_core.dll
+            run_tests: true
+          - name: Windows ARM64
+            os: windows-11-arm
+            rust_target: aarch64-pc-windows-msvc
+            rid: win-arm64
+            lib_name: ctrlshiftesc_core.dll
+            run_tests: true
+          - name: Linux x64
+            os: ubuntu-latest
+            rust_target: x86_64-unknown-linux-gnu
+            rid: linux-x64
+            lib_name: libctrlshiftesc_core.so
+            run_tests: true
+          - name: Linux ARM64
+            os: ubuntu-24.04-arm
+            rust_target: aarch64-unknown-linux-gnu
+            rid: linux-arm64
+            lib_name: libctrlshiftesc_core.so
+            run_tests: true
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libdbus-1-dev libx11-6 libice6 libsm6 libfontconfig1 libfreetype6
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core -> target
+          key: ${{ matrix.rust_target }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: Build Rust Core, FFI & CLI
+        working-directory: core
+        run: |
+          cargo clippy --workspace --all-targets --target ${{ matrix.rust_target }} -- -D warnings
+          cargo build --release --target ${{ matrix.rust_target }} -p ctrlshiftesc-ffi -p cse-cli
+
+      - name: Run Rust Core Tests & CLI Smoke Check
+        if: matrix.run_tests
+        working-directory: core
+        shell: bash
+        run: |
+          cargo test --workspace --target ${{ matrix.rust_target }}
+          ./target/${{ matrix.rust_target }}/release/cse-cli capabilities
+          ./target/${{ matrix.rust_target }}/release/cse-cli info
+          ./target/${{ matrix.rust_target }}/release/cse-cli snapshot --top 5
+
+      - name: Stage native FFI binary
+        shell: bash
+        run: |
+          mkdir -p "src/CtrlShiftEsc.Managed/runtimes/${{ matrix.rid }}/native"
+          cp "core/target/${{ matrix.rust_target }}/release/${{ matrix.lib_name }}" "src/CtrlShiftEsc.Managed/runtimes/${{ matrix.rid }}/native/"
+
+      - name: Build .NET Solution
+        run: dotnet build CtrlShiftEsc.sln -c Release
+
+      - name: Run .NET FFI & Avalonia Headless Tests
+        if: matrix.run_tests
+        run: dotnet test CtrlShiftEsc.sln -c Release --no-build --logger "trx;LogFileName=test-results.trx"
+
+      - name: Check .NET Vulnerable Packages
+        if: matrix.name == 'Linux x64'
+        run: dotnet list CtrlShiftEsc.sln package --vulnerable --include-transitive
+
+      - name: Upload Visual Regression Artifacts on Failure
+        if: failure() && matrix.run_tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-artifacts-${{ matrix.rid }}
+          path: |
+            **/TestResults/**
+            tests/gui/**/actual/**
+          if-no-files-found: ignore
