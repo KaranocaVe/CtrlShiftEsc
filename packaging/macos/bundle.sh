@@ -66,9 +66,9 @@ EOF
 SIGN_ID="${CODESIGN_IDENTITY:--}"
 if [ "${SIGN_ID}" = "-" ]; then
   echo "INFO: CODESIGN_IDENTITY not set — applying ad-hoc signature (not notarized for Gatekeeper)."
-  find "${APP_DIR}/Contents/MacOS" -type f ! -name "CtrlShiftEsc" -exec codesign --force --sign - {} +
-  codesign --force --sign - "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
-  codesign --force --sign - "${APP_DIR}"
+  find "${APP_DIR}/Contents/MacOS" -type f ! -name "CtrlShiftEsc" -exec codesign --force --timestamp=none --sign - {} +
+  codesign --force --timestamp=none --sign - "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
+  codesign --force --timestamp=none --sign - "${APP_DIR}"
 else
   find "${APP_DIR}/Contents/MacOS" -type f ! -name "CtrlShiftEsc" -exec codesign --force --options runtime --timestamp --sign "${SIGN_ID}" {} +
   codesign --force --options runtime --timestamp --sign "${SIGN_ID}" "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
