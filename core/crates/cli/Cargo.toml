@@ -14,7 +14,8 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
-ctrlshiftesc-core = { path = "../core" }
+ctrlshiftesc_core = { package = "ctrlshiftesc-core", path = "../core" }
+ctrlshiftesc_ffi = { package = "ctrlshiftesc-ffi", path = "../ffi" }
 ctrlshiftesc-platform = { path = "../platform" }
 serde_json.workspace = true
 

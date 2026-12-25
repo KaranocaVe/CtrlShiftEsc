@@ -1,8 +1,11 @@
+use std::fs;
+use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use ctrlshiftesc_core::{MetricValue, SamplingMask, group_processes_by_tier};
+use ctrlshiftesc_ffi::{build_synthetic_desktop_snapshot, encode_snapshot};
 use ctrlshiftesc_platform::create_default_engine;
 
 #[derive(Debug, Parser)]
@@ -42,6 +45,12 @@ enum Commands {
         top: usize,
         #[arg(long, default_value_t = 300)]
         warmup_ms: u64,
+        /// Export the captured live snapshot as a `.csesnap` flat binary arena file.
+        #[arg(long)]
+        export_arena: Option<PathBuf>,
+        /// Export a deterministic, 100% synthetic `.csesnap` fixture (zero personal/host data).
+        #[arg(long)]
+        export_synthetic_fixture: Option<PathBuf>,
     },
     /// List live processes sorted by CPU or memory.
     Processes {
@@ -176,19 +185,51 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             json,
             top,
             warmup_ms,
+            export_arena,
+            export_synthetic_fixture,
         } => {
-            let mask = SamplingMask::SYSTEM_SUMMARY
-                | SamplingMask::CPU_CORES
-                | SamplingMask::MEMORY
-                | SamplingMask::DISKS
-                | SamplingMask::NETWORKS
-                | SamplingMask::GPUS
-                | SamplingMask::PROCESSES;
+            if let Some(fixture_path) = export_synthetic_fixture {
+                let synthetic = build_synthetic_desktop_snapshot();
+                let bytes = encode_snapshot(&synthetic)?;
+                if let Some(parent) = fixture_path.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    fs::create_dir_all(parent)?;
+                }
+                fs::write(&fixture_path, &bytes)?;
+                println!(
+                    "Exported synthetic .csesnap fixture to {} ({} bytes, {} processes, {} CPU cores)",
+                    fixture_path.display(),
+                    bytes.len(),
+                    synthetic.processes.len(),
+                    synthetic.cpu.cores.len()
+                );
+                if export_arena.is_none() && !json {
+                    return Ok(());
+                }
+            }
+
+            let mask = SamplingMask::ALL;
 
             // Warmup sample establishes monotonic baseline counters.
             let _ = engine.sample(mask)?;
             thread::sleep(Duration::from_millis(warmup_ms.max(50)));
             let snap = engine.sample(mask)?;
+
+            if let Some(arena_path) = export_arena {
+                let bytes = encode_snapshot(&snap)?;
+                if let Some(parent) = arena_path.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    fs::create_dir_all(parent)?;
+                }
+                fs::write(&arena_path, &bytes)?;
+                eprintln!(
+                    "Exported live .csesnap arena to {} ({} bytes)",
+                    arena_path.display(),
+                    bytes.len()
+                );
+            }
 
             if json {
                 println!("{}", serde_json::to_string_pretty(&snap)?);

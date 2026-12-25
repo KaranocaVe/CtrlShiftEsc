@@ -1,0 +1,23 @@
+[package]
+name = "ctrlshiftesc-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Single-call flat binary arena C ABI and csbindgen bindings for CtrlShiftEsc"
+
+[lib]
+name = "ctrlshiftesc_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ctrlshiftesc-core = { path = "../core" }
+ctrlshiftesc-platform = { path = "../platform" }
+
+[build-dependencies]
+csbindgen = "1.9"
+
+[lints]
+workspace = true

@@ -9,7 +9,7 @@ publish = false
 description = "OS-native telemetry collectors and process/service controls for CtrlShiftEsc"
 
 [dependencies]
-ctrlshiftesc-core = { path = "../core" }
+ctrlshiftesc_core = { package = "ctrlshiftesc-core", path = "../core" }
 sysinfo.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]

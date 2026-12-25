@@ -1,0 +1,266 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+  <!-- Typography Font Families -->
+  <FontFamily x:Key="CseUiFontFamily">Segoe UI Variable Text, Segoe UI, SF Pro Text, Inter, $Default</FontFamily>
+  <FontFamily x:Key="CseMonoFontFamily">Cascadia Mono, SF Mono, JetBrains Mono, Menlo, Consolas, monospace</FontFamily>
+
+  <!-- Typography Scale -->
+  <sys:Double x:Key="CseFontSizeCaption">12</sys:Double>
+  <sys:Double x:Key="CseFontSizeTable">13</sys:Double>
+  <sys:Double x:Key="CseFontSizeBody">14</sys:Double>
+  <sys:Double x:Key="CseFontSizeHeaderSummary">16</sys:Double>
+  <sys:Double x:Key="CseFontSizePageTitle">20</sys:Double>
+  <sys:Double x:Key="CseFontSizeKpiValue">20</sys:Double>
+  <sys:Double x:Key="CseFontSizePerfTitle">24</sys:Double>
+
+  <!-- Spacing, Layout & Radii Tokens (Win11 Fluent 2, 4px Grid) -->
+  <CornerRadius x:Key="CseCornerRadiusSm">4</CornerRadius>
+  <CornerRadius x:Key="CseCornerRadiusMd">8</CornerRadius>
+  <CornerRadius x:Key="CseCornerRadiusContentLayer">8,0,0,0</CornerRadius>
+
+  <sys:Double x:Key="CseTitleBarHeight">48</sys:Double>
+  <sys:Double x:Key="CseCommandBarHeight">48</sys:Double>
+  <sys:Double x:Key="CseNavPaneCompactWidth">48</sys:Double>
+  <sys:Double x:Key="CseNavPaneExpandedWidth">240</sys:Double>
+  <sys:Double x:Key="CseRowHeightDefault">32</sys:Double>
+  <sys:Double x:Key="CseRowHeightDetails">28</sys:Double>
+  <sys:Double x:Key="CseRowHeightCompact">24</sys:Double>
+  <sys:Double x:Key="CseHeaderHeightSummary">52</sys:Double>
+  <sys:Double x:Key="CseHeaderHeightSingle">36</sys:Double>
+
+  <ResourceDictionary.ThemeDictionaries>
+
+    <!-- ===================== LIGHT THEME (Win11 Fluent 2) ===================== -->
+    <ResourceDictionary x:Key="Light">
+      <!-- Surfaces -->
+      <Color x:Key="CseBackdropColor">#FFF3F3F3</Color>
+      <Color x:Key="CseLayerColor">#CCFFFFFF</Color>
+      <Color x:Key="CseCardColor">#B3FFFFFF</Color>
+      <Color x:Key="CseCardSecondaryColor">#80F6F6F6</Color>
+      <Color x:Key="CseControlColor">#B3FFFFFF</Color>
+      <Color x:Key="CseControlHoverColor">#80F9F9F9</Color>
+      <Color x:Key="CseSubtleHoverColor">#09000000</Color>
+      <Color x:Key="CseSubtlePressedColor">#06000000</Color>
+      <Color x:Key="CseHeaderBackgroundColor">#FFF6F6F6</Color>
+      <Color x:Key="CseFlyoutBackgroundColor">#FFF9F9F9</Color>
+      <Color x:Key="CseSelectionOverlayColor">#14005FB8</Color>
+
+      <SolidColorBrush x:Key="CseBackdropBrush" Color="{StaticResource CseBackdropColor}" />
+      <SolidColorBrush x:Key="CseLayerBrush" Color="{StaticResource CseLayerColor}" />
+      <SolidColorBrush x:Key="CseCardBrush" Color="{StaticResource CseCardColor}" />
+      <SolidColorBrush x:Key="CseCardSecondaryBrush" Color="{StaticResource CseCardSecondaryColor}" />
+      <SolidColorBrush x:Key="CseControlBrush" Color="{StaticResource CseControlColor}" />
+      <SolidColorBrush x:Key="CseControlHoverBrush" Color="{StaticResource CseControlHoverColor}" />
+      <SolidColorBrush x:Key="CseSubtleHoverBrush" Color="{StaticResource CseSubtleHoverColor}" />
+      <SolidColorBrush x:Key="CseSubtlePressedBrush" Color="{StaticResource CseSubtlePressedColor}" />
+      <SolidColorBrush x:Key="CseHeaderBackgroundBrush" Color="{StaticResource CseHeaderBackgroundColor}" />
+      <SolidColorBrush x:Key="CseFlyoutBackgroundBrush" Color="{StaticResource CseFlyoutBackgroundColor}" />
+      <SolidColorBrush x:Key="CseSelectionOverlayBrush" Color="{StaticResource CseSelectionOverlayColor}" />
+
+      <!-- Strokes -->
+      <Color x:Key="CseControlStrokeColor">#15000000</Color>
+      <Color x:Key="CseCardStrokeColor">#0F000000</Color>
+      <Color x:Key="CseDividerColor">#0F000000</Color>
+
+      <SolidColorBrush x:Key="CseControlStrokeBrush" Color="{StaticResource CseControlStrokeColor}" />
+      <SolidColorBrush x:Key="CseCardStrokeBrush" Color="{StaticResource CseCardStrokeColor}" />
+      <SolidColorBrush x:Key="CseDividerBrush" Color="{StaticResource CseDividerColor}" />
+
+      <!-- Text -->
+      <Color x:Key="CseTextPrimaryColor">#E4000000</Color>
+      <Color x:Key="CseTextSecondaryColor">#9E000000</Color>
+      <Color x:Key="CseTextTertiaryColor">#72000000</Color>
+      <Color x:Key="CseTextDisabledColor">#5C000000</Color>
+
+      <SolidColorBrush x:Key="CseTextPrimaryBrush" Color="{StaticResource CseTextPrimaryColor}" />
+      <SolidColorBrush x:Key="CseTextSecondaryBrush" Color="{StaticResource CseTextSecondaryColor}" />
+      <SolidColorBrush x:Key="CseTextTertiaryBrush" Color="{StaticResource CseTextTertiaryColor}" />
+      <SolidColorBrush x:Key="CseTextDisabledBrush" Color="{StaticResource CseTextDisabledColor}" />
+
+      <!-- Accent & Status -->
+      <Color x:Key="CseAccentColor">#FF005FB8</Color>
+      <Color x:Key="CseTextOnAccentColor">#FFFFFFFF</Color>
+      <Color x:Key="CseSuccessColor">#FF0F7B0F</Color>
+      <Color x:Key="CseCautionColor">#FF9D5D00</Color>
+      <Color x:Key="CseCriticalColor">#FFC42B1C</Color>
+
+      <SolidColorBrush x:Key="CseAccentBrush" Color="{StaticResource CseAccentColor}" />
+      <SolidColorBrush x:Key="CseTextOnAccentBrush" Color="{StaticResource CseTextOnAccentColor}" />
+      <SolidColorBrush x:Key="CseSuccessBrush" Color="{StaticResource CseSuccessColor}" />
+      <SolidColorBrush x:Key="CseCautionBrush" Color="{StaticResource CseCautionColor}" />
+      <SolidColorBrush x:Key="CseCriticalBrush" Color="{StaticResource CseCriticalColor}" />
+
+      <!-- Subsystem Performance Chart Colors (Light) -->
+      <Color x:Key="CseChartCpuColor">#FF117DBB</Color>
+      <Color x:Key="CseChartCpuFillColor">#26117DBB</Color>
+      <Color x:Key="CseChartCpuKernelFillColor">#57117DBB</Color>
+      <SolidColorBrush x:Key="CseChartCpuBrush" Color="{StaticResource CseChartCpuColor}" />
+      <SolidColorBrush x:Key="CseChartCpuFillBrush" Color="{StaticResource CseChartCpuFillColor}" />
+      <SolidColorBrush x:Key="CseChartCpuKernelFillBrush" Color="{StaticResource CseChartCpuKernelFillColor}" />
+
+      <Color x:Key="CseChartMemoryColor">#FF8B12AE</Color>
+      <Color x:Key="CseChartMemoryFillColor">#268B12AE</Color>
+      <SolidColorBrush x:Key="CseChartMemoryBrush" Color="{StaticResource CseChartMemoryColor}" />
+      <SolidColorBrush x:Key="CseChartMemoryFillBrush" Color="{StaticResource CseChartMemoryFillColor}" />
+
+      <Color x:Key="CseChartDiskColor">#FF4D8B31</Color>
+      <Color x:Key="CseChartDiskFillColor">#264D8B31</Color>
+      <SolidColorBrush x:Key="CseChartDiskBrush" Color="{StaticResource CseChartDiskColor}" />
+      <SolidColorBrush x:Key="CseChartDiskFillBrush" Color="{StaticResource CseChartDiskFillColor}" />
+
+      <Color x:Key="CseChartNetworkColor">#FFA74F01</Color>
+      <Color x:Key="CseChartNetworkFillColor">#26A74F01</Color>
+      <SolidColorBrush x:Key="CseChartNetworkBrush" Color="{StaticResource CseChartNetworkColor}" />
+      <SolidColorBrush x:Key="CseChartNetworkFillBrush" Color="{StaticResource CseChartNetworkFillColor}" />
+
+      <Color x:Key="CseChartGpuColor">#FF00828A</Color>
+      <Color x:Key="CseChartGpuFillColor">#2600828A</Color>
+      <SolidColorBrush x:Key="CseChartGpuBrush" Color="{StaticResource CseChartGpuColor}" />
+      <SolidColorBrush x:Key="CseChartGpuFillBrush" Color="{StaticResource CseChartGpuFillColor}" />
+
+      <Color x:Key="CseChartNpuColor">#FFB4009E</Color>
+      <Color x:Key="CseChartNpuFillColor">#26B4009E</Color>
+      <SolidColorBrush x:Key="CseChartNpuBrush" Color="{StaticResource CseChartNpuColor}" />
+      <SolidColorBrush x:Key="CseChartNpuFillBrush" Color="{StaticResource CseChartNpuFillColor}" />
+
+      <!-- 5-Tier Classic Amber Heatmap (Light, WCAG AA verified) -->
+      <Color x:Key="CseHeatmapTier0Color">#00000000</Color>
+      <Color x:Key="CseHeatmapTier1Color">#59FFE082</Color>
+      <Color x:Key="CseHeatmapTier2Color">#85FFC83D</Color>
+      <Color x:Key="CseHeatmapTier3Color">#ADF7A524</Color>
+      <Color x:Key="CseHeatmapTier4Color">#CCEB8214</Color>
+
+      <SolidColorBrush x:Key="CseHeatmapTier0Brush" Color="{StaticResource CseHeatmapTier0Color}" />
+      <SolidColorBrush x:Key="CseHeatmapTier1Brush" Color="{StaticResource CseHeatmapTier1Color}" />
+      <SolidColorBrush x:Key="CseHeatmapTier2Brush" Color="{StaticResource CseHeatmapTier2Color}" />
+      <SolidColorBrush x:Key="CseHeatmapTier3Brush" Color="{StaticResource CseHeatmapTier3Color}" />
+      <SolidColorBrush x:Key="CseHeatmapTier4Brush" Color="{StaticResource CseHeatmapTier4Color}" />
+      <SolidColorBrush x:Key="CseHeatmapTier4ForegroundBrush" Color="#FF1A1A1A" />
+
+      <!-- 5-Tier System Accent Dynamic Heatmap (Light) -->
+      <SolidColorBrush x:Key="CseHeatmapAccentTier0Brush" Color="#00000000" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier1Brush" Color="#1A005FB8" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier2Brush" Color="#38005FB8" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier3Brush" Color="#61005FB8" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier4Brush" Color="#8A005FB8" />
+    </ResourceDictionary>
+
+    <!-- ===================== DARK THEME (Win11 Fluent 2) ===================== -->
+    <ResourceDictionary x:Key="Dark">
+      <!-- Surfaces -->
+      <Color x:Key="CseBackdropColor">#FF202020</Color>
+      <Color x:Key="CseLayerColor">#4C3A3A3A</Color>
+      <Color x:Key="CseCardColor">#0DFFFFFF</Color>
+      <Color x:Key="CseCardSecondaryColor">#08FFFFFF</Color>
+      <Color x:Key="CseControlColor">#0FFFFFFF</Color>
+      <Color x:Key="CseControlHoverColor">#15FFFFFF</Color>
+      <Color x:Key="CseSubtleHoverColor">#0FFFFFFF</Color>
+      <Color x:Key="CseSubtlePressedColor">#0AFFFFFF</Color>
+      <Color x:Key="CseHeaderBackgroundColor">#FF2B2B2B</Color>
+      <Color x:Key="CseFlyoutBackgroundColor">#FF2C2C2C</Color>
+      <Color x:Key="CseSelectionOverlayColor">#2460CDFF</Color>
+
+      <SolidColorBrush x:Key="CseBackdropBrush" Color="{StaticResource CseBackdropColor}" />
+      <SolidColorBrush x:Key="CseLayerBrush" Color="{StaticResource CseLayerColor}" />
+      <SolidColorBrush x:Key="CseCardBrush" Color="{StaticResource CseCardColor}" />
+      <SolidColorBrush x:Key="CseCardSecondaryBrush" Color="{StaticResource CseCardSecondaryColor}" />
+      <SolidColorBrush x:Key="CseControlBrush" Color="{StaticResource CseControlColor}" />
+      <SolidColorBrush x:Key="CseControlHoverBrush" Color="{StaticResource CseControlHoverColor}" />
+      <SolidColorBrush x:Key="CseSubtleHoverBrush" Color="{StaticResource CseSubtleHoverColor}" />
+      <SolidColorBrush x:Key="CseSubtlePressedBrush" Color="{StaticResource CseSubtlePressedColor}" />
+      <SolidColorBrush x:Key="CseHeaderBackgroundBrush" Color="{StaticResource CseHeaderBackgroundColor}" />
+      <SolidColorBrush x:Key="CseFlyoutBackgroundBrush" Color="{StaticResource CseFlyoutBackgroundColor}" />
+      <SolidColorBrush x:Key="CseSelectionOverlayBrush" Color="{StaticResource CseSelectionOverlayColor}" />
+
+      <!-- Strokes -->
+      <Color x:Key="CseControlStrokeColor">#12FFFFFF</Color>
+      <Color x:Key="CseCardStrokeColor">#19000000</Color>
+      <Color x:Key="CseDividerColor">#15FFFFFF</Color>
+
+      <SolidColorBrush x:Key="CseControlStrokeBrush" Color="{StaticResource CseControlStrokeColor}" />
+      <SolidColorBrush x:Key="CseCardStrokeBrush" Color="{StaticResource CseCardStrokeColor}" />
+      <SolidColorBrush x:Key="CseDividerBrush" Color="{StaticResource CseDividerColor}" />
+
+      <!-- Text -->
+      <Color x:Key="CseTextPrimaryColor">#FFFFFFFF</Color>
+      <Color x:Key="CseTextSecondaryColor">#C5FFFFFF</Color>
+      <Color x:Key="CseTextTertiaryColor">#87FFFFFF</Color>
+      <Color x:Key="CseTextDisabledColor">#5DFFFFFF</Color>
+
+      <SolidColorBrush x:Key="CseTextPrimaryBrush" Color="{StaticResource CseTextPrimaryColor}" />
+      <SolidColorBrush x:Key="CseTextSecondaryBrush" Color="{StaticResource CseTextSecondaryColor}" />
+      <SolidColorBrush x:Key="CseTextTertiaryBrush" Color="{StaticResource CseTextTertiaryColor}" />
+      <SolidColorBrush x:Key="CseTextDisabledBrush" Color="{StaticResource CseTextDisabledColor}" />
+
+      <!-- Accent & Status -->
+      <Color x:Key="CseAccentColor">#FF60CDFF</Color>
+      <Color x:Key="CseTextOnAccentColor">#FF000000</Color>
+      <Color x:Key="CseSuccessColor">#FF6CCB5F</Color>
+      <Color x:Key="CseCautionColor">#FFFCE100</Color>
+      <Color x:Key="CseCriticalColor">#FFFF99A4</Color>
+
+      <SolidColorBrush x:Key="CseAccentBrush" Color="{StaticResource CseAccentColor}" />
+      <SolidColorBrush x:Key="CseTextOnAccentBrush" Color="{StaticResource CseTextOnAccentColor}" />
+      <SolidColorBrush x:Key="CseSuccessBrush" Color="{StaticResource CseSuccessColor}" />
+      <SolidColorBrush x:Key="CseCautionBrush" Color="{StaticResource CseCautionColor}" />
+      <SolidColorBrush x:Key="CseCriticalBrush" Color="{StaticResource CseCriticalColor}" />
+
+      <!-- Subsystem Performance Chart Colors (Dark) -->
+      <Color x:Key="CseChartCpuColor">#FF4CC2FF</Color>
+      <Color x:Key="CseChartCpuFillColor">#2E4CC2FF</Color>
+      <Color x:Key="CseChartCpuKernelFillColor">#614CC2FF</Color>
+      <SolidColorBrush x:Key="CseChartCpuBrush" Color="{StaticResource CseChartCpuColor}" />
+      <SolidColorBrush x:Key="CseChartCpuFillBrush" Color="{StaticResource CseChartCpuFillColor}" />
+      <SolidColorBrush x:Key="CseChartCpuKernelFillBrush" Color="{StaticResource CseChartCpuKernelFillColor}" />
+
+      <Color x:Key="CseChartMemoryColor">#FFC58AF9</Color>
+      <Color x:Key="CseChartMemoryFillColor">#2EC58AF9</Color>
+      <SolidColorBrush x:Key="CseChartMemoryBrush" Color="{StaticResource CseChartMemoryColor}" />
+      <SolidColorBrush x:Key="CseChartMemoryFillBrush" Color="{StaticResource CseChartMemoryFillColor}" />
+
+      <Color x:Key="CseChartDiskColor">#FF6CCB5F</Color>
+      <Color x:Key="CseChartDiskFillColor">#2E6CCB5F</Color>
+      <SolidColorBrush x:Key="CseChartDiskBrush" Color="{StaticResource CseChartDiskColor}" />
+      <SolidColorBrush x:Key="CseChartDiskFillBrush" Color="{StaticResource CseChartDiskFillColor}" />
+
+      <Color x:Key="CseChartNetworkColor">#FFF7A35C</Color>
+      <Color x:Key="CseChartNetworkFillColor">#2EF7A35C</Color>
+      <SolidColorBrush x:Key="CseChartNetworkBrush" Color="{StaticResource CseChartNetworkColor}" />
+      <SolidColorBrush x:Key="CseChartNetworkFillBrush" Color="{StaticResource CseChartNetworkFillColor}" />
+
+      <Color x:Key="CseChartGpuColor">#FF00B7C3</Color>
+      <Color x:Key="CseChartGpuFillColor">#2E00B7C3</Color>
+      <SolidColorBrush x:Key="CseChartGpuBrush" Color="{StaticResource CseChartGpuColor}" />
+      <SolidColorBrush x:Key="CseChartGpuFillBrush" Color="{StaticResource CseChartGpuFillColor}" />
+
+      <Color x:Key="CseChartNpuColor">#FFE374D0</Color>
+      <Color x:Key="CseChartNpuFillColor">#2EE374D0</Color>
+      <SolidColorBrush x:Key="CseChartNpuBrush" Color="{StaticResource CseChartNpuColor}" />
+      <SolidColorBrush x:Key="CseChartNpuFillBrush" Color="{StaticResource CseChartNpuFillColor}" />
+
+      <!-- 5-Tier Classic Amber Heatmap (Dark, WCAG AA verified) -->
+      <Color x:Key="CseHeatmapTier0Color">#00000000</Color>
+      <Color x:Key="CseHeatmapTier1Color">#24F5B333</Color>
+      <Color x:Key="CseHeatmapTier2Color">#42F5A623</Color>
+      <Color x:Key="CseHeatmapTier3Color">#6BE8801A</Color>
+      <Color x:Key="CseHeatmapTier4Color">#94D95F0E</Color>
+
+      <SolidColorBrush x:Key="CseHeatmapTier0Brush" Color="{StaticResource CseHeatmapTier0Color}" />
+      <SolidColorBrush x:Key="CseHeatmapTier1Brush" Color="{StaticResource CseHeatmapTier1Color}" />
+      <SolidColorBrush x:Key="CseHeatmapTier2Brush" Color="{StaticResource CseHeatmapTier2Color}" />
+      <SolidColorBrush x:Key="CseHeatmapTier3Brush" Color="{StaticResource CseHeatmapTier3Color}" />
+      <SolidColorBrush x:Key="CseHeatmapTier4Brush" Color="{StaticResource CseHeatmapTier4Color}" />
+      <SolidColorBrush x:Key="CseHeatmapTier4ForegroundBrush" Color="#FFFFFFFF" />
+
+      <!-- 5-Tier System Accent Dynamic Heatmap (Dark) -->
+      <SolidColorBrush x:Key="CseHeatmapAccentTier0Brush" Color="#00000000" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier1Brush" Color="#1F60CDFF" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier2Brush" Color="#3D60CDFF" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier3Brush" Color="#6660CDFF" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier4Brush" Color="#8F60CDFF" />
+    </ResourceDictionary>
+
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

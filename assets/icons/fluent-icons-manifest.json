@@ -1,0 +1,310 @@
+{
+  "source": "https://github.com/microsoft/fluentui-system-icons",
+  "license": "MIT",
+  "icons": [
+    {
+      "key": "Icon.Navigation.Regular",
+      "file": "assets/Navigation/SVG/ic_fluent_navigation_20_regular.svg"
+    },
+    {
+      "key": "Icon.Navigation.Filled",
+      "file": "assets/Navigation/SVG/ic_fluent_navigation_20_filled.svg"
+    },
+    {
+      "key": "Icon.Processes.Regular",
+      "file": "assets/Apps/SVG/ic_fluent_apps_20_regular.svg"
+    },
+    {
+      "key": "Icon.Processes.Filled",
+      "file": "assets/Apps/SVG/ic_fluent_apps_20_filled.svg"
+    },
+    {
+      "key": "Icon.Performance.Regular",
+      "file": "assets/Pulse/SVG/ic_fluent_pulse_20_regular.svg"
+    },
+    {
+      "key": "Icon.Performance.Filled",
+      "file": "assets/Pulse/SVG/ic_fluent_pulse_20_filled.svg"
+    },
+    {
+      "key": "Icon.AppHistory.Regular",
+      "file": "assets/History/SVG/ic_fluent_history_20_regular.svg"
+    },
+    {
+      "key": "Icon.AppHistory.Filled",
+      "file": "assets/History/SVG/ic_fluent_history_20_filled.svg"
+    },
+    {
+      "key": "Icon.Startup.Regular",
+      "file": "assets/Top Speed/SVG/ic_fluent_top_speed_20_regular.svg"
+    },
+    {
+      "key": "Icon.Startup.Filled",
+      "file": "assets/Top Speed/SVG/ic_fluent_top_speed_20_filled.svg"
+    },
+    {
+      "key": "Icon.Users.Regular",
+      "file": "assets/People/SVG/ic_fluent_people_20_regular.svg"
+    },
+    {
+      "key": "Icon.Users.Filled",
+      "file": "assets/People/SVG/ic_fluent_people_20_filled.svg"
+    },
+    {
+      "key": "Icon.Details.Regular",
+      "file": "assets/Text Bullet List/SVG/ic_fluent_text_bullet_list_20_regular.svg"
+    },
+    {
+      "key": "Icon.Details.Filled",
+      "file": "assets/Text Bullet List/SVG/ic_fluent_text_bullet_list_20_filled.svg"
+    },
+    {
+      "key": "Icon.Services.Regular",
+      "file": "assets/Puzzle Piece/SVG/ic_fluent_puzzle_piece_20_regular.svg"
+    },
+    {
+      "key": "Icon.Services.Filled",
+      "file": "assets/Puzzle Piece/SVG/ic_fluent_puzzle_piece_20_filled.svg"
+    },
+    {
+      "key": "Icon.Settings.Regular",
+      "file": "assets/Settings/SVG/ic_fluent_settings_20_regular.svg"
+    },
+    {
+      "key": "Icon.Settings.Filled",
+      "file": "assets/Settings/SVG/ic_fluent_settings_20_filled.svg"
+    },
+    {
+      "key": "Icon.Search.Regular",
+      "file": "assets/Search/SVG/ic_fluent_search_20_regular.svg"
+    },
+    {
+      "key": "Icon.Search.Filled",
+      "file": "assets/Search/SVG/ic_fluent_search_20_filled.svg"
+    },
+    {
+      "key": "Icon.Dismiss.Regular",
+      "file": "assets/Dismiss/SVG/ic_fluent_dismiss_20_regular.svg"
+    },
+    {
+      "key": "Icon.Dismiss.Filled",
+      "file": "assets/Dismiss/SVG/ic_fluent_dismiss_20_filled.svg"
+    },
+    {
+      "key": "Icon.Add.Regular",
+      "file": "assets/Add/SVG/ic_fluent_add_20_regular.svg"
+    },
+    {
+      "key": "Icon.Add.Filled",
+      "file": "assets/Add/SVG/ic_fluent_add_20_filled.svg"
+    },
+    {
+      "key": "Icon.EndTask.Regular",
+      "file": "assets/Dismiss Circle/SVG/ic_fluent_dismiss_circle_20_regular.svg"
+    },
+    {
+      "key": "Icon.EndTask.Filled",
+      "file": "assets/Dismiss Circle/SVG/ic_fluent_dismiss_circle_20_filled.svg"
+    },
+    {
+      "key": "Icon.Leaf.Regular",
+      "file": "assets/Leaf One/SVG/ic_fluent_leaf_one_20_regular.svg"
+    },
+    {
+      "key": "Icon.Leaf.Filled",
+      "file": "assets/Leaf One/SVG/ic_fluent_leaf_one_20_filled.svg"
+    },
+    {
+      "key": "Icon.Pause.Regular",
+      "file": "assets/Pause/SVG/ic_fluent_pause_20_regular.svg"
+    },
+    {
+      "key": "Icon.Pause.Filled",
+      "file": "assets/Pause/SVG/ic_fluent_pause_20_filled.svg"
+    },
+    {
+      "key": "Icon.Play.Regular",
+      "file": "assets/Play/SVG/ic_fluent_play_20_regular.svg"
+    },
+    {
+      "key": "Icon.Play.Filled",
+      "file": "assets/Play/SVG/ic_fluent_play_20_filled.svg"
+    },
+    {
+      "key": "Icon.Refresh.Regular",
+      "file": "assets/Arrow Clockwise/SVG/ic_fluent_arrow_clockwise_20_regular.svg"
+    },
+    {
+      "key": "Icon.Refresh.Filled",
+      "file": "assets/Arrow Clockwise/SVG/ic_fluent_arrow_clockwise_20_filled.svg"
+    },
+    {
+      "key": "Icon.More.Regular",
+      "file": "assets/More Horizontal/SVG/ic_fluent_more_horizontal_20_regular.svg"
+    },
+    {
+      "key": "Icon.More.Filled",
+      "file": "assets/More Horizontal/SVG/ic_fluent_more_horizontal_20_filled.svg"
+    },
+    {
+      "key": "Icon.Copy.Regular",
+      "file": "assets/Copy/SVG/ic_fluent_copy_20_regular.svg"
+    },
+    {
+      "key": "Icon.Copy.Filled",
+      "file": "assets/Copy/SVG/ic_fluent_copy_20_filled.svg"
+    },
+    {
+      "key": "Icon.ChevronRight.Regular",
+      "file": "assets/Chevron Right/SVG/ic_fluent_chevron_right_20_regular.svg"
+    },
+    {
+      "key": "Icon.ChevronRight.Filled",
+      "file": "assets/Chevron Right/SVG/ic_fluent_chevron_right_20_filled.svg"
+    },
+    {
+      "key": "Icon.ChevronDown.Regular",
+      "file": "assets/Chevron Down/SVG/ic_fluent_chevron_down_20_regular.svg"
+    },
+    {
+      "key": "Icon.ChevronDown.Filled",
+      "file": "assets/Chevron Down/SVG/ic_fluent_chevron_down_20_filled.svg"
+    },
+    {
+      "key": "Icon.ChevronUp.Regular",
+      "file": "assets/Chevron Up/SVG/ic_fluent_chevron_up_20_regular.svg"
+    },
+    {
+      "key": "Icon.ChevronUp.Filled",
+      "file": "assets/Chevron Up/SVG/ic_fluent_chevron_up_20_filled.svg"
+    },
+    {
+      "key": "Icon.Cpu.Regular",
+      "file": "assets/Developer Board/SVG/ic_fluent_developer_board_20_regular.svg"
+    },
+    {
+      "key": "Icon.Cpu.Filled",
+      "file": "assets/Developer Board/SVG/ic_fluent_developer_board_20_filled.svg"
+    },
+    {
+      "key": "Icon.Memory.Regular",
+      "file": "assets/RAM/SVG/ic_fluent_ram_20_regular.svg"
+    },
+    {
+      "key": "Icon.Memory.Filled",
+      "file": "assets/RAM/SVG/ic_fluent_ram_20_filled.svg"
+    },
+    {
+      "key": "Icon.Disk.Regular",
+      "file": "assets/Hard Drive/SVG/ic_fluent_hard_drive_20_regular.svg"
+    },
+    {
+      "key": "Icon.Disk.Filled",
+      "file": "assets/Hard Drive/SVG/ic_fluent_hard_drive_20_filled.svg"
+    },
+    {
+      "key": "Icon.Network.Regular",
+      "file": "assets/Globe/SVG/ic_fluent_globe_20_regular.svg"
+    },
+    {
+      "key": "Icon.Network.Filled",
+      "file": "assets/Globe/SVG/ic_fluent_globe_20_filled.svg"
+    },
+    {
+      "key": "Icon.Wifi.Regular",
+      "file": "assets/WiFi 1/SVG/ic_fluent_wifi_1_20_regular.svg"
+    },
+    {
+      "key": "Icon.Wifi.Filled",
+      "file": "assets/WiFi 1/SVG/ic_fluent_wifi_1_20_filled.svg"
+    },
+    {
+      "key": "Icon.Gpu.Regular",
+      "file": "assets/Desktop/SVG/ic_fluent_desktop_20_regular.svg"
+    },
+    {
+      "key": "Icon.Gpu.Filled",
+      "file": "assets/Desktop/SVG/ic_fluent_desktop_20_filled.svg"
+    },
+    {
+      "key": "Icon.Shield.Regular",
+      "file": "assets/Shield/SVG/ic_fluent_shield_20_regular.svg"
+    },
+    {
+      "key": "Icon.Shield.Filled",
+      "file": "assets/Shield/SVG/ic_fluent_shield_20_filled.svg"
+    },
+    {
+      "key": "Icon.Warning.Regular",
+      "file": "assets/Warning/SVG/ic_fluent_warning_20_regular.svg"
+    },
+    {
+      "key": "Icon.Warning.Filled",
+      "file": "assets/Warning/SVG/ic_fluent_warning_20_filled.svg"
+    },
+    {
+      "key": "Icon.Info.Regular",
+      "file": "assets/Info/SVG/ic_fluent_info_20_regular.svg"
+    },
+    {
+      "key": "Icon.Info.Filled",
+      "file": "assets/Info/SVG/ic_fluent_info_20_filled.svg"
+    },
+    {
+      "key": "Icon.FolderOpen.Regular",
+      "file": "assets/Folder Open/SVG/ic_fluent_folder_open_20_regular.svg"
+    },
+    {
+      "key": "Icon.FolderOpen.Filled",
+      "file": "assets/Folder Open/SVG/ic_fluent_folder_open_20_filled.svg"
+    },
+    {
+      "key": "Icon.Delete.Regular",
+      "file": "assets/Delete/SVG/ic_fluent_delete_20_regular.svg"
+    },
+    {
+      "key": "Icon.Delete.Filled",
+      "file": "assets/Delete/SVG/ic_fluent_delete_20_filled.svg"
+    },
+    {
+      "key": "Icon.Checkmark.Regular",
+      "file": "assets/Checkmark Circle/SVG/ic_fluent_checkmark_circle_20_regular.svg"
+    },
+    {
+      "key": "Icon.Checkmark.Filled",
+      "file": "assets/Checkmark Circle/SVG/ic_fluent_checkmark_circle_20_filled.svg"
+    },
+    {
+      "key": "Icon.Pin.Regular",
+      "file": "assets/Pin/SVG/ic_fluent_pin_20_regular.svg"
+    },
+    {
+      "key": "Icon.Pin.Filled",
+      "file": "assets/Pin/SVG/ic_fluent_pin_20_filled.svg"
+    },
+    {
+      "key": "Icon.Window.Regular",
+      "file": "assets/Window/SVG/ic_fluent_window_20_regular.svg"
+    },
+    {
+      "key": "Icon.Window.Filled",
+      "file": "assets/Window/SVG/ic_fluent_window_20_filled.svg"
+    },
+    {
+      "key": "Icon.Stop.Regular",
+      "file": "assets/Stop/SVG/ic_fluent_stop_20_regular.svg"
+    },
+    {
+      "key": "Icon.Stop.Filled",
+      "file": "assets/Stop/SVG/ic_fluent_stop_20_filled.svg"
+    },
+    {
+      "key": "Icon.ArrowSync.Regular",
+      "file": "assets/Arrow Sync/SVG/ic_fluent_arrow_sync_20_regular.svg"
+    },
+    {
+      "key": "Icon.ArrowSync.Filled",
+      "file": "assets/Arrow Sync/SVG/ic_fluent_arrow_sync_20_filled.svg"
+    }
+  ]
+}

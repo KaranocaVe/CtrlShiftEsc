@@ -1,0 +1,29 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Avalonia 12.2.2 + Official Fluent 2 Theme (MIT) -->
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Themes.Fluent2" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+
+    <!-- High-Performance MIT Flat & Hierarchical Grid (replaces proprietary TreeDataGrid) -->
+    <PackageVersion Include="ProDataGrid" Version="12.2.0.1" />
+    <PackageVersion Include="ProDataGrid.SourceGenerators" Version="12.2.0.1" />
+
+    <!-- MVVM (MIT) -->
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+
+    <!-- SQLite for local App History ledger (MIT) -->
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.1" />
+
+    <!-- Testing (MIT / Apache-2.0) — xunit.v3 pinned to 3.2.2 per Avalonia.Headless.XUnit 12.2.2 constraint -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.2" />
+    <PackageVersion Include="xunit.v3" Version="3.2.2" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+</Project>

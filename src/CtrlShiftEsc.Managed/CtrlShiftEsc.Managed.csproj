@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>CtrlShiftEsc.Managed</RootNamespace>
+    <AssemblyName>CtrlShiftEsc.Managed</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CtrlShiftEsc.Managed.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="runtimes\**\native\*.dll;runtimes\**\native\*.dylib;runtimes\**\native\*.so"
+             CopyToOutputDirectory="PreserveNewest"
+             Condition="Exists('runtimes')" />
+  </ItemGroup>
+
+</Project>

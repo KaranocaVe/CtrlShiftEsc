@@ -8,6 +8,9 @@ repository.workspace = true
 publish = false
 description = "Cross-platform domain model, history ring, delta guard, and telemetry engine for CtrlShiftEsc"
 
+[lib]
+name = "ctrlshiftesc_domain"
+
 [dependencies]
 bitflags.workspace = true
 serde.workspace = true
