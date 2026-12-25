@@ -19,12 +19,14 @@ APP_DIR="${STAGE_DIR}/${APP_NAME}"
 mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources" "${OUT_DIR}"
 
 cp -a "${PUBLISH_DIR}/." "${APP_DIR}/Contents/MacOS/"
-chmod +x "${APP_DIR}/Contents/MacOS/CtrlShiftEsc.App" || true
+# Strip debug symbols not meant for release .app bundles (also avoids unsigned subcomponent errors in codesign)
+find "${APP_DIR}/Contents/MacOS" -type f -name "*.pdb" -delete
 
-# Create clean launcher wrapper if executable name differs
+# Normalize executable name if assembly output differed
 if [ -f "${APP_DIR}/Contents/MacOS/CtrlShiftEsc.App" ] && [ ! -f "${APP_DIR}/Contents/MacOS/CtrlShiftEsc" ]; then
   mv "${APP_DIR}/Contents/MacOS/CtrlShiftEsc.App" "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
 fi
+chmod +x "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
 
 cat > "${APP_DIR}/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -59,14 +61,16 @@ cat > "${APP_DIR}/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-# Bottom-up signing (never `codesign --deep`)
+# Bottom-up signing (never `codesign --deep`): macOS codesign treats all files in Contents/MacOS/
+# as code subcomponents, so sign every nested file before the main executable and outer .app bundle.
 SIGN_ID="${CODESIGN_IDENTITY:--}"
 if [ "${SIGN_ID}" = "-" ]; then
   echo "INFO: CODESIGN_IDENTITY not set — applying ad-hoc signature (not notarized for Gatekeeper)."
-  find "${APP_DIR}/Contents/MacOS" -type f \( -name "*.dylib" -o -name "CtrlShiftEsc" \) -exec codesign --force --sign - {} \;
+  find "${APP_DIR}/Contents/MacOS" -type f ! -name "CtrlShiftEsc" -exec codesign --force --sign - {} +
+  codesign --force --sign - "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
   codesign --force --sign - "${APP_DIR}"
 else
-  find "${APP_DIR}/Contents/MacOS" -type f -name "*.dylib" -exec codesign --force --options runtime --timestamp --sign "${SIGN_ID}" {} \;
+  find "${APP_DIR}/Contents/MacOS" -type f ! -name "CtrlShiftEsc" -exec codesign --force --options runtime --timestamp --sign "${SIGN_ID}" {} +
   codesign --force --options runtime --timestamp --sign "${SIGN_ID}" "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
   codesign --force --options runtime --timestamp --sign "${SIGN_ID}" "${APP_DIR}"
 fi

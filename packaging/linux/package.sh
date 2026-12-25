@@ -14,10 +14,12 @@ trap 'rm -rf "${STAGE}"' EXIT
 PKG_DIR="${STAGE}/CtrlShiftEsc-${VERSION}-${RID}"
 mkdir -p "${PKG_DIR}"
 cp -a "${PUBLISH_DIR}/." "${PKG_DIR}/"
-if [ -f "${PKG_DIR}/CtrlShiftEsc.App" ] && [ ! -f "${PKG_DIR}/ctrlshiftesc" ]; then
+if [ -f "${PKG_DIR}/CtrlShiftEsc" ] && [ ! -f "${PKG_DIR}/ctrlshiftesc" ]; then
+  ln -sf CtrlShiftEsc "${PKG_DIR}/ctrlshiftesc"
+elif [ -f "${PKG_DIR}/CtrlShiftEsc.App" ] && [ ! -f "${PKG_DIR}/ctrlshiftesc" ]; then
   mv "${PKG_DIR}/CtrlShiftEsc.App" "${PKG_DIR}/ctrlshiftesc"
 fi
-chmod +x "${PKG_DIR}/ctrlshiftesc" || true
+chmod +x "${PKG_DIR}/CtrlShiftEsc" "${PKG_DIR}/ctrlshiftesc" 2>/dev/null || true
 
 # Portable tar.gz
 tar -C "${STAGE}" -czf "${OUT_DIR}/CtrlShiftEsc-${VERSION}-${RID}-portable.tar.gz" "CtrlShiftEsc-${VERSION}-${RID}"

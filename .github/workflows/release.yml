@@ -1,0 +1,165 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  build-packages:
+    name: Package (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS ARM64
+            os: macos-15
+            rust_target: aarch64-apple-darwin
+            rid: osx-arm64
+            lib_name: libctrlshiftesc_core.dylib
+            kind: macos
+          - name: macOS x64
+            os: macos-15
+            rust_target: x86_64-apple-darwin
+            rid: osx-x64
+            lib_name: libctrlshiftesc_core.dylib
+            kind: macos
+          - name: Windows x64
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            rid: win-x64
+            lib_name: ctrlshiftesc_core.dll
+            kind: windows
+          - name: Windows ARM64
+            os: windows-11-arm
+            rust_target: aarch64-pc-windows-msvc
+            rid: win-arm64
+            lib_name: ctrlshiftesc_core.dll
+            kind: windows
+          - name: Linux x64
+            os: ubuntu-latest
+            rust_target: x86_64-unknown-linux-gnu
+            rid: linux-x64
+            lib_name: libctrlshiftesc_core.so
+            kind: linux
+          - name: Linux ARM64
+            os: ubuntu-24.04-arm
+            rust_target: aarch64-unknown-linux-gnu
+            rid: linux-arm64
+            lib_name: libctrlshiftesc_core.so
+            kind: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine release version
+        id: ver
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Linux deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libdbus-1-dev libx11-6 libice6 libsm6 libfontconfig1 libfreetype6
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core -> target
+          key: release-${{ matrix.rust_target }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: Build Rust FFI & CLI
+        working-directory: core
+        run: cargo build --release --target ${{ matrix.rust_target }} -p ctrlshiftesc-ffi -p cse-cli
+
+      - name: Stage native library
+        shell: bash
+        run: |
+          mkdir -p "src/CtrlShiftEsc.Managed/runtimes/${{ matrix.rid }}/native"
+          cp "core/target/${{ matrix.rust_target }}/release/${{ matrix.lib_name }}" "src/CtrlShiftEsc.Managed/runtimes/${{ matrix.rid }}/native/"
+
+      - name: Publish self-contained .NET App
+        run: >
+          dotnet publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj
+          -c Release
+          -r ${{ matrix.rid }}
+          --self-contained true
+          -p:PublishSingleFile=false
+          -p:Version=${{ steps.ver.outputs.version }}
+          -o dist/publish-${{ matrix.rid }}
+
+      - name: Package macOS (.app + .dmg)
+        if: matrix.kind == 'macos'
+        shell: bash
+        run: bash packaging/macos/bundle.sh "${{ steps.ver.outputs.version }}" "${{ matrix.rid }}" "dist/publish-${{ matrix.rid }}" "dist/release"
+
+      - name: Package Windows (Portable ZIP)
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Version "${{ steps.ver.outputs.version }}" -Rid "${{ matrix.rid }}" -PublishDir "dist/publish-${{ matrix.rid }}" -OutDir "dist/release"
+
+      - name: Package Linux (tar.gz + .deb)
+        if: matrix.kind == 'linux'
+        shell: bash
+        run: bash packaging/linux/package.sh "${{ steps.ver.outputs.version }}" "${{ matrix.rid }}" "dist/publish-${{ matrix.rid }}" "dist/release"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.rid }}
+          path: dist/release/*
+
+  publish-release:
+    name: Publish GitHub Release & Checksums
+    needs: build-packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist/all
+          merge-multiple: true
+      - name: Generate SHA-256 checksums
+        working-directory: dist/all
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "dist/all/*"
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          gh release create "${TAG}" dist/all/* \
+            --title "CtrlShiftEsc ${TAG}" \
+            --generate-notes
