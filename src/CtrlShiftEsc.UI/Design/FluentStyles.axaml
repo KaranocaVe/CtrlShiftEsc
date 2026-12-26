@@ -568,6 +568,22 @@
     </Setter>
   </Style>
 
+  <Style Selector="ListBox.cse-table ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
   <Style Selector="ListBox.cse-table ListBoxItem:pointerover /template/ Border#PART_Border">
     <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
   </Style>
@@ -585,14 +601,14 @@
   <Style Selector="ListBox.perf-sidebar">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="6,4,4,6" />
+    <Setter Property="Padding" Value="3,6,0,0" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem">
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Margin" Value="4,1" />
-    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Margin" Value="0,1" />
+    <Setter Property="CornerRadius" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Template">
@@ -601,6 +617,7 @@
                 Background="{TemplateBinding Background}"
                 CornerRadius="{TemplateBinding CornerRadius}">
           <ContentPresenter x:Name="PART_ContentPresenter"
+                            Background="Transparent"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             Content="{TemplateBinding Content}"
                             HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -610,11 +627,31 @@
     </Setter>
   </Style>
 
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
   <Style Selector="ListBox.perf-sidebar ListBoxItem:pointerover /template/ Border#PART_TileBorder">
     <Setter Property="Background" Value="{DynamicResource CsePerfHoverTileBrush}" />
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem:selected /template/ Border#PART_TileBorder">
+    <Setter Property="Background" Value="{DynamicResource CsePerfSelectedTileBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:pointerover /template/ Border#PART_TileBorder">
     <Setter Property="Background" Value="{DynamicResource CsePerfSelectedTileBrush}" />
   </Style>
 

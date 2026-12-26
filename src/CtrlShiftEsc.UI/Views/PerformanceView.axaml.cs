@@ -10,7 +10,7 @@ namespace CtrlShiftEsc.UI.Views;
 public partial class PerformanceView : UserControl
 {
     private PerformanceViewModel? _subscribedVm;
-    private double _savedSidebarWidth = 224.0;
+    private double _savedSidebarWidth = 207.0;
 
     public PerformanceView()
     {

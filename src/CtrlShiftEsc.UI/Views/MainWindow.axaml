@@ -181,18 +181,18 @@
       <!-- Center Overlay: Window-centered Win11 25H2 FilterControl Search Box (Alt+F / Cmd+F, hidden on Performance & Settings) -->
       <Border Classes="search-shell"
               IsVisible="{Binding IsSearchEnabled}"
-              MaxWidth="440"
+              MaxWidth="394"
               MinWidth="200"
               Height="32"
               HorizontalAlignment="Stretch"
               VerticalAlignment="Center"
-              Margin="168,0,168,0">
+              Margin="170,0,212,0">
         <Panel>
           <Grid ColumnDefinitions="Auto,*,Auto">
             <PathIcon Grid.Column="0"
                       Data="{DynamicResource Icon.Search.Regular}"
                       Width="12" Height="12"
-                      Margin="12,0,12,0"
+                      Margin="15,0,11,0"
                       VerticalAlignment="Center"
                       Foreground="{DynamicResource CseTextSecondaryBrush}"
                       IsHitTestVisible="False" />
@@ -288,32 +288,8 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- Footer: Optional Elevated Badge + Settings (no separator, Win11 25H2 parity) -->
+        <!-- Footer: Settings (no separator or elevated badge, Win11 25H2 parity) -->
         <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,7">
-          <!-- Optional Administrator / Elevated Badge -->
-          <Border Height="36"
-                  Margin="4,2"
-                  CornerRadius="4"
-                  IsVisible="{Binding IsElevated}"
-                  ToolTip.Tip="{DynamicResource Str.App.ElevatedBadge}">
-            <Grid ColumnDefinitions="40,*">
-              <PathIcon Grid.Column="0"
-                        Data="{DynamicResource Icon.Shield.Filled}"
-                        Width="16" Height="16"
-                        Foreground="{DynamicResource CseAccentBrush}"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1"
-                         Text="{DynamicResource Str.App.ElevatedBadge}"
-                         FontSize="14"
-                         Foreground="{DynamicResource CseTextSecondaryBrush}"
-                         VerticalAlignment="Center"
-                         Margin="4,-1,8,-1"
-                         TextTrimming="CharacterEllipsis"
-                         IsVisible="{Binding IsNavPaneExpanded}" />
-            </Grid>
-          </Border>
-
           <!-- Settings Nav Item -->
           <Button Classes="nav-item"
                   Margin="4,2,4,0"
@@ -474,12 +450,6 @@
           </ItemsControl>
 
           <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,7">
-            <Border Height="36" Margin="4,2" CornerRadius="4" IsVisible="{Binding IsElevated}">
-              <Grid ColumnDefinitions="40,*">
-                <PathIcon Grid.Column="0" Data="{DynamicResource Icon.Shield.Filled}" Width="16" Height="16" Foreground="{DynamicResource CseAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="{DynamicResource Str.App.ElevatedBadge}" FontSize="14" Foreground="{DynamicResource CseTextSecondaryBrush}" VerticalAlignment="Center" Margin="4,-1,8,-1" />
-              </Grid>
-            </Border>
             <Button Classes="nav-item"
                     Margin="4,2,4,0"
                     Classes.selected="{Binding SettingsNavItem.IsSelected}"

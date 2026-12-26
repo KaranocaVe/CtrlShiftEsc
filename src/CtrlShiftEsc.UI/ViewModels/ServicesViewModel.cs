@@ -75,10 +75,10 @@ public sealed partial class ServicesViewModel : ObservableObject
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private bool _isEmptyState;
 
-    [ObservableProperty] private double _nameColWidth = 188;
-    [ObservableProperty] private double _pidColWidth = 66;
-    [ObservableProperty] private double _statusColWidth = 104;
-    [ObservableProperty] private double _groupColWidth = 176;
+    [ObservableProperty] private double _nameColWidth = 168;
+    [ObservableProperty] private double _pidColWidth = 56;
+    [ObservableProperty] private double _statusColWidth = 96;
+    [ObservableProperty] private double _groupColWidth = 168;
 
     public bool IsSortedByName => SortColumn == "Name";
     public bool IsSortedByPid => SortColumn == "Pid";

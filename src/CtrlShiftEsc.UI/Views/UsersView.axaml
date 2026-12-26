@@ -50,12 +50,6 @@
             </StackPanel>
           </Button>
 
-          <Border Width="1"
-                  Height="22"
-                  Margin="6,0"
-                  Background="{DynamicResource CseDividerBrush}"
-                  VerticalAlignment="Center" />
-
           <Button Classes="icon-btn"
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
             <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
@@ -80,7 +74,7 @@
 
     <!-- ===================== TWO-LINE SUMMARY HEADER BAR (48 DIP) ===================== -->
     <Border Grid.Row="1" Classes="table-header-bar">
-      <Grid ColumnDefinitions="215,120,73,88,76,73,*">
+      <Grid ColumnDefinitions="215,120,73,88,73,73,*">
         <!-- User (215 DIP) -->
         <Button Grid.Column="0"
                 Classes="col-header"
@@ -322,7 +316,7 @@
 
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:UserTreeRowViewModel">
-            <Grid ColumnDefinitions="215,120,73,88,76,73,*"
+            <Grid ColumnDefinitions="215,120,73,88,73,73,*"
                   Height="{Binding EffectiveRowHeight}">
 
               <!-- Column 0: User / Child Process Name + Avatar/Icon + Chevron -->
@@ -343,11 +337,11 @@
                           VerticalAlignment="Center">
                     <Panel>
                       <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                                Width="10" Height="10"
+                                Width="8" Height="8"
                                 Foreground="{DynamicResource CseTextSecondaryBrush}"
                                 IsVisible="{Binding IsExpanded}" />
                       <PathIcon Data="{DynamicResource Icon.ChevronRight.Regular}"
-                                Width="10" Height="10"
+                                Width="8" Height="8"
                                 Foreground="{DynamicResource CseTextSecondaryBrush}"
                                 IsVisible="{Binding !IsExpanded}" />
                     </Panel>

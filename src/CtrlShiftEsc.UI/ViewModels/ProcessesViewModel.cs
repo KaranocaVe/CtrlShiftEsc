@@ -282,10 +282,10 @@ public sealed partial class ProcessesViewModel : ObservableObject
     private double _cpuColWidth = 73;
 
     [ObservableProperty]
-    private double _memoryColWidth = 80;
+    private double _memoryColWidth = 73;
 
     [ObservableProperty]
-    private double _diskColWidth = 76;
+    private double _diskColWidth = 73;
 
     [ObservableProperty]
     private double _networkColWidth = 73;

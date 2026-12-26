@@ -810,8 +810,9 @@ public sealed class ViewModelAndServiceTests : IDisposable
         Assert.Equal(44.0, vm.DetailsVm.NameColWidth);
 
         // Services resizer clamping
+        double origServicesPidWidth = vm.ServicesVm.PidColWidth;
         vm.ServicesVm.AdjustColumnWidth("Pid", 20);
-        Assert.Equal(86.0, vm.ServicesVm.PidColWidth);
+        Assert.Equal(origServicesPidWidth + 20, vm.ServicesVm.PidColWidth);
         vm.ServicesVm.AdjustColumnWidth("Pid", -999);
         Assert.Equal(44.0, vm.ServicesVm.PidColWidth);
     }

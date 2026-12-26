@@ -11,7 +11,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,30,*">
+  <Grid RowDefinitions="Auto,27,*">
 
     <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
     <Border Grid.Row="0" Classes="page-commandbar">
@@ -72,7 +72,7 @@
       </Grid>
     </Border>
 
-    <!-- ===================== BORDERLESS COLUMN HEADER BAR (30 DIP) ===================== -->
+    <!-- ===================== BORDERLESS COLUMN HEADER BAR (27 DIP) ===================== -->
     <Border Grid.Row="1"
             Background="{DynamicResource CseHeaderBackgroundBrush}"
             BorderThickness="0">
@@ -85,11 +85,11 @@
                 CommandParameter="Name"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="10,1,6,2">
-          <Grid RowDefinitions="11,*">
+                Padding="10,0,6,2">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByName}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Name}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -104,13 +104,13 @@
                 CommandParameter="Pid"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,1,6,2">
-          <Grid RowDefinitions="11,*">
+                Padding="6,0,6,2">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByPid}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Pid}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Pid}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
         <Thumb Grid.Column="1" Classes="col-resizer" Tag="Pid" DragDelta="OnColumnResizeDelta" ZIndex="2" />
@@ -123,11 +123,11 @@
                 CommandParameter="Status"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,1,6,2">
-          <Grid RowDefinitions="11,*">
+                Padding="6,0,6,2">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByStatus}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Status}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -142,11 +142,11 @@
                 CommandParameter="User"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,1,6,2">
-          <Grid RowDefinitions="11,*">
+                Padding="6,0,6,2">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByUser}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.UserName}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -161,11 +161,11 @@
                 CommandParameter="Cpu"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,1,6,2">
-          <Grid RowDefinitions="11,*">
+                Padding="6,0,6,2">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByCpu}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Cpu}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -180,11 +180,11 @@
                 CommandParameter="Memory"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,1,6,2">
-          <Grid RowDefinitions="11,*">
+                Padding="6,0,6,2">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByMemory}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Memory}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -199,11 +199,11 @@
                 CommandParameter="Threads"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,1,6,2">
-          <Grid RowDefinitions="11,*">
+                Padding="6,0,6,2">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByThreads}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Threads}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -218,11 +218,11 @@
                 CommandParameter="Handles"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,1,6,2">
-          <Grid RowDefinitions="11,*">
+                Padding="6,0,6,2">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByHandles}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{Binding HandlesColumnHeader}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -237,11 +237,11 @@
                 CommandParameter="Priority"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,1,6,2">
-          <Grid RowDefinitions="11,*">
+                Padding="6,0,6,2">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByPriority}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.BasePriority}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -256,12 +256,12 @@
                 CommandParameter="Arch"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,1,6,2"
+                Padding="6,0,6,2"
                 ToolTip.Tip="{DynamicResource Str.Col.Architecture}">
-          <Grid RowDefinitions="11,*">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByArch}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Architecture}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -275,11 +275,11 @@
                 CommandParameter="Description"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,1,6,2">
-          <Grid RowDefinitions="11,*">
+                Padding="6,0,6,2">
+          <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByDescription}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Description}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
@@ -351,7 +351,7 @@
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="12"
                              FontWeight="Normal"
-                             Foreground="{DynamicResource CseTextPrimaryBrush}"
+                             Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                              VerticalAlignment="Center"
                              TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding Name}" />
@@ -360,9 +360,9 @@
               <!-- PID -->
               <Border Grid.Column="1"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).PidColWidth, FallbackValue=56}"
-                      Padding="6,0"
+                      Padding="4,0,6,0"
                       ClipToBounds="True">
-                <TextBlock Text="{Binding PidText}" Classes="metric" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding PidText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Status -->
               <Border Grid.Column="2"
@@ -373,7 +373,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
-                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
               </Border>
@@ -386,7 +386,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
-                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
               </Border>
@@ -395,21 +395,21 @@
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).CpuColWidth, FallbackValue=44}"
                       Padding="4,0,6,0"
                       ClipToBounds="True">
-                <TextBlock Text="{Binding CpuText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding CpuText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Memory -->
               <Border Grid.Column="5"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).MemoryColWidth, FallbackValue=86}"
                       Padding="4,0,6,0"
                       ClipToBounds="True">
-                <TextBlock Text="{Binding MemoryText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding MemoryText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Threads -->
               <Border Grid.Column="6"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ThreadsColWidth, FallbackValue=56}"
                       Padding="4,0,6,0"
                       ClipToBounds="True">
-                <TextBlock Text="{Binding ThreadsText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding ThreadsText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Handles / File descriptors -->
               <Border Grid.Column="7"
@@ -417,7 +417,7 @@
                       Padding="4,0,6,0"
                       ClipToBounds="True"
                       ToolTip.Tip="{Binding HandlesTooltip}">
-                <TextBlock Text="{Binding HandlesText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding HandlesText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Base priority -->
               <Border Grid.Column="8"
@@ -428,7 +428,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
-                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
               </Border>
@@ -441,11 +441,11 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
-                           Foreground="{DynamicResource CseTextPrimaryBrush}"
+                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Description (clean 12px Regular secondary text) -->
+              <!-- Description -->
               <Border Grid.Column="10"
                       Padding="6,0"
                       ClipToBounds="True">
@@ -453,7 +453,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
-                           Foreground="{DynamicResource CseTextSecondaryBrush}"
+                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding DescriptionTooltip}" />

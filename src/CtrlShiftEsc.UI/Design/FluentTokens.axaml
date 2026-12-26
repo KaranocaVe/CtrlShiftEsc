@@ -120,8 +120,8 @@
       <Color x:Key="CseBackdropColor">#FFF3F3F3</Color>
       <Color x:Key="CseLayerColor">#FFFFFFFF</Color>
       <Color x:Key="CseSidebarChartBackgroundColor">#FFFFFFFF</Color>
-      <Color x:Key="CseCardColor">#CCFFFFFF</Color>
-      <Color x:Key="CseCardSecondaryColor">#CCFFFFFF</Color>
+      <Color x:Key="CseCardColor">#B3FFFFFF</Color>
+      <Color x:Key="CseCardSecondaryColor">#B3FFFFFF</Color>
       <Color x:Key="CseControlColor">#B3FFFFFF</Color>
       <Color x:Key="CseControlHoverColor">#80F9F9F9</Color>
       <Color x:Key="CseControlPressedColor">#4DF9F9F9</Color>
@@ -150,7 +150,7 @@
       <SolidColorBrush x:Key="CseControlPressedBrush" Color="{StaticResource CseControlPressedColor}" />
       <SolidColorBrush x:Key="CseControlDisabledBrush" Color="{StaticResource CseControlDisabledColor}" />
       <SolidColorBrush x:Key="CseControlInputActiveBrush" Color="{StaticResource CseControlInputActiveColor}" />
-      <SolidColorBrush x:Key="CseComboBoxBackgroundBrush" Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="CseComboBoxBackgroundBrush" Color="#D9FFFFFF" />
       <SolidColorBrush x:Key="CseSubtleHoverBrush" Color="{StaticResource CseSubtleHoverColor}" />
       <SolidColorBrush x:Key="CseSubtlePressedBrush" Color="{StaticResource CseSubtlePressedColor}" />
       <SolidColorBrush x:Key="CseHeaderBackgroundBrush" Color="{StaticResource CseHeaderBackgroundColor}" />
@@ -160,12 +160,12 @@
       <SolidColorBrush x:Key="CseSelectionOverlayBrush" Color="{StaticResource CseSelectionOverlayColor}" />
       <SolidColorBrush x:Key="CseDialogSurfaceBackgroundBrush" Color="#FFFFFFFF" />
       <SolidColorBrush x:Key="CseDialogFooterBackgroundBrush" Color="#FFF3F3F3" />
-      <SolidColorBrush x:Key="CseSearchBoxFillBrush" Color="#FFFCFCFC" />
+      <SolidColorBrush x:Key="CseSearchBoxFillBrush" Color="#D9FFFFFF" />
       <SolidColorBrush x:Key="CseSearchBoxHoverFillBrush" Color="#FFFFFFFF" />
       <SolidColorBrush x:Key="CseSearchBoxBorderBrush" Color="#18000000" />
       <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#30000000" />
       <SolidColorBrush x:Key="CseSearchPlaceholderBrush" Color="#FF606060" />
-      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FFF3F3F3" />
+      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FFF6F6F6" />
       <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FFF7F7F7" />
       <SolidColorBrush x:Key="CseChartBorderBrush" Color="#FF757575" />
       <SolidColorBrush x:Key="CseHeatmapColDividerBrush" Color="#FFB3D7E9" />
@@ -368,7 +368,7 @@
       <SolidColorBrush x:Key="CseSearchBoxBorderBrush" Color="#16FFFFFF" />
       <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#2AFFFFFF" />
       <SolidColorBrush x:Key="CseSearchPlaceholderBrush" Color="#FFA0A0A0" />
-      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FF292929" />
+      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FF272727" />
       <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FF242424" />
       <SolidColorBrush x:Key="CseChartBorderBrush" Color="#FF757575" />
       <SolidColorBrush x:Key="CseHeatmapColDividerBrush" Color="#FF233C5F" />

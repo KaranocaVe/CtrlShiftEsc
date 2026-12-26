@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -315,14 +317,64 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         OnPropertyChanged(nameof(CanDisableSelected));
     }
 
+    private static readonly nint HkeyLocalMachine = unchecked((nint)0x80000002);
+    private const uint RrfRtRegDword = 0x00000010;
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int RegGetValueW(
+        nint hkey,
+        string? lpSubKey,
+        string? lpValue,
+        uint dwFlags,
+        out uint pdwType,
+        out uint pvData,
+        ref uint pcbData);
+
+    private static double? TryReadWindowsBiosTimeSeconds()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            const string powerKey = @"SYSTEM\CurrentControlSet\Control\Session Manager\Power";
+            foreach (string valueName in new[] { "FwPOSTTime", "POSTTime" })
+            {
+                uint size = sizeof(uint);
+                int rc = RegGetValueW(
+                    HkeyLocalMachine,
+                    powerKey,
+                    valueName,
+                    RrfRtRegDword,
+                    out _,
+                    out uint postMs,
+                    ref size);
+                if (rc == 0 && postMs > 0)
+                {
+                    return postMs / 1000.0;
+                }
+            }
+        }
+        catch
+        {
+            // Registry access unavailable on this host.
+        }
+
+        return null;
+    }
+
     private static string FormatBootMetadata(SystemSnapshot snapshot, LocalizationService loc)
     {
         if (snapshot.Host.Platform == PlatformId.Windows)
         {
-            string zeroDuration = loc.ResolvedLanguageCode == LocalizationService.SimplifiedChineseLanguageCode
-                ? "0.0 秒"
-                : "0.0 seconds";
-            return loc.FormatString("Str.Startup.LastBiosTime", zeroDuration);
+            double biosSeconds = TryReadWindowsBiosTimeSeconds() ?? 0.0;
+            string unit = loc.ResolvedLanguageCode == LocalizationService.SimplifiedChineseLanguageCode
+                ? "秒"
+                : "seconds";
+            string duration = string.Format(CultureInfo.InvariantCulture, "{0:F1} {1}", biosSeconds, unit);
+            return loc.FormatString("Str.Startup.LastBiosTime", duration);
         }
 
         if (snapshot.Host.BootTimeUnixSecs is > 0 and <= 253_402_300_799UL)

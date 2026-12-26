@@ -679,6 +679,15 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
         foreach (GpuInfo gpu in snapshot.Gpus)
         {
+            // Match Windows 11 Task Manager: hide counterless virtual adapters (e.g. VMware SVGA 3D / Basic Render)
+            // that expose neither utilization nor active memory usage counters.
+            if (!gpu.UtilizationPct.IsAvailable &&
+                !gpu.DedicatedMemoryUsedBytes.IsAvailable &&
+                !gpu.SharedMemoryUsedBytes.IsAvailable)
+            {
+                continue;
+            }
+
             string key = $"gpu:{gpu.Index}:{gpu.Id}";
             var gs = _gpuSeries[key];
             EnsureTile(key, PerformanceSubsystemKind.Gpu, gs.Overall, null, desiredIds);
@@ -979,9 +988,15 @@ public sealed partial class PerformanceViewModel : ObservableObject
             (MemoryPool2Text, MemoryPool2Tooltip) = FormatMetricPoolBytes(mem.NonPagedPoolBytes);
         }
 
+        bool isWindows = snap.Host.Platform == PlatformId.Windows;
         bool hasPressureLevel = mem.PressureLevel != MemoryPressureLevel.Unknown;
         string pressureLvl = PlatformFormatter.FormatMemoryPressureLevel(mem.PressureLevel);
-        if (mem.PressurePct.IsAvailable && hasPressureLevel)
+        if (isWindows)
+        {
+            ShowMemoryPressure = false;
+            MemoryPressureText = MetricFormatter.UnavailableDash;
+        }
+        else if (mem.PressurePct.IsAvailable && hasPressureLevel)
         {
             ShowMemoryPressure = true;
             MemoryPressureText = $"{MetricFormatter.FormatPercent(mem.PressurePct.Value, decimals: 0)} ({pressureLvl})";
@@ -1021,6 +1036,12 @@ public sealed partial class PerformanceViewModel : ObservableObject
             MemorySlotsText = IsChineseUi()
                 ? $"{mem.SlotsUsed.Value} / {mem.SlotsTotal.Value}"
                 : $"{mem.SlotsUsed.Value} of {mem.SlotsTotal.Value}";
+            MemorySlotsTooltip = null;
+        }
+        else if (isWindows)
+        {
+            ShowMemorySlots = true;
+            MemorySlotsText = loc.GetString("Str.Startup.ImpactNone", IsChineseUi() ? "无" : "None");
             MemorySlotsTooltip = null;
         }
         else
@@ -1127,11 +1148,13 @@ public sealed partial class PerformanceViewModel : ObservableObject
             ActiveDiskWriteSeries = ds.Write;
 
             double peakMb = Math.Max(ds.Read.MaxValue(), ds.Write.MaxValue());
-            double ceilingMb = TelemetryChartControl.ComputeAutoScaleCeiling(peakMb, 10.0);
+            double ceilingMb = TelemetryChartControl.ComputeAutoScaleCeiling(peakMb, 0.1);
             string perSec = isZh ? "/秒" : "/s";
             DiskTransferRateMaxLabel = ceilingMb >= 1024.0
                 ? string.Format(CultureInfo.CurrentUICulture, "{0:0.#} GB{1}", ceilingMb / 1024.0, perSec)
-                : string.Format(CultureInfo.CurrentUICulture, "{0:0.#} MB{1}", ceilingMb, perSec);
+                : ceilingMb >= 1.0
+                    ? string.Format(CultureInfo.CurrentUICulture, "{0:0.#} MB{1}", ceilingMb, perSec)
+                    : string.Format(CultureInfo.CurrentUICulture, "{0:0} KB{1}", Math.Round(ceilingMb * 1000.0), perSec);
         }
     }
 
@@ -1147,15 +1170,19 @@ public sealed partial class PerformanceViewModel : ObservableObject
         string hardwareName = string.IsNullOrWhiteSpace(nic.Description) ? nic.Name : nic.Description;
         NetTitle = FormatNetworkDisplayTitle(nic);
         NetAdapterSubtitle = hardwareName;
-        NetSendText = MetricFormatter.FormatBitsPerSec(nic.TxBytesPerSec.IsAvailable ? nic.TxBytesPerSec.Value * 8.0 : 0);
-        NetReceiveText = MetricFormatter.FormatBitsPerSec(nic.RxBytesPerSec.IsAvailable ? nic.RxBytesPerSec.Value * 8.0 : 0);
+        NetSendText = FormatNetworkKbpsOrHigher(nic.TxBytesPerSec.IsAvailable ? nic.TxBytesPerSec.Value * 8.0 : 0.0);
+        NetReceiveText = FormatNetworkKbpsOrHigher(nic.RxBytesPerSec.IsAvailable ? nic.RxBytesPerSec.Value * 8.0 : 0.0);
         NetTotalRxText = MetricFormatter.FormatBytes(nic.RxTotalBytes);
         NetTotalTxText = MetricFormatter.FormatBytes(nic.TxTotalBytes);
-        NetAdapterNameText = hardwareName;
+        NetAdapterNameText = !string.IsNullOrWhiteSpace(nic.Name) ? nic.Name : hardwareName;
         NetConnectionTypeText = PlatformFormatter.FormatNetworkType(nic.InterfaceType);
         NetOperStateText = PlatformFormatter.FormatNetworkOperState(nic.OperState);
-        NetIpv4Text = nic.Ipv4Addresses.Count > 0 ? string.Join(", ", nic.Ipv4Addresses) : MetricFormatter.UnavailableDash;
-        NetIpv6Text = nic.Ipv6Addresses.Count > 0 ? nic.Ipv6Addresses[0] : MetricFormatter.UnavailableDash;
+        NetIpv4Text = nic.Ipv4Addresses.Count > 0
+            ? string.Join(", ", nic.Ipv4Addresses.Select(StripCidrPrefix))
+            : MetricFormatter.UnavailableDash;
+        NetIpv6Text = nic.Ipv6Addresses.Count > 0
+            ? StripCidrPrefix(nic.Ipv6Addresses[0])
+            : MetricFormatter.UnavailableDash;
         NetMacText = string.IsNullOrWhiteSpace(nic.MacAddress) ? MetricFormatter.UnavailableDash : nic.MacAddress;
         NetMtuText = nic.Mtu > 0 ? nic.Mtu.ToString(CultureInfo.CurrentUICulture) : MetricFormatter.UnavailableDash;
 
@@ -1495,9 +1522,39 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
         string txText = FormatCompactTileRateNumber(safeTx / divisor, compact: isZh);
         string rxText = FormatCompactTileRateNumber(safeRx / divisor, compact: isZh);
-        return isZh
-            ? $"{sendLabel}:{txText} {recvLabel}:{rxText} {unit}"
-            : $"{sendLabel}: {txText} {recvLabel}: {rxText} {unit}";
+        return $"{sendLabel}: {txText} {recvLabel}: {rxText} {unit}";
+    }
+
+    private static string FormatNetworkKbpsOrHigher(double bitsPerSec)
+    {
+        if (!double.IsFinite(bitsPerSec) || bitsPerSec < 50.0)
+        {
+            return "0 Kbps";
+        }
+
+        var culture = CultureInfo.CurrentUICulture;
+        if (bitsPerSec < 1_000_000.0)
+        {
+            return string.Format(culture, "{0:0.#} Kbps", bitsPerSec / 1_000.0);
+        }
+
+        if (bitsPerSec < 1_000_000_000.0)
+        {
+            return string.Format(culture, "{0:0.#} Mbps", bitsPerSec / 1_000_000.0);
+        }
+
+        return string.Format(culture, "{0:0.##} Gbps", bitsPerSec / 1_000_000_000.0);
+    }
+
+    private static string StripCidrPrefix(string ip)
+    {
+        if (string.IsNullOrWhiteSpace(ip))
+        {
+            return ip;
+        }
+
+        int slash = ip.IndexOf('/');
+        return slash > 0 ? ip[..slash] : ip;
     }
 
     private static string FormatCompactTileRateNumber(double value, bool compact)

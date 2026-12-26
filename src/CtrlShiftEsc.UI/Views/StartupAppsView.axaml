@@ -5,7 +5,7 @@
              x:Class="CtrlShiftEsc.UI.Views.StartupAppsView"
              x:DataType="vm:StartupAppsViewModel">
 
-  <Grid RowDefinitions="Auto,28,34,*">
+  <Grid RowDefinitions="Auto,48,34,*">
 
     <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
     <Border Grid.Row="0" Classes="page-commandbar">
@@ -75,10 +75,10 @@
       </Grid>
     </Border>
 
-    <!-- ===================== LAST BIOS / BOOT TIME STRIP (32 DIP) ===================== -->
+    <!-- ===================== LAST BIOS / BOOT TIME STRIP (48 DIP) ===================== -->
     <Border Grid.Row="1"
-            Height="32"
-            Padding="0,6,16,2"
+            Height="48"
+            Padding="0,0,18,0"
             Background="Transparent">
       <TextBlock Text="{Binding LastBiosTimeText}"
                  FontFamily="{DynamicResource CseUiFontFamily}"

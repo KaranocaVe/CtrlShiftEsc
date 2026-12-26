@@ -452,7 +452,7 @@ public sealed partial class DetailsViewModel : ObservableObject
             row.Name = proc.Name;
             row.PidText = proc.Pid.ToString(CultureInfo.CurrentUICulture);
             row.StatusText = PlatformFormatter.FormatProcessStatus(proc.Status);
-            row.UserName = string.IsNullOrWhiteSpace(proc.User) ? MetricFormatter.UnavailableDash : proc.User;
+            row.UserName = FormatUserName(proc.User, snap.Host.Platform, snap.Host.Hostname, _host.Settings.Current.ShowFullAccountName);
             row.CpuText = proc.CpuPct.IsAvailable && double.IsFinite(proc.CpuPct.Value)
                 ? Math.Clamp((int)Math.Round(proc.CpuPct.Value), 0, 100).ToString("D2", CultureInfo.InvariantCulture)
                 : MetricFormatter.UnavailableDash;
@@ -558,6 +558,37 @@ public sealed partial class DetailsViewModel : ObservableObject
         {
             Rows.RemoveAt(Rows.Count - 1);
         }
+    }
+
+    private static string FormatUserName(string? rawUser, PlatformId platform, string? hostname, bool showFullAccountName)
+    {
+        if (string.IsNullOrWhiteSpace(rawUser))
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
+        string user = rawUser.Trim();
+        if (platform == PlatformId.Windows)
+        {
+            // sysinfo resolves S-1-5-18 (LocalSystem) via LookupAccountSidW as "COMPUTERNAME$".
+            if (user.EndsWith('$') &&
+                !string.IsNullOrWhiteSpace(hostname) &&
+                string.Equals(user[..^1], hostname.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return showFullAccountName ? @"NT AUTHORITY\SYSTEM" : "SYSTEM";
+            }
+
+            if (!showFullAccountName)
+            {
+                int sep = user.LastIndexOf('\\');
+                if (sep >= 0 && sep + 1 < user.Length)
+                {
+                    user = user[(sep + 1)..];
+                }
+            }
+        }
+
+        return user;
     }
 
     private static bool MatchesSearch(ProcessInfo p, string q)
