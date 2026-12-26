@@ -16,6 +16,7 @@ public partial class ProcessesView : UserControl
     {
         InitializeComponent();
         TableRightClickHelper.Attach(ProcessListBox, item => item is ProcessRowViewModel { IsMetricRow: true });
+        VirtualizedChevronBehavior.Attach(ProcessListBox);
     }
 
     private void OnRunNewTaskClick(object? sender, RoutedEventArgs e)

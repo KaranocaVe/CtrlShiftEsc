@@ -9,74 +9,35 @@
   <FontFamily x:Key="CseDisplayFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
   <FontFamily x:Key="CseSmallFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
   <FontFamily x:Key="CseMonoFontFamily">Cascadia Mono, SF Mono, JetBrains Mono, Menlo, Consolas, monospace</FontFamily>
-  <FontWeight x:Key="CseSectionFontWeight">Medium</FontWeight>
+  <FontWeight x:Key="CseSectionFontWeight">SemiBold</FontWeight>
 
-  <!-- Clean-Room MIT Vector Row Icons (Win11 25H2 Desktop .exe & Services Gears) -->
-  <DrawingImage x:Key="CseDefaultExeIcon">
+  <!-- Shared Clean-Room MIT 3-Band Layered Blue Waveform App Icon (overridden at runtime on Windows by native Taskmgr.exe icon) -->
+  <DrawingImage x:Key="CseAppIconImage">
     <DrawingImage.Drawing>
-      <DrawingGroup>
-        <!-- Exact 16x14 viewport anchor -->
-        <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 16 V 14 H 0 Z" />
-        <!-- Outer light-gray rounded window frame with crisp #767676 0.9px border -->
-        <GeometryDrawing Brush="#FFF5F5F5"
-                         Geometry="M 1.9,0.5 H 14.1 C 14.87,0.5 15.5,1.13 15.5,1.9 V 12.1 C 15.5,12.87 14.87,13.5 14.1,13.5 H 1.9 C 1.13,13.5 0.5,12.87 0.5,12.1 V 1.9 C 0.5,1.13 1.13,0.5 1.9,0.5 Z">
-          <GeometryDrawing.Pen>
-            <Pen Brush="#FF767676" Thickness="0.9" LineJoin="Round" />
-          </GeometryDrawing.Pen>
-        </GeometryDrawing>
-        <!-- Subtle top header bar -->
-        <GeometryDrawing Brush="#FFE1E1E1"
-                         Geometry="M 0.95,3.4 V 1.9 C 0.95,1.35 1.35,0.95 1.9,0.95 H 14.1 C 14.65,0.95 15.05,1.35 15.05,1.9 V 3.4 Z" />
-        <GeometryDrawing Geometry="M 0.95,3.45 H 15.05">
-          <GeometryDrawing.Pen>
-            <Pen Brush="#FFC8C8C8" Thickness="0.6" />
-          </GeometryDrawing.Pen>
-        </GeometryDrawing>
-        <!-- 3 tiny caption dots on top-right -->
-        <GeometryDrawing Brush="#FF767676"
-                         Geometry="M 10.7,1.8 H 11.55 V 2.65 H 10.7 Z M 12.1,1.8 H 12.95 V 2.65 H 12.1 Z M 13.5,1.8 H 14.35 V 2.65 H 13.5 Z" />
-        <!-- Subtle gray left & right miniature chrome lines -->
-        <GeometryDrawing Geometry="M 2.2,5.6 H 4.1 M 2.2,7.5 H 4.1 M 2.2,9.4 H 4.1 M 11.9,5.6 H 13.8 M 11.9,7.5 H 13.8 M 11.9,9.4 H 13.8">
-          <GeometryDrawing.Pen>
-            <Pen Brush="#FFB8B8B8" Thickness="0.75" LineCap="Round" />
-          </GeometryDrawing.Pen>
-        </GeometryDrawing>
-        <GeometryDrawing Geometry="M 2.2,11.7 H 13.8">
-          <GeometryDrawing.Pen>
-            <Pen Brush="#FFD2D2D2" Thickness="0.7" LineCap="Round" />
-          </GeometryDrawing.Pen>
-        </GeometryDrawing>
-        <!-- Vibrant Win11 blue center tile -->
-        <GeometryDrawing Geometry="M 6.0,4.9 H 10.0 C 10.39,4.9 10.7,5.21 10.7,5.6 V 9.6 C 10.7,9.99 10.39,10.3 10.0,10.3 H 6.0 C 5.61,10.3 5.3,9.99 5.3,9.6 V 5.6 C 5.3,5.21 5.61,4.9 6.0,4.9 Z">
+      <DrawingGroup ClipGeometry="M 1.8,0 H 30.2 C 31.19,0 32,0.81 32,1.8 V 22.2 C 32,23.19 31.19,24 30.2,24 H 1.8 C 0.81,24 0,23.19 0,22.2 V 1.8 C 0,0.81 0.81,0 1.8,0 Z">
+        <GeometryDrawing Geometry="M 0,0 H 32 V 24 H 0 Z">
           <GeometryDrawing.Brush>
-            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-              <GradientStop Color="#FF0078D4" Offset="0.0" />
-              <GradientStop Color="#FF188CE8" Offset="1.0" />
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+              <GradientStop Color="#FF0768BA" Offset="0" />
+              <GradientStop Color="#FF055CAE" Offset="1" />
             </LinearGradientBrush>
           </GeometryDrawing.Brush>
         </GeometryDrawing>
-      </DrawingGroup>
-    </DrawingImage.Drawing>
-  </DrawingImage>
-
-  <DrawingImage x:Key="CseServiceGearIcon">
-    <DrawingImage.Drawing>
-      <DrawingGroup>
-        <!-- Exact 14x14 viewport anchor -->
-        <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 14 V 14 H 0 Z" />
-        <!-- Upper-left medium interlocking gear (8 teeth, hollow transparent center) -->
-        <GeometryDrawing Brush="#FFA4C6E3"
-                         Geometry="M 8.21,5.68 L 9.14,6.3 L 8.76,7.23 L 7.65,7.01 L 6.91,7.75 L 7.13,8.86 L 6.2,9.24 L 5.58,8.31 L 4.52,8.31 L 3.9,9.24 L 2.97,8.86 L 3.19,7.75 L 2.45,7.01 L 1.34,7.23 L 0.96,6.3 L 1.89,5.68 L 1.89,4.62 L 0.96,4 L 1.34,3.07 L 2.45,3.29 L 3.19,2.55 L 2.97,1.44 L 3.9,1.06 L 4.52,1.99 L 5.58,1.99 L 6.2,1.06 L 7.13,1.44 L 6.91,2.55 L 7.65,3.29 L 8.76,3.07 L 9.14,4 L 8.21,4.62 Z M 5.05,3.65 A 1.5,1.5 0 1 0 5.05,6.65 A 1.5,1.5 0 1 0 5.05,3.65 Z">
-          <GeometryDrawing.Pen>
-            <Pen Brush="#FF648DB2" Thickness="0.75" LineJoin="Round" />
-          </GeometryDrawing.Pen>
+        <GeometryDrawing Geometry="M 0,10.2 L 3.8,10.2 C 5.0,10.2 6.0,4.2 8.2,4.2 C 10.4,4.2 13.8,12.0 16.5,12.0 C 19.0,12.0 19.8,4.2 22.0,4.2 C 24.2,4.2 25.0,8.2 26.5,8.2 L 32,8.2 L 32,24 L 0,24 Z">
+          <GeometryDrawing.Brush>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+              <GradientStop Color="#FF24ACEA" Offset="0" />
+              <GradientStop Color="#FF1694E0" Offset="1" />
+            </LinearGradientBrush>
+          </GeometryDrawing.Brush>
         </GeometryDrawing>
-        <!-- Lower-right smaller interlocking gear (6 teeth, hollow transparent center) -->
-        <GeometryDrawing Brush="#FFA4C6E3"
-                         Geometry="M 12.3,11.47 L 12.82,12.24 L 12.14,12.92 L 11.37,12.4 L 10.44,12.65 L 10.03,13.48 L 9.11,13.24 L 9.17,12.31 L 8.49,11.63 L 7.56,11.69 L 7.32,10.77 L 8.15,10.36 L 8.4,9.43 L 7.88,8.66 L 8.56,7.98 L 9.33,8.5 L 10.26,8.25 L 10.67,7.42 L 11.59,7.66 L 11.53,8.59 L 12.21,9.27 L 13.14,9.21 L 13.38,10.13 L 12.55,10.54 Z M 10.35,9.47 A 0.98,0.98 0 1 0 10.35,11.43 A 0.98,0.98 0 1 0 10.35,9.47 Z">
-          <GeometryDrawing.Pen>
-            <Pen Brush="#FF648DB2" Thickness="0.75" LineJoin="Round" />
-          </GeometryDrawing.Pen>
+        <GeometryDrawing Geometry="M 0,16.2 L 4.4,16.2 C 5.8,16.2 6.4,9.8 8.3,9.8 C 10.2,9.8 13.8,18.0 16.5,18.0 C 19.0,18.0 19.8,9.6 22.0,9.6 C 24.2,9.6 25.0,14.2 26.5,14.2 L 32,14.2 L 32,24 L 0,24 Z">
+          <GeometryDrawing.Brush>
+            <LinearGradientBrush StartPoint="0%,35%" EndPoint="0%,100%">
+              <GradientStop Color="#FFB6E8FF" Offset="0" />
+              <GradientStop Color="#FF7ED2FF" Offset="1" />
+            </LinearGradientBrush>
+          </GeometryDrawing.Brush>
         </GeometryDrawing>
       </DrawingGroup>
     </DrawingImage.Drawing>
@@ -116,6 +77,68 @@
 
     <!-- ===================== LIGHT THEME (Win11 25H2 Build 26200) ===================== -->
     <ResourceDictionary x:Key="Light">
+      <!-- Light-theme clean-room MIT Win11 SIID_APPLICATION & Services double-gear icons (overridden at runtime on Windows by OS stock icons) -->
+      <DrawingImage x:Key="CseDefaultExeIcon">
+        <DrawingImage.Drawing>
+          <DrawingGroup>
+            <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 16 V 14 H 0 Z" />
+            <GeometryDrawing Brush="#FFFFFFFF"
+                             Geometry="M 1.4,0.5 H 14.6 C 15.1,0.5 15.5,0.9 15.5,1.4 V 12.6 C 15.5,13.1 15.1,13.5 14.6,13.5 H 1.4 C 0.9,13.5 0.5,13.1 0.5,12.6 V 1.4 C 0.5,0.9 0.9,0.5 1.4,0.5 Z">
+              <GeometryDrawing.Pen>
+                <Pen Brush="#FF6E6E6E" Thickness="0.85" LineJoin="Round" />
+              </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Brush="#FF767676"
+                             Geometry="M 0.9,2.8 V 1.4 C 0.9,1.1 1.1,0.9 1.4,0.9 H 14.6 C 14.9,0.9 15.1,1.1 15.1,1.4 V 2.8 Z" />
+            <GeometryDrawing Brush="#FFE0E0E0"
+                             Geometry="M 11.4,1.55 H 12.15 V 2.25 H 11.4 Z M 12.65,1.55 H 13.4 V 2.25 H 12.65 Z M 13.9,1.55 H 14.65 V 2.25 H 13.9 Z" />
+            <GeometryDrawing Geometry="M 2.0,4.8 H 3.8 M 2.0,6.6 H 3.8 M 2.0,8.4 H 3.8 M 2.0,10.2 H 3.8 M 12.2,4.8 H 14.0 M 12.2,6.6 H 14.0 M 12.2,8.4 H 14.0 M 12.2,10.2 H 14.0">
+              <GeometryDrawing.Pen>
+                <Pen Brush="#FF9E9E9E" Thickness="0.8" LineCap="Round" />
+              </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M 5.4,4.0 H 10.6 C 10.93,4.0 11.2,4.27 11.2,4.6 V 11.4 C 11.2,11.73 10.93,12.0 10.6,12.0 H 5.4 C 5.07,12.0 4.8,11.73 4.8,11.4 V 4.6 C 4.8,4.27 5.07,4.0 5.4,4.0 Z">
+              <GeometryDrawing.Brush>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                  <GradientStop Color="#FF0086E6" Offset="0.0" />
+                  <GradientStop Color="#FF0067C0" Offset="1.0" />
+                </LinearGradientBrush>
+              </GeometryDrawing.Brush>
+            </GeometryDrawing>
+          </DrawingGroup>
+        </DrawingImage.Drawing>
+      </DrawingImage>
+
+      <DrawingImage x:Key="CseServiceGearIcon">
+        <DrawingImage.Drawing>
+          <DrawingGroup>
+            <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 14 V 14 H 0 Z" />
+            <GeometryDrawing Geometry="M 8.21,5.68 L 9.14,6.3 L 8.76,7.23 L 7.65,7.01 L 6.91,7.75 L 7.13,8.86 L 6.2,9.24 L 5.58,8.31 L 4.52,8.31 L 3.9,9.24 L 2.97,8.86 L 3.19,7.75 L 2.45,7.01 L 1.34,7.23 L 0.96,6.3 L 1.89,5.68 L 1.89,4.62 L 0.96,4 L 1.34,3.07 L 2.45,3.29 L 3.19,2.55 L 2.97,1.44 L 3.9,1.06 L 4.52,1.99 L 5.58,1.99 L 6.2,1.06 L 7.13,1.44 L 6.91,2.55 L 7.65,3.29 L 8.76,3.07 L 9.14,4 L 8.21,4.62 Z M 5.05,3.65 A 1.5,1.5 0 1 0 5.05,6.65 A 1.5,1.5 0 1 0 5.05,3.65 Z">
+              <GeometryDrawing.Brush>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Color="#FFD4EAFC" Offset="0.0" />
+                  <GradientStop Color="#FF90BEE4" Offset="1.0" />
+                </LinearGradientBrush>
+              </GeometryDrawing.Brush>
+              <GeometryDrawing.Pen>
+                <Pen Brush="#FF5D87AD" Thickness="0.7" LineJoin="Round" />
+              </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M 12.3,11.47 L 12.82,12.24 L 12.14,12.92 L 11.37,12.4 L 10.44,12.65 L 10.03,13.48 L 9.11,13.24 L 9.17,12.31 L 8.49,11.63 L 7.56,11.69 L 7.32,10.77 L 8.15,10.36 L 8.4,9.43 L 7.88,8.66 L 8.56,7.98 L 9.33,8.5 L 10.26,8.25 L 10.67,7.42 L 11.59,7.66 L 11.53,8.59 L 12.21,9.27 L 13.14,9.21 L 13.38,10.13 L 12.55,10.54 Z M 10.35,9.47 A 0.98,0.98 0 1 0 10.35,11.43 A 0.98,0.98 0 1 0 10.35,9.47 Z">
+              <GeometryDrawing.Brush>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Color="#FFD4EAFC" Offset="0.0" />
+                  <GradientStop Color="#FF90BEE4" Offset="1.0" />
+                </LinearGradientBrush>
+              </GeometryDrawing.Brush>
+              <GeometryDrawing.Pen>
+                <Pen Brush="#FF5D87AD" Thickness="0.7" LineJoin="Round" />
+              </GeometryDrawing.Pen>
+            </GeometryDrawing>
+          </DrawingGroup>
+        </DrawingImage.Drawing>
+      </DrawingImage>
+
       <!-- Surfaces & Simulated Win11 Mica Backdrop -->
       <Color x:Key="CseBackdropColor">#FFF3F3F3</Color>
       <Color x:Key="CseLayerColor">#FFFFFFFF</Color>
@@ -322,6 +345,68 @@
 
     <!-- ===================== DARK THEME (Win11 25H2 Build 26200) ===================== -->
     <ResourceDictionary x:Key="Dark">
+      <!-- Dark-theme clean-room MIT Win11 SIID_APPLICATION & Services double-gear icons (overridden at runtime on Windows by OS stock icons) -->
+      <DrawingImage x:Key="CseDefaultExeIcon">
+        <DrawingImage.Drawing>
+          <DrawingGroup>
+            <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 16 V 14 H 0 Z" />
+            <GeometryDrawing Brush="#FF2D2D2D"
+                             Geometry="M 1.4,0.5 H 14.6 C 15.1,0.5 15.5,0.9 15.5,1.4 V 12.6 C 15.5,13.1 15.1,13.5 14.6,13.5 H 1.4 C 0.9,13.5 0.5,13.1 0.5,12.6 V 1.4 C 0.5,0.9 0.9,0.5 1.4,0.5 Z">
+              <GeometryDrawing.Pen>
+                <Pen Brush="#FF949494" Thickness="0.85" LineJoin="Round" />
+              </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Brush="#FF4A4A4A"
+                             Geometry="M 0.9,2.8 V 1.4 C 0.9,1.1 1.1,0.9 1.4,0.9 H 14.6 C 14.9,0.9 15.1,1.1 15.1,1.4 V 2.8 Z" />
+            <GeometryDrawing Brush="#FFD0D0D0"
+                             Geometry="M 11.4,1.55 H 12.15 V 2.25 H 11.4 Z M 12.65,1.55 H 13.4 V 2.25 H 12.65 Z M 13.9,1.55 H 14.65 V 2.25 H 13.9 Z" />
+            <GeometryDrawing Geometry="M 2.0,4.8 H 3.8 M 2.0,6.6 H 3.8 M 2.0,8.4 H 3.8 M 2.0,10.2 H 3.8 M 12.2,4.8 H 14.0 M 12.2,6.6 H 14.0 M 12.2,8.4 H 14.0 M 12.2,10.2 H 14.0">
+              <GeometryDrawing.Pen>
+                <Pen Brush="#FF7E7E7E" Thickness="0.8" LineCap="Round" />
+              </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M 5.4,4.0 H 10.6 C 10.93,4.0 11.2,4.27 11.2,4.6 V 11.4 C 11.2,11.73 10.93,12.0 10.6,12.0 H 5.4 C 5.07,12.0 4.8,11.73 4.8,11.4 V 4.6 C 4.8,4.27 5.07,4.0 5.4,4.0 Z">
+              <GeometryDrawing.Brush>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                  <GradientStop Color="#FF3AA7F8" Offset="0.0" />
+                  <GradientStop Color="#FF0078D4" Offset="1.0" />
+                </LinearGradientBrush>
+              </GeometryDrawing.Brush>
+            </GeometryDrawing>
+          </DrawingGroup>
+        </DrawingImage.Drawing>
+      </DrawingImage>
+
+      <DrawingImage x:Key="CseServiceGearIcon">
+        <DrawingImage.Drawing>
+          <DrawingGroup>
+            <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 14 V 14 H 0 Z" />
+            <GeometryDrawing Geometry="M 8.21,5.68 L 9.14,6.3 L 8.76,7.23 L 7.65,7.01 L 6.91,7.75 L 7.13,8.86 L 6.2,9.24 L 5.58,8.31 L 4.52,8.31 L 3.9,9.24 L 2.97,8.86 L 3.19,7.75 L 2.45,7.01 L 1.34,7.23 L 0.96,6.3 L 1.89,5.68 L 1.89,4.62 L 0.96,4 L 1.34,3.07 L 2.45,3.29 L 3.19,2.55 L 2.97,1.44 L 3.9,1.06 L 4.52,1.99 L 5.58,1.99 L 6.2,1.06 L 7.13,1.44 L 6.91,2.55 L 7.65,3.29 L 8.76,3.07 L 9.14,4 L 8.21,4.62 Z M 5.05,3.65 A 1.5,1.5 0 1 0 5.05,6.65 A 1.5,1.5 0 1 0 5.05,3.65 Z">
+              <GeometryDrawing.Brush>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Color="#FFCEE8FD" Offset="0.0" />
+                  <GradientStop Color="#FF8BBBE2" Offset="1.0" />
+                </LinearGradientBrush>
+              </GeometryDrawing.Brush>
+              <GeometryDrawing.Pen>
+                <Pen Brush="#FF79A5CA" Thickness="0.7" LineJoin="Round" />
+              </GeometryDrawing.Pen>
+            </GeometryDrawing>
+            <GeometryDrawing Geometry="M 12.3,11.47 L 12.82,12.24 L 12.14,12.92 L 11.37,12.4 L 10.44,12.65 L 10.03,13.48 L 9.11,13.24 L 9.17,12.31 L 8.49,11.63 L 7.56,11.69 L 7.32,10.77 L 8.15,10.36 L 8.4,9.43 L 7.88,8.66 L 8.56,7.98 L 9.33,8.5 L 10.26,8.25 L 10.67,7.42 L 11.59,7.66 L 11.53,8.59 L 12.21,9.27 L 13.14,9.21 L 13.38,10.13 L 12.55,10.54 Z M 10.35,9.47 A 0.98,0.98 0 1 0 10.35,11.43 A 0.98,0.98 0 1 0 10.35,9.47 Z">
+              <GeometryDrawing.Brush>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Color="#FFCEE8FD" Offset="0.0" />
+                  <GradientStop Color="#FF8BBBE2" Offset="1.0" />
+                </LinearGradientBrush>
+              </GeometryDrawing.Brush>
+              <GeometryDrawing.Pen>
+                <Pen Brush="#FF79A5CA" Thickness="0.7" LineJoin="Round" />
+              </GeometryDrawing.Pen>
+            </GeometryDrawing>
+          </DrawingGroup>
+        </DrawingImage.Drawing>
+      </DrawingImage>
+
       <!-- Surfaces & Simulated Win11 Dark Mica Backdrop -->
       <Color x:Key="CseBackdropColor">#FF202020</Color>
       <Color x:Key="CseLayerColor">#FF191919</Color>
@@ -517,13 +602,13 @@
       <SolidColorBrush x:Key="CseHeatmapTier5Brush" Color="{StaticResource CseHeatmapTier5Color}" />
       <SolidColorBrush x:Key="CseHeatmapTier4ForegroundBrush" Color="#FFFFFFFF" />
 
-      <!-- System Accent 6-Tier Heatmap Tokens (Dark, Win11 25H2 measured RGBs) -->
+      <!-- System Accent 6-Tier Heatmap Tokens (Dark, synced with HeatmapHelper.AccentDark) -->
       <SolidColorBrush x:Key="CseHeatmapAccentTier0Brush" Color="#00000000" />
       <SolidColorBrush x:Key="CseHeatmapAccentTier1Brush" Color="#FF11243E" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier2Brush" Color="#FF08336E" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier3Brush" Color="#FF074596" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier4Brush" Color="#FF0058BE" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier5Brush" Color="#FF006EE6" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier2Brush" Color="#FF0A3A78" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier3Brush" Color="#FF084FA6" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier4Brush" Color="#FF0064D2" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier5Brush" Color="#FF0078F0" />
     </ResourceDictionary>
 
   </ResourceDictionary.ThemeDictionaries>

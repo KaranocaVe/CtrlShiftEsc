@@ -1,0 +1,138 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- =========================================================================
+       Windows 11 25H2 WinUI 3 Fluent 2 Motion Styles
+       All transitions are strictly gated behind Window.motion-enabled so
+       headless visual regression tests, CLI screenshot exports, and OS
+       reduced-motion environments snap synchronously on the first frame.
+       ========================================================================= -->
+
+  <!-- Titlebar active/inactive text fade (120ms) -->
+  <Style Selector="Window.motion-enabled TextBlock#AppTitleText">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <!-- SearchBox rest & focus underline reveal (WinUI 3 ScaleX 0 -> 1, 167ms Decelerate) -->
+  <Style Selector="Window.motion-enabled Border.search-shell Border.search-rest-underline">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.10" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled Border.search-shell Border.search-focus-bar">
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.167" Easing="0.1,0.9,0.2,1.0" />
+        <DoubleTransition Property="Opacity" Duration="0:0:0.10" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <!-- Persistent NavigationView Rail expand/collapse width (48 <-> 240 DIP, 180ms; snapped across Minimal 0px boundary via .nav-rail-snap) -->
+  <Style Selector="Window.motion-enabled Border.nav-rail-persistent:not(.nav-rail-snap)">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="0.1,0.9,0.2,1.0" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled TextBlock.nav-item-label">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <!-- Single-chevron smooth rotation (0deg <-> 90deg in process/user trees; suppressed on ListBoxItem recycle) -->
+  <Style Selector="Window.motion-enabled ListBoxItem:not(.no-chevron-transition) PathIcon.tree-chevron-icon">
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="0.1,0.9,0.2,1.0" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <!-- SettingsExpander single-chevron smooth rotation (0deg <-> 180deg, 167ms) -->
+  <Style Selector="Window.motion-enabled PathIcon.expander-chevron">
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.167" Easing="0.1,0.9,0.2,1.0" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <!-- Compositor-safe micro-transitions on interactive surfaces (WinUI 3 Fast 83ms-100ms) -->
+  <Style Selector="Window.motion-enabled Button.nav-item /template/ ContentPresenter">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.083" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled Button.nav-toggle /template/ ContentPresenter">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.083" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled Button.command-btn /template/ ContentPresenter">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.083" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled Button.icon-btn /template/ ContentPresenter">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.083" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled Button.caption-btn /template/ ContentPresenter">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.083" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled ListBox.perf-sidebar ListBoxItem /template/ Border#PART_TileBorder">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.10" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled Border.settings-expander-header">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.10" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled Thumb.col-resizer">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.083" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+</Styles>

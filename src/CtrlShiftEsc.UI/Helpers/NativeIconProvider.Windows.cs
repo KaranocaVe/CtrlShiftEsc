@@ -1,0 +1,512 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using System.Xml.Linq;
+using Avalonia.Media.Imaging;
+
+namespace CtrlShiftEsc.UI.Helpers;
+
+public static partial class NativeIconProvider
+{
+    private const uint ShgfiIcon = 0x000000100;
+    private const uint ShgfiLargeIcon = 0x000000000;
+    private const uint ShgfiSmallIcon = 0x000000001;
+    private const uint ShgsiIcon = 0x000000100;
+    private const uint ShgsiLargeIcon = 0x000000000;
+    private const uint SiidApplication = 2;
+    private const uint DibRgbColors = 0;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ShFileInfoW
+    {
+        public nint hIcon;
+        public int iIcon;
+        public uint dwAttributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szDisplayName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)]
+        public string szTypeName;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ShStockIconInfo
+    {
+        public uint cbSize;
+        public nint hIcon;
+        public int iSysImageIndex;
+        public int iIcon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szPath;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IconInfo
+    {
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool fIcon;
+        public int xHotspot;
+        public int yHotspot;
+        public nint hbmMask;
+        public nint hbmColor;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WinBitmap
+    {
+        public int bmType;
+        public int bmWidth;
+        public int bmHeight;
+        public int bmWidthBytes;
+        public ushort bmPlanes;
+        public ushort bmBitsPixel;
+        public nint bmBits;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapInfoHeader
+    {
+        public uint biSize;
+        public int biWidth;
+        public int biHeight;
+        public ushort biPlanes;
+        public ushort biBitCount;
+        public uint biCompression;
+        public uint biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public uint biClrUsed;
+        public uint biClrImportant;
+    }
+
+    [DllImport("ole32.dll")]
+    private static extern int OleInitialize(nint pvReserved);
+
+    [DllImport("ole32.dll")]
+    private static extern void OleUninitialize();
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint SHGetFileInfoW(
+        string pszPath,
+        uint dwFileAttributes,
+        ref ShFileInfoW psfi,
+        uint cbFileInfo,
+        uint uFlags);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHGetStockIconInfo(
+        uint siid,
+        uint uFlags,
+        ref ShStockIconInfo psii);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint ExtractIconExW(
+        string lpszFile,
+        int nIconIndex,
+        out nint phiconLarge,
+        out nint phiconSmall,
+        uint nIcons);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(nint hIcon);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetIconInfo(nint hIcon, out IconInfo piconinfo);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern nint GetDC(nint hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int ReleaseDC(nint hWnd, nint hDc);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    private static extern int GetObjectW(nint h, int c, out WinBitmap pv);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    private static extern int GetDIBits(
+        nint hdc,
+        nint hbm,
+        uint start,
+        uint cLines,
+        byte[] lpvBits,
+        ref BitmapInfoHeader lpbmi,
+        uint usage);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteObject(nint ho);
+
+    [SupportedOSPlatform("windows")]
+    private static void EnsureWindowsStaWorker()
+    {
+        if (Interlocked.CompareExchange(ref _windowsWorkerStarted, 1, 0) != 0)
+        {
+            return;
+        }
+
+        var thread = new Thread(() =>
+        {
+            _ = OleInitialize(0);
+            try
+            {
+                foreach (string path in WindowsWorkQueue.GetConsumingEnumerable())
+                {
+                    ExtractAndCache(path);
+                }
+            }
+            finally
+            {
+                OleUninitialize();
+            }
+        })
+        {
+            Name = "CtrlShiftEsc-WinIconSTA",
+            IsBackground = true,
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static Bitmap? TryExtractWindowsStockApplicationIcon()
+    {
+        try
+        {
+            var info = new ShStockIconInfo
+            {
+                cbSize = (uint)Marshal.SizeOf<ShStockIconInfo>(),
+            };
+            if (SHGetStockIconInfo(SiidApplication, ShgsiIcon | ShgsiLargeIcon, ref info) == 0 && info.hIcon != 0)
+            {
+                return ConvertHIconToBitmapAndDestroy(info.hIcon);
+            }
+        }
+        catch (Exception)
+        {
+            // Fall back to MIT vector DrawingImage
+        }
+
+        return null;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static Bitmap? TryExtractWindowsTaskmgrResourceIcon(int iconIndex)
+    {
+        try
+        {
+            string sysDir = Environment.GetFolderPath(Environment.SpecialFolder.System);
+            string taskmgr = Path.Combine(sysDir, "Taskmgr.exe");
+            if (!File.Exists(taskmgr))
+            {
+                return null;
+            }
+
+            uint extracted = ExtractIconExW(taskmgr, iconIndex, out nint hLarge, out nint hSmall, 1);
+            if (extracted == 0)
+            {
+                return null;
+            }
+
+            if (hLarge != 0)
+            {
+                if (hSmall != 0)
+                {
+                    DestroyIcon(hSmall);
+                }
+
+                return ConvertHIconToBitmapAndDestroy(hLarge);
+            }
+
+            if (hSmall != 0)
+            {
+                return ConvertHIconToBitmapAndDestroy(hSmall);
+            }
+        }
+        catch (Exception)
+        {
+            // Fall back to MIT vector DrawingImage
+        }
+
+        return null;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static Bitmap? ExtractWindowsIcon(string path)
+    {
+        // 1. Direct PE embedded icon first (crisp 32x32 Win32 icons for explorer, Taskmgr, Defender, WebView2, Terminal).
+        nint hIcon = 0;
+        uint extracted = ExtractIconExW(path, 0, out nint hLarge, out nint hSmallTmp, 1);
+        if (extracted > 0)
+        {
+            if (hLarge != 0)
+            {
+                hIcon = hLarge;
+                if (hSmallTmp != 0)
+                {
+                    DestroyIcon(hSmallTmp);
+                }
+            }
+            else if (hSmallTmp != 0)
+            {
+                hIcon = hSmallTmp;
+            }
+        }
+
+        // 2. Packaged UWP / SystemApps / WindowsApps with no embedded PE icon: match exact <Application Executable="...">.
+        if (hIcon == 0 &&
+            (path.Contains(@"\SystemApps\", StringComparison.OrdinalIgnoreCase) ||
+             path.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase)))
+        {
+            Bitmap? appxIcon = TryExtractAppxManifestIcon(path);
+            if (appxIcon is not null)
+            {
+                return appxIcon;
+            }
+        }
+
+        // 3. Fallback to STA SHGetFileInfoW (handles shell associations, .lnk shortcuts & restricted paths).
+        if (hIcon == 0)
+        {
+            var shfi = new ShFileInfoW();
+            uint cb = (uint)Marshal.SizeOf<ShFileInfoW>();
+            nint res = SHGetFileInfoW(path, 0, ref shfi, cb, ShgfiIcon | ShgfiLargeIcon);
+            if (res == 0 || shfi.hIcon == 0)
+            {
+                res = SHGetFileInfoW(path, 0, ref shfi, cb, ShgfiIcon | ShgfiSmallIcon);
+            }
+
+            if (res != 0 && shfi.hIcon != 0)
+            {
+                hIcon = shfi.hIcon;
+            }
+        }
+
+        return hIcon != 0 ? ConvertHIconToBitmapAndDestroy(hIcon) : null;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static Bitmap? ConvertHIconToBitmapAndDestroy(nint hIcon)
+    {
+        nint hbmColor = 0;
+        nint hbmMask = 0;
+        nint hdc = 0;
+        try
+        {
+            if (!GetIconInfo(hIcon, out IconInfo info))
+            {
+                return null;
+            }
+
+            hbmColor = info.hbmColor;
+            hbmMask = info.hbmMask;
+
+            nint sourceBm = hbmColor != 0 ? hbmColor : hbmMask;
+            if (sourceBm == 0)
+            {
+                return null;
+            }
+
+            if (GetObjectW(sourceBm, Marshal.SizeOf<WinBitmap>(), out WinBitmap bmp) == 0 ||
+                bmp.bmWidth <= 0 || bmp.bmHeight <= 0 || bmp.bmWidth > 256 || bmp.bmHeight > 256)
+            {
+                return null;
+            }
+
+            int width = bmp.bmWidth;
+            int height = hbmColor == 0 && bmp.bmHeight == bmp.bmWidth * 2 ? bmp.bmHeight / 2 : bmp.bmHeight;
+            var pixels = new byte[width * height * 4];
+
+            var bmi = new BitmapInfoHeader
+            {
+                biSize = (uint)Marshal.SizeOf<BitmapInfoHeader>(),
+                biWidth = width,
+                biHeight = -height,
+                biPlanes = 1,
+                biBitCount = 32,
+                biCompression = 0,
+            };
+
+            hdc = GetDC(0);
+            if (hdc == 0)
+            {
+                return null;
+            }
+
+            if (hbmColor == 0)
+            {
+                var maskPixels = new byte[width * height * 2 * 4];
+                var maskBmi = bmi with { biHeight = -(height * 2) };
+                if (GetDIBits(hdc, hbmMask, 0, (uint)(height * 2), maskPixels, ref maskBmi, DibRgbColors) == 0)
+                {
+                    return null;
+                }
+
+                int halfBytes = width * height * 4;
+                for (int i = 0; i < halfBytes; i += 4)
+                {
+                    bool transparent = maskPixels[i] > 127;
+                    byte xorVal = maskPixels[halfBytes + i];
+                    byte alpha = transparent ? (byte)0 : (byte)255;
+                    pixels[i] = xorVal;
+                    pixels[i + 1] = xorVal;
+                    pixels[i + 2] = xorVal;
+                    pixels[i + 3] = alpha;
+                }
+
+                return CreateAvaloniaBitmapFromBgra(pixels, width, height);
+            }
+
+            if (GetDIBits(hdc, hbmColor, 0, (uint)height, pixels, ref bmi, DibRgbColors) == 0)
+            {
+                return null;
+            }
+
+            bool hasAlpha = false;
+            for (int i = 3; i < pixels.Length; i += 4)
+            {
+                if (pixels[i] != 0)
+                {
+                    hasAlpha = true;
+                    break;
+                }
+            }
+
+            if (!hasAlpha && hbmMask != 0)
+            {
+                var maskPixels = new byte[width * height * 4];
+                var maskBmi = bmi;
+                if (GetDIBits(hdc, hbmMask, 0, (uint)height, maskPixels, ref maskBmi, DibRgbColors) != 0)
+                {
+                    for (int i = 0; i < pixels.Length; i += 4)
+                    {
+                        bool transparent = maskPixels[i] > 127;
+                        pixels[i + 3] = transparent ? (byte)0 : (byte)255;
+                    }
+                }
+                else
+                {
+                    for (int i = 3; i < pixels.Length; i += 4)
+                    {
+                        pixels[i] = 0xFF;
+                    }
+                }
+            }
+
+            return CreateAvaloniaBitmapFromBgra(pixels, width, height);
+        }
+        finally
+        {
+            if (hdc != 0)
+            {
+                ReleaseDC(0, hdc);
+            }
+
+            if (hbmColor != 0)
+            {
+                DeleteObject(hbmColor);
+            }
+
+            if (hbmMask != 0)
+            {
+                DeleteObject(hbmMask);
+            }
+
+            DestroyIcon(hIcon);
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static Bitmap? TryExtractAppxManifestIcon(string exePath)
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(exePath);
+            string? pkgRoot = null;
+            for (int depth = 0; depth < 5 && !string.IsNullOrEmpty(dir); depth++)
+            {
+                string manifest = Path.Combine(dir, "AppxManifest.xml");
+                if (File.Exists(manifest))
+                {
+                    pkgRoot = dir;
+                    break;
+                }
+
+                dir = Path.GetDirectoryName(dir);
+            }
+
+            if (pkgRoot is null)
+            {
+                return null;
+            }
+
+            string exeName = Path.GetFileName(exePath);
+            XDocument doc = XDocument.Load(Path.Combine(pkgRoot, "AppxManifest.xml"));
+            string? relLogo = doc.Descendants()
+                .Where(e => e.Name.LocalName == "Application")
+                .Where(e =>
+                {
+                    string? execAttr = e.Attribute("Executable")?.Value;
+                    return !string.IsNullOrWhiteSpace(execAttr) &&
+                           string.Equals(Path.GetFileName(execAttr), exeName, StringComparison.OrdinalIgnoreCase);
+                })
+                .SelectMany(e => e.Descendants().Where(d => d.Name.LocalName == "VisualElements"))
+                .Select(e => e.Attribute("Square44x44Logo")?.Value)
+                .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+
+            if (string.IsNullOrWhiteSpace(relLogo))
+            {
+                return null;
+            }
+
+            string normalizedRel = relLogo.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+            string baseAsset = Path.Combine(pkgRoot, normalizedRel);
+            string? assetDir = Path.GetDirectoryName(baseAsset);
+            string stem = Path.GetFileNameWithoutExtension(baseAsset);
+            string ext = Path.GetExtension(baseAsset);
+            if (string.IsNullOrEmpty(ext))
+            {
+                ext = ".png";
+            }
+
+            if (!string.IsNullOrEmpty(assetDir) && Directory.Exists(assetDir))
+            {
+                string[] preferredSuffixes =
+                [
+                    ".targetsize-32_altform-lightunplated",
+                    ".targetsize-32_altform-unplated",
+                    ".targetsize-24_altform-lightunplated",
+                    ".targetsize-24_altform-unplated",
+                    ".targetsize-48_altform-lightunplated",
+                    ".targetsize-48_altform-unplated",
+                    ".targetsize-32",
+                    ".targetsize-48",
+                ];
+
+                foreach (string suffix in preferredSuffixes)
+                {
+                    string candidate = Path.Combine(assetDir, $"{stem}{suffix}{ext}");
+                    if (File.Exists(candidate))
+                    {
+                        using FileStream fs = File.OpenRead(candidate);
+                        return new Bitmap(fs);
+                    }
+                }
+
+                string? anyMatch = Directory.EnumerateFiles(assetDir, $"{stem}*{ext}")
+                    .Where(f => !Path.GetFileName(f).Contains("contrast-", StringComparison.OrdinalIgnoreCase))
+                    .FirstOrDefault(f => Path.GetFileName(f).Contains("unplated", StringComparison.OrdinalIgnoreCase));
+                if (anyMatch is not null)
+                {
+                    using FileStream fs = File.OpenRead(anyMatch);
+                    return new Bitmap(fs);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Manifest unreadable or malformed; fall through to standard Win32 icon extraction.
+        }
+
+        return null;
+    }
+}

@@ -57,6 +57,12 @@ public sealed class MemoryCompositionBar : Control
         AvaloniaProperty.Register<MemoryCompositionBar, IBrush?>(nameof(CanvasFill));
 
     private int _hoveredSegment = -1;
+    private long _lastAutomationUpdateMs;
+    private Color _cachedAccentColor;
+    private double _cachedStrokeWidth;
+    private ImmutableSolidColorBrush? _cachedAccentBrush;
+    private ImmutablePen? _cachedDividerPen;
+    private ImmutablePen? _cachedHighlightPen;
 
     static MemoryCompositionBar()
     {
@@ -157,7 +163,13 @@ public sealed class MemoryCompositionBar : Control
             change.Property == FreeBytesProperty ||
             change.Property == TotalBytesProperty)
         {
-            UpdateAutomationName();
+            long nowMs = Environment.TickCount64;
+            if (IsVisible && (nowMs - _lastAutomationUpdateMs >= 5000 || IsFocused || _hoveredSegment >= 0))
+            {
+                _lastAutomationUpdateMs = nowMs;
+                UpdateAutomationName();
+            }
+
             if (_hoveredSegment >= 0)
             {
                 UpdateSegmentTooltip(_hoveredSegment);
@@ -205,8 +217,27 @@ public sealed class MemoryCompositionBar : Control
             ? DarkMemoryAccentColor
             : AccentColor;
         var opaqueAccent = Color.FromArgb(0xFF, effectiveAccent.R, effectiveAccent.G, effectiveAccent.B);
-        var accentBrush = new ImmutableSolidColorBrush(opaqueAccent);
-        var dividerPen = new ImmutablePen(accentBrush, 1.0);
+
+        // Match TelemetryChartControl's exact 1 physical-pixel hairline on Retina 2x and fractional DPI.
+        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+        if (!double.IsFinite(scale) || scale <= 0.0)
+        {
+            scale = 1.0;
+        }
+
+        double onePx = 1.0 / scale;
+        double halfPx = onePx * 0.5;
+        if (_cachedDividerPen is null || _cachedHighlightPen is null || _cachedAccentColor != opaqueAccent || Math.Abs(_cachedStrokeWidth - onePx) > 0.001)
+        {
+            _cachedAccentColor = opaqueAccent;
+            _cachedStrokeWidth = onePx;
+            _cachedAccentBrush = new ImmutableSolidColorBrush(opaqueAccent);
+            _cachedDividerPen = new ImmutablePen(_cachedAccentBrush, onePx);
+            _cachedHighlightPen = new ImmutablePen(_cachedAccentBrush, Math.Max(onePx * 1.5, 1.0));
+        }
+
+        var dividerPen = _cachedDividerPen;
+        var highlightPen = _cachedHighlightPen;
 
         var canvasBrush = CanvasFill ?? (isDark ? DarkCanvasBrush : LightCanvasBrush);
         var inUseBrush = InUseFill ?? (isDark ? DarkInUseBrush : LightInUseBrush);
@@ -215,10 +246,10 @@ public sealed class MemoryCompositionBar : Control
         // Opaque page canvas background (#FFFFFFFF Light / #FF191919 Dark)
         context.FillRectangle(canvasBrush, new Rect(0.0, 0.0, width, height));
 
-        var innerLeft = 1.0;
-        var innerTop = 1.0;
-        var innerWidth = Math.Max(0.0, width - 2.0);
-        var innerHeight = Math.Max(0.0, height - 2.0);
+        var innerLeft = onePx;
+        var innerTop = onePx;
+        var innerWidth = Math.Max(0.0, width - (onePx * 2.0));
+        var innerHeight = Math.Max(0.0, height - (onePx * 2.0));
 
         Span<double> widths = stackalloc double[4];
         ComputeSegmentWidths(innerWidth, widths);
@@ -241,7 +272,7 @@ public sealed class MemoryCompositionBar : Control
             {
                 var hasFollowing = widths[1] > 0.0 || widths[2] > 0.0 || widths[3] > 0.0;
                 var inUseRight = hasFollowing
-                    ? Math.Clamp(Math.Floor(cursorX + segW), innerLeft, innerLeft + innerWidth)
+                    ? Math.Clamp(Math.Floor((cursorX + segW) * scale) / scale, innerLeft, innerLeft + innerWidth)
                     : innerLeft + innerWidth;
                 var inUseRect = new Rect(innerLeft, innerTop, Math.Max(0.0, inUseRight - innerLeft), innerHeight);
                 context.FillRectangle(inUseBrush, inUseRect);
@@ -253,28 +284,28 @@ public sealed class MemoryCompositionBar : Control
             }
 
             // Crisp 1px vertical left divider in 100% opaque AccentColor for Modified, Standby, Free
-            if (i > 0 && cursorX > innerLeft + 0.5 && cursorX < innerLeft + innerWidth - 0.5)
+            if (i > 0 && cursorX > innerLeft + onePx && cursorX < innerLeft + innerWidth - onePx)
             {
-                var snapX = Math.Floor(cursorX) + 0.5;
+                var snapX = (Math.Floor(cursorX * scale) / scale) + halfPx;
                 context.DrawLine(dividerPen, new Point(snapX, innerTop), new Point(snapX, innerTop + innerHeight));
             }
 
             if (isHovered)
             {
-                var highlightPen = new ImmutablePen(accentBrush, 1.5);
+                var inset = highlightPen.Thickness * 0.5;
                 var insetRect = new Rect(
-                    rect.X + 0.75,
-                    rect.Y + 0.75,
-                    Math.Max(0.0, rect.Width - 1.5),
-                    Math.Max(0.0, rect.Height - 1.5));
+                    rect.X + inset,
+                    rect.Y + inset,
+                    Math.Max(0.0, rect.Width - highlightPen.Thickness),
+                    Math.Max(0.0, rect.Height - highlightPen.Thickness));
                 context.DrawRectangle(null, highlightPen, insetRect);
             }
 
             cursorX += segW;
         }
 
-        // Crisp 100% opaque 1px outer frame in AccentColor (#FF095BDE Light / #FF5C9EFA Dark)
-        context.DrawRectangle(null, dividerPen, new Rect(0.5, 0.5, width - 1.0, height - 1.0));
+        // Crisp 100% opaque 1px physical outer frame matching TelemetryChartControl directly above it
+        context.DrawRectangle(null, dividerPen, new Rect(halfPx, halfPx, Math.Max(0.0, width - onePx), Math.Max(0.0, height - onePx)));
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)

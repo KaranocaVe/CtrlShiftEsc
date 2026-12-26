@@ -35,13 +35,17 @@ public sealed partial class StartupAppRowViewModel : ObservableObject
 
     public bool HasAppIcon => AppIcon is not null;
 
+    public string IconExePath { get; set; } = string.Empty;
     public StartupAppInfo? Raw { get; set; }
 }
 
 public sealed partial class StartupAppsViewModel : ObservableObject
 {
+    private static readonly Lazy<double?> CachedWindowsBiosTimeSeconds = new(ReadWindowsBiosTimeSecondsOnce);
+
     private readonly IUiInteractionHost _host;
     private readonly Dictionary<string, StartupAppRowViewModel> _cache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _resolvedCommandPathCache = new(StringComparer.Ordinal);
     private SystemSnapshot? _lastSnapshot;
     private string _searchQuery = string.Empty;
 
@@ -105,18 +109,25 @@ public sealed partial class StartupAppsViewModel : ObservableObject
 
     public void RefreshLocalization() => RebuildRows();
 
-    public void RefreshIcons()
+    public void RefreshIcons(IReadOnlySet<string>? updatedPaths = null)
     {
         foreach (StartupAppRowViewModel row in _cache.Values)
         {
-            if (row.Raw is { } item && !string.IsNullOrWhiteSpace(item.Command))
+            string path = row.IconExePath;
+            if (string.IsNullOrEmpty(path))
             {
-                string path = ExtractPathFromCommand(item.Command);
-                Bitmap? icon = NativeIconProvider.TryGetIcon(path);
-                if (!ReferenceEquals(row.AppIcon, icon))
-                {
-                    row.AppIcon = icon;
-                }
+                continue;
+            }
+
+            if (updatedPaths is not null && !updatedPaths.Contains(path))
+            {
+                continue;
+            }
+
+            Bitmap? icon = NativeIconProvider.TryGetIcon(path);
+            if (!ReferenceEquals(row.AppIcon, icon))
+            {
+                row.AppIcon = icon;
             }
         }
     }
@@ -268,8 +279,10 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
 
         var desired = new List<StartupAppRowViewModel>(items.Count);
+        var activeIds = new HashSet<string>(items.Count, StringComparer.Ordinal);
         foreach (StartupAppInfo item in items)
         {
+            activeIds.Add(item.Id);
             if (hasSearch &&
                 !item.Name.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) &&
                 !(item.Publisher?.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ?? false) &&
@@ -285,7 +298,9 @@ public sealed partial class StartupAppsViewModel : ObservableObject
                 _cache[item.Id] = row;
             }
 
+            string exePath = ResolveCommandPathCached(item.Command);
             row.Raw = item;
+            row.IconExePath = exePath;
             row.Name = item.Name;
             row.Publisher = string.IsNullOrWhiteSpace(item.Publisher) ? MetricFormatter.UnavailableDash : item.Publisher;
             row.Enabled = item.Enabled;
@@ -296,13 +311,24 @@ public sealed partial class StartupAppsViewModel : ObservableObject
             row.ImpactText = PlatformFormatter.FormatStartupImpact(item.Impact);
             row.SourceText = item.Source;
             row.CommandText = item.Command;
-            row.AppIcon = NativeIconProvider.TryGetIcon(ExtractPathFromCommand(item.Command));
+            row.AppIcon = NativeIconProvider.TryGetIcon(exePath);
             row.ToggleDisabledTooltip = item.CanToggle
                 ? null
                 : (OperatingSystem.IsMacOS()
                     ? loc.GetString("Str.Services.SipProtectedTooltip", "This startup item is system-protected and read-only.")
                     : loc.GetString("Str.Startup.ReadOnlyTooltip", "Administrator privileges are required to change this startup item."));
             desired.Add(row);
+        }
+
+        if (_cache.Count > activeIds.Count)
+        {
+            foreach (string key in _cache.Keys.ToList())
+            {
+                if (!activeIds.Contains(key))
+                {
+                    _cache.Remove(key);
+                }
+            }
         }
 
         desired.Sort((a, b) =>
@@ -349,7 +375,9 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         out uint pvData,
         ref uint pcbData);
 
-    private static double? TryReadWindowsBiosTimeSeconds()
+    private static double? TryReadWindowsBiosTimeSeconds() => CachedWindowsBiosTimeSeconds.Value;
+
+    private static double? ReadWindowsBiosTimeSecondsOnce()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -382,6 +410,28 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         }
 
         return null;
+    }
+
+    private string ResolveCommandPathCached(string command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return string.Empty;
+        }
+
+        if (_resolvedCommandPathCache.TryGetValue(command, out string? cached))
+        {
+            return cached;
+        }
+
+        string resolved = ExtractPathFromCommand(command);
+        if (_resolvedCommandPathCache.Count >= 512)
+        {
+            _resolvedCommandPathCache.Clear();
+        }
+
+        _resolvedCommandPathCache[command] = resolved;
+        return resolved;
     }
 
     private static string FormatBootMetadata(SystemSnapshot snapshot, LocalizationService loc)

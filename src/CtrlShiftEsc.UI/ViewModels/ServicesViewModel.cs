@@ -35,6 +35,7 @@ public sealed partial class ServiceRowViewModel : ObservableObject
     [ObservableProperty] private string? _readOnlyTooltip;
 
     public ServiceInfo? Raw { get; set; }
+    public int SortStatusRank { get; set; }
 }
 
 public sealed partial class ServicesViewModel : ObservableObject
@@ -349,11 +350,16 @@ public sealed partial class ServicesViewModel : ObservableObject
         IReadOnlyList<ServiceInfo> services = _lastSnapshot.Services;
         bool isWindowsScm = _host.Capabilities.ServicesBackend == ServicesBackendKind.WindowsScm;
         bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
+        uint? parsedPidQuery = hasSearch && uint.TryParse(_searchQuery, out uint parsedPid) ? parsedPid : null;
         string? prevKey = SelectedRow?.Key;
 
         var desired = new List<ServiceRowViewModel>(services.Count);
+        var activeKeys = new HashSet<string>(services.Count, StringComparer.Ordinal);
         foreach (ServiceInfo svc in services)
         {
+            string key = $"{svc.Domain}:{svc.Name}";
+            activeKeys.Add(key);
+
             if (_filterPid.HasValue && svc.Pid != _filterPid.Value)
             {
                 continue;
@@ -364,12 +370,11 @@ public sealed partial class ServicesViewModel : ObservableObject
                 continue;
             }
 
-            if (hasSearch && !MatchesSearch(svc, _searchQuery))
+            if (hasSearch && !MatchesSearch(svc, _searchQuery, parsedPidQuery))
             {
                 continue;
             }
 
-            string key = $"{svc.Domain}:{svc.Name}";
             if (!_cache.TryGetValue(key, out ServiceRowViewModel? row))
             {
                 row = new ServiceRowViewModel(key);
@@ -397,6 +402,7 @@ public sealed partial class ServicesViewModel : ObservableObject
             }
 
             row.RawStatus = svc.Status;
+            row.SortStatusRank = RankStatus(svc.Status);
             row.StatusText = LocalizeStatus(svc.Status, loc);
             row.StartupType = string.IsNullOrWhiteSpace(svc.StartupType) ? string.Empty : svc.StartupType;
             row.Domain = svc.Domain ?? string.Empty;
@@ -412,6 +418,17 @@ public sealed partial class ServicesViewModel : ObservableObject
             desired.Add(row);
         }
 
+        if (_cache.Count > activeKeys.Count)
+        {
+            foreach (string key in _cache.Keys.ToList())
+            {
+                if (!activeKeys.Contains(key))
+                {
+                    _cache.Remove(key);
+                }
+            }
+        }
+
         desired.Sort((a, b) =>
         {
             int cmp = SortColumn switch
@@ -421,7 +438,7 @@ public sealed partial class ServicesViewModel : ObservableObject
                 "Description" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Description, b.Description),
                 "Group" or "Domain" => StringComparer.CurrentCultureIgnoreCase.Compare(a.GroupText, b.GroupText),
                 "StartupType" => StringComparer.CurrentCultureIgnoreCase.Compare(a.StartupType, b.StartupType),
-                _ => RankStatus(a.RawStatus).CompareTo(RankStatus(b.RawStatus)),
+                _ => a.SortStatusRank.CompareTo(b.SortStatusRank),
             };
             if (cmp == 0)
             {
@@ -459,21 +476,26 @@ public sealed partial class ServicesViewModel : ObservableObject
             return true;
         }
 
-        string dom = (svc.Domain ?? string.Empty).ToLowerInvariant();
+        string dom = svc.Domain ?? string.Empty;
         if (scope == "user")
         {
-            return dom.Contains("user") || dom.Contains("gui");
+            return dom.Contains("user", StringComparison.OrdinalIgnoreCase) ||
+                   dom.Contains("gui", StringComparison.OrdinalIgnoreCase);
         }
 
         if (scope == "system")
         {
-            return dom.Contains("system") || dom.Contains("daemon") || dom.Contains("scm") || (!dom.Contains("user") && !dom.Contains("gui"));
+            return dom.Contains("system", StringComparison.OrdinalIgnoreCase) ||
+                   dom.Contains("daemon", StringComparison.OrdinalIgnoreCase) ||
+                   dom.Contains("scm", StringComparison.OrdinalIgnoreCase) ||
+                   (!dom.Contains("user", StringComparison.OrdinalIgnoreCase) &&
+                    !dom.Contains("gui", StringComparison.OrdinalIgnoreCase));
         }
 
         return true;
     }
 
-    private static bool MatchesSearch(ServiceInfo svc, string q)
+    private static bool MatchesSearch(ServiceInfo svc, string q, uint? parsedPidQuery)
     {
         if (svc.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
             svc.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
@@ -493,7 +515,7 @@ public sealed partial class ServicesViewModel : ObservableObject
             return true;
         }
 
-        if (svc.Pid is uint p && uint.TryParse(q, out uint pidQ) && p == pidQ)
+        if (parsedPidQuery.HasValue && svc.Pid is uint p && p == parsedPidQuery.Value)
         {
             return true;
         }
@@ -501,12 +523,30 @@ public sealed partial class ServicesViewModel : ObservableObject
         return false;
     }
 
-    private static int RankStatus(string status)
+    private static int RankStatus(string? status)
     {
-        string lower = (status ?? string.Empty).ToLowerInvariant();
-        if (lower.Contains("running") || lower.Contains("active")) return 3;
-        if (lower.Contains("failed")) return 2;
-        if (lower.Contains("pending") || lower.Contains("paused")) return 1;
+        if (string.IsNullOrEmpty(status))
+        {
+            return 0;
+        }
+
+        if (status.Contains("running", StringComparison.OrdinalIgnoreCase) ||
+            status.Contains("active", StringComparison.OrdinalIgnoreCase))
+        {
+            return 3;
+        }
+
+        if (status.Contains("failed", StringComparison.OrdinalIgnoreCase))
+        {
+            return 2;
+        }
+
+        if (status.Contains("pending", StringComparison.OrdinalIgnoreCase) ||
+            status.Contains("paused", StringComparison.OrdinalIgnoreCase))
+        {
+            return 1;
+        }
+
         return 0;
     }
 

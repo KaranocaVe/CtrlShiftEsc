@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
+             xmlns:controls="using:CtrlShiftEsc.UI.Views.Controls"
+             x:Class="CtrlShiftEsc.UI.Views.Controls.NavRailView"
+             x:DataType="vm:MainWindowViewModel"
+             ClipToBounds="True">
+
+  <Grid RowDefinitions="Auto,*,Auto">
+
+    <!-- Hamburger Toggle Button at TOP of NavigationView Rail (x=4..44, y=56..92) -->
+    <Button Grid.Row="0"
+            Classes="nav-toggle"
+            Margin="4,4,4,2"
+            HorizontalAlignment="Left"
+            IsVisible="{Binding ShowHamburger, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}"
+            Command="{Binding ToggleNavPaneCommand}"
+            ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
+      <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
+    </Button>
+
+    <!-- Primary 7 Pages (40 DIP vertical pitch: Height=36, Margin=4,2) -->
+    <ScrollViewer x:Name="NavScrollViewer"
+                  Grid.Row="1"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+      <ItemsControl x:Name="NavItemsControl" ItemsSource="{Binding NavItems}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:NavItemViewModel">
+            <Button Classes="nav-item"
+                    Classes.selected="{Binding IsSelected}"
+                    Command="{Binding $parent[controls:NavRailView].((vm:MainWindowViewModel)DataContext).SelectNavPageCommand}"
+                    CommandParameter="{Binding Page}"
+                    ToolTip.Tip="{Binding Title}">
+              <Grid ColumnDefinitions="40,*">
+                <!-- Optically-sized Fluent Icon centered in 40px box -->
+                <PathIcon Grid.Column="0"
+                          Data="{Binding ActiveIcon}"
+                          Width="{Binding IconWidth}"
+                          Height="{Binding IconHeight}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center" />
+
+                <!-- Label (14px Regular, Margin="4,-1,8,-1") -->
+                <TextBlock Grid.Column="1"
+                           Classes="nav-item-label"
+                           Text="{Binding Title}"
+                           VerticalAlignment="Center"
+                           Margin="4,-1,8,-1"
+                           TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding ShowLabels, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}" />
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <!-- Footer: Settings (Win11 25H2 parity, no separator or elevated badge) -->
+    <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,7">
+      <Button x:Name="SettingsNavButton"
+              Classes="nav-item"
+              Margin="4,2,4,0"
+              Classes.selected="{Binding SettingsNavItem.IsSelected}"
+              Command="{Binding SelectNavPageCommand}"
+              CommandParameter="{Binding SettingsNavItem.Page}"
+              ToolTip.Tip="{Binding SettingsNavItem.Title}">
+        <Grid ColumnDefinitions="40,*">
+          <PathIcon Grid.Column="0"
+                    Data="{Binding SettingsNavItem.ActiveIcon}"
+                    Width="{Binding SettingsNavItem.IconWidth}"
+                    Height="{Binding SettingsNavItem.IconHeight}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1"
+                     Classes="nav-item-label"
+                     Text="{Binding SettingsNavItem.Title}"
+                     VerticalAlignment="Center"
+                     Margin="4,-1,8,-1"
+                     TextTrimming="CharacterEllipsis"
+                     IsVisible="{Binding ShowLabels, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}" />
+        </Grid>
+      </Button>
+    </StackPanel>
+
+    <!-- Connected WinUI 3 3x16 Active Selection Indicator Pill (glides & stretches across all 7 items + footer Settings) -->
+    <Canvas x:Name="PillHostCanvas"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            IsHitTestVisible="False"
+            ClipToBounds="True">
+      <Border x:Name="ActiveIndicatorPill"
+              Canvas.Left="7"
+              Canvas.Top="0"
+              Width="3"
+              Height="16"
+              CornerRadius="1.5"
+              Background="{DynamicResource CseAccentBrush}"
+              RenderTransformOrigin="0.5,0.5"
+              IsVisible="False" />
+    </Canvas>
+  </Grid>
+</UserControl>

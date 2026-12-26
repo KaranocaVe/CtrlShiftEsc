@@ -67,7 +67,7 @@
                   IsEnabled="{Binding CanRestartSelected}"
                   ToolTip.Tip="{Binding SelectedActionTooltip}">
             <StackPanel Orientation="Horizontal" Spacing="7">
-              <PathIcon Data="{DynamicResource Icon.RestartTask.Regular}" Width="15" Height="15" />
+              <PathIcon Data="{DynamicResource Icon.Refresh.Regular}" Width="14" Height="14" />
               <TextBlock Text="{DynamicResource Str.Cmd.Restart}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>

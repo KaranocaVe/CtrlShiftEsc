@@ -115,6 +115,7 @@ public sealed partial class DetailsViewModel : ObservableObject
     public bool IsSortedByUac => SortColumn == "Uac";
     public bool IsSortedByDescription => SortColumn == "Description";
 
+    public bool ShowUacColumn => _host.Capabilities.Platform == PlatformId.Windows;
     public bool HasSelection => SelectedRow?.Raw is not null;
     public bool CanSetAffinity => HasSelection && _host.Capabilities.ProcessAffinity;
     public string AffinityDisabledTooltip => _host.Capabilities.ProcessAffinity
@@ -177,12 +178,17 @@ public sealed partial class DetailsViewModel : ObservableObject
         RebuildRows();
     }
 
-    public void RefreshIcons()
+    public void RefreshIcons(IReadOnlySet<string>? updatedPaths = null)
     {
         foreach (DetailRowViewModel row in _cache.Values)
         {
             if (row.Raw is { } proc && !string.IsNullOrWhiteSpace(proc.ExePath))
             {
+                if (updatedPaths is not null && !updatedPaths.Contains(proc.ExePath))
+                {
+                    continue;
+                }
+
                 Bitmap? icon = NativeIconProvider.TryGetIcon(proc.ExePath);
                 if (!ReferenceEquals(row.AppIcon, icon))
                 {
@@ -490,18 +496,22 @@ public sealed partial class DetailsViewModel : ObservableObject
 
         SystemSnapshot snap = _lastSnapshot;
         bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
+        uint? parsedPidQuery = hasSearch && uint.TryParse(_searchQuery, out uint parsedPid) ? parsedPid : null;
         uint prevPid = _pendingSelectPid ?? SelectedRow?.Pid ?? 0;
         ulong prevStart = _pendingSelectPid.HasValue ? 0 : SelectedRow?.StartTimeNs ?? 0;
 
         var desired = new List<DetailRowViewModel>(snap.Processes.Count);
+        var activeKeys = new HashSet<string>(snap.Processes.Count, StringComparer.Ordinal);
         foreach (ProcessInfo proc in snap.Processes)
         {
-            if (hasSearch && !MatchesSearch(proc, _searchQuery))
+            string key = $"{proc.Pid}:{proc.StartTimeNs}";
+            activeKeys.Add(key);
+
+            if (hasSearch && !MatchesSearch(proc, _searchQuery, parsedPidQuery))
             {
                 continue;
             }
 
-            string key = $"{proc.Pid}:{proc.StartTimeNs}";
             if (!_cache.TryGetValue(key, out DetailRowViewModel? row))
             {
                 row = new DetailRowViewModel(key);
@@ -556,6 +566,17 @@ public sealed partial class DetailsViewModel : ObservableObject
             desired.Add(row);
         }
 
+        if (_cache.Count > activeKeys.Count)
+        {
+            foreach (string key in _cache.Keys.ToList())
+            {
+                if (!activeKeys.Contains(key))
+                {
+                    _cache.Remove(key);
+                }
+            }
+        }
+
         desired.Sort((a, b) =>
         {
             int cmp = SortColumn switch
@@ -600,50 +621,8 @@ public sealed partial class DetailsViewModel : ObservableObject
         IsEmptyState = Rows.Count == 0;
     }
 
-    private int CountDescendants(uint rootPid)
-    {
-        if (_lastSnapshot is null)
-        {
-            return 0;
-        }
-
-        var childrenByParent = new Dictionary<uint, List<uint>>();
-        foreach (ProcessInfo p in _lastSnapshot.Processes)
-        {
-            if (p.ParentPid is uint ppid && ppid != p.Pid)
-            {
-                if (!childrenByParent.TryGetValue(ppid, out List<uint>? list))
-                {
-                    list = [];
-                    childrenByParent[ppid] = list;
-                }
-
-                list.Add(p.Pid);
-            }
-        }
-
-        var visited = new HashSet<uint> { rootPid };
-        var queue = new Queue<uint>();
-        queue.Enqueue(rootPid);
-        int count = 0;
-        while (queue.Count > 0)
-        {
-            uint cur = queue.Dequeue();
-            if (childrenByParent.TryGetValue(cur, out List<uint>? kids))
-            {
-                foreach (uint kid in kids)
-                {
-                    if (visited.Add(kid))
-                    {
-                        count++;
-                        queue.Enqueue(kid);
-                    }
-                }
-            }
-        }
-
-        return count;
-    }
+    private int CountDescendants(uint rootPid) =>
+        ProcessMetricsFormatter.CountDescendants(_lastSnapshot?.Processes, rootPid);
 
     private static string FormatUacVirtualization(MetricValue<byte> metric)
     {
@@ -729,7 +708,7 @@ public sealed partial class DetailsViewModel : ObservableObject
         return user;
     }
 
-    private static bool MatchesSearch(ProcessInfo p, string q)
+    private static bool MatchesSearch(ProcessInfo p, string q, uint? parsedPidQuery)
     {
         if (p.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
             p.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase))
@@ -747,7 +726,7 @@ public sealed partial class DetailsViewModel : ObservableObject
             return true;
         }
 
-        if (uint.TryParse(q, out uint pidQ) && p.Pid == pidQ)
+        if (parsedPidQuery.HasValue && p.Pid == parsedPidQuery.Value)
         {
             return true;
         }

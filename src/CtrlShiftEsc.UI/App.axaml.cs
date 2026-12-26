@@ -8,6 +8,7 @@ using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using CtrlShiftEsc.Managed;
+using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
 using CtrlShiftEsc.UI.Services;
 using CtrlShiftEsc.UI.ViewModels;
@@ -66,7 +67,8 @@ public partial class App : Application
             Resources["CseDisplayFontFamily"] = macUiFont;
             Resources["CseSmallFontFamily"] = macUiFont;
             Resources["ContentControlThemeFontFamily"] = macUiFont;
-            Resources["CseSectionFontWeight"] = FontWeight.Medium;
+            // Selawik bundles 300/400/600/700 (no 500 master), so SemiBold (600) keeps weights consistent across OSes.
+            Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
         }
         else
         {
@@ -75,7 +77,32 @@ public partial class App : Application
             Resources["CseDisplayFontFamily"] = linuxUiFont;
             Resources["CseSmallFontFamily"] = linuxUiFont;
             Resources["ContentControlThemeFontFamily"] = linuxUiFont;
-            Resources["CseSectionFontWeight"] = FontWeight.Medium;
+            Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
+        }
+    }
+
+    private void ApplyRuntimeWindowsNativeIcons()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Dynamically load native Windows 11 stock shell & Taskmgr icons directly from the user's OS
+        // at runtime — zero Microsoft proprietary binaries are bundled in the repository.
+        if (NativeIconProvider.TryGetSystemDefaultExeIcon() is { } stockExe)
+        {
+            Resources["CseDefaultExeIcon"] = stockExe;
+        }
+
+        if (NativeIconProvider.TryGetSystemServiceGearIcon() is { } stockGear)
+        {
+            Resources["CseServiceGearIcon"] = stockGear;
+        }
+
+        if (NativeIconProvider.TryGetSystemTaskManagerIcon() is { } stockTm)
+        {
+            Resources["CseAppIconImage"] = stockTm;
         }
     }
 
@@ -99,6 +126,7 @@ public partial class App : Application
         AppHistoryStore history,
         AppLaunchOptions? options = null)
     {
+        MotionPolicy.ForceDisabled = true;
         InitializeForDesktop(client, settings, history, options, ownsClient: false);
         ApplyInitialPreferences();
 
@@ -144,6 +172,7 @@ public partial class App : Application
                 _ownsClient = true;
             }
 
+            ApplyRuntimeWindowsNativeIcons();
             ApplyInitialPreferences();
 
             NavPage? pageOverride = !string.IsNullOrWhiteSpace(_launchOptions.InitialPage)
@@ -182,6 +211,12 @@ public partial class App : Application
         {
             DataContext = vm,
         };
+
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime &&
+            CreateAppWindowIcon() is { } appIcon)
+        {
+            window.Icon = appIcon;
+        }
 
         if (_launchOptions.WindowWidth is double w && w >= window.MinWidth)
         {
@@ -268,7 +303,7 @@ public partial class App : Application
                 try
                 {
                     window.UpdateLayout();
-                    double scale = window.RenderScaling >= 1.5 ? window.RenderScaling : 1.0;
+                    double scale = window.RenderScaling > 0 ? window.RenderScaling : 1.0;
                     double logicalW = window.Bounds.Width > 0 ? window.Bounds.Width : window.Width;
                     double logicalH = window.Bounds.Height > 0 ? window.Bounds.Height : window.Height;
                     int pxW = Math.Max(1, (int)Math.Round(logicalW * scale));
@@ -339,7 +374,7 @@ public partial class App : Application
             var trayIcon = new TrayIcon
             {
                 ToolTipText = LocalizationService.Instance.GetString("Str.App.Title", "Task Manager"),
-                Icon = CreateTrayWindowIcon(),
+                Icon = CreateAppWindowIcon(),
                 Menu = menu,
                 IsVisible = true,
             };
@@ -372,48 +407,50 @@ public partial class App : Application
         window.Activate();
     }
 
-    private static WindowIcon CreateTrayWindowIcon()
+    private WindowIcon? CreateAppWindowIcon()
     {
-        // Programmatically render our clean-room 3-band blue waveform badge into a crisp 32x32 BGRA icon.
-        const int w = 32;
-        const int h = 32;
-        var wb = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using (ILockedFramebuffer fb = wb.Lock())
+        try
         {
-            byte[] pixels = new byte[w * h * 4];
-            for (int y = 4; y < 28; y++)
+            if (TryGetResource("CseAppIconImage", ActualThemeVariant, out object? res))
             {
-                for (int x = 1; x < 31; x++)
+                if (res is Bitmap bmp)
                 {
-                    // Waveform heights along x: two crisp peaks at x=8 and x=22.
-                    double midWave = 14.0 - 6.0 * Math.Exp(-Math.Pow((x - 8.5) / 2.2, 2)) - 6.0 * Math.Exp(-Math.Pow((x - 21.5) / 2.2, 2));
-                    double lowWave = midWave + 5.5;
-                    byte r, g, b;
-                    if (y >= lowWave)
-                    {
-                        r = 0x9C; g = 0xDE; b = 0xFF;
-                    }
-                    else if (y >= midWave)
-                    {
-                        r = 0x1D; g = 0x9F; b = 0xE5;
-                    }
-                    else
-                    {
-                        r = 0x06; g = 0x62; b = 0xB4;
-                    }
+                    return new WindowIcon(bmp);
+                }
 
-                    int idx = (y * w + x) * 4;
-                    pixels[idx + 0] = b;
-                    pixels[idx + 1] = g;
-                    pixels[idx + 2] = r;
-                    pixels[idx + 3] = 0xFF;
+                if (res is IImage img)
+                {
+                    var imgControl = new Image
+                    {
+                        Source = img,
+                        Width = 32,
+                        Height = 24,
+                        Stretch = Stretch.Uniform,
+                    };
+                    var host = new Border
+                    {
+                        Width = 32,
+                        Height = 32,
+                        Background = Brushes.Transparent,
+                        Child = imgControl,
+                    };
+                    host.Measure(new Size(32, 32));
+                    host.Arrange(new Rect(0, 0, 32, 32));
+                    using var rtb = new RenderTargetBitmap(new PixelSize(32, 32), new Vector(96, 96));
+                    rtb.Render(host);
+                    using var ms = new MemoryStream();
+                    rtb.Save(ms, new PngBitmapEncoderOptions());
+                    ms.Position = 0;
+                    return new WindowIcon(ms);
                 }
             }
-
-            System.Runtime.InteropServices.Marshal.Copy(pixels, 0, fb.Address, pixels.Length);
+        }
+        catch (Exception)
+        {
+            // Headless or restricted platform where icon rendering is unavailable.
         }
 
-        return new WindowIcon(wb);
+        return null;
     }
 
     private void DisposeServices()

@@ -21,9 +21,6 @@ This file documents the third-party open-source software, fonts, icon assets, an
 | `serde` | `1.0.x` | `MIT OR Apache-2.0` | https://github.com/serde-rs/serde |
 | `thiserror` | `2.0.x` | `MIT OR Apache-2.0` | https://github.com/dtolnay/thiserror |
 | `raw-cpuid` *(x86 / x86_64)* | `11.6.0` | `MIT` | https://github.com/gz/rust-cpuid |
-| `file_icon_provider` *(macOS, Windows)* | `1.0.3` | `MIT` | https://github.com/lorenzobotti/file_icon_provider |
-| `png` *(macOS, Windows)* | `0.17.x` | `MIT OR Apache-2.0` | https://github.com/image-rs/image-png |
-| `freedesktop-icons` *(Linux)* | `0.4.0` | `MIT` | https://github.com/oknozor/freedesktop-icons |
 | `procfs` *(Linux)* | `0.18.0` | `MIT OR Apache-2.0` | https://github.com/eminence/procfs |
 | `rustix` *(Linux)* | `1.1.7` | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | https://github.com/bytecodealliance/rustix |
 | `nix` *(Linux)* | `0.31.4` | `MIT` | https://github.com/nix-rust/nix |

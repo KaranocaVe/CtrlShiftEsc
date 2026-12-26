@@ -111,6 +111,7 @@ public sealed class TelemetryChartControl : Control
     private SkiaChartResources? _resources;
     private Point _hoverPoint;
     private bool _isPointerOver;
+    private int _lastHoverSlot = -1;
     private long _lastAutomationUpdateTimestamp;
     private double _effectiveMaxValue = 100.0;
 
@@ -272,8 +273,16 @@ public sealed class TelemetryChartControl : Control
     public void NotifyDataUpdated()
     {
         UpdateEffectiveMaxValue();
+        if (!IsVisible)
+        {
+            return;
+        }
+
         InvalidateVisual();
-        UpdateAutomationNameIfDue(force: false);
+        if (IsFocused || _isPointerOver)
+        {
+            UpdateAutomationNameIfDue(force: false);
+        }
     }
 
     /// <summary>
@@ -362,9 +371,22 @@ public sealed class TelemetryChartControl : Control
             return;
         }
 
-        _hoverPoint = e.GetPosition(this);
+        Point pos = e.GetPosition(this);
+        bool wasOver = _isPointerOver;
+        _hoverPoint = pos;
         _isPointerOver = true;
-        InvalidateVisual();
+
+        int capacity = PrimarySeries?.Capacity ?? SecondarySeries?.Capacity ?? RingSeries.DefaultCapacity;
+        int intervals = Math.Max(1, capacity - 1);
+        double plotWidth = Math.Max(1.0, Bounds.Width - 1.0);
+        double ratio = Math.Clamp(pos.X / plotWidth, 0.0, 1.0);
+        int slot = Math.Clamp((int)Math.Round(ratio * intervals), 0, intervals);
+
+        if (!wasOver || slot != _lastHoverSlot)
+        {
+            _lastHoverSlot = slot;
+            InvalidateVisual();
+        }
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
@@ -374,6 +396,7 @@ public sealed class TelemetryChartControl : Control
         if (_isPointerOver)
         {
             _isPointerOver = false;
+            _lastHoverSlot = -1;
             InvalidateVisual();
         }
     }
@@ -552,6 +575,7 @@ public sealed class TelemetryChartControl : Control
     private sealed class SkiaChartResources : IDisposable
     {
         public readonly Lock Sync = new();
+        public readonly SKPath GridPath = new();
         public readonly SKPath PrimaryLinePath = new();
         public readonly SKPath PrimaryFillPath = new();
         public readonly SKPath SecondaryLinePath = new();
@@ -573,27 +597,8 @@ public sealed class TelemetryChartControl : Control
         public readonly SKPaint BadgeTextPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
 
         public readonly SKPathEffect DashEffect = SKPathEffect.CreateDash([2f, 2f], 0f);
-        public readonly SKFont BadgeFont = new(ResolveUiTypeface(), 11f) { Subpixel = true };
-
-        private static SKTypeface ResolveUiTypeface()
-        {
-            if (OperatingSystem.IsWindows())
-            {
-                return SKTypeface.FromFamilyName("Microsoft YaHei UI")
-                    ?? SKTypeface.FromFamilyName("Segoe UI")
-                    ?? SKTypeface.Default;
-            }
-
-            if (OperatingSystem.IsMacOS())
-            {
-                return SKTypeface.FromFamilyName("PingFang SC")
-                    ?? SKTypeface.FromFamilyName("Helvetica Neue")
-                    ?? SKTypeface.Default;
-            }
-
-            return SKTypeface.FromFamilyName("Noto Sans CJK SC")
-                ?? SKTypeface.Default;
-        }
+        public readonly SKFont BadgeFontLatin = new(SkiaChartPrimitives.LatinTypeface, 11f) { Subpixel = true };
+        public readonly SKFont BadgeFontCjk = new(SkiaChartPrimitives.CjkTypeface, 11f) { Subpixel = true };
 
         public float[] PrimaryScratch = new float[RingSeries.DefaultCapacity];
         public float[] SecondaryScratch = new float[RingSeries.DefaultCapacity];
@@ -624,6 +629,7 @@ public sealed class TelemetryChartControl : Control
 
                 IsDisposed = true;
 
+                GridPath.Dispose();
                 PrimaryLinePath.Dispose();
                 PrimaryFillPath.Dispose();
                 SecondaryLinePath.Dispose();
@@ -646,7 +652,8 @@ public sealed class TelemetryChartControl : Control
                 BadgeTextPaint.Dispose();
 
                 DashEffect.Dispose();
-                BadgeFont.Dispose();
+                BadgeFontLatin.Dispose();
+                BadgeFontCjk.Dispose();
             }
         }
     }
@@ -715,18 +722,21 @@ public sealed class TelemetryChartControl : Control
                     return;
                 }
 
-                var scale = MathF.Max(1f, MathF.Abs(canvas.TotalMatrix.ScaleX));
-                var invScale = 1f / scale;
-                var halfPx = 0.5f * invScale;
-                var onePx = invScale;
+                var matrix = canvas.TotalMatrix;
+                SkiaChartPrimitives.GetAxisTransform(
+                    in matrix,
+                    out var scaleX,
+                    out var invScaleX,
+                    out var transX,
+                    out var scaleY,
+                    out var invScaleY,
+                    out var transY);
+                var onePx = MathF.Min(invScaleX, invScaleY);
 
-                static float Snap(float v, float s, float invS, float half) =>
-                    (MathF.Floor(v * s) * invS) + half;
-
-                var plotLeft = Snap(0f, scale, invScale, halfPx);
-                var plotTop = Snap(0f, scale, invScale, halfPx);
-                var plotRight = Snap(width - onePx, scale, invScale, halfPx);
-                var plotBottom = Snap(height - onePx, scale, invScale, halfPx);
+                var plotLeft = SkiaChartPrimitives.SnapCenter(0f, scaleX, invScaleX, transX);
+                var plotTop = SkiaChartPrimitives.SnapCenter(0f, scaleY, invScaleY, transY);
+                var plotRight = SkiaChartPrimitives.SnapCenter(width - invScaleX, scaleX, invScaleX, transX);
+                var plotBottom = SkiaChartPrimitives.SnapCenter(height - invScaleY, scaleY, invScaleY, transY);
                 var plotWidth = MathF.Max(1f, plotRight - plotLeft);
                 var plotHeight = MathF.Max(1f, plotBottom - plotTop);
 
@@ -750,11 +760,11 @@ public sealed class TelemetryChartControl : Control
                     }
                 }
 
-                var strokeSk = ToSkColor(renderParams.StrokeColor).WithAlpha(0xFF);
-                var fillSk = ToSkColor(renderParams.FillColor);
-                var borderSk = ToSkColor(renderParams.BorderColor);
-                var gridSk = ToSkColor(renderParams.GridColor);
-                var bgSk = ToSkColor(renderParams.BackgroundColor);
+                var strokeSk = SkiaChartPrimitives.ToSkColor(renderParams.StrokeColor).WithAlpha(0xFF);
+                var fillSk = SkiaChartPrimitives.ToSkColor(renderParams.FillColor);
+                var borderSk = SkiaChartPrimitives.ToSkColor(renderParams.BorderColor);
+                var gridSk = SkiaChartPrimitives.ToSkColor(renderParams.GridColor);
+                var bgSk = SkiaChartPrimitives.ToSkColor(renderParams.BackgroundColor);
                 var effectiveMax = (float)Math.Max(1e-6, renderParams.EffectiveMax);
 
                 canvas.Save();
@@ -766,25 +776,27 @@ public sealed class TelemetryChartControl : Control
 
                 var drawTopScaleLine = renderParams.ShowTopScaleLine && plotHeight >= 16f;
                 var topScaleY = drawTopScaleLine
-                    ? Snap(plotTop + (plotHeight * 0.10f), scale, invScale, halfPx)
+                    ? SkiaChartPrimitives.SnapCenter(plotTop + (plotHeight * 0.10f), scaleY, invScaleY, transY)
                     : 0f;
 
-                // 1. Crisp 1px pixel-aligned neutral gray gridlines (scrolling vertical phase tied to TickIndex)
+                // 1. Batched crisp 1px physical-pixel-aligned neutral gray gridlines
                 if (renderParams.ShowGrid)
                 {
                     resources.GridPaint.Color = gridSk;
                     resources.GridPaint.StrokeWidth = onePx;
+                    resources.GridPath.Rewind();
 
                     var rows = renderParams.GridRows;
                     for (var r = 1; r < rows; r++)
                     {
-                        var y = Snap(plotTop + (plotHeight * r / rows), scale, invScale, halfPx);
-                        if (drawTopScaleLine && MathF.Abs(y - topScaleY) < onePx * 1.5f)
+                        var y = SkiaChartPrimitives.SnapCenter(plotTop + (plotHeight * r / rows), scaleY, invScaleY, transY);
+                        if (drawTopScaleLine && MathF.Abs(y - topScaleY) < invScaleY * 1.5f)
                         {
                             continue;
                         }
 
-                        canvas.DrawLine(plotLeft, y, plotRight, y, resources.GridPaint);
+                        resources.GridPath.MoveTo(plotLeft, y);
+                        resources.GridPath.LineTo(plotRight, y);
                     }
 
                     var intervals = Math.Max(1, capacity - 1);
@@ -799,12 +811,15 @@ public sealed class TelemetryChartControl : Control
                         }
 
                         var ratio = 1f - ((float)sampleFromRight / intervals);
-                        var x = Snap(plotLeft + (plotWidth * ratio), scale, invScale, halfPx);
-                        if (x > plotLeft + onePx && x < plotRight - onePx)
+                        var x = SkiaChartPrimitives.SnapCenter(plotLeft + (plotWidth * ratio), scaleX, invScaleX, transX);
+                        if (x > plotLeft + invScaleX && x < plotRight - invScaleX)
                         {
-                            canvas.DrawLine(x, plotTop, x, plotBottom, resources.GridPaint);
+                            resources.GridPath.MoveTo(x, plotTop);
+                            resources.GridPath.LineTo(x, plotBottom);
                         }
                     }
+
+                    canvas.DrawPath(resources.GridPath, resources.GridPaint);
                 }
 
                 // 1b. Subtle horizontal scale reference line near top of auto-scaling throughput charts (90% line matching Win11)
@@ -822,21 +837,19 @@ public sealed class TelemetryChartControl : Control
                     : MathF.Max(onePx, 0.85f);
 
                 // 2. Primary flat translucent area fill + crisp opaque stroke (gap-aware for float.NaN)
-                if (primaryCount > 0)
+                if (primaryCount > 0 && SkiaChartPrimitives.BuildSeriesPaths(
+                    resources.PrimaryScratch.AsSpan(0, primaryCount),
+                    capacity,
+                    plotLeft,
+                    plotTop,
+                    plotWidth,
+                    plotHeight,
+                    plotBottom,
+                    effectiveMax,
+                    resources.PrimaryLinePath,
+                    resources.PrimaryFillPath,
+                    buildFill: true))
                 {
-                    BuildSeriesPaths(
-                        resources.PrimaryScratch.AsSpan(0, primaryCount),
-                        capacity,
-                        plotLeft,
-                        plotTop,
-                        plotWidth,
-                        plotHeight,
-                        plotBottom,
-                        effectiveMax,
-                        resources.PrimaryLinePath,
-                        resources.PrimaryFillPath,
-                        buildFill: true);
-
                     resources.PrimaryFillPaint.Color = fillSk;
                     canvas.DrawPath(resources.PrimaryFillPath, resources.PrimaryFillPaint);
 
@@ -849,7 +862,7 @@ public sealed class TelemetryChartControl : Control
                 if (secondaryCount > 0 && renderParams.SecondaryStyle != ChartSecondaryStyle.None)
                 {
                     var isFilledOverlay = renderParams.SecondaryStyle == ChartSecondaryStyle.FilledOverlay;
-                    BuildSeriesPaths(
+                    if (SkiaChartPrimitives.BuildSeriesPaths(
                         resources.SecondaryScratch.AsSpan(0, secondaryCount),
                         capacity,
                         plotLeft,
@@ -860,20 +873,14 @@ public sealed class TelemetryChartControl : Control
                         effectiveMax,
                         resources.SecondaryLinePath,
                         resources.SecondaryFillPath,
-                        buildFill: isFilledOverlay);
-
-                    if (isFilledOverlay)
+                        buildFill: isFilledOverlay))
                     {
-                        resources.SecondaryFillPaint.Color = fillSk.WithAlpha((byte)Math.Min(0x90, fillSk.Alpha + 0x26));
-                        canvas.DrawPath(resources.SecondaryFillPath, resources.SecondaryFillPaint);
+                        if (isFilledOverlay)
+                        {
+                            resources.SecondaryFillPaint.Color = fillSk.WithAlpha((byte)Math.Min(0x90, fillSk.Alpha + 0x26));
+                            canvas.DrawPath(resources.SecondaryFillPath, resources.SecondaryFillPaint);
+                        }
 
-                        resources.SecondaryStrokePaint.PathEffect = resources.DashEffect;
-                        resources.SecondaryStrokePaint.Color = strokeSk;
-                        resources.SecondaryStrokePaint.StrokeWidth = seriesStrokeWidth;
-                        canvas.DrawPath(resources.SecondaryLinePath, resources.SecondaryStrokePaint);
-                    }
-                    else
-                    {
                         resources.SecondaryStrokePaint.PathEffect = resources.DashEffect;
                         resources.SecondaryStrokePaint.Color = strokeSk;
                         resources.SecondaryStrokePaint.StrokeWidth = seriesStrokeWidth;
@@ -886,8 +893,9 @@ public sealed class TelemetryChartControl : Control
                 {
                     var refValue = effectiveMax * 0.9;
                     var refLabel = FormatScaleReferenceValue(refValue, renderParams.UnitSuffix);
-                    var labelWidth = resources.BadgeFont.MeasureText(refLabel);
-                    var fm = resources.BadgeFont.Metrics;
+                    var refFont = SkiaChartPrimitives.SelectFont(refLabel, resources.BadgeFontLatin, resources.BadgeFontCjk);
+                    var labelWidth = refFont.MeasureText(refLabel);
+                    var fm = refFont.Metrics;
                     var labelX = plotRight - labelWidth - 5f;
                     var labelBaseline = topScaleY - fm.Ascent + 2f;
 
@@ -904,7 +912,7 @@ public sealed class TelemetryChartControl : Control
                         labelX,
                         labelBaseline,
                         SKTextAlign.Left,
-                        resources.BadgeFont,
+                        refFont,
                         resources.BadgeTextPaint);
                 }
 
@@ -929,9 +937,9 @@ public sealed class TelemetryChartControl : Control
                         plotHeight,
                         effectiveMax,
                         strokeSk,
-                        scale,
-                        invScale,
-                        halfPx,
+                        scaleX,
+                        invScaleX,
+                        transX,
                         onePx);
                 }
 
@@ -952,9 +960,9 @@ public sealed class TelemetryChartControl : Control
             float plotHeight,
             float effectiveMax,
             SKColor strokeSk,
-            float scale,
-            float invScale,
-            float halfPx,
+            float scaleX,
+            float invScaleX,
+            float transX,
             float onePx)
         {
             var intervals = Math.Max(1, capacity - 1);
@@ -975,7 +983,7 @@ public sealed class TelemetryChartControl : Control
                 return;
             }
 
-            var sampleX = (MathF.Floor((plotLeft + (plotWidth * slot / intervals)) * scale) * invScale) + halfPx;
+            var sampleX = SkiaChartPrimitives.SnapCenter(plotLeft + (plotWidth * slot / intervals), scaleX, invScaleX, transX);
             var normalized = Math.Clamp(value / effectiveMax, 0f, 1f);
             var sampleY = plotBottom - (normalized * plotHeight);
 
@@ -1018,8 +1026,9 @@ public sealed class TelemetryChartControl : Control
                 badgeText = $"{timeLabel}  {valStr}";
             }
 
-            var textWidth = resources.BadgeFont.MeasureText(badgeText);
-            var metrics = resources.BadgeFont.Metrics;
+            var badgeFont = SkiaChartPrimitives.SelectFont(badgeText, resources.BadgeFontLatin, resources.BadgeFontCjk);
+            var textWidth = badgeFont.MeasureText(badgeText);
+            var metrics = badgeFont.Metrics;
             var textHeight = metrics.Descent - metrics.Ascent;
             const float padX = 7f;
             const float padY = 4f;
@@ -1050,7 +1059,7 @@ public sealed class TelemetryChartControl : Control
             canvas.DrawRoundRect(pillRect, 4f, 4f, resources.BadgeBorderPaint);
 
             var baselineY = pillY + padY - metrics.Ascent;
-            canvas.DrawText(badgeText, pillX + padX, baselineY, resources.BadgeFont, resources.BadgeTextPaint);
+            canvas.DrawText(badgeText, pillX + padX, baselineY, badgeFont, resources.BadgeTextPaint);
         }
 
         private static string FormatTimeAgo(double secondsAgo)
@@ -1147,84 +1156,6 @@ public sealed class TelemetryChartControl : Control
                 ? value.ToString("F0", culture)
                 : value.ToString("F1", culture);
             return string.IsNullOrEmpty(unitSuffix) ? formatted : $"{formatted}{unitSuffix}";
-        }
-
-        private static void BuildSeriesPaths(
-            ReadOnlySpan<float> samples,
-            int capacity,
-            float plotLeft,
-            float plotTop,
-            float plotWidth,
-            float plotHeight,
-            float plotBottom,
-            float effectiveMax,
-            SKPath linePath,
-            SKPath fillPath,
-            bool buildFill)
-        {
-            linePath.Rewind();
-            if (buildFill)
-            {
-                fillPath.Rewind();
-            }
-
-            var intervals = Math.Max(1, capacity - 1);
-            var startSlot = capacity - samples.Length;
-
-            var inSegment = false;
-            var segStartX = 0f;
-            var lastX = 0f;
-
-            for (var i = 0; i < samples.Length; i++)
-            {
-                var v = samples[i];
-                if (!float.IsFinite(v))
-                {
-                    if (inSegment && buildFill)
-                    {
-                        fillPath.LineTo(lastX, plotBottom);
-                        fillPath.LineTo(segStartX, plotBottom);
-                        fillPath.Close();
-                    }
-
-                    inSegment = false;
-                    continue;
-                }
-
-                var slot = startSlot + i;
-                var x = plotLeft + (plotWidth * slot / intervals);
-                var normalized = Math.Clamp(v / effectiveMax, 0f, 1f);
-                var y = plotTop + ((1f - normalized) * plotHeight);
-
-                if (!inSegment)
-                {
-                    linePath.MoveTo(x, y);
-                    if (buildFill)
-                    {
-                        fillPath.MoveTo(x, y);
-                    }
-
-                    segStartX = x;
-                    inSegment = true;
-                }
-                else
-                {
-                    linePath.LineTo(x, y);
-                    if (buildFill)
-                    {
-                        fillPath.LineTo(x, y);
-                    }
-                }
-
-                lastX = x;
-            }
-
-            if (inSegment && buildFill)
-            {
-                fillPath.LineTo(lastX, plotBottom);
-                fillPath.LineTo(segStartX, plotBottom);
-                fillPath.Close();
-            }
         }
 
         private void RenderFallback(ImmediateDrawingContext context)
@@ -1518,7 +1449,5 @@ public sealed class TelemetryChartControl : Control
                 prev = pt;
             }
         }
-
-        private static SKColor ToSkColor(Color c) => new(c.R, c.G, c.B, c.A);
     }
 }

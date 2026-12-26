@@ -15,6 +15,7 @@ public partial class ProcessPropertiesDialog : Window
     public ProcessPropertiesDialog()
     {
         InitializeComponent();
+        WindowPlatformHelper.ApplyPlatformRenderingDefaults(this);
     }
 
     public ProcessPropertiesDialog(ProcessInfo proc, PlatformId platform) : this()

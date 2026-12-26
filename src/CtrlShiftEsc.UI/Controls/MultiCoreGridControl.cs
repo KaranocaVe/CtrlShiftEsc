@@ -183,9 +183,21 @@ public sealed class MultiCoreGridControl : Control
     /// </summary>
     public void NotifyDataUpdated()
     {
+        if (!IsVisible)
+        {
+            return;
+        }
+
         InvalidateVisual();
-        UpdateHoveredTooltip();
-        UpdateAutomationNameIfDue(force: false);
+        if (_hoveredCoreIndex >= 0)
+        {
+            UpdateHoveredTooltip();
+        }
+
+        if (IsFocused || _hoveredCoreIndex >= 0)
+        {
+            UpdateAutomationNameIfDue(force: false);
+        }
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -428,6 +440,7 @@ public sealed class MultiCoreGridControl : Control
     private sealed class SkiaGridResources : IDisposable
     {
         public readonly Lock Sync = new();
+        public readonly SKPath GridPath = new();
         public readonly SKPath LinePath = new();
         public readonly SKPath FillPath = new();
         public readonly SKPath KernelLinePath = new();
@@ -443,26 +456,7 @@ public sealed class MultiCoreGridControl : Control
         public readonly SKPaint LabelPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
         public readonly SKPathEffect KernelDashEffect = SKPathEffect.CreateDash([2f, 2f], 0f);
 
-        public readonly SKFont LabelFont = new(ResolveGridTypeface(), 10f) { Subpixel = true };
-
-        private static SKTypeface ResolveGridTypeface()
-        {
-            if (OperatingSystem.IsWindows())
-            {
-                return SKTypeface.FromFamilyName("Microsoft YaHei UI")
-                    ?? SKTypeface.FromFamilyName("Segoe UI")
-                    ?? SKTypeface.Default;
-            }
-
-            if (OperatingSystem.IsMacOS())
-            {
-                return SKTypeface.FromFamilyName("PingFang SC")
-                    ?? SKTypeface.FromFamilyName("Helvetica Neue")
-                    ?? SKTypeface.Default;
-            }
-
-            return SKTypeface.Default;
-        }
+        public readonly SKFont LabelFont = new(SkiaChartPrimitives.LatinTypeface, 10f) { Subpixel = true };
 
         public float[] SampleScratch = new float[RingSeries.DefaultCapacity];
         public float[] KernelScratch = new float[RingSeries.DefaultCapacity];
@@ -492,6 +486,7 @@ public sealed class MultiCoreGridControl : Control
                 }
 
                 IsDisposed = true;
+                GridPath.Dispose();
                 LinePath.Dispose();
                 FillPath.Dispose();
                 KernelLinePath.Dispose();
@@ -645,18 +640,23 @@ public sealed class MultiCoreGridControl : Control
                     return;
                 }
 
-                var scale = MathF.Max(1f, MathF.Abs(canvas.TotalMatrix.ScaleX));
-                var invScale = 1f / scale;
-                var halfPx = 0.5f * invScale;
-                var onePx = invScale;
+                var matrix = canvas.TotalMatrix;
+                SkiaChartPrimitives.GetAxisTransform(
+                    in matrix,
+                    out var scaleX,
+                    out var invScaleX,
+                    out var transX,
+                    out var scaleY,
+                    out var invScaleY,
+                    out var transY);
+                var halfPxX = 0.5f * invScaleX;
+                var halfPxY = 0.5f * invScaleY;
+                var onePx = MathF.Min(invScaleX, invScaleY);
 
-                static float Snap(float v, float s, float invS, float half) =>
-                    (MathF.Floor(v * s) * invS) + half;
-
-                var strokeSk = new SKColor(renderParams.StrokeColor.R, renderParams.StrokeColor.G, renderParams.StrokeColor.B, 0xFF);
-                var fillSk = new SKColor(renderParams.FillColor.R, renderParams.FillColor.G, renderParams.FillColor.B, renderParams.FillColor.A);
-                var borderSk = new SKColor(renderParams.BorderColor.R, renderParams.BorderColor.G, renderParams.BorderColor.B, renderParams.BorderColor.A);
-                var gridSk = new SKColor(renderParams.GridColor.R, renderParams.GridColor.G, renderParams.GridColor.B, renderParams.GridColor.A);
+                var strokeSk = SkiaChartPrimitives.ToSkColor(renderParams.StrokeColor).WithAlpha(0xFF);
+                var fillSk = SkiaChartPrimitives.ToSkColor(renderParams.FillColor);
+                var borderSk = SkiaChartPrimitives.ToSkColor(renderParams.BorderColor);
+                var gridSk = SkiaChartPrimitives.ToSkColor(renderParams.GridColor);
                 var effectiveMax = (float)Math.Max(1e-6, renderParams.MaxValue);
 
                 resources.BackgroundPaint.Color = renderParams.IsDarkTheme ? DarkCanvasSkColor : LightCanvasSkColor;
@@ -677,39 +677,50 @@ public sealed class MultiCoreGridControl : Control
                 var drawPercentText = drawLabels && cellW >= 82f && cellH >= 34f;
                 var labelMetrics = resources.LabelFont.Metrics;
 
+                // Check once whether any per-core kernel series actually contains finite samples.
+                var hasAnyKernelSamples = false;
+                if (renderParams.ShowKernelTimes && kernelSeriesList is not null)
+                {
+                    int checkCount = Math.Min(count, kernelSeriesList.Count);
+                    for (int k = 0; k < checkCount; k++)
+                    {
+                        if (float.IsFinite(kernelSeriesList[k].LatestFinite))
+                        {
+                            hasAnyKernelSamples = true;
+                            break;
+                        }
+                    }
+                }
+
+                // Pass 1: Cell canvas backgrounds + batched interior gridlines in a single SKPath (zero per-cell Save/Clip/Restore!)
+                resources.GridPath.Rewind();
                 for (var i = 0; i < count; i++)
                 {
                     var row = i / cols;
                     var col = i % cols;
 
-                    var left = Snap(col * (cellW + spacing), scale, invScale, halfPx);
-                    var top = Snap(row * (cellH + spacing), scale, invScale, halfPx);
-                    var right = Snap((col * (cellW + spacing)) + cellW - onePx, scale, invScale, halfPx);
-                    var bottom = Snap((row * (cellH + spacing)) + cellH - onePx, scale, invScale, halfPx);
+                    var left = SkiaChartPrimitives.SnapCenter(col * (cellW + spacing), scaleX, invScaleX, transX);
+                    var top = SkiaChartPrimitives.SnapCenter(row * (cellH + spacing), scaleY, invScaleY, transY);
+                    var right = SkiaChartPrimitives.SnapCenter((col * (cellW + spacing)) + cellW - invScaleX, scaleX, invScaleX, transX);
+                    var bottom = SkiaChartPrimitives.SnapCenter((row * (cellH + spacing)) + cellH - invScaleY, scaleY, invScaleY, transY);
                     var tileW = MathF.Max(1f, right - left);
                     var tileH = MathF.Max(1f, bottom - top);
 
-                    var series = seriesList[i];
-                    var capacity = series.Capacity;
-                    resources.EnsureScratchCapacity(capacity);
-                    var sampleCount = series.CopyTo(resources.SampleScratch.AsSpan(0, capacity), out var tickIndex);
-
-                    var cellRect = new SKRect(left - halfPx, top - halfPx, right + halfPx, bottom + halfPx);
-                    canvas.Save();
-                    canvas.ClipRect(cellRect);
-
-                    // 0. Opaque Win11 25H2 ChartView cell canvas background
+                    var cellRect = new SKRect(left - halfPxX, top - halfPxY, right + halfPxX, bottom + halfPxY);
                     canvas.DrawRect(cellRect, resources.BackgroundPaint);
 
-                    // Subtle 4x10 interior grid when tiles have sufficient size
                     if (drawInteriorGrid)
                     {
+                        var series = seriesList[i];
+                        var capacity = series.Capacity;
+                        var tickIndex = series.TickIndex;
                         const int hDivs = 4;
                         const int vDivs = 10;
                         for (var r = 1; r < hDivs; r++)
                         {
-                            var y = Snap(top + (tileH * r / hDivs), scale, invScale, halfPx);
-                            canvas.DrawLine(left, y, right, y, resources.GridPaint);
+                            var y = SkiaChartPrimitives.SnapCenter(top + (tileH * r / hDivs), scaleY, invScaleY, transY);
+                            resources.GridPath.MoveTo(left, y);
+                            resources.GridPath.LineTo(right, y);
                         }
 
                         var intervals = Math.Max(1, capacity - 1);
@@ -722,35 +733,59 @@ public sealed class MultiCoreGridControl : Control
                                 continue;
                             }
 
-                            var x = Snap(left + (tileW * (1f - ((float)s / intervals))), scale, invScale, halfPx);
-                            if (x > left + onePx && x < right - onePx)
+                            var x = SkiaChartPrimitives.SnapCenter(left + (tileW * (1f - ((float)s / intervals))), scaleX, invScaleX, transX);
+                            if (x > left + invScaleX && x < right - invScaleX)
                             {
-                                canvas.DrawLine(x, top, x, bottom, resources.GridPaint);
+                                resources.GridPath.MoveTo(x, top);
+                                resources.GridPath.LineTo(x, bottom);
                             }
                         }
                     }
+                }
 
-                    // Primary utilization area & line
-                    if (sampleCount > 0)
+                if (drawInteriorGrid)
+                {
+                    canvas.DrawPath(resources.GridPath, resources.GridPaint);
+                }
+
+                // Pass 2: Series paths (clamped cleanly inside [left..right, top..bottom]), labels, and 1px cell borders
+                for (var i = 0; i < count; i++)
+                {
+                    var row = i / cols;
+                    var col = i % cols;
+
+                    var left = SkiaChartPrimitives.SnapCenter(col * (cellW + spacing), scaleX, invScaleX, transX);
+                    var top = SkiaChartPrimitives.SnapCenter(row * (cellH + spacing), scaleY, invScaleY, transY);
+                    var right = SkiaChartPrimitives.SnapCenter((col * (cellW + spacing)) + cellW - invScaleX, scaleX, invScaleX, transX);
+                    var bottom = SkiaChartPrimitives.SnapCenter((row * (cellH + spacing)) + cellH - invScaleY, scaleY, invScaleY, transY);
+                    var tileW = MathF.Max(1f, right - left);
+                    var tileH = MathF.Max(1f, bottom - top);
+
+                    var series = seriesList[i];
+                    var capacity = series.Capacity;
+                    resources.EnsureScratchCapacity(capacity);
+                    var sampleCount = series.CopyTo(resources.SampleScratch.AsSpan(0, capacity), out _);
+
+                    // Primary utilization area & line (all coords clamped to [left..right, top..bottom])
+                    if (sampleCount > 0 && SkiaChartPrimitives.BuildSeriesPaths(
+                        resources.SampleScratch.AsSpan(0, sampleCount),
+                        capacity,
+                        left,
+                        top,
+                        tileW,
+                        tileH,
+                        bottom,
+                        effectiveMax,
+                        resources.LinePath,
+                        resources.FillPath,
+                        buildFill: true))
                     {
-                        BuildTilePaths(
-                            resources.SampleScratch.AsSpan(0, sampleCount),
-                            capacity,
-                            left,
-                            top,
-                            tileW,
-                            tileH,
-                            bottom,
-                            effectiveMax,
-                            resources.LinePath,
-                            resources.FillPath);
-
                         canvas.DrawPath(resources.FillPath, resources.FillPaint);
                         canvas.DrawPath(resources.LinePath, resources.StrokePaint);
                     }
 
-                    // Optional kernel times overlay
-                    if (renderParams.ShowKernelTimes &&
+                    // Optional kernel times overlay (only when per-core kernel telemetry exists)
+                    if (hasAnyKernelSamples &&
                         kernelSeriesList is not null &&
                         i < kernelSeriesList.Count)
                     {
@@ -758,20 +793,19 @@ public sealed class MultiCoreGridControl : Control
                         var kCap = kSeries.Capacity;
                         resources.EnsureScratchCapacity(kCap);
                         var kCount = kSeries.CopyTo(resources.KernelScratch.AsSpan(0, kCap));
-                        if (kCount > 0)
+                        if (kCount > 0 && SkiaChartPrimitives.BuildSeriesPaths(
+                            resources.KernelScratch.AsSpan(0, kCount),
+                            kCap,
+                            left,
+                            top,
+                            tileW,
+                            tileH,
+                            bottom,
+                            effectiveMax,
+                            resources.KernelLinePath,
+                            resources.KernelFillPath,
+                            buildFill: true))
                         {
-                            BuildTilePaths(
-                                resources.KernelScratch.AsSpan(0, kCount),
-                                kCap,
-                                left,
-                                top,
-                                tileW,
-                                tileH,
-                                bottom,
-                                effectiveMax,
-                                resources.KernelLinePath,
-                                resources.KernelFillPath);
-
                             canvas.DrawPath(resources.KernelFillPath, resources.KernelFillPaint);
                             canvas.DrawPath(resources.KernelLinePath, resources.KernelStrokePaint);
                         }
@@ -796,78 +830,12 @@ public sealed class MultiCoreGridControl : Control
                         }
                     }
 
-                    // Crisp 1px pixel-snapped neutral gray border (#757575; thickened on hover)
+                    // Crisp 1px physical-pixel-snapped neutral gray border (#757575; thickened on hover)
                     var isHovered = i == renderParams.HoveredCoreIndex;
                     resources.BorderPaint.Color = borderSk;
                     resources.BorderPaint.StrokeWidth = isHovered ? onePx * 2f : onePx;
                     canvas.DrawRect(left, top, tileW, tileH, resources.BorderPaint);
-
-                    canvas.Restore();
                 }
-            }
-        }
-
-        private static void BuildTilePaths(
-            ReadOnlySpan<float> samples,
-            int capacity,
-            float left,
-            float top,
-            float width,
-            float height,
-            float bottom,
-            float effectiveMax,
-            SKPath linePath,
-            SKPath fillPath)
-        {
-            linePath.Rewind();
-            fillPath.Rewind();
-
-            var intervals = Math.Max(1, capacity - 1);
-            var startSlot = capacity - samples.Length;
-            var inSegment = false;
-            var segStartX = 0f;
-            var lastX = 0f;
-
-            for (var i = 0; i < samples.Length; i++)
-            {
-                var v = samples[i];
-                if (!float.IsFinite(v))
-                {
-                    if (inSegment)
-                    {
-                        fillPath.LineTo(lastX, bottom);
-                        fillPath.LineTo(segStartX, bottom);
-                        fillPath.Close();
-                    }
-
-                    inSegment = false;
-                    continue;
-                }
-
-                var x = left + (width * (startSlot + i) / intervals);
-                var y = top + ((1f - Math.Clamp(v / effectiveMax, 0f, 1f)) * height);
-
-                if (!inSegment)
-                {
-                    linePath.MoveTo(x, y);
-                    fillPath.MoveTo(x, y);
-                    segStartX = x;
-                    inSegment = true;
-                }
-                else
-                {
-                    linePath.LineTo(x, y);
-                    fillPath.LineTo(x, y);
-                }
-
-                lastX = x;
-            }
-
-            if (inSegment)
-            {
-                fillPath.LineTo(lastX, bottom);
-                fillPath.LineTo(segStartX, bottom);
-                fillPath.Close();
             }
         }
 

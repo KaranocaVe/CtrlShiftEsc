@@ -30,7 +30,7 @@
 
   <!-- ===================== 1. WINUI 3 ELEVATION BUTTONS ===================== -->
 
-  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.scope-pill):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn)">
+  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn)">
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="Padding" Value="11,5,11,6" />
     <Setter Property="CornerRadius" Value="4" />
@@ -45,19 +45,19 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
-  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.scope-pill):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn):pointerover /template/ ContentPresenter">
+  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn):pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseControlHoverBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlElevationBorderBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
-  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.scope-pill):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn):pressed /template/ ContentPresenter">
+  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn):pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseControlPressedBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
   </Style>
 
-  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.scope-pill):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn):disabled /template/ ContentPresenter">
+  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn):disabled /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseControlDisabledBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
@@ -301,7 +301,7 @@
                   BorderBrush="{DynamicResource CseControlStrongStrokeBrush}">
             <Panel>
               <PathIcon x:Name="PART_CheckGlyph"
-                        Data="{DynamicResource Icon.CheckmarkTick.Regular}"
+                        Data="{DynamicResource Icon.CheckmarkTick.Filled}"
                         Width="12"
                         Height="12"
                         HorizontalAlignment="Center"
@@ -429,7 +429,7 @@
     <Setter Property="MinWidth" Value="176" />
   </Style>
 
-  <Style Selector="MenuFlyoutPresenter /template/ Border, ContextMenu /template/ Border">
+  <Style Selector="MenuFlyoutPresenter /template/ Border#LayoutRoot, ContextMenu /template/ Border#LayoutRoot">
     <Setter Property="BoxShadow" Value="{DynamicResource CseFlyoutShadow}" />
   </Style>
 

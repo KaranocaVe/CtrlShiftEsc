@@ -1,0 +1,606 @@
+using System.Globalization;
+using System.Text;
+using CtrlShiftEsc.Managed.Models;
+using CtrlShiftEsc.UI.Controls;
+using CtrlShiftEsc.UI.Helpers;
+using CtrlShiftEsc.UI.Localization;
+
+namespace CtrlShiftEsc.UI.ViewModels;
+
+public sealed partial class PerformanceViewModel
+{
+    private void RefreshDetailPane()
+    {
+        if (_lastSnapshot is null || SelectedTile is null)
+        {
+            return;
+        }
+
+        SystemSnapshot snap = _lastSnapshot;
+        switch (SelectedTile.Kind)
+        {
+            case PerformanceSubsystemKind.Cpu:
+                UpdateCpuDetail(snap);
+                break;
+            case PerformanceSubsystemKind.Memory:
+                UpdateMemoryDetail(snap);
+                break;
+            case PerformanceSubsystemKind.Disk:
+                UpdateDiskDetail(snap, SelectedTile.Id);
+                break;
+            case PerformanceSubsystemKind.Network:
+                UpdateNetworkDetail(snap, SelectedTile.Id);
+                break;
+            case PerformanceSubsystemKind.Gpu:
+                UpdateGpuDetail(snap, SelectedTile.Id);
+                break;
+        }
+    }
+
+    private void UpdateCpuDetail(SystemSnapshot snap)
+    {
+        var loc = LocalizationService.Instance;
+        CpuInfo cpu = snap.Cpu;
+        CpuModelName = string.IsNullOrWhiteSpace(cpu.ModelName) ? snap.Host.CpuModel : cpu.ModelName;
+        CpuUtilizationText = cpu.TotalUsagePct.IsAvailable
+            ? string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", cpu.TotalUsagePct.Value)
+            : MetricFormatter.UnavailableDash;
+
+        (CpuSpeedText, CpuSpeedTooltip) = PlatformFormatter.FormatMetricFreqMhz(cpu.CurrentFrequencyMhz);
+        (CpuBaseSpeedText, CpuBaseSpeedTooltip) = PlatformFormatter.FormatMetricFreqMhz(cpu.BaseFrequencyMhz);
+        ShowCpuBaseSpeed = cpu.BaseFrequencyMhz.IsAvailable;
+        CpuProcessesText = cpu.ProcessCount.ToString(CultureInfo.CurrentUICulture);
+        (CpuThreadsText, _) = FormatPlainMetricCount(cpu.ThreadCount);
+
+        CpuHandlesLabel = snap.Host.Platform == PlatformId.Windows
+            ? loc.GetString("Str.Perf.Handles", "Handles")
+            : loc.GetString("Str.Perf.OpenFileDescriptors", "Open file descriptors");
+        (CpuHandlesText, CpuHandlesTooltip) = FormatPlainMetricCount(cpu.HandleOrFdCount);
+        ShowCpuHandles = snap.Host.Platform == PlatformId.Windows || cpu.HandleOrFdCount.IsAvailable;
+
+        CpuUptimeText = MetricFormatter.FormatUptime(cpu.UptimeSecs);
+        CpuSocketsText = Math.Max(1U, cpu.Sockets).ToString(CultureInfo.CurrentUICulture);
+        CpuCoresText = cpu.PhysicalCores.ToString(CultureInfo.CurrentUICulture);
+        CpuLogicalProcessorsText = cpu.LogicalCores.ToString(CultureInfo.CurrentUICulture);
+        IsCpuVirtualMachine = snap.Host.IsVirtualMachine;
+        if (snap.Host.IsVirtualMachine)
+        {
+            CpuVirtualizationLabel = loc.GetString("Str.Perf.VirtualMachine", "Virtual machine");
+            CpuVirtualizationText = loc.GetString("Str.Status.Yes", "Yes");
+            CpuVirtualizationTooltip = null;
+        }
+        else
+        {
+            CpuVirtualizationLabel = loc.GetString("Str.Perf.Virtualization", "Virtualization");
+            (CpuVirtualizationText, CpuVirtualizationTooltip) = PlatformFormatter.FormatMetricBool(cpu.VirtualizationEnabled);
+        }
+
+        (CpuL1CacheText, CpuL1Tooltip) = FormatCleanCacheBytes(cpu.L1CacheBytes);
+        (CpuL2CacheText, CpuL2Tooltip) = FormatCleanCacheBytes(cpu.L2CacheBytes);
+        (CpuL3CacheText, CpuL3Tooltip) = FormatCleanCacheBytes(cpu.L3CacheBytes);
+        ShowCpuL3Cache = cpu.L3CacheBytes.IsAvailable;
+
+        ShowCpuTemperature = cpu.TemperatureCelsius.IsAvailable;
+        (CpuTemperatureText, CpuTemperatureTooltip) = PlatformFormatter.FormatMetricTempC(cpu.TemperatureCelsius);
+
+        MetricValue<double> preferredPower = cpu.PowerWatts.IsAvailable
+            ? cpu.PowerWatts
+            : cpu.PackagePowerWatts.IsAvailable
+                ? cpu.PackagePowerWatts
+                : cpu.SystemPowerWatts;
+        ShowCpuPower = preferredPower.IsAvailable;
+        (CpuPowerText, CpuPowerTooltip) = PlatformFormatter.FormatMetricWatts(preferredPower);
+
+        ShowLoadAvg = cpu.LoadAvg1m.IsAvailable;
+        CpuLoadAvgText = cpu.LoadAvg1m.IsAvailable
+            ? string.Format(
+                CultureInfo.CurrentUICulture,
+                "{0:F2}, {1:F2}, {2:F2}",
+                cpu.LoadAvg1m.Value,
+                cpu.LoadAvg5m.IsAvailable ? cpu.LoadAvg5m.Value : 0,
+                cpu.LoadAvg15m.IsAvailable ? cpu.LoadAvg15m.Value : 0)
+            : MetricFormatter.UnavailableDash;
+    }
+
+    private void UpdateMemoryDetail(SystemSnapshot snap)
+    {
+        var loc = LocalizationService.Instance;
+        MemoryInfo mem = snap.Memory;
+
+        bool isMac = snap.Host.Platform == PlatformId.MacOs;
+        bool isLinux = snap.Host.Platform == PlatformId.Linux;
+        IsUnifiedMemory = snap.Capabilities.GpuUnifiedMemory;
+
+        double totalGb = mem.TotalBytes / (1024.0 * 1024.0 * 1024.0);
+        MemoryGraphTopLabel = string.Format(CultureInfo.CurrentUICulture, "{0:F1} GB", totalGb);
+        MemoryHardwareSubtitle = IsUnifiedMemory
+            ? $"{MemoryGraphTopLabel} {loc.GetString("Str.Perf.UnifiedMemory", "Unified memory")}"
+            : MemoryGraphTopLabel;
+
+        string compressedPart = mem.CompressedBytes.IsAvailable && mem.CompressedBytes.Value > 0
+            ? $" ({MetricFormatter.FormatBytes(mem.CompressedBytes.Value)})"
+            : string.Empty;
+        MemoryInUseText = $"{MetricFormatter.FormatBytes(mem.UsedBytes)}{compressedPart}";
+        MemoryAvailableText = MetricFormatter.FormatBytes(mem.AvailableBytes);
+
+        if (isMac || isLinux)
+        {
+            MemoryCommittedLabel = loc.GetString("Str.Perf.SwapUsed", "Swap used");
+            MemoryCommittedText = mem.SwapTotalBytes > 0
+                ? FormatCompactByteRatio(mem.SwapUsedBytes, mem.SwapTotalBytes)
+                : MetricFormatter.FormatBytes(mem.SwapUsedBytes);
+        }
+        else
+        {
+            MemoryCommittedLabel = loc.GetString("Str.Perf.Committed", "Committed");
+            MemoryCommittedText = mem.CommittedBytes.IsAvailable && mem.CommitLimitBytes.IsAvailable
+                ? FormatCompactByteRatio(mem.CommittedBytes.Value, mem.CommitLimitBytes.Value)
+                : MetricFormatter.UnavailableDash;
+        }
+
+        MemoryCachedText = mem.CachedBytes.IsAvailable
+            ? MetricFormatter.FormatBytes(mem.CachedBytes.Value)
+            : MetricFormatter.UnavailableDash;
+
+        if (isMac)
+        {
+            MemoryPool1Label = loc.GetString("Str.Perf.WiredMemory", "Wired memory");
+            (MemoryPool1Text, MemoryPool1Tooltip) = FormatMetricPoolBytes(mem.WiredBytes);
+            MemoryPool2Label = loc.GetString("Str.Perf.AppMemory", "App memory");
+            (MemoryPool2Text, MemoryPool2Tooltip) = FormatMetricPoolBytes(mem.ActiveBytes);
+        }
+        else if (isLinux)
+        {
+            MemoryPool1Label = loc.GetString("Str.Perf.Buffers", "Buffers");
+            (MemoryPool1Text, MemoryPool1Tooltip) = FormatMetricPoolBytes(mem.BuffersBytes);
+            MemoryPool2Label = loc.GetString("Str.Perf.KernelSlab", "Kernel slab");
+            (MemoryPool2Text, MemoryPool2Tooltip) = FormatMetricPoolBytes(mem.ReclaimableBytes);
+        }
+        else
+        {
+            MemoryPool1Label = loc.GetString("Str.Perf.PagedPool", "Paged pool");
+            (MemoryPool1Text, MemoryPool1Tooltip) = FormatMetricPoolBytes(mem.PagedPoolBytes);
+            MemoryPool2Label = loc.GetString("Str.Perf.NonPagedPool", "Non-paged pool");
+            (MemoryPool2Text, MemoryPool2Tooltip) = FormatMetricPoolBytes(mem.NonPagedPoolBytes);
+        }
+
+        bool isWindows = snap.Host.Platform == PlatformId.Windows;
+        bool hasPressureLevel = mem.PressureLevel != MemoryPressureLevel.Unknown;
+        string pressureLvl = PlatformFormatter.FormatMemoryPressureLevel(mem.PressureLevel);
+        if (isWindows)
+        {
+            ShowMemoryPressure = false;
+            MemoryPressureText = MetricFormatter.UnavailableDash;
+        }
+        else if (mem.PressurePct.IsAvailable && hasPressureLevel)
+        {
+            ShowMemoryPressure = true;
+            MemoryPressureText = $"{MetricFormatter.FormatPercent(mem.PressurePct.Value, decimals: 0)} ({pressureLvl})";
+        }
+        else if (mem.PressurePct.IsAvailable)
+        {
+            ShowMemoryPressure = true;
+            MemoryPressureText = MetricFormatter.FormatPercent(mem.PressurePct.Value, decimals: 0);
+        }
+        else if (hasPressureLevel)
+        {
+            ShowMemoryPressure = true;
+            MemoryPressureText = pressureLvl;
+        }
+        else
+        {
+            ShowMemoryPressure = false;
+            MemoryPressureText = MetricFormatter.UnavailableDash;
+        }
+
+        if (mem.SpeedMts.IsAvailable && mem.SpeedMts.Value > 0)
+        {
+            ShowMemorySpeed = true;
+            MemorySpeedText = MetricFormatter.FormatMemorySpeedMts(mem.SpeedMts.Value);
+            MemorySpeedTooltip = null;
+        }
+        else
+        {
+            ShowMemorySpeed = false;
+            MemorySpeedText = MetricFormatter.UnavailableDash;
+            MemorySpeedTooltip = MetricFormatter.FormatAvailabilityTooltip(mem.SpeedMts.Availability);
+        }
+
+        if (mem.SlotsUsed.IsAvailable && mem.SlotsTotal.IsAvailable && mem.SlotsTotal.Value > 0)
+        {
+            ShowMemorySlots = true;
+            MemorySlotsText = IsChineseUi()
+                ? $"{mem.SlotsUsed.Value} / {mem.SlotsTotal.Value}"
+                : $"{mem.SlotsUsed.Value} of {mem.SlotsTotal.Value}";
+            MemorySlotsTooltip = null;
+        }
+        else
+        {
+            ShowMemorySlots = false;
+            MemorySlotsText = MetricFormatter.UnavailableDash;
+            MemorySlotsTooltip = MetricFormatter.FormatAvailabilityTooltip(mem.SlotsUsed.Availability);
+        }
+
+        if (mem.FormFactor.IsAvailable && !string.IsNullOrWhiteSpace(mem.FormFactor.Value))
+        {
+            ShowMemoryFormFactor = true;
+            MemoryFormFactorText = mem.FormFactor.Value;
+            MemoryFormFactorTooltip = null;
+        }
+        else if (IsUnifiedMemory)
+        {
+            ShowMemoryFormFactor = true;
+            MemoryFormFactorText = loc.GetString("Str.Perf.UnifiedMemory", "Unified memory");
+            MemoryFormFactorTooltip = null;
+        }
+        else
+        {
+            ShowMemoryFormFactor = false;
+            MemoryFormFactorText = MetricFormatter.UnavailableDash;
+            MemoryFormFactorTooltip = MetricFormatter.FormatAvailabilityTooltip(mem.FormFactor.Availability);
+        }
+
+        // 4-segment Memory Composition Bar mapping (Win11 parity: In Use includes Compressed!)
+        ulong total = mem.TotalBytes;
+        ulong inUse = Math.Min(mem.UsedBytes, total);
+        ulong remainingAfterInUse = total > inUse ? total - inUse : 0UL;
+        ulong modified = mem.PurgeableBytes.IsAvailable
+            ? Math.Min(mem.PurgeableBytes.Value, remainingAfterInUse)
+            : 0UL;
+        ulong remainingAfterModified = remainingAfterInUse > modified ? remainingAfterInUse - modified : 0UL;
+        ulong cachedRaw = mem.CachedBytes.IsAvailable ? mem.CachedBytes.Value : 0UL;
+        ulong standbyRaw = cachedRaw > modified ? cachedRaw - modified : cachedRaw;
+        ulong free = Math.Min(mem.FreeBytes, remainingAfterModified);
+        ulong standby = Math.Min(standbyRaw, remainingAfterModified > free ? remainingAfterModified - free : 0UL);
+        if (inUse + modified + standby + free < total)
+        {
+            standby += total - (inUse + modified + standby + free);
+        }
+
+        MemoryInUseBytes = inUse;
+        MemoryModifiedBytes = modified;
+        MemoryStandbyBytes = standby;
+        MemoryFreeBytes = free;
+        MemoryTotalBytes = total;
+    }
+
+    private void UpdateDiskDetail(SystemSnapshot snap, string tileId)
+    {
+        var loc = LocalizationService.Instance;
+        string rawId = tileId.StartsWith("disk:", StringComparison.Ordinal) ? tileId[5..] : tileId;
+        int idx = -1;
+        DiskInfo? disk = null;
+        for (int i = 0; i < snap.Disks.Count; i++)
+        {
+            if (string.Equals(snap.Disks[i].Id, rawId, StringComparison.Ordinal))
+            {
+                idx = i;
+                disk = snap.Disks[i];
+                break;
+            }
+        }
+
+        if (disk is null)
+        {
+            return;
+        }
+
+        bool isZh = IsChineseUi();
+        string mountSuffix = FormatDiskMountTag(disk.MountPoints);
+        DiskTitle = $"{loc.GetString("Str.Perf.Disk", "Disk")} {idx}{mountSuffix}";
+        DiskModelSubtitle = string.IsNullOrWhiteSpace(disk.Model) ? disk.Name : disk.Model;
+        DiskActiveTimeText = disk.ActiveTimePct.IsAvailable
+            ? string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", disk.ActiveTimePct.Value)
+            : MetricFormatter.UnavailableDash;
+        (DiskAvgResponseText, DiskAvgResponseTooltip) = FormatDiskLatencyMs(disk.AvgLatencyMs, isZh);
+        (DiskReadSpeedText, _) = FormatDiskRateBytes(disk.ReadBytesPerSec, isZh);
+        (DiskWriteSpeedText, _) = FormatDiskRateBytes(disk.WriteBytesPerSec, isZh);
+        DiskReadIopsText = disk.ReadIops.IsAvailable
+            ? string.Format(CultureInfo.CurrentUICulture, "{0:N0} IOPS", disk.ReadIops.Value)
+            : MetricFormatter.UnavailableDash;
+        DiskWriteIopsText = disk.WriteIops.IsAvailable
+            ? string.Format(CultureInfo.CurrentUICulture, "{0:N0} IOPS", disk.WriteIops.Value)
+            : MetricFormatter.UnavailableDash;
+        DiskCapacityText = FormatDiskCapacityText(disk.TotalBytes);
+        ShowDiskFormatted = disk.FormattedBytes.IsAvailable && disk.FormattedBytes.Value > 0;
+        DiskFormattedText = ShowDiskFormatted
+            ? FormatDiskCapacityText(disk.FormattedBytes.Value)
+            : MetricFormatter.UnavailableDash;
+        DiskAvailableText = MetricFormatter.FormatBytes(disk.AvailableBytes);
+        DiskFileSystemText = string.IsNullOrWhiteSpace(disk.FileSystem) ? MetricFormatter.UnavailableDash : disk.FileSystem;
+        DiskTypeText = PlatformFormatter.FormatDiskType(disk.DiskType);
+        DiskSystemDiskText = disk.IsSystemDisk
+            ? loc.GetString("Str.Status.Yes", "Yes")
+            : loc.GetString("Str.Status.No", "No");
+        ShowDiskPageFile = disk.HasPageFile.IsAvailable;
+        DiskPageFileText = disk.HasPageFile.IsAvailable
+            ? (disk.HasPageFile.Value
+                ? loc.GetString("Str.Status.Yes", "Yes")
+                : loc.GetString("Str.Status.No", "No"))
+            : MetricFormatter.UnavailableDash;
+        DiskMountPointsText = disk.MountPoints.Count > 0 ? string.Join(", ", disk.MountPoints) : MetricFormatter.UnavailableDash;
+
+        DiskTransferRateUnitSuffix = isZh ? " MB/秒" : " MB/s";
+        if (_diskSeries.TryGetValue(tileId, out var ds))
+        {
+            ActiveDiskActiveSeries = ds.Active;
+            ActiveDiskReadSeries = ds.Read;
+            ActiveDiskWriteSeries = ds.Write;
+
+            double peakMb = Math.Max(ds.Read.MaxValue(), ds.Write.MaxValue());
+            double ceilingMb = TelemetryChartControl.ComputeAutoScaleCeiling(peakMb, 0.1);
+            string perSec = isZh ? "/秒" : "/s";
+            DiskTransferRateMaxLabel = ceilingMb >= 1024.0
+                ? string.Format(CultureInfo.CurrentUICulture, "{0:0.#} GB{1}", ceilingMb / 1024.0, perSec)
+                : ceilingMb >= 1.0
+                    ? string.Format(CultureInfo.CurrentUICulture, "{0:0.#} MB{1}", ceilingMb, perSec)
+                    : string.Format(CultureInfo.CurrentUICulture, "{0:0} KB{1}", Math.Round(ceilingMb * 1000.0), perSec);
+        }
+    }
+
+    private void UpdateNetworkDetail(SystemSnapshot snap, string tileId)
+    {
+        string name = tileId.StartsWith("net:", StringComparison.Ordinal) ? tileId[4..] : tileId;
+        NetworkInfo? nic = snap.Networks.FirstOrDefault(n => string.Equals(n.Name, name, StringComparison.Ordinal));
+        if (nic is null)
+        {
+            return;
+        }
+
+        string hardwareName = string.IsNullOrWhiteSpace(nic.Description) ? nic.Name : nic.Description;
+        NetTitle = FormatNetworkDisplayTitle(nic);
+        NetAdapterSubtitle = hardwareName;
+        NetSendText = nic.TxBytesPerSec.IsAvailable
+            ? FormatNetworkKbpsOrHigher(nic.TxBytesPerSec.Value * 8.0)
+            : MetricFormatter.UnavailableDash;
+        NetReceiveText = nic.RxBytesPerSec.IsAvailable
+            ? FormatNetworkKbpsOrHigher(nic.RxBytesPerSec.Value * 8.0)
+            : MetricFormatter.UnavailableDash;
+        NetTotalRxText = MetricFormatter.FormatBytes(nic.RxTotalBytes);
+        NetTotalTxText = MetricFormatter.FormatBytes(nic.TxTotalBytes);
+        NetAdapterNameText = !string.IsNullOrWhiteSpace(nic.Name) ? nic.Name : hardwareName;
+        NetConnectionTypeText = PlatformFormatter.FormatNetworkType(nic.InterfaceType);
+        NetOperStateText = PlatformFormatter.FormatNetworkOperState(nic.OperState);
+        NetIpv4Text = nic.Ipv4Addresses.Count > 0
+            ? string.Join(", ", nic.Ipv4Addresses.Select(StripCidrPrefix))
+            : MetricFormatter.UnavailableDash;
+        NetIpv6Text = nic.Ipv6Addresses.Count > 0
+            ? StripCidrPrefix(nic.Ipv6Addresses[0])
+            : MetricFormatter.UnavailableDash;
+        NetMacText = string.IsNullOrWhiteSpace(nic.MacAddress) ? MetricFormatter.UnavailableDash : nic.MacAddress;
+        NetMtuText = nic.Mtu > 0 ? nic.Mtu.ToString(CultureInfo.CurrentUICulture) : MetricFormatter.UnavailableDash;
+
+        if (nic.LinkSpeedRxBps.IsAvailable && nic.LinkSpeedRxBps.Value > 0)
+        {
+            NetLinkSpeedText = MetricFormatter.FormatBitsPerSec(nic.LinkSpeedRxBps.Value);
+            NetLinkSpeedTooltip = null;
+        }
+        else if (nic.LinkSpeedTxBps.IsAvailable && nic.LinkSpeedTxBps.Value > 0)
+        {
+            NetLinkSpeedText = MetricFormatter.FormatBitsPerSec(nic.LinkSpeedTxBps.Value);
+            NetLinkSpeedTooltip = null;
+        }
+        else
+        {
+            NetLinkSpeedText = MetricFormatter.UnavailableDash;
+            NetLinkSpeedTooltip = MetricFormatter.FormatAvailabilityTooltip(nic.LinkSpeedRxBps.Availability);
+        }
+
+        if (_netSeries.TryGetValue(tileId, out var ns))
+        {
+            ActiveNetRxSeries = ns.Rx;
+            ActiveNetTxSeries = ns.Tx;
+
+            double peakKbps = Math.Max(ns.Rx.MaxValue(), ns.Tx.MaxValue());
+            double ceilingKbps = TelemetryChartControl.ComputeAutoScaleCeiling(peakKbps, 100.0);
+            NetThroughputMaxLabel = ceilingKbps >= 1_000_000.0
+                ? string.Format(CultureInfo.CurrentUICulture, "{0:0.#} Gbps", ceilingKbps / 1_000_000.0)
+                : ceilingKbps >= 1_000.0
+                    ? string.Format(CultureInfo.CurrentUICulture, "{0:0.#} Mbps", ceilingKbps / 1_000.0)
+                    : string.Format(CultureInfo.CurrentUICulture, "{0:0.#} Kbps", ceilingKbps);
+        }
+    }
+
+    private void UpdateGpuDetail(SystemSnapshot snap, string tileId)
+    {
+        var loc = LocalizationService.Instance;
+        GpuInfo? gpu = snap.Gpus.FirstOrDefault(g => $"gpu:{g.Index}:{g.Id}" == tileId);
+        if (gpu is null)
+        {
+            return;
+        }
+
+        GpuTitle = $"{loc.GetString("Str.Perf.Gpu", "GPU")} {gpu.Index}";
+        GpuModelSubtitle = gpu.Name;
+        GpuUtilizationText = gpu.UtilizationPct.IsAvailable
+            ? string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", gpu.UtilizationPct.Value)
+            : MetricFormatter.UnavailableDash;
+
+        GpuIsUnifiedMemory = gpu.IsUnifiedMemory;
+        GpuIsSleepingD3 = gpu.IsSleepingD3;
+
+        // Dedicated GPU VRAM: NEVER collapse known DXGI VRAM total to "—" when Used is unavailable
+        GpuDedicatedMemLabel = loc.GetString("Str.Perf.DedicatedGpuMemory", "Dedicated GPU memory");
+        if (gpu.DedicatedMemoryTotalBytes.IsAvailable && gpu.DedicatedMemoryTotalBytes.Value > 0)
+        {
+            string totalText = MetricFormatter.FormatBytes(gpu.DedicatedMemoryTotalBytes.Value);
+            if (gpu.DedicatedMemoryUsedBytes.IsAvailable)
+            {
+                GpuDedicatedMemText = $"{MetricFormatter.FormatBytes(gpu.DedicatedMemoryUsedBytes.Value)} / {totalText}";
+                GpuDedicatedMemTooltip = null;
+            }
+            else
+            {
+                GpuDedicatedMemText = $"{MetricFormatter.UnavailableDash} / {totalText}";
+                GpuDedicatedMemTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.DedicatedMemoryUsedBytes.Availability);
+            }
+        }
+        else if (gpu.DedicatedMemoryUsedBytes.IsAvailable && gpu.DedicatedMemoryUsedBytes.Value > 0)
+        {
+            GpuDedicatedMemText = MetricFormatter.FormatBytes(gpu.DedicatedMemoryUsedBytes.Value);
+            GpuDedicatedMemTooltip = null;
+        }
+        else
+        {
+            GpuDedicatedMemText = MetricFormatter.UnavailableDash;
+            GpuDedicatedMemTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.DedicatedMemoryTotalBytes.Availability);
+        }
+
+        // Shared / Unified GPU memory: preserve known total even if Used is unavailable
+        GpuSharedMemLabel = gpu.IsUnifiedMemory
+            ? loc.GetString("Str.Perf.UnifiedGpuMemory", "Unified GPU memory")
+            : loc.GetString("Str.Perf.SharedGpuMemory", "Shared GPU memory");
+        if (gpu.SharedMemoryTotalBytes.IsAvailable && gpu.SharedMemoryTotalBytes.Value > 0)
+        {
+            string totalText = MetricFormatter.FormatBytes(gpu.SharedMemoryTotalBytes.Value);
+            if (gpu.SharedMemoryUsedBytes.IsAvailable)
+            {
+                GpuSharedMemText = $"{MetricFormatter.FormatBytes(gpu.SharedMemoryUsedBytes.Value)} / {totalText}";
+                GpuSharedMemTooltip = null;
+            }
+            else
+            {
+                GpuSharedMemText = $"{MetricFormatter.UnavailableDash} / {totalText}";
+                GpuSharedMemTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.SharedMemoryUsedBytes.Availability);
+            }
+        }
+        else if (gpu.SharedMemoryUsedBytes.IsAvailable)
+        {
+            GpuSharedMemText = MetricFormatter.FormatBytes(gpu.SharedMemoryUsedBytes.Value);
+            GpuSharedMemTooltip = null;
+        }
+        else
+        {
+            GpuSharedMemText = MetricFormatter.UnavailableDash;
+            GpuSharedMemTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.SharedMemoryTotalBytes.Availability);
+        }
+
+        ShowGpuTemperature = gpu.TemperatureCelsius.IsAvailable;
+        (GpuTempText, GpuTempTooltip) = PlatformFormatter.FormatMetricTempC(gpu.TemperatureCelsius);
+
+        ShowGpuPower = gpu.PowerWatts.IsAvailable;
+        (GpuPowerText, GpuPowerTooltip) = PlatformFormatter.FormatMetricWatts(gpu.PowerWatts);
+
+        ShowGpuClock = gpu.CoreClockMhz.IsAvailable;
+        (GpuClockText, GpuClockTooltip) = PlatformFormatter.FormatMetricFreqMhz(gpu.CoreClockMhz);
+
+        GpuCoreCountText = gpu.CoreCount.IsAvailable
+            ? gpu.CoreCount.Value.ToString(CultureInfo.CurrentUICulture)
+            : MetricFormatter.UnavailableDash;
+        GpuDriverVersionText = gpu.DriverVersion.IsAvailable && !string.IsNullOrWhiteSpace(gpu.DriverVersion.Value)
+            ? gpu.DriverVersion.Value
+            : MetricFormatter.UnavailableDash;
+        GpuGraphicsApiText = PlatformFormatter.FormatPlatformGraphicsApi(snap.Host.Platform);
+
+        GpuHasEngines = gpu.Engine3dPct.IsAvailable || gpu.EngineCopyPct.IsAvailable ||
+                        gpu.EngineVideoDecodePct.IsAvailable || gpu.EngineVideoEncodePct.IsAvailable;
+
+        if (gpu.DedicatedMemoryTotalBytes.IsAvailable && gpu.DedicatedMemoryTotalBytes.Value > 0 && gpu.DedicatedMemoryUsedBytes.IsAvailable)
+        {
+            ShowGpuMemoryChart = true;
+            GpuMemoryChartTitle = GpuDedicatedMemLabel;
+            GpuMemoryChartMaxLabel = MetricFormatter.FormatBytes(gpu.DedicatedMemoryTotalBytes.Value);
+        }
+        else if (gpu.SharedMemoryTotalBytes.IsAvailable && gpu.SharedMemoryTotalBytes.Value > 0 && gpu.SharedMemoryUsedBytes.IsAvailable)
+        {
+            ShowGpuMemoryChart = true;
+            GpuMemoryChartTitle = GpuSharedMemLabel;
+            GpuMemoryChartMaxLabel = MetricFormatter.FormatBytes(gpu.SharedMemoryTotalBytes.Value);
+        }
+        else
+        {
+            ShowGpuMemoryChart = false;
+            GpuMemoryChartTitle = loc.GetString("Str.Perf.GpuMemory", "GPU Memory");
+            GpuMemoryChartMaxLabel = string.Empty;
+        }
+
+        if (_gpuSeries.TryGetValue(tileId, out var gs))
+        {
+            ActiveGpuOverallSeries = gs.Overall;
+            ActiveGpu3dSeries = gs.E3d;
+            ActiveGpuCopySeries = gs.Copy;
+            ActiveGpuDecodeSeries = gs.Decode;
+            ActiveGpuEncodeSeries = gs.Encode;
+            ActiveGpuMemorySeries = gs.Memory;
+        }
+    }
+
+    private string BuildCopySummary(SystemSnapshot snap, PerformanceTileViewModel tile)
+    {
+        var sb = new StringBuilder();
+        switch (tile.Kind)
+        {
+            case PerformanceSubsystemKind.Cpu:
+                sb.AppendLine($"CPU\t{CpuModelName}");
+                sb.AppendLine();
+                sb.AppendLine($"\tBase speed:\t{CpuBaseSpeedText}");
+                sb.AppendLine($"\tSockets:\t{CpuSocketsText}");
+                sb.AppendLine($"\tCores:\t{CpuCoresText}");
+                sb.AppendLine($"\tLogical processors:\t{CpuLogicalProcessorsText}");
+                sb.AppendLine($"\tVirtualization:\t{CpuVirtualizationText}");
+                sb.AppendLine($"\tL1 cache:\t{CpuL1CacheText}");
+                sb.AppendLine($"\tL2 cache:\t{CpuL2CacheText}");
+                sb.AppendLine($"\tL3 cache:\t{CpuL3CacheText}");
+                sb.AppendLine();
+                sb.AppendLine($"\tUtilization\t{CpuUtilizationText}");
+                sb.AppendLine($"\tSpeed\t{CpuSpeedText}");
+                sb.AppendLine($"\tUp time\t{CpuUptimeText}");
+                sb.AppendLine($"\tProcesses\t{CpuProcessesText}");
+                sb.AppendLine($"\tThreads\t{CpuThreadsText}");
+                sb.AppendLine($"\t{CpuHandlesLabel}\t{CpuHandlesText}");
+                break;
+
+            case PerformanceSubsystemKind.Memory:
+                sb.AppendLine($"Memory\t{MemoryHardwareSubtitle}");
+                sb.AppendLine();
+                sb.AppendLine($"\tIn use:\t{MemoryInUseText}");
+                sb.AppendLine($"\tAvailable:\t{MemoryAvailableText}");
+                sb.AppendLine($"\t{MemoryCommittedLabel}:\t{MemoryCommittedText}");
+                sb.AppendLine($"\tCached:\t{MemoryCachedText}");
+                sb.AppendLine($"\t{MemoryPool1Label}:\t{MemoryPool1Text}");
+                sb.AppendLine($"\t{MemoryPool2Label}:\t{MemoryPool2Text}");
+                sb.AppendLine($"\tSpeed:\t{MemorySpeedText}");
+                sb.AppendLine($"\tForm factor:\t{MemoryFormFactorText}");
+                break;
+
+            case PerformanceSubsystemKind.Disk:
+                sb.AppendLine($"{DiskTitle}\t{DiskModelSubtitle}");
+                sb.AppendLine();
+                sb.AppendLine($"\tCapacity:\t{DiskCapacityText}");
+                sb.AppendLine($"\tAvailable:\t{DiskAvailableText}");
+                sb.AppendLine($"\tType:\t{DiskTypeText}");
+                sb.AppendLine($"\tFile system:\t{DiskFileSystemText}");
+                sb.AppendLine($"\tActive time:\t{DiskActiveTimeText}");
+                sb.AppendLine($"\tRead speed:\t{DiskReadSpeedText}");
+                sb.AppendLine($"\tWrite speed:\t{DiskWriteSpeedText}");
+                sb.AppendLine($"\tAverage response time:\t{DiskAvgResponseText}");
+                break;
+
+            case PerformanceSubsystemKind.Network:
+                sb.AppendLine($"{NetTitle}\t{NetAdapterSubtitle}");
+                sb.AppendLine();
+                sb.AppendLine($"\tConnection type:\t{NetConnectionTypeText}");
+                sb.AppendLine($"\tStatus:\t{NetOperStateText}");
+                sb.AppendLine($"\tIPv4 address:\t{NetIpv4Text}");
+                sb.AppendLine($"\tIPv6 address:\t{NetIpv6Text}");
+                sb.AppendLine($"\tMAC address:\t{NetMacText}");
+                sb.AppendLine($"\tSend:\t{NetSendText}");
+                sb.AppendLine($"\tReceive:\t{NetReceiveText}");
+                break;
+
+            case PerformanceSubsystemKind.Gpu:
+                sb.AppendLine($"{GpuTitle}\t{GpuModelSubtitle}");
+                sb.AppendLine();
+                sb.AppendLine($"\tUtilization:\t{GpuUtilizationText}");
+                sb.AppendLine($"\t{GpuDedicatedMemLabel}:\t{GpuDedicatedMemText}");
+                sb.AppendLine($"\t{GpuSharedMemLabel}:\t{GpuSharedMemText}");
+                sb.AppendLine($"\tTemperature:\t{GpuTempText}");
+                sb.AppendLine($"\tPower:\t{GpuPowerText}");
+                sb.AppendLine($"\tClock:\t{GpuClockText}");
+                sb.AppendLine($"\tGraphics API:\t{GpuGraphicsApiText}");
+                break;
+        }
+
+        return sb.ToString().TrimEnd();
+    }
+}

@@ -12,6 +12,9 @@ namespace CtrlShiftEsc.Managed;
 /// </summary>
 public static unsafe class ArenaReader
 {
+    [ThreadStatic]
+    private static Dictionary<ulong, string>? s_stringCache;
+
     /// <summary>
     /// Validates and decodes a live native <see cref="SnapshotSafeHandle"/> into a managed <see cref="SystemSnapshot"/>.
     /// </summary>
@@ -43,7 +46,18 @@ public static unsafe class ArenaReader
         ref readonly var header = ref view.Header;
         ref readonly var summary = ref view.SystemSummary;
 
-        var strCache = new Dictionary<ulong, string>(capacity: Math.Max(32, view.Processes.Length * 2));
+        var strCache = s_stringCache;
+        if (strCache is null)
+        {
+            strCache = new Dictionary<ulong, string>(capacity: Math.Max(64, view.Processes.Length * 2));
+            s_stringCache = strCache;
+        }
+        else
+        {
+            strCache.Clear();
+            strCache.EnsureCapacity(Math.Max(64, view.Processes.Length * 2));
+        }
+
         var pool = view.StringPool;
 
         var capabilities = DecodeCapabilities(in header.capabilities);

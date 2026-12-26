@@ -24,24 +24,36 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private readonly AppHistoryStore _appHistory;
     private readonly PlatformCapabilities _capabilities;
 
+    private readonly Lock _historyGate = new();
     private readonly Dictionary<(uint Pid, ulong StartTimeNs), ulong> _prevProcessCpuMs = new();
+    private readonly List<(string AppKey, string DisplayName, string Publisher, bool IsGuiApp, double DeltaCpuSeconds, long DeltaNetworkBytes, long DeltaDiskBytes, string? ExePath)> _historyBatchScratch = new(256);
+    private readonly SemaphoreSlim _immediateRefreshLock = new(1, 1);
+
     private CancellationTokenSource? _pollingCts;
     private Task? _pollingTask;
     private TaskCompletionSource<bool> _speedSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CancellationTokenSource? _searchDebounceCts;
     private DateTimeOffset _lastHistoryFlushUtc = DateTimeOffset.UtcNow;
     private SystemSnapshot? _latestSnapshot;
+    private SystemSnapshot? _pendingProcessesSnapshot;
+    private SystemSnapshot? _pendingDetailsSnapshot;
     private AppThemeOption _lastSettingsTheme;
     private string _lastSettingsLanguage;
     private string _lastAppliedLanguage;
     private AppThemeOption _lastAppliedTheme;
     private UpdateSpeedOption _lastUpdateSpeed;
     private WindowChromeStyleOption _lastWindowChromeStyle;
+    private int _immediateRefreshPending;
     private bool _hasBufferedFrozenSnapshot;
     private bool _wasExplicitlyPaused;
     private bool _firstSnapshotFired;
     private bool _startupLoadedOnce;
     private bool _useOverlayDrawer;
+    private bool _dirtyProcessesIcons;
+    private bool _dirtyDetailsIcons;
+    private bool _dirtyStartupIcons;
+    private bool _dirtyUsersIcons;
+    private bool _dirtyAppHistoryIcons;
     private bool _disposed;
 
     public MainWindowViewModel(
@@ -73,15 +85,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
         NavItems =
         [
-            new NavItemViewModel(NavPage.Processes, "Str.Nav.Processes", "Icon.Processes.Regular", "Icon.Processes.Filled", "1"),
-            new NavItemViewModel(NavPage.Performance, "Str.Nav.Performance", "Icon.Performance.Regular", "Icon.Performance.Filled", "2"),
-            new NavItemViewModel(NavPage.AppHistory, "Str.Nav.AppHistory", "Icon.AppHistory.Regular", "Icon.AppHistory.Filled", "3"),
-            new NavItemViewModel(NavPage.StartupApps, "Str.Nav.StartupApps", "Icon.Startup.Regular", "Icon.Startup.Filled", "4"),
-            new NavItemViewModel(NavPage.Users, "Str.Nav.Users", "Icon.Users.Regular", "Icon.Users.Filled", "5"),
-            new NavItemViewModel(NavPage.Details, "Str.Nav.Details", "Icon.Details.Regular", "Icon.Details.Filled", "6"),
-            new NavItemViewModel(NavPage.Services, "Str.Nav.Services", "Icon.Services.Regular", "Icon.Services.Filled", "7"),
+            new NavItemViewModel(NavPage.Processes, "Str.Nav.Processes", "Icon.Processes.Regular", "1"),
+            new NavItemViewModel(NavPage.Performance, "Str.Nav.Performance", "Icon.Performance.Regular", "2"),
+            new NavItemViewModel(NavPage.AppHistory, "Str.Nav.AppHistory", "Icon.AppHistory.Regular", "3"),
+            new NavItemViewModel(NavPage.StartupApps, "Str.Nav.StartupApps", "Icon.Startup.Regular", "4"),
+            new NavItemViewModel(NavPage.Users, "Str.Nav.Users", "Icon.Users.Regular", "5"),
+            new NavItemViewModel(NavPage.Details, "Str.Nav.Details", "Icon.Details.Regular", "6"),
+            new NavItemViewModel(NavPage.Services, "Str.Nav.Services", "Icon.Services.Regular", "7"),
         ];
-        SettingsNavItem = new NavItemViewModel(NavPage.Settings, "Str.Nav.Settings", "Icon.Settings.Regular", "Icon.Settings.Filled", ",");
+        SettingsNavItem = new NavItemViewModel(NavPage.Settings, "Str.Nav.Settings", "Icon.Settings.Regular", ",");
 
         ProcessesVm = new ProcessesViewModel(this);
         PerformanceVm = new PerformanceViewModel(this);
@@ -94,12 +106,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
         NavPage startPage = initialPageOverride ?? ParsePageName(settings.Current.DefaultStartPage);
         SelectedPage = startPage;
+        PerformanceVm.SetPageActive(startPage == NavPage.Performance);
         SyncNavigationSelection();
         UpdateSearchAvailability();
         UpdatePauseState();
 
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
-        NativeIconProvider.IconsUpdated += OnNativeIconsUpdated;
+        NativeIconProvider.IconsBatchUpdated += OnNativeIconsBatchUpdated;
     }
 
     public ICoreClient CoreClient => _coreClient;
@@ -216,62 +229,34 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         ? LocalizationService.Instance.GetString("Str.Window.Restore", "Restore down")
         : LocalizationService.Instance.GetString("Str.Window.Maximize", "Maximize");
 
-    [ObservableProperty]
-    private string _searchQuery = string.Empty;
-
-    [ObservableProperty]
-    private bool _isSearchEnabled = true;
-
-    [ObservableProperty]
-    private string _searchPlaceholder = string.Empty;
-
-    [ObservableProperty]
-    private bool _isCtrlFreezeActive;
-
-    [ObservableProperty]
-    private bool _isExplicitlyPaused;
-
-    [ObservableProperty]
-    private bool _showPausedBadge;
-
-    [ObservableProperty]
-    private string _pausedBadgeText = string.Empty;
-
-    [ObservableProperty]
-    private bool _alwaysOnTop;
-
-    [ObservableProperty]
-    private double _rowHeight = 28;
-
-    [ObservableProperty]
-    private double _childRowHeight = 22;
-
-    [ObservableProperty]
-    private double _detailsRowHeight = 24;
-
-    [ObservableProperty]
-    private bool _bannerVisible;
-
-    [ObservableProperty]
-    private string _bannerSeverity = "info";
-
-    [ObservableProperty]
-    private string _bannerTitle = string.Empty;
-
-    [ObservableProperty]
-    private string _bannerMessage = string.Empty;
-
-    [ObservableProperty]
-    private string _hostSubtitleText = string.Empty;
-
-    [ObservableProperty]
-    private UpdateSpeedOption _currentUpdateSpeed = UpdateSpeedOption.Normal;
+    [ObservableProperty] private string _searchQuery = string.Empty;
+    [ObservableProperty] private bool _isSearchEnabled = true;
+    [ObservableProperty] private string _searchPlaceholder = string.Empty;
+    [ObservableProperty] private bool _isCtrlFreezeActive;
+    [ObservableProperty] private bool _isExplicitlyPaused;
+    [ObservableProperty] private bool _showPausedBadge;
+    [ObservableProperty] private string _pausedBadgeText = string.Empty;
+    [ObservableProperty] private bool _alwaysOnTop;
+    [ObservableProperty] private double _rowHeight = 28;
+    [ObservableProperty] private double _childRowHeight = 22;
+    [ObservableProperty] private double _detailsRowHeight = 24;
+    [ObservableProperty] private bool _bannerVisible;
+    [ObservableProperty] private string _bannerSeverity = "info";
+    [ObservableProperty] private string _bannerTitle = string.Empty;
+    [ObservableProperty] private string _bannerMessage = string.Empty;
+    [ObservableProperty] private UpdateSpeedOption _currentUpdateSpeed = UpdateSpeedOption.Normal;
 
     partial void OnSelectedPageChanged(NavPage value)
     {
         SyncNavigationSelection();
         UpdateSearchAvailability();
         IsOverlayDrawerOpen = false;
+
+        // Toggle Performance chart/detail active-tab gating
+        PerformanceVm.SetPageActive(value == NavPage.Performance);
+
+        // Flush any deferred snapshots or icon refreshes for the newly activated tab synchronously
+        FlushPendingDataForPage(value);
 
         // Re-apply latest search query to newly selected page
         PropagateSearchToActivePage(SearchQuery);
@@ -318,17 +303,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
                 // Debounced
             }
         });
-    }
-
-    public void StartPolling()
-    {
-        if (_pollingTask is not null || _disposed)
-        {
-            return;
-        }
-
-        _pollingCts = new CancellationTokenSource();
-        _pollingTask = RunPollingLoopAsync(_pollingCts.Token);
     }
 
     public void UpdateResponsiveLayout(double windowWidth)
@@ -401,20 +375,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         _settings.Save();
     }
 
-    [RelayCommand]
-    private void SelectNavPage(NavPage page) => NavigateToPage(page);
-
-    [RelayCommand]
-    private void ClearSearch() => SearchQuery = string.Empty;
-
-    [RelayCommand]
-    private void DismissNotification() => BannerVisible = false;
-
-    [RelayCommand]
-    private void OpenRunNewTask() => OpenRunNewTaskDialog();
-
-    [RelayCommand]
-    private async Task RefreshNowAsync() => await RequestImmediateRefreshAsync();
+    [RelayCommand] private void SelectNavPage(NavPage page) => NavigateToPage(page);
+    [RelayCommand] private void ClearSearch() => SearchQuery = string.Empty;
+    [RelayCommand] private void DismissNotification() => BannerVisible = false;
+    [RelayCommand] private void OpenRunNewTask() => OpenRunNewTaskDialog();
+    [RelayCommand] private async Task RefreshNowAsync() => await RequestImmediateRefreshAsync();
 
     [RelayCommand]
     private void TogglePause()
@@ -452,10 +417,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         NotifySettingsApplied();
     }
 
-    public void NavigateToPage(NavPage page)
-    {
-        SelectedPage = page;
-    }
+    public void NavigateToPage(NavPage page) => SelectedPage = page;
 
     public void NavigateToNextPage(int delta)
     {
@@ -535,35 +497,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         });
     }
 
-    public async Task RequestImmediateRefreshAsync()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        try
-        {
-            SamplingMask mask = ComputeSamplingMask(forceFullForActivePage: true);
-            SystemSnapshot snapshot = await _coreClient.SampleAsync(mask).ConfigureAwait(false);
-            await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(snapshot, bypassCtrlFreeze: true));
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore
-        }
-        catch (Exception ex)
-        {
-            ShowNotification("error", "Telemetry refresh", ex.Message);
-        }
-    }
-
     public void ClearThemeOverride() => ActiveThemeOverride = null;
-
     public void ClearLanguageOverride() => ActiveLanguageOverride = null;
-
     public void NotifyAppHistoryCleared() => AppHistoryVm.ClearAndRefresh();
-
     public void NotifyMinimizeOnUse() => MinimizeOnUseRequested?.Invoke();
 
     public void NotifyRestoreDefaults()
@@ -728,254 +664,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         _ => NavPage.Processes,
     };
 
-    private SamplingMask ComputeSamplingMask(bool forceFullForActivePage = false)
-    {
-        SamplingMask mask =
-            SamplingMask.SystemSummary |
-            SamplingMask.CpuCores |
-            SamplingMask.Memory |
-            SamplingMask.Disks |
-            SamplingMask.Networks |
-            SamplingMask.Gpus |
-            SamplingMask.Processes;
-
-        switch (SelectedPage)
-        {
-            case NavPage.Details:
-                mask |= SamplingMask.ProcessDetails;
-                break;
-            case NavPage.StartupApps:
-                mask |= SamplingMask.StartupApps;
-                break;
-            case NavPage.Users:
-                mask |= SamplingMask.Users;
-                break;
-            case NavPage.Services:
-                mask |= SamplingMask.Services;
-                break;
-        }
-
-        if (forceFullForActivePage && !_startupLoadedOnce && SelectedPage == NavPage.StartupApps)
-        {
-            mask |= SamplingMask.StartupApps;
-        }
-
-        return mask;
-    }
-
-    private async Task RunPollingLoopAsync(CancellationToken ct)
-    {
-        try
-        {
-            // Initial sample(s) immediately so UI is populated with live deltas on startup
-            bool isLiveNative = _coreClient is NativeCoreClient;
-            SamplingMask initialMask = ComputeSamplingMask(forceFullForActivePage: true) | SamplingMask.ProcessDetails;
-
-            SystemSnapshot first = await _coreClient.SampleAsync(initialMask, ct).ConfigureAwait(false);
-            if (isLiveNative)
-            {
-                // Establish CPU/Disk/Net monotonic delta baseline quickly (200ms) for live OS telemetry
-                await Task.Delay(200, ct).ConfigureAwait(false);
-                SystemSnapshot second = await _coreClient.SampleAsync(initialMask, ct).ConfigureAwait(false);
-                await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(second, bypassCtrlFreeze: true));
-            }
-            else
-            {
-                await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(first, bypassCtrlFreeze: true));
-            }
-
-            while (!ct.IsCancellationRequested)
-            {
-                TimeSpan interval = _settings.Current.GetRefreshInterval();
-                if (interval == Timeout.InfiniteTimeSpan)
-                {
-                    _wasExplicitlyPaused = true;
-                    Task waitSignal = _speedSignal.Task;
-                    await waitSignal.WaitAsync(ct).ConfigureAwait(false);
-                    continue;
-                }
-
-                if (_wasExplicitlyPaused)
-                {
-                    _wasExplicitlyPaused = false;
-                }
-
-                Task delayTask = Task.Delay(interval, ct);
-                Task signalTask = _speedSignal.Task;
-                await Task.WhenAny(delayTask, signalTask).ConfigureAwait(false);
-                if (ct.IsCancellationRequested)
-                {
-                    break;
-                }
-
-                if (_settings.Current.UpdateSpeed == UpdateSpeedOption.Paused)
-                {
-                    continue;
-                }
-
-                SamplingMask mask = ComputeSamplingMask();
-                SystemSnapshot snap = await _coreClient.SampleAsync(mask, ct).ConfigureAwait(false);
-                await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(snap, bypassCtrlFreeze: false));
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Normal shutdown
-        }
-        catch (ObjectDisposedException)
-        {
-            // Normal shutdown
-        }
-        catch (Exception ex)
-        {
-            ShowNotification("error", "Telemetry sampler stopped", ex.Message);
-        }
-    }
-
-    private void ApplySnapshot(SystemSnapshot snapshot, bool bypassCtrlFreeze)
-    {
-        _latestSnapshot = snapshot;
-
-        if (snapshot.StartupApps.Count > 0)
-        {
-            _startupLoadedOnce = true;
-        }
-
-        HostSubtitleText = $"{snapshot.Host.Hostname} · {snapshot.Host.OsName} {snapshot.Host.OsVersion}";
-
-        // Always update Performance 60s ring buffers & AppHistory even during momentary Ctrl-hold freeze!
-        PerformanceVm.UpdateSnapshot(snapshot);
-        AccumulateAppHistory(snapshot);
-
-        if (IsCtrlFreezeActive && !bypassCtrlFreeze)
-        {
-            _hasBufferedFrozenSnapshot = true;
-        }
-        else
-        {
-            ApplyTableSnapshot(snapshot);
-        }
-
-        if (!_firstSnapshotFired)
-        {
-            _firstSnapshotFired = true;
-            FirstSnapshotApplied?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
-    private void ApplyTableSnapshot(SystemSnapshot snapshot)
-    {
-        ProcessesVm.UpdateSnapshot(snapshot);
-        DetailsVm.UpdateSnapshot(snapshot);
-
-        if (snapshot.IncludeMask.HasFlag(SamplingMask.StartupApps) || snapshot.StartupApps.Count > 0)
-        {
-            StartupAppsVm.UpdateSnapshot(snapshot);
-        }
-
-        if (snapshot.IncludeMask.HasFlag(SamplingMask.Users) || snapshot.Users.Count > 0)
-        {
-            UsersVm.UpdateSnapshot(snapshot);
-        }
-
-        if (snapshot.IncludeMask.HasFlag(SamplingMask.Services) || snapshot.Services.Count > 0)
-        {
-            ServicesVm.UpdateSnapshot(snapshot);
-        }
-
-        if (SelectedPage == NavPage.AppHistory)
-        {
-            AppHistoryVm.Refresh();
-        }
-    }
-
-    private void AccumulateAppHistory(SystemSnapshot snapshot)
-    {
-        // Never fabricate usage on the initial baseline tick or across sleep/pause discontinuities.
-        if (snapshot.ElapsedMs == 0 || snapshot.GapDetected)
-        {
-            return;
-        }
-
-        double elapsedSec = Math.Min(30.0, snapshot.ElapsedMs / 1000.0);
-
-        var activeKeys = new HashSet<(uint, ulong)>(snapshot.Processes.Count);
-        foreach (ProcessInfo proc in snapshot.Processes)
-        {
-            var id = (proc.Pid, proc.StartTimeNs);
-            activeKeys.Add(id);
-
-            double deltaCpuSec = 0;
-            if (proc.CpuTimeMs.IsAvailable)
-            {
-                ulong curMs = proc.CpuTimeMs.Value;
-                if (_prevProcessCpuMs.TryGetValue(id, out ulong prevMs) && curMs >= prevMs)
-                {
-                    deltaCpuSec = (curMs - prevMs) / 1000.0;
-                }
-                else if (proc.CpuPct.IsAvailable && proc.CpuPct.Value > 0)
-                {
-                    deltaCpuSec = (proc.CpuPct.Value / 100.0) * elapsedSec * Math.Max(1U, snapshot.Cpu.LogicalCores);
-                }
-
-                _prevProcessCpuMs[id] = curMs;
-            }
-            else if (proc.CpuPct.IsAvailable && proc.CpuPct.Value > 0)
-            {
-                deltaCpuSec = (proc.CpuPct.Value / 100.0) * elapsedSec * Math.Max(1U, snapshot.Cpu.LogicalCores);
-            }
-
-            long deltaDisk = 0;
-            if (proc.DiskReadBytesPerSec.IsAvailable) deltaDisk += (long)(proc.DiskReadBytesPerSec.Value * elapsedSec);
-            if (proc.DiskWriteBytesPerSec.IsAvailable) deltaDisk += (long)(proc.DiskWriteBytesPerSec.Value * elapsedSec);
-
-            long deltaNet = 0;
-            if (proc.NetRxBytesPerSec.IsAvailable) deltaNet += (long)(proc.NetRxBytesPerSec.Value * elapsedSec);
-            if (proc.NetTxBytesPerSec.IsAvailable) deltaNet += (long)(proc.NetTxBytesPerSec.Value * elapsedSec);
-
-            string appKey = !string.IsNullOrWhiteSpace(proc.GroupKey) ? proc.GroupKey : proc.Name;
-            string displayName = !string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.DisplayName : proc.Name;
-
-            _appHistory.AccumulateSample(
-                appKey,
-                displayName,
-                proc.Publisher ?? string.Empty,
-                isGuiApp: proc.Tier == ProcessTier.App,
-                deltaCpuSec,
-                deltaNet,
-                deltaDisk,
-                proc.ExePath);
-        }
-
-        if (_prevProcessCpuMs.Count > activeKeys.Count * 2 + 128)
-        {
-            foreach (var k in _prevProcessCpuMs.Keys.ToList())
-            {
-                if (!activeKeys.Contains(k))
-                {
-                    _prevProcessCpuMs.Remove(k);
-                }
-            }
-        }
-
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        if (now - _lastHistoryFlushUtc >= TimeSpan.FromSeconds(30))
-        {
-            _lastHistoryFlushUtc = now;
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    _appHistory.Flush();
-                }
-                catch (Exception)
-                {
-                    // Best-effort periodic flush
-                }
-            });
-        }
-    }
-
     private void SyncNavigationSelection()
     {
         foreach (NavItemViewModel item in NavItems)
@@ -1013,28 +701,29 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         DetailsRowHeight = compact ? 19 : 22;
     }
 
-    private void OnNativeIconsUpdated()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        ProcessesVm.RefreshIcons();
-        DetailsVm.RefreshIcons();
-        StartupAppsVm.RefreshIcons();
-        UsersVm.RefreshIcons();
-        AppHistoryVm.RefreshIcons();
-    }
-
     private void PropagateSearchToActivePage(string query)
     {
-        ProcessesVm.SetSearchQuery(query);
-        AppHistoryVm.SetSearchQuery(query);
-        StartupAppsVm.SetSearchQuery(query);
-        UsersVm.SetSearchQuery(query);
-        DetailsVm.SetSearchQuery(query);
-        ServicesVm.SetSearchQuery(query);
+        switch (SelectedPage)
+        {
+            case NavPage.Processes:
+                ProcessesVm.SetSearchQuery(query);
+                break;
+            case NavPage.AppHistory:
+                AppHistoryVm.SetSearchQuery(query);
+                break;
+            case NavPage.StartupApps:
+                StartupAppsVm.SetSearchQuery(query);
+                break;
+            case NavPage.Users:
+                UsersVm.SetSearchQuery(query);
+                break;
+            case NavPage.Details:
+                DetailsVm.SetSearchQuery(query);
+                break;
+            case NavPage.Services:
+                ServicesVm.SetSearchQuery(query);
+                break;
+        }
     }
 
     private void OnLanguageChanged(object? sender, System.Globalization.CultureInfo culture)
@@ -1072,12 +761,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
         _disposed = true;
         LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
-        NativeIconProvider.IconsUpdated -= OnNativeIconsUpdated;
+        NativeIconProvider.IconsBatchUpdated -= OnNativeIconsBatchUpdated;
         AppHistoryVm.Dispose();
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
         _pollingCts?.Cancel();
         _pollingCts?.Dispose();
         _speedSignal.TrySetCanceled();
+        _immediateRefreshLock.Dispose();
     }
 }

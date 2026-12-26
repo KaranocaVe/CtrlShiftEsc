@@ -105,11 +105,12 @@
     <Setter Property="Foreground" Value="{DynamicResource CseGroupHeaderTextBrush}" />
   </Style>
 
-  <!-- TEXTSTYLE part 4: 12px Regular tabular figures -->
+  <!-- TEXTSTYLE part 4: 12px Regular tabular figures (explicit LineHeight keeps Selawik/PingFang/Segoe baselines aligned) -->
   <Style Selector="TextBlock.metric">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="16" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -142,6 +143,7 @@
   <Style Selector="TextBlock.mono">
     <Setter Property="FontFamily" Value="{DynamicResource CseMonoFontFamily}" />
     <Setter Property="FontSize" Value="12" />
+    <Setter Property="LineHeight" Value="16" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
@@ -264,13 +266,16 @@
   <Style Selector="Border.search-shell Border.search-focus-bar">
     <Setter Property="Height" Value="2" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
-    <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseAccentBrush}" />
     <Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="Opacity" Value="0" />
+    <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+    <Setter Property="RenderTransform" Value="scaleX(0)" />
   </Style>
 
   <Style Selector="Border.search-shell:focus-within Border.search-focus-bar">
     <Setter Property="Opacity" Value="1" />
+    <Setter Property="RenderTransform" Value="scaleX(1)" />
   </Style>
 
   <Style Selector="TextBox.search-input">
@@ -462,36 +467,6 @@
 
   <Style Selector="Button.col-header.borderless TextBlock.col-label">
     <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
-  </Style>
-
-  <!-- ===================== SEGMENTED SCOPE PILLS ===================== -->
-
-  <Style Selector="Button.scope-pill">
-    <Setter Property="Height" Value="28" />
-    <Setter Property="MinHeight" Value="28" />
-    <Setter Property="Padding" Value="12,0" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
-  </Style>
-
-  <Style Selector="Button.scope-pill:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
-  </Style>
-
-  <Style Selector="Button.scope-pill.selected">
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
-  </Style>
-
-  <Style Selector="Button.scope-pill.selected /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
   <!-- ===================== NAVIGATION RAIL ITEMS (WinUI 36px / 40px pitch) ===================== -->
@@ -694,6 +669,25 @@
 
   <Style Selector="Button.tree-chevron:disabled">
     <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <!-- Single-chevron smooth rotation targets (0deg collapsed -> 90deg expanded for trees; 0deg -> 180deg for SettingsExpander) -->
+  <Style Selector="PathIcon.tree-chevron-icon">
+    <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+    <Setter Property="RenderTransform" Value="rotate(0deg)" />
+  </Style>
+
+  <Style Selector="PathIcon.tree-chevron-icon.expanded">
+    <Setter Property="RenderTransform" Value="rotate(90deg)" />
+  </Style>
+
+  <Style Selector="PathIcon.expander-chevron">
+    <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+    <Setter Property="RenderTransform" Value="rotate(0deg)" />
+  </Style>
+
+  <Style Selector="PathIcon.expander-chevron.expanded">
+    <Setter Property="RenderTransform" Value="rotate(180deg)" />
   </Style>
 
 </Styles>

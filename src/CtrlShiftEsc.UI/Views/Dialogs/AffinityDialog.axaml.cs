@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using CtrlShiftEsc.Managed.Models;
+using CtrlShiftEsc.UI.Helpers;
 
 namespace CtrlShiftEsc.UI.Views.Dialogs;
 
@@ -12,6 +13,7 @@ public partial class AffinityDialog : Window
     public AffinityDialog()
     {
         InitializeComponent();
+        WindowPlatformHelper.ApplyPlatformRenderingDefaults(this);
     }
 
     public AffinityDialog(ProcessInfo process, uint logicalCores) : this()

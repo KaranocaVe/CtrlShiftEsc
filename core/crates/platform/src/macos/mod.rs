@@ -1,106 +1,32 @@
-use std::collections::{BTreeMap, HashMap};
-use std::ffi::{CStr, CString};
-use std::fs;
-use std::mem::{MaybeUninit, size_of};
-use std::path::{Path, PathBuf};
+mod ecosystem;
+mod iokit_storage;
+mod proc_mach;
+
+use std::collections::{HashMap, HashSet};
 use std::process::Command;
 
 use ctrlshiftesc_core::{
     ArchId, CoreError, CoreTier, CpuCoreSnapshot, CpuSnapshot, DiskSnapshot, DiskType, GpuSnapshot,
     HostInfo, MemoryPressureLevel, MemorySnapshot, MetricValue, PlatformCapabilities, PlatformId,
-    PlatformProvider, PriorityLevel, PrivilegeLevel, ProcessAction, ProcessIdentity,
-    ProcessSnapshot, ProcessTier, SampleContext, SamplingMask, ServiceAction, ServiceInfo,
-    ServicesBackendKind, StartupAction, StartupAppInfo, SystemSnapshot, UserSessionInfo,
+    PlatformProvider, PrivilegeLevel, ProcessAction, ProcessIdentity, ProcessSnapshot, ProcessTier,
+    SampleContext, SamplingMask, ServiceAction, ServicesBackendKind, StartupAction, SystemSnapshot,
     normalize_cpu_pct, safe_counter_delta, safe_counter_rate,
 };
-use mach2::host_info::{HOST_VM_INFO64_COUNT, host_flavor_t};
-use mach2::kern_return::KERN_SUCCESS;
-use mach2::mach_host::host_statistics64;
-use mach2::mach_init::mach_host_self;
-use mach2::vm_page_size::vm_page_size;
-use mach2::vm_statistics::vm_statistics64_data_t;
-use objc2_core_foundation::{CFDictionary, CFNumber, CFRetained, CFString, kCFAllocatorDefault};
-use objc2_io_kit::{
-    IOIteratorNext, IOObjectRelease, IORegistryEntryCreateCFProperty,
-    IORegistryEntryGetParentEntry, IOServiceGetMatchingServices, IOServiceMatching, io_iterator_t,
-    io_registry_entry_t, kIOMainPortDefault, kIOServicePlane,
-};
-use sysctl::Sysctl as _;
 use sysinfo::{Gpus, System};
 
-use crate::common::{SysinfoBase, map_process_status};
+use crate::common::{SysinfoBase, collect_descendants_bottom_up, map_process_status};
 
-/// macOS `RUSAGE_INFO_V6` flavor constant from `<sys/resource.h>`.
-const RUSAGE_INFO_V6: libc::c_int = 6;
-/// macOS `HOST_VM_INFO64` flavor constant from `<mach/host_info.h>`.
-const HOST_VM_INFO64: host_flavor_t = 4;
-
-/// SDK-verified ABI layout of `struct rusage_info_v6` from macOS `<sys/resource.h>`.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct RusageInfoV6 {
-    ri_uuid: [u8; 16],
-    ri_user_time: u64,
-    ri_system_time: u64,
-    ri_pkg_idle_wkups: u64,
-    ri_interrupt_wkups: u64,
-    ri_pageins: u64,
-    ri_wired_size: u64,
-    ri_resident_size: u64,
-    ri_phys_footprint: u64,
-    ri_proc_start_abstime: u64,
-    ri_proc_exit_abstime: u64,
-    ri_child_user_time: u64,
-    ri_child_system_time: u64,
-    ri_child_pkg_idle_wkups: u64,
-    ri_child_interrupt_wkups: u64,
-    ri_child_pageins: u64,
-    ri_child_elapsed_abstime: u64,
-    ri_diskio_bytesread: u64,
-    ri_diskio_byteswritten: u64,
-    ri_cpu_time_qos_default: u64,
-    ri_cpu_time_qos_maintenance: u64,
-    ri_cpu_time_qos_background: u64,
-    ri_cpu_time_qos_utility: u64,
-    ri_cpu_time_qos_legacy: u64,
-    ri_cpu_time_qos_user_initiated: u64,
-    ri_cpu_time_qos_user_interactive: u64,
-    ri_billed_system_time: u64,
-    ri_serviced_system_time: u64,
-    ri_logical_writes: u64,
-    ri_lifetime_max_phys_footprint: u64,
-    ri_instructions: u64,
-    ri_cycles: u64,
-    ri_billed_energy: u64,
-    ri_serviced_energy: u64,
-    ri_interval_max_phys_footprint: u64,
-    ri_runnable_time: u64,
-    ri_flags: u64,
-    ri_user_ptime: u64,
-    ri_system_ptime: u64,
-    ri_pinstructions: u64,
-    ri_pcycles: u64,
-    ri_energy_nj: u64,
-    ri_penergy_nj: u64,
-    ri_secure_time_in_system: u64,
-    ri_secure_ptime_in_system: u64,
-    ri_neural_footprint: u64,
-    ri_lifetime_max_neural_footprint: u64,
-    ri_interval_max_neural_footprint: u64,
-    ri_conclave_footprint: u64,
-    ri_page_wait_time_mach: u64,
-    ri_page_cache_hits: u64,
-    ri_reserved: [u64; 6],
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-struct ProcRusageSample {
-    phys_footprint: u64,
-    disk_read_bytes: u64,
-    disk_write_bytes: u64,
-    energy_nj: u64,
-    start_abstime: u64,
-}
+use self::ecosystem::{
+    PlistCache, collect_launchd_services, collect_startup_apps, collect_user_sessions,
+    resolve_console_gui_uid,
+};
+use self::iokit_storage::{CachedBlockParent, IoDiskCounters, query_iokit_block_storage_drivers};
+use self::proc_mach::{
+    CacheSizes, RusageError, classify_macos_process, map_errno, priority_to_nice,
+    query_proc_bsdinfo, query_proc_rusage_v6, query_proc_taskinfo, read_boot_time_secs,
+    read_cache_sizes, read_mach_vm_stats, read_swap_usage, send_signal, sysctl_i32, sysctl_string,
+    sysctl_u64,
+};
 
 #[derive(Debug, Clone, Copy, Default)]
 struct PrevProcCounters {
@@ -109,29 +35,16 @@ struct PrevProcCounters {
     energy_nj: u64,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
-struct IoDiskCounters {
-    read_bytes: u64,
-    write_bytes: u64,
-    read_ops: u64,
-    write_ops: u64,
-    read_time_ns: u64,
-    write_time_ns: u64,
-}
-
 #[derive(Debug, Clone)]
-struct RawBlockDriverStats {
-    id: String,
-    model: String,
-    disk_type: DiskType,
-    counters: IoDiskCounters,
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-struct CacheSizes {
-    l1_bytes: Option<u64>,
-    l2_bytes: Option<u64>,
-    l3_bytes: Option<u64>,
+struct CachedMacProcMeta {
+    exe_path: Option<String>,
+    command_line: Option<String>,
+    uid: Option<u32>,
+    user: Option<String>,
+    tier: ProcessTier,
+    display_name: String,
+    group_key: String,
+    is_elevated: MetricValue<bool>,
 }
 
 /// Send-safe worker wrapper owning a single-threaded `macmon::Sampler` on Apple Silicon.
@@ -235,9 +148,16 @@ pub struct MacOsProvider {
     cache_sizes: CacheSizes,
     hv_support: Option<bool>,
     is_vm: bool,
-    boot_time_secs: u64,
+    cpu_model: String,
+    os_version: String,
+    static_host_info: HostInfo,
     prev_proc_counters: HashMap<ProcessIdentity, PrevProcCounters>,
+    proc_meta_cache: HashMap<ProcessIdentity, CachedMacProcMeta>,
+    /// Tracks PIDs whose `proc_pid_rusage` returned `EPERM`, keyed to their fallback start time ns.
+    rusage_denied: HashMap<u32, u64>,
     prev_disk_counters: HashMap<String, IoDiskCounters>,
+    block_parent_cache: HashMap<u64, CachedBlockParent>,
+    plist_cache: PlistCache,
 }
 
 impl MacOsProvider {
@@ -264,6 +184,34 @@ impl MacOsProvider {
         let boot_time_secs =
             read_boot_time_secs().unwrap_or_else(|| System::boot_time().unwrap_or(0));
 
+        #[cfg(target_arch = "aarch64")]
+        let fallback_soc_name = macmon
+            .as_ref()
+            .map(|m| m.soc_info().chip_name.clone())
+            .filter(|s| !s.is_empty());
+        #[cfg(not(target_arch = "aarch64"))]
+        let fallback_soc_name: Option<String> = None;
+
+        let cpu_model = sysctl_string("machdep.cpu.brand_string")
+            .or(fallback_soc_name)
+            .unwrap_or_else(|| {
+                base.system
+                    .cpus()
+                    .first()
+                    .map(|c| c.brand().trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "Apple Silicon".to_string())
+            });
+        let os_version = System::os_version().unwrap_or_else(|_| "macOS".to_string());
+
+        let mut static_host_info =
+            base.collect_host_info(PlatformId::MacOs, Self::privilege_level());
+        static_host_info.boot_time_unix_secs = boot_time_secs;
+        static_host_info.is_virtual_machine = is_vm;
+        static_host_info.virtualization_enabled =
+            hv_support.map_or_else(MetricValue::unsupported, MetricValue::available);
+        static_host_info.cpu_model = cpu_model.clone();
+
         Ok(Self {
             base,
             #[cfg(target_arch = "aarch64")]
@@ -272,9 +220,15 @@ impl MacOsProvider {
             cache_sizes,
             hv_support,
             is_vm,
-            boot_time_secs,
+            cpu_model,
+            os_version,
+            static_host_info,
             prev_proc_counters: HashMap::new(),
+            proc_meta_cache: HashMap::new(),
+            rusage_denied: HashMap::new(),
             prev_disk_counters: HashMap::new(),
+            block_parent_cache: HashMap::new(),
+            plist_cache: PlistCache::default(),
         })
     }
 
@@ -306,27 +260,6 @@ impl MacOsProvider {
         let logical_cores = self.base.logical_cores();
         let physical_cores = self.base.physical_cores();
 
-        #[cfg(target_arch = "aarch64")]
-        let fallback_soc_name = self
-            .macmon
-            .as_ref()
-            .map(|m| m.soc_info().chip_name.clone())
-            .filter(|s| !s.is_empty());
-        #[cfg(not(target_arch = "aarch64"))]
-        let fallback_soc_name: Option<String> = None;
-
-        let model_name = sysctl_string("machdep.cpu.brand_string")
-            .or(fallback_soc_name)
-            .unwrap_or_else(|| {
-                self.base
-                    .system
-                    .cpus()
-                    .first()
-                    .map(|c| c.brand().trim().to_string())
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| "Apple Silicon".to_string())
-            });
-
         let vendor_id = self
             .base
             .system
@@ -337,7 +270,7 @@ impl MacOsProvider {
             .unwrap_or_else(|| "Apple".to_string());
 
         let mut snap = CpuSnapshot {
-            model_name,
+            model_name: self.cpu_model.clone(),
             vendor_id,
             physical_cores,
             logical_cores,
@@ -531,8 +464,10 @@ impl MacOsProvider {
         #[cfg(target_arch = "aarch64")] macmon_metrics: Option<&macmon::Metrics>,
     ) -> MemorySnapshot {
         self.base.refresh_memory();
-        let total_bytes =
-            sysctl_u64("hw.memsize").unwrap_or_else(|| self.base.system.total_memory());
+        let total_bytes = self
+            .static_host_info
+            .total_memory_bytes
+            .max(sysctl_u64("hw.memsize").unwrap_or_else(|| self.base.system.total_memory()));
         let (swap_total, swap_used) = read_swap_usage()
             .unwrap_or((self.base.system.total_swap(), self.base.system.used_swap()));
 
@@ -652,7 +587,7 @@ impl MacOsProvider {
             .iter()
             .find(|v| v.is_system_disk)
             .or_else(|| volumes.first());
-        let raw_drivers = query_iokit_block_storage_drivers();
+        let raw_drivers = query_iokit_block_storage_drivers(&mut self.block_parent_cache);
 
         if raw_drivers.is_empty() {
             return volumes;
@@ -741,7 +676,7 @@ impl MacOsProvider {
                 };
 
             out.push(DiskSnapshot {
-                id: drv.id.clone(),
+                id: drv.id,
                 name: format!("disk{idx}"),
                 model: drv.model,
                 mount_points,
@@ -779,8 +714,7 @@ impl MacOsProvider {
         if let (Some(client), Some(mm)) = (&self.macmon, macmon_metrics) {
             let soc = client.soc_info();
             if !soc.vm {
-                let total_ram =
-                    sysctl_u64("hw.memsize").unwrap_or_else(|| self.base.system.total_memory());
+                let total_ram = self.static_host_info.total_memory_bytes;
                 let name = if soc.chip_name.is_empty() {
                     "Apple Silicon GPU".to_string()
                 } else {
@@ -790,9 +724,7 @@ impl MacOsProvider {
                     id: "apple-agx-0".to_string(),
                     name,
                     vendor: "Apple".to_string(),
-                    driver_version: MetricValue::available(
-                        System::os_version().unwrap_or_else(|_| "macOS".to_string()),
-                    ),
+                    driver_version: MetricValue::available(self.os_version.clone()),
                     pci_bus_id: MetricValue::not_applicable(),
                     core_count: if soc.gpu_cores > 0 {
                         MetricValue::available(u32::from(soc.gpu_cores))
@@ -893,59 +825,96 @@ impl MacOsProvider {
         let logical_cores = self.base.logical_cores();
         let include_details = mask.contains(SamplingMask::PROCESS_DETAILS);
 
-        let mut processes = Vec::with_capacity(self.base.system.processes().len());
-        let mut next_prev = HashMap::with_capacity(self.base.system.processes().len());
+        let proc_count = self.base.system.processes().len();
+        let mut processes = Vec::with_capacity(proc_count);
+        let mut next_prev = HashMap::with_capacity(proc_count);
+        let mut next_rusage_denied = HashMap::new();
+        let mut live_identities = HashSet::with_capacity(proc_count);
         let mut total_threads: u32 = 0;
         let mut total_fds: u64 = 0;
 
         for (pid, proc_info) in self.base.system.processes() {
             let pid_u32 = pid.as_u32();
             let pid_i32 = i32::try_from(pid_u32).unwrap_or(0);
+            let sysinfo_start_ns = proc_info.start_time().saturating_mul(1_000_000_000);
 
-            let rusage = query_proc_rusage_v6(pid_i32);
             let bsd_info = query_proc_bsdinfo(pid_i32);
             let task_info = query_proc_taskinfo(pid_i32);
+            let fallback_start_ns = bsd_info
+                .map(|b| {
+                    b.pbi_start_tvsec
+                        .saturating_mul(1_000_000_000)
+                        .saturating_add(b.pbi_start_tvusec.saturating_mul(1_000))
+                })
+                .unwrap_or(sysinfo_start_ns);
+
+            // Skip proc_pid_rusage completely when this exact (pid, start_time_ns) already returned EPERM.
+            let rusage_skip = fallback_start_ns > 0
+                && self.rusage_denied.get(&pid_u32).copied() == Some(fallback_start_ns);
+            let rusage = if rusage_skip {
+                next_rusage_denied.insert(pid_u32, fallback_start_ns);
+                None
+            } else {
+                match query_proc_rusage_v6(pid_i32) {
+                    Ok(sample) => Some(sample),
+                    Err(RusageError::PermissionDenied) => {
+                        if fallback_start_ns > 0 {
+                            next_rusage_denied.insert(pid_u32, fallback_start_ns);
+                        }
+                        None
+                    }
+                    Err(_) => None,
+                }
+            };
 
             let start_time_ns = rusage
                 .map(|r| r.start_abstime)
                 .filter(|&t| t > 0)
-                .or_else(|| {
-                    bsd_info.map(|b| {
-                        b.pbi_start_tvsec
-                            .saturating_mul(1_000_000_000)
-                            .saturating_add(b.pbi_start_tvusec.saturating_mul(1_000))
-                    })
-                })
-                .unwrap_or_else(|| proc_info.start_time().saturating_mul(1_000_000_000));
+                .unwrap_or(fallback_start_ns);
 
             let identity = ProcessIdentity::new(pid_u32, start_time_ns);
+            live_identities.insert(identity);
 
             let name = proc_info.name().to_string_lossy().into_owned();
-            let exe_path = proc_info.exe().map(|p| p.to_string_lossy().into_owned());
-            let command_line = {
-                let parts: Vec<String> = proc_info
-                    .cmd()
-                    .iter()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .collect();
-                if parts.is_empty() {
-                    None
-                } else {
-                    Some(parts.join(" "))
+            let meta = self.proc_meta_cache.entry(identity).or_insert_with(|| {
+                let exe_path = proc_info.exe().map(|p| p.to_string_lossy().into_owned());
+                let command_line = {
+                    let parts: Vec<String> = proc_info
+                        .cmd()
+                        .iter()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .collect();
+                    (!parts.is_empty()).then(|| parts.join(" "))
+                };
+                let uid = proc_info
+                    .user_id()
+                    .map(|u| **u)
+                    .or_else(|| bsd_info.map(|b| b.pbi_uid));
+                let user = proc_info
+                    .user_id()
+                    .and_then(|u| self.base.users.get_user_by_id(u))
+                    .map(|u| u.name().to_string());
+                let (tier, display_name, group_key) = classify_macos_process(
+                    pid_u32,
+                    &name,
+                    exe_path.as_deref(),
+                    uid,
+                    user.as_deref(),
+                );
+                let is_elevated = uid.map_or_else(MetricValue::temporarily_unavailable, |u| {
+                    MetricValue::available(u == 0)
+                });
+                CachedMacProcMeta {
+                    exe_path,
+                    command_line,
+                    uid,
+                    user,
+                    tier,
+                    display_name,
+                    group_key,
+                    is_elevated,
                 }
-            };
-
-            let uid = proc_info
-                .user_id()
-                .map(|u| **u)
-                .or_else(|| bsd_info.map(|b| b.pbi_uid));
-            let user = proc_info
-                .user_id()
-                .and_then(|u| self.base.users.get_user_by_id(u))
-                .map(|u| u.name().to_string());
-
-            let (tier, display_name, group_key) =
-                classify_macos_process(pid_u32, &name, exe_path.as_deref(), uid, user.as_deref());
+            });
 
             let raw_cpu = f64::from(proc_info.cpu_usage());
             let norm_cpu = normalize_cpu_pct(raw_cpu, logical_cores);
@@ -1027,22 +996,18 @@ impl MacOsProvider {
                 MetricValue::available(b.pbi_nice)
             });
 
-            let is_elevated = uid.map_or_else(MetricValue::temporarily_unavailable, |u| {
-                MetricValue::available(u == 0)
-            });
-
             processes.push(ProcessSnapshot {
                 identity,
                 parent_pid: proc_info.parent().map(|p| p.as_u32()),
                 name,
-                display_name,
-                group_key,
-                exe_path,
-                command_line,
-                user,
-                uid,
+                display_name: meta.display_name.clone(),
+                group_key: meta.group_key.clone(),
+                exe_path: meta.exe_path.clone(),
+                command_line: meta.command_line.clone(),
+                user: meta.user.clone(),
+                uid: meta.uid,
                 session_id: None,
-                tier,
+                tier: meta.tier,
                 status: map_process_status(proc_info.status()),
                 cpu_pct: MetricValue::available(norm_cpu),
                 cpu_raw_pct: MetricValue::available(raw_cpu),
@@ -1061,7 +1026,7 @@ impl MacOsProvider {
                 handle_or_fd_count,
                 priority_raw,
                 efficiency_mode: MetricValue::unsupported(),
-                is_elevated,
+                is_elevated: meta.is_elevated,
                 uac_virtualization: MetricValue::not_applicable(),
                 arch: ArchId::current(),
                 publisher: None,
@@ -1070,6 +1035,9 @@ impl MacOsProvider {
         }
 
         self.prev_proc_counters = next_prev;
+        self.rusage_denied = next_rusage_denied;
+        self.proc_meta_cache
+            .retain(|k, _| live_identities.contains(k));
         (processes, total_threads, total_fds)
     }
 
@@ -1077,8 +1045,7 @@ impl MacOsProvider {
         let pid_i32 = i32::try_from(target.pid)
             .map_err(|_| CoreError::InvalidArgument(format!("PID {} out of range", target.pid)))?;
 
-        // Check existence via kill(pid, 0) or proc_pidinfo.
-        let rusage = query_proc_rusage_v6(pid_i32);
+        let rusage = query_proc_rusage_v6(pid_i32).ok();
         let bsd = query_proc_bsdinfo(pid_i32);
 
         if rusage.is_none() && bsd.is_none() {
@@ -1161,17 +1128,9 @@ impl PlatformProvider for MacOsProvider {
     }
 
     fn host_info(&mut self) -> Result<HostInfo, CoreError> {
-        let mut info = self
-            .base
-            .collect_host_info(PlatformId::MacOs, Self::privilege_level());
-        info.boot_time_unix_secs = self.boot_time_secs;
+        let mut info = self.static_host_info.clone();
+        info.uptime_secs = System::uptime().unwrap_or(0);
         info.is_virtual_machine = self.is_vm;
-        info.virtualization_enabled = self
-            .hv_support
-            .map_or_else(MetricValue::unsupported, MetricValue::available);
-        if let Some(brand) = sysctl_string("machdep.cpu.brand_string") {
-            info.cpu_model = brand;
-        }
         Ok(info)
     }
 
@@ -1264,7 +1223,10 @@ impl PlatformProvider for MacOsProvider {
         };
 
         let startup_apps = if mask.contains(SamplingMask::STARTUP_APPS) {
-            collect_startup_apps(Self::privilege_level() == PrivilegeLevel::Elevated)
+            collect_startup_apps(
+                Self::privilege_level() == PrivilegeLevel::Elevated,
+                &mut self.plist_cache,
+            )
         } else {
             Vec::new()
         };
@@ -1276,7 +1238,7 @@ impl PlatformProvider for MacOsProvider {
         };
 
         let services = if mask.contains(SamplingMask::SERVICES) {
-            collect_launchd_services()
+            collect_launchd_services(&mut self.plist_cache)
         } else {
             Vec::new()
         };
@@ -1351,7 +1313,7 @@ impl PlatformProvider for MacOsProvider {
         scope: Option<&str>,
         action: ServiceAction,
     ) -> Result<(), CoreError> {
-        let services = collect_launchd_services();
+        let services = collect_launchd_services(&mut self.plist_cache);
         let matched = services.iter().find(|s| s.name == name);
         if let Some(svc) = matched
             && svc.is_read_only
@@ -1420,995 +1382,6 @@ fn map_macmon_tier(label: &str) -> CoreTier {
         "S" => CoreTier::Super,
         _ => CoreTier::Standard,
     }
-}
-
-fn send_signal(pid: i32, sig: libc::c_int) -> Result<(), CoreError> {
-    // SAFETY: libc::kill sends a POSIX signal to the specified PID.
-    let rc = unsafe { libc::kill(pid, sig) };
-    if rc != 0 {
-        return Err(map_errno(
-            std::io::Error::last_os_error(),
-            u32::try_from(pid).unwrap_or(0),
-        ));
-    }
-    Ok(())
-}
-
-fn map_errno(err: std::io::Error, pid: u32) -> CoreError {
-    match err.raw_os_error() {
-        Some(libc::ESRCH) => CoreError::NotFound(format!("PID {pid}")),
-        Some(libc::EPERM | libc::EACCES) => {
-            CoreError::PermissionDenied(format!("permission denied for PID {pid}: {err}"))
-        }
-        _ => CoreError::Io(err),
-    }
-}
-
-const fn priority_to_nice(level: PriorityLevel) -> libc::c_int {
-    match level {
-        PriorityLevel::Idle => 19,
-        PriorityLevel::BelowNormal => 10,
-        PriorityLevel::Normal => 0,
-        PriorityLevel::AboveNormal => -5,
-        PriorityLevel::High => -10,
-        PriorityLevel::Realtime => -20,
-    }
-}
-
-fn collect_descendants_bottom_up(system: &System, root_pid: u32) -> Vec<u32> {
-    let mut children_map: HashMap<u32, Vec<u32>> = HashMap::new();
-    for (pid, proc_info) in system.processes() {
-        if let Some(ppid) = proc_info.parent() {
-            children_map
-                .entry(ppid.as_u32())
-                .or_default()
-                .push(pid.as_u32());
-        }
-    }
-
-    let mut postorder = Vec::new();
-    let mut stack = vec![(root_pid, false)];
-    let mut seen = std::collections::HashSet::new();
-    seen.insert(root_pid);
-
-    while let Some((pid, expanded)) = stack.pop() {
-        if expanded {
-            if pid != root_pid {
-                postorder.push(pid);
-            }
-            continue;
-        }
-        stack.push((pid, true));
-        if let Some(kids) = children_map.get(&pid) {
-            for &kid in kids {
-                if seen.insert(kid) {
-                    stack.push((kid, false));
-                }
-            }
-        }
-    }
-    postorder
-}
-
-fn query_proc_rusage_v6(pid: i32) -> Option<ProcRusageSample> {
-    let mut buf = MaybeUninit::<RusageInfoV6>::zeroed();
-    // SAFETY: proc_pid_rusage writes an RusageInfoV6 struct into the buffer when flavor == RUSAGE_INFO_V6.
-    let rc = unsafe {
-        libc::proc_pid_rusage(
-            pid,
-            RUSAGE_INFO_V6,
-            buf.as_mut_ptr().cast::<libc::rusage_info_t>(),
-        )
-    };
-    if rc == 0 {
-        // SAFETY: kernel returned 0 and populated the struct.
-        let info = unsafe { buf.assume_init() };
-        return Some(ProcRusageSample {
-            phys_footprint: info.ri_phys_footprint,
-            disk_read_bytes: info.ri_diskio_bytesread,
-            disk_write_bytes: info.ri_diskio_byteswritten,
-            energy_nj: info.ri_energy_nj,
-            start_abstime: info.ri_proc_start_abstime,
-        });
-    }
-
-    // Fallback to RUSAGE_INFO_V4 on older macOS kernels.
-    let mut v4 = MaybeUninit::<libc::rusage_info_v4>::zeroed();
-    // SAFETY: proc_pid_rusage with RUSAGE_INFO_V4 writes into rusage_info_v4.
-    let rc4 = unsafe {
-        libc::proc_pid_rusage(
-            pid,
-            libc::RUSAGE_INFO_V4,
-            v4.as_mut_ptr().cast::<libc::rusage_info_t>(),
-        )
-    };
-    if rc4 == 0 {
-        // SAFETY: kernel returned 0 and populated v4.
-        let info = unsafe { v4.assume_init() };
-        Some(ProcRusageSample {
-            phys_footprint: info.ri_phys_footprint,
-            disk_read_bytes: info.ri_diskio_bytesread,
-            disk_write_bytes: info.ri_diskio_byteswritten,
-            energy_nj: 0,
-            start_abstime: info.ri_proc_start_abstime,
-        })
-    } else {
-        None
-    }
-}
-
-fn query_proc_taskinfo(pid: i32) -> Option<libc::proc_taskinfo> {
-    let mut info = MaybeUninit::<libc::proc_taskinfo>::zeroed();
-    let expected = i32::try_from(size_of::<libc::proc_taskinfo>()).ok()?;
-    // SAFETY: proc_pidinfo writes at most `expected` bytes of proc_taskinfo.
-    let n = unsafe {
-        libc::proc_pidinfo(
-            pid,
-            libc::PROC_PIDTASKINFO,
-            0,
-            info.as_mut_ptr().cast(),
-            expected,
-        )
-    };
-    if n == expected {
-        // SAFETY: kernel filled the full proc_taskinfo struct.
-        Some(unsafe { info.assume_init() })
-    } else {
-        None
-    }
-}
-
-fn query_proc_bsdinfo(pid: i32) -> Option<libc::proc_bsdinfo> {
-    let mut info = MaybeUninit::<libc::proc_bsdinfo>::zeroed();
-    let expected = i32::try_from(size_of::<libc::proc_bsdinfo>()).ok()?;
-    // SAFETY: proc_pidinfo writes at most `expected` bytes of proc_bsdinfo.
-    let n = unsafe {
-        libc::proc_pidinfo(
-            pid,
-            libc::PROC_PIDTBSDINFO,
-            0,
-            info.as_mut_ptr().cast(),
-            expected,
-        )
-    };
-    if n == expected {
-        // SAFETY: kernel filled the full proc_bsdinfo struct.
-        Some(unsafe { info.assume_init() })
-    } else {
-        None
-    }
-}
-
-struct MachVmStats {
-    page_size: u64,
-    stats: vm_statistics64_data_t,
-}
-
-fn read_mach_vm_stats() -> Option<MachVmStats> {
-    let mut stats = vm_statistics64_data_t::default();
-    let mut count = HOST_VM_INFO64_COUNT;
-    // SAFETY: host_statistics64 fills `stats` up to `HOST_VM_INFO64_COUNT` integers.
-    let kr = unsafe {
-        let host = mach_host_self();
-        host_statistics64(
-            host,
-            HOST_VM_INFO64,
-            (&raw mut stats).cast(),
-            &raw mut count,
-        )
-    };
-    if kr != KERN_SUCCESS {
-        return None;
-    }
-    // SAFETY: reading immutable kernel-initialized vm_page_size global.
-    let ps = unsafe { vm_page_size } as u64;
-    if ps == 0 {
-        return None;
-    }
-    Some(MachVmStats {
-        page_size: ps,
-        stats,
-    })
-}
-
-fn sysctl_u64(name: &str) -> Option<u64> {
-    let ctl = sysctl::Ctl::new(name).ok()?;
-    match ctl.value().ok()? {
-        sysctl::CtlValue::U64(v) => Some(v),
-        sysctl::CtlValue::S64(v) => u64::try_from(v).ok(),
-        sysctl::CtlValue::Uint(v) => Some(u64::from(v)),
-        sysctl::CtlValue::Int(v) => u64::try_from(v).ok(),
-        sysctl::CtlValue::Ulong(v) => Some(v),
-        sysctl::CtlValue::Long(v) => u64::try_from(v).ok(),
-        _ => None,
-    }
-}
-
-fn sysctl_i32(name: &str) -> Option<i32> {
-    let ctl = sysctl::Ctl::new(name).ok()?;
-    match ctl.value().ok()? {
-        sysctl::CtlValue::Int(v) => Some(v),
-        sysctl::CtlValue::Uint(v) => i32::try_from(v).ok(),
-        sysctl::CtlValue::S64(v) => i32::try_from(v).ok(),
-        sysctl::CtlValue::U64(v) => i32::try_from(v).ok(),
-        _ => None,
-    }
-}
-
-fn sysctl_string(name: &str) -> Option<String> {
-    let ctl = sysctl::Ctl::new(name).ok()?;
-    ctl.value_string()
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-}
-
-fn read_boot_time_secs() -> Option<u64> {
-    let mut tv = MaybeUninit::<libc::timeval>::zeroed();
-    let mut len = size_of::<libc::timeval>();
-    let cname = CString::new("kern.boottime").ok()?;
-    // SAFETY: sysctlbyname writes a `libc::timeval` into `tv`.
-    let rc = unsafe {
-        libc::sysctlbyname(
-            cname.as_ptr(),
-            tv.as_mut_ptr().cast(),
-            &raw mut len,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    if rc == 0 && len >= size_of::<libc::timeval>() {
-        // SAFETY: kernel initialized `tv`.
-        let tv = unsafe { tv.assume_init() };
-        u64::try_from(tv.tv_sec).ok()
-    } else {
-        None
-    }
-}
-
-fn read_swap_usage() -> Option<(u64, u64)> {
-    let mut xsw = MaybeUninit::<libc::xsw_usage>::zeroed();
-    let mut len = size_of::<libc::xsw_usage>();
-    let cname = CString::new("vm.swapusage").ok()?;
-    // SAFETY: sysctlbyname writes a `libc::xsw_usage` into `xsw`.
-    let rc = unsafe {
-        libc::sysctlbyname(
-            cname.as_ptr(),
-            xsw.as_mut_ptr().cast(),
-            &raw mut len,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    if rc == 0 && len >= size_of::<libc::xsw_usage>() {
-        // SAFETY: kernel initialized `xsw`.
-        let xsw = unsafe { xsw.assume_init() };
-        Some((xsw.xsu_total, xsw.xsu_used))
-    } else {
-        None
-    }
-}
-
-fn read_cache_sizes() -> CacheSizes {
-    // Prefer heterogeneous Apple Silicon perflevel sysctls (hw.perflevel0, hw.perflevel1, ...)
-    // and aggregate total L1 (per-core L1i+L1d * cores) and total L2 (clusters * cluster L2).
-    let mut total_l1: u64 = 0;
-    let mut total_l2: u64 = 0;
-    let mut found_perflevel = false;
-
-    for lvl in 0..4 {
-        let Some(cores) = sysctl_u64(&format!("hw.perflevel{lvl}.physicalcpu")) else {
-            break;
-        };
-        if cores == 0 {
-            continue;
-        }
-        found_perflevel = true;
-        let l1i = sysctl_u64(&format!("hw.perflevel{lvl}.l1icachesize")).unwrap_or(0);
-        let l1d = sysctl_u64(&format!("hw.perflevel{lvl}.l1dcachesize")).unwrap_or(0);
-        let l2 = sysctl_u64(&format!("hw.perflevel{lvl}.l2cachesize")).unwrap_or(0);
-        let cpus_per_l2 = sysctl_u64(&format!("hw.perflevel{lvl}.cpusperl2"))
-            .filter(|&v| v > 0)
-            .unwrap_or(cores);
-
-        total_l1 = total_l1.saturating_add(l1i.saturating_add(l1d).saturating_mul(cores));
-        let l2_clusters = cores.div_ceil(cpus_per_l2);
-        total_l2 = total_l2.saturating_add(l2.saturating_mul(l2_clusters));
-    }
-
-    if !found_perflevel {
-        let cores = sysctl_u64("hw.physicalcpu").unwrap_or(1).max(1);
-        let l1i = sysctl_u64("hw.l1icachesize").unwrap_or(0);
-        let l1d = sysctl_u64("hw.l1dcachesize").unwrap_or(0);
-        total_l1 = l1i.saturating_add(l1d).saturating_mul(cores);
-        total_l2 = sysctl_u64("hw.l2cachesize").unwrap_or(0);
-    }
-
-    let l3 = sysctl_u64("hw.l3cachesize").filter(|&v| v > 0);
-
-    CacheSizes {
-        l1_bytes: (total_l1 > 0).then_some(total_l1),
-        l2_bytes: (total_l2 > 0).then_some(total_l2),
-        l3_bytes: l3,
-    }
-}
-
-/// Queries IOKit `IOBlockStorageDriver` instances for real physical disk I/O bytes, IOPS, and latency.
-fn query_iokit_block_storage_drivers() -> Vec<RawBlockDriverStats> {
-    let mut results = Vec::new();
-    let Some(matching) =
-        // SAFETY: static C string literal passed to IOServiceMatching.
-        (unsafe { IOServiceMatching(c"IOBlockStorageDriver".as_ptr()) })
-    else {
-        return results;
-    };
-
-    let matching_dict = CFRetained::<CFDictionary>::from(&matching);
-    let mut iter: io_iterator_t = 0;
-
-    // SAFETY: IOServiceGetMatchingServices consumes one reference to `matching_dict` on macOS;
-    // objc2-io-kit's safe wrapper handles retain/consumption conventions.
-    let kr = unsafe {
-        IOServiceGetMatchingServices(kIOMainPortDefault, Some(matching_dict), &raw mut iter)
-    };
-    if kr != KERN_SUCCESS || iter == 0 {
-        return results;
-    }
-
-    let stats_key = CFString::from_static_str("Statistics");
-    let k_bytes_read = CFString::from_static_str("Bytes (Read)");
-    let k_bytes_written = CFString::from_static_str("Bytes (Write)");
-    let k_ops_read = CFString::from_static_str("Operations (Read)");
-    let k_ops_written = CFString::from_static_str("Operations (Write)");
-    let k_time_read = CFString::from_static_str("Total Time (Read)");
-    let k_time_written = CFString::from_static_str("Total Time (Write)");
-
-    let mut idx: usize = 0;
-    loop {
-        let entry: io_registry_entry_t = IOIteratorNext(iter);
-        if entry == 0 {
-            break;
-        }
-
-        let stats_opt = unsafe {
-            IORegistryEntryCreateCFProperty(entry, Some(&stats_key), kCFAllocatorDefault, 0)
-        };
-        if let Some(stats_prop) = stats_opt
-            && let Ok(dict) = stats_prop.downcast::<CFDictionary>()
-        {
-            let counters = IoDiskCounters {
-                read_bytes: cf_dict_u64(&dict, &k_bytes_read).unwrap_or(0),
-                write_bytes: cf_dict_u64(&dict, &k_bytes_written).unwrap_or(0),
-                read_ops: cf_dict_u64(&dict, &k_ops_read).unwrap_or(0),
-                write_ops: cf_dict_u64(&dict, &k_ops_written).unwrap_or(0),
-                read_time_ns: cf_dict_u64(&dict, &k_time_read).unwrap_or(0),
-                write_time_ns: cf_dict_u64(&dict, &k_time_written).unwrap_or(0),
-            };
-
-            let (model, disk_type) = inspect_parent_block_device(entry);
-            results.push(RawBlockDriverStats {
-                id: format!("iokit-block-{idx}"),
-                model,
-                disk_type,
-                counters,
-            });
-            idx += 1;
-        }
-
-        IOObjectRelease(entry);
-    }
-
-    IOObjectRelease(iter);
-    results
-}
-
-fn inspect_parent_block_device(driver_entry: io_registry_entry_t) -> (String, DiskType) {
-    let mut parent: io_registry_entry_t = 0;
-    // SAFETY: query parent in kIOServicePlane.
-    let kr = unsafe {
-        IORegistryEntryGetParentEntry(
-            driver_entry,
-            kIOServicePlane.as_ptr().cast_mut().cast(),
-            &raw mut parent,
-        )
-    };
-    if kr != KERN_SUCCESS || parent == 0 {
-        return ("Apple SSD".to_string(), DiskType::NvmeSsd);
-    }
-
-    let mut model = String::new();
-    let mut disk_type = DiskType::Ssd;
-
-    let dev_chars_key = CFString::from_static_str("Device Characteristics");
-    if let Some(prop) = unsafe {
-        IORegistryEntryCreateCFProperty(parent, Some(&dev_chars_key), kCFAllocatorDefault, 0)
-    } && let Ok(dict) = prop.downcast::<CFDictionary>()
-    {
-        if let Some(prod) = cf_dict_string(&dict, &CFString::from_static_str("Product Name")) {
-            model = prod.trim().to_string();
-        }
-        if let Some(medium) = cf_dict_string(&dict, &CFString::from_static_str("Medium Type")) {
-            if medium.eq_ignore_ascii_case("Rotational") {
-                disk_type = DiskType::Hdd;
-            } else if medium.eq_ignore_ascii_case("Solid State") {
-                disk_type = DiskType::Ssd;
-            }
-        }
-    }
-
-    let proto_key = CFString::from_static_str("Protocol Characteristics");
-    if let Some(prop) =
-        unsafe { IORegistryEntryCreateCFProperty(parent, Some(&proto_key), kCFAllocatorDefault, 0) }
-        && let Ok(dict) = prop.downcast::<CFDictionary>()
-        && let Some(interconnect) =
-            cf_dict_string(&dict, &CFString::from_static_str("Physical Interconnect"))
-    {
-        let lower = interconnect.to_ascii_lowercase();
-        if lower.contains("nvme") || lower.contains("apple fabric") || lower.contains("pci") {
-            disk_type = DiskType::NvmeSsd;
-        } else if lower.contains("usb") {
-            disk_type = DiskType::Removable;
-        }
-    }
-
-    IOObjectRelease(parent);
-
-    if model.is_empty() {
-        model = "Apple Storage".to_string();
-    } else if model.eq_ignore_ascii_case("Disk Image") {
-        disk_type = DiskType::Virtual;
-    }
-    (model, disk_type)
-}
-
-fn cf_dict_u64(dict: &CFDictionary, key: &CFString) -> Option<u64> {
-    let key_ptr: *const std::ffi::c_void = std::ptr::from_ref(key).cast();
-    // SAFETY: CFDictionary::value returns a borrowed CFType pointer or null.
-    let val_ptr = unsafe { dict.value(key_ptr) };
-    if val_ptr.is_null() {
-        return None;
-    }
-    // SAFETY: caller expects a CFNumber value for numeric IOKit Statistics keys.
-    let num = unsafe { &*val_ptr.cast::<CFNumber>() };
-    num.as_i64().and_then(|v| u64::try_from(v).ok())
-}
-
-fn cf_dict_string(dict: &CFDictionary, key: &CFString) -> Option<String> {
-    let key_ptr: *const std::ffi::c_void = std::ptr::from_ref(key).cast();
-    // SAFETY: CFDictionary::value returns a borrowed CFType pointer or null.
-    let val_ptr = unsafe { dict.value(key_ptr) };
-    if val_ptr.is_null() {
-        return None;
-    }
-    // SAFETY: caller expects a CFString value for string IOKit characteristics keys.
-    let cf_str = unsafe { &*val_ptr.cast::<CFString>() };
-    Some(cf_str.to_string())
-}
-
-/// Classifies a macOS process into `App`, `Background`, or `System` and derives its bundle `group_key`.
-fn classify_macos_process(
-    pid: u32,
-    name: &str,
-    exe_path: Option<&str>,
-    uid: Option<u32>,
-    user: Option<&str>,
-) -> (ProcessTier, String, String) {
-    let outer_bundle = exe_path.and_then(extract_outermost_app_bundle);
-    let display_name = outer_bundle
-        .as_deref()
-        .map(|b| b.strip_suffix(".app").unwrap_or(b).to_string())
-        .unwrap_or_else(|| name.to_string());
-    let group_key = outer_bundle.clone().unwrap_or_else(|| name.to_string());
-
-    let is_underscore_user = user.is_some_and(|u| u.starts_with('_'));
-    let is_root = uid == Some(0);
-    let is_system_binary = exe_path.is_some_and(|p| {
-        p.starts_with("/System/Library/")
-            || p.starts_with("/usr/libexec/")
-            || p.starts_with("/sbin/")
-            || p.starts_with("/usr/sbin/")
-            || p.starts_with("/Library/Apple/")
-    });
-
-    if pid <= 1 || is_root || is_underscore_user || is_system_binary {
-        return (ProcessTier::System, display_name, group_key);
-    }
-
-    let is_user_gui_app = outer_bundle.is_some()
-        && exe_path.is_some_and(|p| {
-            p.starts_with("/Applications/")
-                || p.starts_with("/System/Applications/")
-                || p.contains("/Applications/")
-                || (p.contains(".app/Contents/") && !p.starts_with("/System/Library/"))
-        });
-
-    if is_user_gui_app {
-        (ProcessTier::App, display_name, group_key)
-    } else {
-        (ProcessTier::Background, display_name, group_key)
-    }
-}
-
-fn extract_outermost_app_bundle(exe_path: &str) -> Option<String> {
-    for segment in exe_path.split('/') {
-        if segment.ends_with(".app") && segment.len() > 4 {
-            return Some(segment.to_string());
-        }
-    }
-    None
-}
-
-fn resolve_console_gui_uid() -> u32 {
-    // SAFETY: geteuid is always safe to call.
-    let euid = unsafe { libc::geteuid() };
-    if euid != 0 {
-        return euid;
-    }
-    if let Ok(sudo_uid) = std::env::var("SUDO_UID")
-        && let Ok(parsed) = sudo_uid.trim().parse::<u32>()
-        && parsed != 0
-    {
-        return parsed;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if let Ok(meta) = fs::metadata("/dev/console") {
-            let uid = meta.uid();
-            if uid != 0 {
-                return uid;
-            }
-        }
-    }
-    euid
-}
-
-fn read_launchd_disabled_overrides() -> HashMap<String, bool> {
-    let mut map = HashMap::new();
-    let uid = resolve_console_gui_uid();
-    let domain = format!("gui/{uid}");
-    let Ok(output) = Command::new("/bin/launchctl")
-        .args(["print-disabled", &domain])
-        .output()
-    else {
-        return map;
-    };
-    if !output.status.success() {
-        return map;
-    }
-    for line in String::from_utf8_lossy(&output.stdout).lines() {
-        let trimmed = line.trim();
-        let Some((lhs, rhs)) = trimmed.split_once("=>") else {
-            continue;
-        };
-        let label = lhs.trim().trim_matches('"');
-        if label.is_empty() {
-            continue;
-        }
-        let val = rhs.trim();
-        if val.starts_with("disabled") || val.starts_with("true") {
-            map.insert(label.to_string(), true);
-        } else if val.starts_with("enabled") || val.starts_with("false") {
-            map.insert(label.to_string(), false);
-        }
-    }
-    map
-}
-
-fn collect_startup_apps(is_elevated: bool) -> Vec<StartupAppInfo> {
-    let disabled_overrides = read_launchd_disabled_overrides();
-    let mut dirs: Vec<(PathBuf, &str, bool)> = Vec::new();
-    if let Ok(home) = std::env::var("HOME") {
-        dirs.push((
-            PathBuf::from(home).join("Library/LaunchAgents"),
-            "User LaunchAgent",
-            true,
-        ));
-    }
-    dirs.push((
-        PathBuf::from("/Library/LaunchAgents"),
-        "Global LaunchAgent",
-        is_elevated,
-    ));
-
-    let mut apps = Vec::new();
-    for (dir, source, can_toggle) in dirs {
-        let Ok(entries) = fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|s| s.to_str()) != Some("plist") {
-                continue;
-            }
-            if let Some(info) =
-                parse_launch_agent_plist(&path, source, can_toggle, &disabled_overrides)
-            {
-                apps.push(info);
-            }
-        }
-    }
-
-    apps.sort_by(|a, b| a.name.cmp(&b.name));
-    apps
-}
-
-fn parse_launch_agent_plist(
-    path: &Path,
-    source: &str,
-    can_toggle: bool,
-    disabled_overrides: &HashMap<String, bool>,
-) -> Option<StartupAppInfo> {
-    let val = plist::Value::from_file(path).ok()?;
-    let dict = val.as_dictionary()?;
-    let label = dict
-        .get("Label")
-        .and_then(plist::Value::as_string)
-        .map(str::to_string)
-        .or_else(|| {
-            path.file_stem()
-                .and_then(|s| s.to_str())
-                .map(str::to_string)
-        })?;
-
-    let command = if let Some(args) = dict
-        .get("ProgramArguments")
-        .and_then(plist::Value::as_array)
-    {
-        args.iter()
-            .filter_map(plist::Value::as_string)
-            .collect::<Vec<_>>()
-            .join(" ")
-    } else if let Some(prog) = dict.get("Program").and_then(plist::Value::as_string) {
-        prog.to_string()
-    } else {
-        path.to_string_lossy().into_owned()
-    };
-
-    let plist_disabled = dict
-        .get("Disabled")
-        .and_then(plist::Value::as_boolean)
-        .unwrap_or(false);
-    let run_at_load = dict
-        .get("RunAtLoad")
-        .and_then(plist::Value::as_boolean)
-        .unwrap_or(true);
-    let enabled = match disabled_overrides.get(&label) {
-        Some(&override_disabled) => !override_disabled,
-        None => !plist_disabled && run_at_load,
-    };
-
-    let publisher = extract_reverse_dns_publisher(&label);
-    let display_name = label.rsplit('.').next().unwrap_or(&label).to_string();
-
-    Some(StartupAppInfo {
-        id: label,
-        name: display_name,
-        publisher,
-        command,
-        source: source.to_string(),
-        enabled,
-        can_toggle,
-        impact: MetricValue::unsupported(),
-    })
-}
-
-fn extract_reverse_dns_publisher(label: &str) -> Option<String> {
-    let mut parts = label.split('.');
-    let first = parts.next()?;
-    let second = parts.next()?;
-    if matches!(first, "com" | "org" | "net" | "io" | "dev" | "app") && !second.is_empty() {
-        Some(second.to_string())
-    } else {
-        None
-    }
-}
-
-fn collect_user_sessions(processes: &[ProcessSnapshot]) -> Vec<UserSessionInfo> {
-    struct UserAgg {
-        uid: Option<u32>,
-        process_count: u32,
-        cpu_pct: f64,
-        memory_bytes: u64,
-        disk_bps: f64,
-        has_disk: bool,
-    }
-
-    let mut per_user: HashMap<String, UserAgg> = HashMap::new();
-    for p in processes {
-        let Some(username) = p.user.as_ref() else {
-            continue;
-        };
-        let entry = per_user.entry(username.clone()).or_insert(UserAgg {
-            uid: p.uid,
-            process_count: 0,
-            cpu_pct: 0.0,
-            memory_bytes: 0,
-            disk_bps: 0.0,
-            has_disk: false,
-        });
-        entry.process_count = entry.process_count.saturating_add(1);
-        if let Some(cpu) = p.cpu_pct.copied_value() {
-            entry.cpu_pct += cpu;
-        }
-        if let Some(mem) = p.memory_working_bytes.copied_value() {
-            entry.memory_bytes = entry.memory_bytes.saturating_add(mem);
-        }
-        if let Some(r) = p.disk_read_bytes_per_sec.copied_value() {
-            entry.disk_bps += r;
-            entry.has_disk = true;
-        }
-        if let Some(w) = p.disk_write_bytes_per_sec.copied_value() {
-            entry.disk_bps += w;
-            entry.has_disk = true;
-        }
-    }
-
-    let mut sessions_by_user: BTreeMap<String, UserSessionInfo> = BTreeMap::new();
-
-    // Read POSIX utmpx active login sessions.
-    // SAFETY: setutxent/getutxent/endutxent follow standard POSIX iteration; pointer is valid
-    // until the next getutxent or endutxent call.
-    unsafe {
-        libc::setutxent();
-        loop {
-            let entry = libc::getutxent();
-            if entry.is_null() {
-                break;
-            }
-            let ut = &*entry;
-            if ut.ut_type != libc::USER_PROCESS {
-                continue;
-            }
-            let username = c_char_buf_to_string(&ut.ut_user);
-            if username.is_empty() {
-                continue;
-            }
-            let line = c_char_buf_to_string(&ut.ut_line);
-            let host = c_char_buf_to_string(&ut.ut_host);
-            let session_id = if line.is_empty() {
-                format!("tty-{}", ut.ut_pid)
-            } else {
-                line.clone()
-            };
-
-            sessions_by_user
-                .entry(username.clone())
-                .and_modify(|existing| {
-                    if existing.tty_or_station.as_deref() != Some("console") && line == "console" {
-                        existing.tty_or_station = Some(line.clone());
-                        existing.session_id = session_id.clone();
-                    }
-                })
-                .or_insert_with(|| {
-                    let agg = per_user.get(&username);
-                    UserSessionInfo {
-                        session_id,
-                        username: username.clone(),
-                        domain_or_host: (!host.is_empty()).then_some(host),
-                        uid: agg.and_then(|a| a.uid),
-                        tty_or_station: (!line.is_empty()).then_some(line),
-                        status: "Active".to_string(),
-                        process_count: agg.map_or(0, |a| a.process_count),
-                        cpu_pct: MetricValue::available(
-                            agg.map_or(0.0, |a| a.cpu_pct.clamp(0.0, 100.0)),
-                        ),
-                        memory_bytes: MetricValue::available(agg.map_or(0, |a| a.memory_bytes)),
-                        disk_bytes_per_sec: match agg {
-                            Some(a) if a.has_disk => MetricValue::available(a.disk_bps),
-                            _ => MetricValue::temporarily_unavailable(),
-                        },
-                        network_bytes_per_sec: MetricValue::unsupported(),
-                    }
-                });
-        }
-        libc::endutxent();
-    }
-
-    // Ensure the current effective user appears even in non-interactive shells without utmpx rows.
-    if sessions_by_user.is_empty()
-        && let Ok(current_user) = std::env::var("USER")
-        && !current_user.is_empty()
-    {
-        let agg = per_user.get(&current_user);
-        sessions_by_user.insert(
-            current_user.clone(),
-            UserSessionInfo {
-                session_id: "current".to_string(),
-                username: current_user,
-                domain_or_host: None,
-                uid: agg.and_then(|a| a.uid),
-                tty_or_station: None,
-                status: "Active".to_string(),
-                process_count: agg.map_or(0, |a| a.process_count),
-                cpu_pct: MetricValue::available(agg.map_or(0.0, |a| a.cpu_pct.clamp(0.0, 100.0))),
-                memory_bytes: MetricValue::available(agg.map_or(0, |a| a.memory_bytes)),
-                disk_bytes_per_sec: match agg {
-                    Some(a) if a.has_disk => MetricValue::available(a.disk_bps),
-                    _ => MetricValue::temporarily_unavailable(),
-                },
-                network_bytes_per_sec: MetricValue::unsupported(),
-            },
-        );
-    }
-
-    sessions_by_user.into_values().collect()
-}
-
-fn c_char_buf_to_string(buf: &[libc::c_char]) -> String {
-    let bytes: Vec<u8> = buf
-        .iter()
-        .take_while(|&&c| c != 0)
-        .map(|&c| c as u8)
-        .collect();
-    if let Ok(cstr) = CStr::from_bytes_until_nul(&[bytes.as_slice(), &[0]].concat()) {
-        cstr.to_string_lossy().trim().to_string()
-    } else {
-        String::from_utf8_lossy(&bytes).trim().to_string()
-    }
-}
-
-fn collect_launchd_services() -> Vec<ServiceInfo> {
-    let uid = unsafe { libc::geteuid() };
-    let user_domain = format!("gui/{uid}");
-    let mut services: BTreeMap<String, ServiceInfo> = BTreeMap::new();
-
-    // 1. Live jobs from `launchctl list`.
-    if let Ok(output) = Command::new("/bin/launchctl").arg("list").output()
-        && output.status.success()
-    {
-        let text = String::from_utf8_lossy(&output.stdout);
-        for line in text.lines().skip(1) {
-            let mut cols = line.split('\t');
-            let Some(pid_col) = cols.next() else {
-                continue;
-            };
-            let Some(status_col) = cols.next() else {
-                continue;
-            };
-            let Some(label) = cols.next().map(str::trim) else {
-                continue;
-            };
-            if label.is_empty() {
-                continue;
-            }
-            let pid = pid_col.trim().parse::<u32>().ok();
-            let status = if pid.is_some() {
-                "Running".to_string()
-            } else if status_col.trim() == "0" {
-                "Stopped".to_string()
-            } else {
-                format!("Exited ({})", status_col.trim())
-            };
-            let is_apple =
-                label.starts_with("com.apple.") || label.starts_with("application.com.apple.");
-            services.insert(
-                label.to_string(),
-                ServiceInfo {
-                    name: label.to_string(),
-                    display_name: label.to_string(),
-                    description: None,
-                    pid,
-                    status,
-                    startup_type: "LaunchAgent".to_string(),
-                    domain: user_domain.clone(),
-                    is_read_only: is_apple,
-                    can_start: !is_apple,
-                    can_stop: !is_apple && pid.is_some(),
-                    can_restart: !is_apple,
-                    group: extract_reverse_dns_publisher(label),
-                },
-            );
-        }
-    }
-
-    // 2. Enrich with LaunchAgents / LaunchDaemons plist metadata (including SIP /System detection).
-    let mut plist_dirs: Vec<(PathBuf, &str, &str, bool)> = Vec::new();
-    if let Ok(home) = std::env::var("HOME") {
-        plist_dirs.push((
-            PathBuf::from(home).join("Library/LaunchAgents"),
-            "User LaunchAgent",
-            "user",
-            false,
-        ));
-    }
-    plist_dirs.push((
-        PathBuf::from("/Library/LaunchAgents"),
-        "Global LaunchAgent",
-        "gui",
-        false,
-    ));
-    plist_dirs.push((
-        PathBuf::from("/Library/LaunchDaemons"),
-        "Global LaunchDaemon",
-        "system",
-        uid != 0,
-    ));
-    plist_dirs.push((
-        PathBuf::from("/System/Library/LaunchAgents"),
-        "System LaunchAgent (SIP)",
-        "system",
-        true,
-    ));
-    plist_dirs.push((
-        PathBuf::from("/System/Library/LaunchDaemons"),
-        "System LaunchDaemon (SIP)",
-        "system",
-        true,
-    ));
-
-    for (dir, kind, domain_tag, read_only) in plist_dirs {
-        let Ok(entries) = fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|s| s.to_str()) != Some("plist") {
-                continue;
-            }
-            let Ok(val) = plist::Value::from_file(&path) else {
-                continue;
-            };
-            let Some(dict) = val.as_dictionary() else {
-                continue;
-            };
-            let Some(label) = dict
-                .get("Label")
-                .and_then(plist::Value::as_string)
-                .map(str::to_string)
-            else {
-                continue;
-            };
-            let prog = dict
-                .get("Program")
-                .and_then(plist::Value::as_string)
-                .map(str::to_string)
-                .or_else(|| {
-                    dict.get("ProgramArguments")
-                        .and_then(plist::Value::as_array)
-                        .and_then(|a| a.first())
-                        .and_then(plist::Value::as_string)
-                        .map(str::to_string)
-                });
-            let domain = if domain_tag == "user" {
-                user_domain.clone()
-            } else {
-                domain_tag.to_string()
-            };
-
-            services
-                .entry(label.clone())
-                .and_modify(|svc| {
-                    svc.startup_type = kind.to_string();
-                    svc.domain = domain.clone();
-                    if svc.description.is_none() {
-                        svc.description = prog.clone();
-                    }
-                    if read_only {
-                        svc.is_read_only = true;
-                        svc.can_start = false;
-                        svc.can_stop = false;
-                        svc.can_restart = false;
-                    }
-                })
-                .or_insert_with(|| ServiceInfo {
-                    name: label.clone(),
-                    display_name: label.clone(),
-                    description: prog,
-                    pid: None,
-                    status: "Loaded/Idle".to_string(),
-                    startup_type: kind.to_string(),
-                    domain,
-                    is_read_only: read_only,
-                    can_start: !read_only,
-                    can_stop: false,
-                    can_restart: !read_only,
-                    group: extract_reverse_dns_publisher(&label),
-                });
-        }
-    }
-
-    services.into_values().collect()
 }
 
 #[cfg(test)]

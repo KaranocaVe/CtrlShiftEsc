@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use ctrlshiftesc_core::{
@@ -100,6 +100,19 @@ impl SysinfoBase {
             .without_tasks()
     }
 
+    /// Fast process refresh profile excluding `sysinfo` disk I/O scanning (for backends that
+    /// read per-PID I/O counters directly and want to avoid duplicate `/proc/{pid}/io` reads).
+    #[must_use]
+    pub fn fast_process_refresh_kind_no_disk_io() -> ProcessRefreshKind {
+        ProcessRefreshKind::nothing()
+            .with_cpu()
+            .with_memory()
+            .with_user(UpdateKind::OnlyIfNotSet)
+            .with_exe(UpdateKind::OnlyIfNotSet)
+            .with_cmd(UpdateKind::OnlyIfNotSet)
+            .without_tasks()
+    }
+
     pub fn refresh_cpu(&mut self) {
         self.system.refresh_cpu_all();
     }
@@ -109,12 +122,13 @@ impl SysinfoBase {
     }
 
     pub fn refresh_processes(&mut self) {
+        self.refresh_processes_with_kind(Self::fast_process_refresh_kind());
+    }
+
+    pub fn refresh_processes_with_kind(&mut self, kind: ProcessRefreshKind) {
         self.maybe_refresh_slow_metadata();
-        self.system.refresh_processes_specifics(
-            ProcessesToUpdate::All,
-            true,
-            Self::fast_process_refresh_kind(),
-        );
+        self.system
+            .refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
     }
 
     pub fn refresh_disks(&mut self) {
@@ -321,6 +335,44 @@ fn unreachable_components_fallback() -> Components {
             panic!("failed to initialize empty sysinfo::Components container")
         }
     }
+}
+
+/// Collects all descendant PIDs of `root_pid` in bottom-up postorder so tree termination
+/// signals children before their parents.
+#[must_use]
+pub fn collect_descendants_bottom_up(system: &System, root_pid: u32) -> Vec<u32> {
+    let mut children_map: HashMap<u32, Vec<u32>> = HashMap::new();
+    for (pid, proc_info) in system.processes() {
+        if let Some(ppid) = proc_info.parent() {
+            children_map
+                .entry(ppid.as_u32())
+                .or_default()
+                .push(pid.as_u32());
+        }
+    }
+
+    let mut postorder = Vec::new();
+    let mut stack = vec![(root_pid, false)];
+    let mut seen = HashSet::new();
+    seen.insert(root_pid);
+
+    while let Some((pid, expanded)) = stack.pop() {
+        if expanded {
+            if pid != root_pid {
+                postorder.push(pid);
+            }
+            continue;
+        }
+        stack.push((pid, true));
+        if let Some(kids) = children_map.get(&pid) {
+            for &kid in kids {
+                if seen.insert(kid) {
+                    stack.push((kid, false));
+                }
+            }
+        }
+    }
+    postorder
 }
 
 #[must_use]

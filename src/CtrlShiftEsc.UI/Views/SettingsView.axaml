@@ -199,18 +199,13 @@
                                  TextWrapping="Wrap" />
                     </StackPanel>
                     <Panel Grid.Column="2" Width="32" Height="32" Margin="8,0,4,0" VerticalAlignment="Center">
-                      <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
+                      <PathIcon Classes="expander-chevron"
+                                Classes.expanded="{Binding IsWindowManagementExpanded}"
+                                Data="{DynamicResource Icon.ChevronDown.Regular}"
                                 Width="12" Height="12"
                                 Foreground="{DynamicResource CseTextPrimaryBrush}"
                                 HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding IsWindowManagementExpanded}" />
-                      <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                                Width="12" Height="12"
-                                Foreground="{DynamicResource CseTextPrimaryBrush}"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding !IsWindowManagementExpanded}" />
+                                VerticalAlignment="Center" />
                     </Panel>
                   </Grid>
                 </Border>
@@ -252,7 +247,7 @@
                         Classes.expanded="{Binding IsOtherOptionsExpanded}">
                   <Grid ColumnDefinitions="Auto,*,Auto">
                     <PathIcon Grid.Column="0"
-                              Data="{DynamicResource Icon.Details.Regular}"
+                              Data="{DynamicResource Icon.Options.Regular}"
                               Width="18" Height="18"
                               Margin="0,0,20,0"
                               VerticalAlignment="Center"
@@ -268,18 +263,13 @@
                                  TextWrapping="Wrap" />
                     </StackPanel>
                     <Panel Grid.Column="2" Width="32" Height="32" Margin="8,0,4,0" VerticalAlignment="Center">
-                      <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
+                      <PathIcon Classes="expander-chevron"
+                                Classes.expanded="{Binding IsOtherOptionsExpanded}"
+                                Data="{DynamicResource Icon.ChevronDown.Regular}"
                                 Width="12" Height="12"
                                 Foreground="{DynamicResource CseTextPrimaryBrush}"
                                 HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding IsOtherOptionsExpanded}" />
-                      <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                                Width="12" Height="12"
-                                Foreground="{DynamicResource CseTextPrimaryBrush}"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding !IsOtherOptionsExpanded}" />
+                                VerticalAlignment="Center" />
                     </Panel>
                   </Grid>
                 </Border>
@@ -441,7 +431,7 @@
                     IsVisible="{Binding ShowWindowChromeOption}">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Laptop.Regular}"
+                          Data="{DynamicResource Icon.Window.Regular}"
                           Width="18" Height="18"
                           Margin="0,0,20,0"
                           VerticalAlignment="Center"

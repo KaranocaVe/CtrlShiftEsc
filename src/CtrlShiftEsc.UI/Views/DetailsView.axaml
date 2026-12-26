@@ -273,9 +273,10 @@
         </Button>
         <Thumb Grid.Column="9" Classes="col-resizer" Tag="Arch" DragDelta="OnColumnResizeDelta" ZIndex="2" />
 
-        <!-- UAC virtualization -->
+        <!-- UAC virtualization (Windows-only; hidden on macOS/Linux) -->
         <Button Grid.Column="10"
                 Width="{Binding UacColWidth}"
+                IsVisible="{Binding ShowUacColumn}"
                 Classes="col-header borderless"
                 Command="{Binding SortByCommand}"
                 CommandParameter="Uac"
@@ -291,7 +292,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.UacVirtualization}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="10" Classes="col-resizer" Tag="Uac" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="10" IsVisible="{Binding ShowUacColumn}" Classes="col-resizer" Tag="Uac" DragDelta="OnColumnResizeDelta" ZIndex="2" />
 
         <!-- Description -->
         <Button Grid.Column="11"
@@ -470,9 +471,10 @@
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- UAC virtualization -->
+              <!-- UAC virtualization (Windows-only) -->
               <Border Grid.Column="10"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).UacColWidth, FallbackValue=92}"
+                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowUacColumn, FallbackValue=False}"
                       Padding="6,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding UacText}"

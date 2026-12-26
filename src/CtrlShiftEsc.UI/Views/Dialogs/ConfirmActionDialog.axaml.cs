@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.ViewModels;
 
 namespace CtrlShiftEsc.UI.Views.Dialogs;
@@ -12,6 +13,7 @@ public partial class ConfirmActionDialog : Window
     public ConfirmActionDialog()
     {
         InitializeComponent();
+        WindowPlatformHelper.ApplyPlatformRenderingDefaults(this);
     }
 
     public ConfirmActionDialog(ConfirmDialogRequest request) : this()

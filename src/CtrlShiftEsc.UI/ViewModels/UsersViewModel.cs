@@ -46,21 +46,10 @@ public sealed partial class UserTreeRowViewModel : ObservableObject
     [ObservableProperty] private string _diskText = string.Empty;
     [ObservableProperty] private string _networkText = string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasCpuHeat))]
-    private int _cpuHeatTier;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMemoryHeat))]
-    private int _memoryHeatTier;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDiskHeat))]
-    private int _diskHeatTier;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNetworkHeat))]
-    private int _networkHeatTier;
+    [ObservableProperty] private int _cpuHeatTier;
+    [ObservableProperty] private int _memoryHeatTier;
+    [ObservableProperty] private int _diskHeatTier;
+    [ObservableProperty] private int _networkHeatTier;
 
     public bool HasCpuHeat => CpuHeatTier > 0;
     public bool HasMemoryHeat => MemoryHeatTier > 0;
@@ -162,7 +151,7 @@ public sealed partial class UsersViewModel : ObservableObject
         double maxDisk = snapshot.Disks.Where(d => d.ActiveTimePct.IsAvailable).Select(d => d.ActiveTimePct.Value).DefaultIfEmpty(0).Max();
         TotalDiskSummary = string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", Math.Clamp(maxDisk, 0, 100));
 
-        double netPct = ComputeSystemNetworkPercent(snapshot.Networks);
+        double netPct = ProcessMetricsFormatter.ComputeSystemNetworkPercent(snapshot.Networks);
         TotalNetworkSummary = string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", Math.Clamp(netPct, 0, 100));
 
         RebuildRows();
@@ -170,12 +159,17 @@ public sealed partial class UsersViewModel : ObservableObject
 
     public void RefreshVisualThemeOrLocalization() => RebuildRows();
 
-    public void RefreshIcons()
+    public void RefreshIcons(IReadOnlySet<string>? updatedPaths = null)
     {
         foreach (UserTreeRowViewModel row in _cache.Values)
         {
             if (row.IsProcessRow && !string.IsNullOrEmpty(row.IconExePath))
             {
+                if (updatedPaths is not null && !updatedPaths.Contains(row.IconExePath))
+                {
+                    continue;
+                }
+
                 Bitmap? icon = NativeIconProvider.TryGetIcon(row.IconExePath);
                 if (!ReferenceEquals(row.AppIcon, icon))
                 {
@@ -494,8 +488,8 @@ public sealed partial class UsersViewModel : ObservableObject
                 "Status" => a.Status.CompareTo(b.Status),
                 "Memory" => (a.MemoryWorkingBytes.IsAvailable ? (double)a.MemoryWorkingBytes.Value : -1)
                     .CompareTo(b.MemoryWorkingBytes.IsAvailable ? (double)b.MemoryWorkingBytes.Value : -1),
-                "Disk" => GetTotalDisk(a).CompareTo(GetTotalDisk(b)),
-                "Network" => GetTotalNet(a).CompareTo(GetTotalNet(b)),
+                "Disk" => ProcessMetricsFormatter.GetTotalDisk(a).CompareTo(ProcessMetricsFormatter.GetTotalDisk(b)),
+                "Network" => ProcessMetricsFormatter.GetTotalNet(a).CompareTo(ProcessMetricsFormatter.GetTotalNet(b)),
                 _ => (a.CpuPct.IsAvailable ? a.CpuPct.Value : -1)
                     .CompareTo(b.CpuPct.IsAvailable ? b.CpuPct.Value : -1),
             };
@@ -514,43 +508,6 @@ public sealed partial class UsersViewModel : ObservableObject
 
             return SortDescending ? -cmp : cmp;
         });
-    }
-
-    private static double GetTotalDisk(ProcessInfo p) =>
-        (p.DiskReadBytesPerSec.IsAvailable ? p.DiskReadBytesPerSec.Value : 0) +
-        (p.DiskWriteBytesPerSec.IsAvailable ? p.DiskWriteBytesPerSec.Value : 0);
-
-    private static double GetTotalNet(ProcessInfo p) =>
-        (p.NetRxBytesPerSec.IsAvailable ? p.NetRxBytesPerSec.Value : 0) +
-        (p.NetTxBytesPerSec.IsAvailable ? p.NetTxBytesPerSec.Value : 0);
-
-    private static double ComputeSystemNetworkPercent(IReadOnlyList<NetworkInfo> networks)
-    {
-        double totalThroughputBps = 0;
-        double totalCapacityBps = 0;
-        foreach (NetworkInfo n in networks)
-        {
-            if (n.InterfaceType == NetworkInterfaceType.Loopback || n.OperState != NetworkOperState.Up)
-            {
-                continue;
-            }
-
-            double rate = ((n.RxBytesPerSec.IsAvailable ? n.RxBytesPerSec.Value : 0) +
-                           (n.TxBytesPerSec.IsAvailable ? n.TxBytesPerSec.Value : 0)) * 8.0;
-            totalThroughputBps += rate;
-
-            double link = n.LinkSpeedRxBps.IsAvailable && n.LinkSpeedRxBps.Value > 0
-                ? n.LinkSpeedRxBps.Value
-                : 1_000_000_000.0;
-            totalCapacityBps += link;
-        }
-
-        if (totalCapacityBps <= 0)
-        {
-            return 0;
-        }
-
-        return Math.Min(100.0, (totalThroughputBps * 100.0) / totalCapacityBps);
     }
 
     private UserTreeRowViewModel GetOrCreate(string key, bool isUserSession)
@@ -635,14 +592,14 @@ public sealed partial class UsersViewModel : ObservableObject
         HeatmapPaletteOption palette,
         bool isDark)
     {
-        row.CpuText = cpu.IsAvailable ? FormatZeroAwarePercent(cpu.Value) : MetricFormatter.UnavailableDash;
+        row.CpuText = cpu.IsAvailable ? ProcessMetricsFormatter.FormatZeroAwarePercent(cpu.Value) : MetricFormatter.UnavailableDash;
         int cpuTier = cpu.IsAvailable ? HeatmapHelper.ComputeCpuOrGpuTier(cpu.Value) : 0;
         row.CpuHeatTier = cpuTier;
         row.CpuHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(cpuTier, palette, isDark, cpu.IsAvailable);
         row.CpuForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(cpuTier, palette, isDark, !cpu.IsAvailable);
 
         row.MemoryText = mem.IsAvailable
-            ? string.Format(CultureInfo.CurrentUICulture, "{0:N1} MB", mem.Value / (1024.0 * 1024.0))
+            ? ProcessMetricsFormatter.FormatMemoryMb(mem.Value)
             : MetricFormatter.UnavailableDash;
         double memPct = mem.IsAvailable ? (mem.Value * 100.0) / totalRam : 0;
         int memTier = mem.IsAvailable ? HeatmapHelper.ComputeMemoryTier(memPct) : 0;
@@ -650,66 +607,17 @@ public sealed partial class UsersViewModel : ObservableObject
         row.MemoryHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(memTier, palette, isDark, mem.IsAvailable);
         row.MemoryForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(memTier, palette, isDark, !mem.IsAvailable);
 
-        row.DiskText = disk.IsAvailable ? FormatDiskMbPerSec(disk.Value) : MetricFormatter.UnavailableDash;
+        row.DiskText = disk.IsAvailable ? ProcessMetricsFormatter.FormatDiskMbPerSec(disk.Value) : MetricFormatter.UnavailableDash;
         int diskTier = disk.IsAvailable ? HeatmapHelper.ComputeDiskTier(disk.Value) : 0;
         row.DiskHeatTier = diskTier;
         row.DiskHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(diskTier, palette, isDark, disk.IsAvailable);
         row.DiskForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(diskTier, palette, isDark, !disk.IsAvailable);
 
-        row.NetworkText = net.IsAvailable ? FormatNetMbps(net.Value) : MetricFormatter.UnavailableDash;
+        row.NetworkText = net.IsAvailable ? ProcessMetricsFormatter.FormatNetMbps(net.Value) : MetricFormatter.UnavailableDash;
         int netTier = net.IsAvailable ? HeatmapHelper.ComputeNetworkTier(net.Value) : 0;
         row.NetworkHeatTier = netTier;
         row.NetworkHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(netTier, palette, isDark, net.IsAvailable);
         row.NetworkForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(netTier, palette, isDark, !net.IsAvailable);
-    }
-
-    private static string FormatZeroAwarePercent(double percent)
-    {
-        if (!double.IsFinite(percent))
-        {
-            return MetricFormatter.UnavailableDash;
-        }
-
-        if (percent < 0.05)
-        {
-            return "0%";
-        }
-
-        return string.Format(CultureInfo.CurrentUICulture, "{0:F1}%", percent);
-    }
-
-    private static string FormatDiskMbPerSec(double bytesPerSec)
-    {
-        if (!double.IsFinite(bytesPerSec) || bytesPerSec < 0)
-        {
-            return MetricFormatter.UnavailableDash;
-        }
-
-        bool isZh = LocalizationService.Instance.ResolvedLanguageCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
-        string unit = isZh ? "MB/秒" : "MB/s";
-        double mbPerSec = bytesPerSec / (1024.0 * 1024.0);
-        if (mbPerSec < 0.05)
-        {
-            return $"0 {unit}";
-        }
-
-        return string.Format(CultureInfo.CurrentUICulture, "{0:F1} {1}", mbPerSec, unit);
-    }
-
-    private static string FormatNetMbps(double bytesPerSec)
-    {
-        if (!double.IsFinite(bytesPerSec) || bytesPerSec < 0)
-        {
-            return MetricFormatter.UnavailableDash;
-        }
-
-        double mbps = (bytesPerSec * 8.0) / 1_000_000.0;
-        if (mbps < 0.05)
-        {
-            return "0 Mbps";
-        }
-
-        return string.Format(CultureInfo.CurrentUICulture, "{0:F1} Mbps", mbps);
     }
 
     private void NotifySortProperties()

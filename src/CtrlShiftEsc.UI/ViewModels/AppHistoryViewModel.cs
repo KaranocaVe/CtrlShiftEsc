@@ -148,12 +148,17 @@ public sealed partial class AppHistoryViewModel : ObservableObject, IDisposable
 
     public void RefreshVisualThemeOrLocalization() => Refresh();
 
-    public void RefreshIcons()
+    public void RefreshIcons(IReadOnlySet<string>? updatedPaths = null)
     {
         foreach (AppHistoryRowViewModel row in _cache.Values)
         {
             if (!string.IsNullOrEmpty(row.IconExePath))
             {
+                if (updatedPaths is not null && !updatedPaths.Contains(row.IconExePath))
+                {
+                    continue;
+                }
+
                 Bitmap? icon = NativeIconProvider.TryGetIcon(row.IconExePath);
                 if (!ReferenceEquals(row.AppIcon, icon))
                 {
@@ -170,7 +175,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, IDisposable
         ProvenanceBannerText = loc.FormatString("Str.AppHistory.BannerLocal", sinceDate);
         ProvenanceTooltip = loc.GetString("Str.AppHistory.TooltipLocal");
 
-        IReadOnlyList<AppHistoryRecord> records = _host.AppHistory.GetSnapshot(ShowAllProcesses);
+        IReadOnlyList<AppHistoryRecord> records = _host.AppHistory.GetSnapshotUnsorted(ShowAllProcesses);
         bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
         HeatmapPaletteOption palette = _host.Settings.Current.HeatmapPalette;
         bool isDark = _host.IsDarkTheme;

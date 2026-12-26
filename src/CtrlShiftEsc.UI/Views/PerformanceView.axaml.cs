@@ -1,21 +1,31 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.UI.Controls;
+using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.ViewModels;
 
 namespace CtrlShiftEsc.UI.Views;
 
 public partial class PerformanceView : UserControl
 {
+    private readonly TranslateTransform _detailTranslate = new(0.0, 0.0);
     private PerformanceViewModel? _subscribedVm;
+    private CancellationTokenSource? _detailAnimCts;
+    private readonly List<TelemetryChartControl> _cachedSidebarSparklines = [];
+    private bool _sidebarSparklinesDirty = true;
     private double _savedSidebarWidth = 207.0;
 
     public PerformanceView()
     {
         InitializeComponent();
+        DetailViewportHost.RenderTransform = _detailTranslate;
         DataContextChanged += OnDataContextChanged;
     }
 
@@ -29,6 +39,13 @@ public partial class PerformanceView : UserControl
             DetailScrollViewer.PropertyChanged += OnDetailScrollViewerPropertyChanged;
         }
 
+        if (SidebarListBox is not null)
+        {
+            SidebarListBox.ContainerPrepared += OnSidebarContainerChanged;
+            SidebarListBox.ContainerClearing += OnSidebarContainerChanged;
+        }
+
+        _sidebarSparklinesDirty = true;
         _subscribedVm?.UpdateThemeColors();
         UpdateSummaryViewLayout();
         UpdateDetailViewportMinHeight();
@@ -42,8 +59,27 @@ public partial class PerformanceView : UserControl
             DetailScrollViewer.PropertyChanged -= OnDetailScrollViewerPropertyChanged;
         }
 
+        if (SidebarListBox is not null)
+        {
+            SidebarListBox.ContainerPrepared -= OnSidebarContainerChanged;
+            SidebarListBox.ContainerClearing -= OnSidebarContainerChanged;
+        }
+
+        CancelDetailEntrance();
+        _cachedSidebarSparklines.Clear();
+        _sidebarSparklinesDirty = true;
+
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && change.GetNewValue<bool>())
+        {
+            RefreshActiveChartControls();
+        }
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -52,6 +88,7 @@ public partial class PerformanceView : UserControl
         {
             _subscribedVm.ChartsUpdated -= OnChartsUpdated;
             _subscribedVm.PropertyChanged -= OnViewModelPropertyChanged;
+            _subscribedVm.Tiles.CollectionChanged -= OnTilesCollectionChanged;
             _subscribedVm = null;
         }
 
@@ -60,16 +97,33 @@ public partial class PerformanceView : UserControl
             _subscribedVm = vm;
             vm.ChartsUpdated += OnChartsUpdated;
             vm.PropertyChanged += OnViewModelPropertyChanged;
+            vm.Tiles.CollectionChanged += OnTilesCollectionChanged;
+            _sidebarSparklinesDirty = true;
             vm.UpdateThemeColors();
             UpdateSummaryViewLayout();
-            RefreshAllChartControls();
+            RefreshActiveChartControls();
         }
+    }
+
+    private void OnTilesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        _sidebarSparklinesDirty = true;
+    }
+
+    private void OnSidebarContainerChanged(object? sender, ContainerPreparedEventArgs e)
+    {
+        _sidebarSparklinesDirty = true;
+    }
+
+    private void OnSidebarContainerChanged(object? sender, ContainerClearingEventArgs e)
+    {
+        _sidebarSparklinesDirty = true;
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
         _subscribedVm?.UpdateThemeColors();
-        RefreshAllChartControls();
+        RefreshActiveChartControls();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -83,6 +137,15 @@ public partial class PerformanceView : UserControl
         {
             DetailScrollViewer.Offset = default;
             UpdateDetailViewportMinHeight();
+            RefreshActiveChartControls();
+            if (MotionPolicy.IsEnabled && IsVisible)
+            {
+                _ = PlayDetailEntranceAsync();
+            }
+        }
+        else if (e.PropertyName == nameof(PerformanceViewModel.HideSidebarGraphs))
+        {
+            _sidebarSparklinesDirty = true;
         }
     }
 
@@ -136,7 +199,75 @@ public partial class PerformanceView : UserControl
 
     private void OnChartsUpdated(object? sender, EventArgs e)
     {
-        RefreshAllChartControls();
+        RefreshActiveChartControls();
+    }
+
+    private async Task PlayDetailEntranceAsync()
+    {
+        CancelDetailEntrance();
+        var cts = new CancellationTokenSource();
+        _detailAnimCts = cts;
+
+        _detailTranslate.Y = 0.0;
+        DetailViewportHost.Opacity = 1.0;
+
+        var anim = new Animation
+        {
+            Duration = MotionPolicy.PerfDetailEntranceDuration,
+            Easing = MotionPolicy.DecelerateEasing,
+            FillMode = FillMode.None,
+            Children =
+            {
+                new KeyFrame
+                {
+                    Cue = new Cue(0.0),
+                    Setters =
+                    {
+                        new Setter(TranslateTransform.YProperty, 8.0),
+                        new Setter(OpacityProperty, 0.72),
+                    },
+                },
+                new KeyFrame
+                {
+                    Cue = new Cue(1.0),
+                    Setters =
+                    {
+                        new Setter(TranslateTransform.YProperty, 0.0),
+                        new Setter(OpacityProperty, 1.0),
+                    },
+                },
+            },
+        };
+
+        try
+        {
+            await anim.RunAsync(DetailViewportHost, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by rapid tile switch
+        }
+        finally
+        {
+            _detailTranslate.Y = 0.0;
+            DetailViewportHost.Opacity = 1.0;
+        }
+    }
+
+    private void CancelDetailEntrance()
+    {
+        if (_detailAnimCts is not null)
+        {
+            _detailAnimCts.Cancel();
+            _detailAnimCts.Dispose();
+            _detailAnimCts = null;
+        }
+
+        _detailTranslate.Y = 0.0;
+        if (DetailViewportHost is not null)
+        {
+            DetailViewportHost.Opacity = 1.0;
+        }
     }
 
     private void UpdateSummaryViewLayout()
@@ -172,27 +303,58 @@ public partial class PerformanceView : UserControl
         }
     }
 
-    private void RefreshAllChartControls()
+    private void RefreshActiveChartControls()
     {
-        CpuChart?.NotifyDataUpdated();
-        CpuMultiCoreGrid?.NotifyDataUpdated();
-        MemoryChart?.NotifyDataUpdated();
-        DiskActiveChart?.NotifyDataUpdated();
-        DiskTransferChart?.NotifyDataUpdated();
-        NetChart?.NotifyDataUpdated();
-        GpuOverallChart?.NotifyDataUpdated();
-        Gpu3dChart?.NotifyDataUpdated();
-        GpuCopyChart?.NotifyDataUpdated();
-        GpuDecodeChart?.NotifyDataUpdated();
-        GpuEncodeChart?.NotifyDataUpdated();
-        GpuMemoryChart?.NotifyDataUpdated();
-
-        // Also refresh sidebar sparklines
-        if (SidebarListBox is not null)
+        if (!IsVisible || _subscribedVm is not { } vm)
         {
-            foreach (TelemetryChartControl sparkline in SidebarListBox.GetVisualDescendants().OfType<TelemetryChartControl>())
+            return;
+        }
+
+        // Notify ONLY the active detail pane's visible chart(s) instead of all 12 controls.
+        if (!vm.IsSummaryView && vm.SelectedTile is { } tile)
+        {
+            switch (tile.Kind)
             {
-                sparkline.NotifyDataUpdated();
+                case PerformanceSubsystemKind.Cpu:
+                    CpuDetailPane?.RefreshCharts(vm);
+                    break;
+
+                case PerformanceSubsystemKind.Memory:
+                    MemoryDetailPane?.RefreshCharts();
+                    break;
+
+                case PerformanceSubsystemKind.Disk:
+                    DiskDetailPane?.RefreshCharts();
+                    break;
+
+                case PerformanceSubsystemKind.Network:
+                    NetworkDetailPane?.RefreshCharts();
+                    break;
+
+                case PerformanceSubsystemKind.Gpu:
+                    GpuDetailPane?.RefreshCharts(vm);
+                    break;
+            }
+        }
+
+        // Refresh sidebar sparklines using cached visual list (skip completely when hidden)
+        if (!vm.HideSidebarGraphs && SidebarListBox is not null)
+        {
+            if (_sidebarSparklinesDirty)
+            {
+                CancelDetailEntrance();
+        _cachedSidebarSparklines.Clear();
+                foreach (TelemetryChartControl sparkline in SidebarListBox.GetVisualDescendants().OfType<TelemetryChartControl>())
+                {
+                    _cachedSidebarSparklines.Add(sparkline);
+                }
+
+                _sidebarSparklinesDirty = false;
+            }
+
+            for (int i = 0; i < _cachedSidebarSparklines.Count; i++)
+            {
+                _cachedSidebarSparklines[i].NotifyDataUpdated();
             }
         }
     }

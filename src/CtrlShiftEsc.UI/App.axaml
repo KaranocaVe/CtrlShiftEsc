@@ -17,5 +17,6 @@
     <Fluent2Theme />
     <StyleInclude Source="avares://CtrlShiftEsc.UI/Design/WinUI3Controls.axaml" />
     <StyleInclude Source="avares://CtrlShiftEsc.UI/Design/FluentStyles.axaml" />
+    <StyleInclude Source="avares://CtrlShiftEsc.UI/Design/FluentMotion.axaml" />
   </Application.Styles>
 </Application>

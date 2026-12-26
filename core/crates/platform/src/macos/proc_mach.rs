@@ -1,0 +1,437 @@
+use std::ffi::CString;
+use std::mem::{MaybeUninit, size_of};
+
+use ctrlshiftesc_core::{CoreError, PriorityLevel, ProcessTier};
+use mach2::host_info::{HOST_VM_INFO64_COUNT, host_flavor_t};
+use mach2::kern_return::KERN_SUCCESS;
+use mach2::mach_host::host_statistics64;
+use mach2::mach_init::mach_host_self;
+use mach2::vm_page_size::vm_page_size;
+use mach2::vm_statistics::vm_statistics64_data_t;
+use sysctl::Sysctl as _;
+
+/// macOS `RUSAGE_INFO_V6` flavor constant from `<sys/resource.h>`.
+const RUSAGE_INFO_V6: libc::c_int = 6;
+/// macOS `HOST_VM_INFO64` flavor constant from `<mach/host_info.h>`.
+const HOST_VM_INFO64: host_flavor_t = 4;
+
+/// SDK-verified ABI layout of `struct rusage_info_v6` from macOS `<sys/resource.h>`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct RusageInfoV6 {
+    ri_uuid: [u8; 16],
+    ri_user_time: u64,
+    ri_system_time: u64,
+    ri_pkg_idle_wkups: u64,
+    ri_interrupt_wkups: u64,
+    ri_pageins: u64,
+    ri_wired_size: u64,
+    ri_resident_size: u64,
+    ri_phys_footprint: u64,
+    ri_proc_start_abstime: u64,
+    ri_proc_exit_abstime: u64,
+    ri_child_user_time: u64,
+    ri_child_system_time: u64,
+    ri_child_pkg_idle_wkups: u64,
+    ri_child_interrupt_wkups: u64,
+    ri_child_pageins: u64,
+    ri_child_elapsed_abstime: u64,
+    ri_diskio_bytesread: u64,
+    ri_diskio_byteswritten: u64,
+    ri_cpu_time_qos_default: u64,
+    ri_cpu_time_qos_maintenance: u64,
+    ri_cpu_time_qos_background: u64,
+    ri_cpu_time_qos_utility: u64,
+    ri_cpu_time_qos_legacy: u64,
+    ri_cpu_time_qos_user_initiated: u64,
+    ri_cpu_time_qos_user_interactive: u64,
+    ri_billed_system_time: u64,
+    ri_serviced_system_time: u64,
+    ri_logical_writes: u64,
+    ri_lifetime_max_phys_footprint: u64,
+    ri_instructions: u64,
+    ri_cycles: u64,
+    ri_billed_energy: u64,
+    ri_serviced_energy: u64,
+    ri_interval_max_phys_footprint: u64,
+    ri_runnable_time: u64,
+    ri_flags: u64,
+    ri_user_ptime: u64,
+    ri_system_ptime: u64,
+    ri_pinstructions: u64,
+    ri_pcycles: u64,
+    ri_energy_nj: u64,
+    ri_penergy_nj: u64,
+    ri_secure_time_in_system: u64,
+    ri_secure_ptime_in_system: u64,
+    ri_neural_footprint: u64,
+    ri_lifetime_max_neural_footprint: u64,
+    ri_interval_max_neural_footprint: u64,
+    ri_conclave_footprint: u64,
+    ri_page_wait_time_mach: u64,
+    ri_page_cache_hits: u64,
+    ri_reserved: [u64; 6],
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct ProcRusageSample {
+    pub(super) phys_footprint: u64,
+    pub(super) disk_read_bytes: u64,
+    pub(super) disk_write_bytes: u64,
+    pub(super) energy_nj: u64,
+    pub(super) start_abstime: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum RusageError {
+    PermissionDenied,
+    NotFound,
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct CacheSizes {
+    pub(super) l1_bytes: Option<u64>,
+    pub(super) l2_bytes: Option<u64>,
+    pub(super) l3_bytes: Option<u64>,
+}
+
+pub(super) struct MachVmStats {
+    pub(super) page_size: u64,
+    pub(super) stats: vm_statistics64_data_t,
+}
+
+pub(super) fn send_signal(pid: i32, sig: libc::c_int) -> Result<(), CoreError> {
+    // SAFETY: libc::kill sends a POSIX signal to the specified PID.
+    let rc = unsafe { libc::kill(pid, sig) };
+    if rc != 0 {
+        return Err(map_errno(
+            std::io::Error::last_os_error(),
+            u32::try_from(pid).unwrap_or(0),
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn map_errno(err: std::io::Error, pid: u32) -> CoreError {
+    match err.raw_os_error() {
+        Some(libc::ESRCH) => CoreError::NotFound(format!("PID {pid}")),
+        Some(libc::EPERM | libc::EACCES) => {
+            CoreError::PermissionDenied(format!("permission denied for PID {pid}: {err}"))
+        }
+        _ => CoreError::Io(err),
+    }
+}
+
+pub(super) const fn priority_to_nice(level: PriorityLevel) -> libc::c_int {
+    match level {
+        PriorityLevel::Idle => 19,
+        PriorityLevel::BelowNormal => 10,
+        PriorityLevel::Normal => 0,
+        PriorityLevel::AboveNormal => -5,
+        PriorityLevel::High => -10,
+        PriorityLevel::Realtime => -20,
+    }
+}
+
+pub(super) fn query_proc_rusage_v6(pid: i32) -> Result<ProcRusageSample, RusageError> {
+    let mut buf = MaybeUninit::<RusageInfoV6>::zeroed();
+    // SAFETY: proc_pid_rusage writes an RusageInfoV6 struct into the buffer when flavor == RUSAGE_INFO_V6.
+    let rc = unsafe {
+        libc::proc_pid_rusage(
+            pid,
+            RUSAGE_INFO_V6,
+            buf.as_mut_ptr().cast::<libc::rusage_info_t>(),
+        )
+    };
+    if rc == 0 {
+        // SAFETY: kernel returned 0 and populated the struct.
+        let info = unsafe { buf.assume_init() };
+        return Ok(ProcRusageSample {
+            phys_footprint: info.ri_phys_footprint,
+            disk_read_bytes: info.ri_diskio_bytesread,
+            disk_write_bytes: info.ri_diskio_byteswritten,
+            energy_nj: info.ri_energy_nj,
+            start_abstime: info.ri_proc_start_abstime,
+        });
+    }
+
+    // Short-circuit on EPERM/ESRCH so we never pay a second failing V4 syscall for SIP/other-user PIDs.
+    match std::io::Error::last_os_error().raw_os_error() {
+        Some(libc::EPERM | libc::EACCES) => return Err(RusageError::PermissionDenied),
+        Some(libc::ESRCH) => return Err(RusageError::NotFound),
+        _ => {}
+    }
+
+    // Fallback to RUSAGE_INFO_V4 on older macOS kernels lacking V6.
+    let mut v4 = MaybeUninit::<libc::rusage_info_v4>::zeroed();
+    // SAFETY: proc_pid_rusage with RUSAGE_INFO_V4 writes into rusage_info_v4.
+    let rc4 = unsafe {
+        libc::proc_pid_rusage(
+            pid,
+            libc::RUSAGE_INFO_V4,
+            v4.as_mut_ptr().cast::<libc::rusage_info_t>(),
+        )
+    };
+    if rc4 == 0 {
+        // SAFETY: kernel returned 0 and populated v4.
+        let info = unsafe { v4.assume_init() };
+        Ok(ProcRusageSample {
+            phys_footprint: info.ri_phys_footprint,
+            disk_read_bytes: info.ri_diskio_bytesread,
+            disk_write_bytes: info.ri_diskio_byteswritten,
+            energy_nj: 0,
+            start_abstime: info.ri_proc_start_abstime,
+        })
+    } else {
+        match std::io::Error::last_os_error().raw_os_error() {
+            Some(libc::EPERM | libc::EACCES) => Err(RusageError::PermissionDenied),
+            Some(libc::ESRCH) => Err(RusageError::NotFound),
+            _ => Err(RusageError::Other),
+        }
+    }
+}
+
+pub(super) fn query_proc_taskinfo(pid: i32) -> Option<libc::proc_taskinfo> {
+    let mut info = MaybeUninit::<libc::proc_taskinfo>::zeroed();
+    let expected = i32::try_from(size_of::<libc::proc_taskinfo>()).ok()?;
+    // SAFETY: proc_pidinfo writes at most `expected` bytes of proc_taskinfo.
+    let n = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTASKINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            expected,
+        )
+    };
+    if n == expected {
+        // SAFETY: kernel filled the full proc_taskinfo struct.
+        Some(unsafe { info.assume_init() })
+    } else {
+        None
+    }
+}
+
+pub(super) fn query_proc_bsdinfo(pid: i32) -> Option<libc::proc_bsdinfo> {
+    let mut info = MaybeUninit::<libc::proc_bsdinfo>::zeroed();
+    let expected = i32::try_from(size_of::<libc::proc_bsdinfo>()).ok()?;
+    // SAFETY: proc_pidinfo writes at most `expected` bytes of proc_bsdinfo.
+    let n = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            expected,
+        )
+    };
+    if n == expected {
+        // SAFETY: kernel filled the full proc_bsdinfo struct.
+        Some(unsafe { info.assume_init() })
+    } else {
+        None
+    }
+}
+
+pub(super) fn read_mach_vm_stats() -> Option<MachVmStats> {
+    let mut stats = vm_statistics64_data_t::default();
+    let mut count = HOST_VM_INFO64_COUNT;
+    // SAFETY: host_statistics64 fills `stats` up to `HOST_VM_INFO64_COUNT` integers.
+    let kr = unsafe {
+        let host = mach_host_self();
+        host_statistics64(
+            host,
+            HOST_VM_INFO64,
+            (&raw mut stats).cast(),
+            &raw mut count,
+        )
+    };
+    if kr != KERN_SUCCESS {
+        return None;
+    }
+    // SAFETY: reading immutable kernel-initialized vm_page_size global.
+    let ps = unsafe { vm_page_size } as u64;
+    if ps == 0 {
+        return None;
+    }
+    Some(MachVmStats {
+        page_size: ps,
+        stats,
+    })
+}
+
+pub(super) fn sysctl_u64(name: &str) -> Option<u64> {
+    let ctl = sysctl::Ctl::new(name).ok()?;
+    match ctl.value().ok()? {
+        sysctl::CtlValue::U64(v) => Some(v),
+        sysctl::CtlValue::S64(v) => u64::try_from(v).ok(),
+        sysctl::CtlValue::Uint(v) => Some(u64::from(v)),
+        sysctl::CtlValue::Int(v) => u64::try_from(v).ok(),
+        sysctl::CtlValue::Ulong(v) => Some(v),
+        sysctl::CtlValue::Long(v) => u64::try_from(v).ok(),
+        _ => None,
+    }
+}
+
+pub(super) fn sysctl_i32(name: &str) -> Option<i32> {
+    let ctl = sysctl::Ctl::new(name).ok()?;
+    match ctl.value().ok()? {
+        sysctl::CtlValue::Int(v) => Some(v),
+        sysctl::CtlValue::Uint(v) => i32::try_from(v).ok(),
+        sysctl::CtlValue::S64(v) => i32::try_from(v).ok(),
+        sysctl::CtlValue::U64(v) => i32::try_from(v).ok(),
+        _ => None,
+    }
+}
+
+pub(super) fn sysctl_string(name: &str) -> Option<String> {
+    let ctl = sysctl::Ctl::new(name).ok()?;
+    ctl.value_string()
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+pub(super) fn read_boot_time_secs() -> Option<u64> {
+    let mut tv = MaybeUninit::<libc::timeval>::zeroed();
+    let mut len = size_of::<libc::timeval>();
+    let cname = CString::new("kern.boottime").ok()?;
+    // SAFETY: sysctlbyname writes a `libc::timeval` into `tv`.
+    let rc = unsafe {
+        libc::sysctlbyname(
+            cname.as_ptr(),
+            tv.as_mut_ptr().cast(),
+            &raw mut len,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if rc == 0 && len >= size_of::<libc::timeval>() {
+        // SAFETY: kernel initialized `tv`.
+        let tv = unsafe { tv.assume_init() };
+        u64::try_from(tv.tv_sec).ok()
+    } else {
+        None
+    }
+}
+
+pub(super) fn read_swap_usage() -> Option<(u64, u64)> {
+    let mut xsw = MaybeUninit::<libc::xsw_usage>::zeroed();
+    let mut len = size_of::<libc::xsw_usage>();
+    let cname = CString::new("vm.swapusage").ok()?;
+    // SAFETY: sysctlbyname writes a `libc::xsw_usage` into `xsw`.
+    let rc = unsafe {
+        libc::sysctlbyname(
+            cname.as_ptr(),
+            xsw.as_mut_ptr().cast(),
+            &raw mut len,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if rc == 0 && len >= size_of::<libc::xsw_usage>() {
+        // SAFETY: kernel initialized `xsw`.
+        let xsw = unsafe { xsw.assume_init() };
+        Some((xsw.xsu_total, xsw.xsu_used))
+    } else {
+        None
+    }
+}
+
+pub(super) fn read_cache_sizes() -> CacheSizes {
+    // Prefer heterogeneous Apple Silicon perflevel sysctls (hw.perflevel0, hw.perflevel1, ...)
+    // and aggregate total L1 (per-core L1i+L1d * cores) and total L2 (clusters * cluster L2).
+    let mut total_l1: u64 = 0;
+    let mut total_l2: u64 = 0;
+    let mut found_perflevel = false;
+
+    for lvl in 0..4 {
+        let Some(cores) = sysctl_u64(&format!("hw.perflevel{lvl}.physicalcpu")) else {
+            break;
+        };
+        if cores == 0 {
+            continue;
+        }
+        found_perflevel = true;
+        let l1i = sysctl_u64(&format!("hw.perflevel{lvl}.l1icachesize")).unwrap_or(0);
+        let l1d = sysctl_u64(&format!("hw.perflevel{lvl}.l1dcachesize")).unwrap_or(0);
+        let l2 = sysctl_u64(&format!("hw.perflevel{lvl}.l2cachesize")).unwrap_or(0);
+        let cpus_per_l2 = sysctl_u64(&format!("hw.perflevel{lvl}.cpusperl2"))
+            .filter(|&v| v > 0)
+            .unwrap_or(cores);
+
+        total_l1 = total_l1.saturating_add(l1i.saturating_add(l1d).saturating_mul(cores));
+        let l2_clusters = cores.div_ceil(cpus_per_l2);
+        total_l2 = total_l2.saturating_add(l2.saturating_mul(l2_clusters));
+    }
+
+    if !found_perflevel {
+        let cores = sysctl_u64("hw.physicalcpu").unwrap_or(1).max(1);
+        let l1i = sysctl_u64("hw.l1icachesize").unwrap_or(0);
+        let l1d = sysctl_u64("hw.l1dcachesize").unwrap_or(0);
+        total_l1 = l1i.saturating_add(l1d).saturating_mul(cores);
+        total_l2 = sysctl_u64("hw.l2cachesize").unwrap_or(0);
+    }
+
+    let l3 = sysctl_u64("hw.l3cachesize").filter(|&v| v > 0);
+
+    CacheSizes {
+        l1_bytes: (total_l1 > 0).then_some(total_l1),
+        l2_bytes: (total_l2 > 0).then_some(total_l2),
+        l3_bytes: l3,
+    }
+}
+
+/// Classifies a macOS process into `App`, `Background`, or `System` and derives its bundle `group_key`.
+pub(super) fn classify_macos_process(
+    pid: u32,
+    name: &str,
+    exe_path: Option<&str>,
+    uid: Option<u32>,
+    user: Option<&str>,
+) -> (ProcessTier, String, String) {
+    let outer_bundle = exe_path.and_then(extract_outermost_app_bundle);
+    let display_name = outer_bundle
+        .as_deref()
+        .map(|b| b.strip_suffix(".app").unwrap_or(b).to_string())
+        .unwrap_or_else(|| name.to_string());
+    let group_key = outer_bundle.clone().unwrap_or_else(|| name.to_string());
+
+    let is_underscore_user = user.is_some_and(|u| u.starts_with('_'));
+    let is_root = uid == Some(0);
+    let is_system_binary = exe_path.is_some_and(|p| {
+        p.starts_with("/System/Library/")
+            || p.starts_with("/usr/libexec/")
+            || p.starts_with("/sbin/")
+            || p.starts_with("/usr/sbin/")
+            || p.starts_with("/Library/Apple/")
+    });
+
+    if pid <= 1 || is_root || is_underscore_user || is_system_binary {
+        return (ProcessTier::System, display_name, group_key);
+    }
+
+    let is_user_gui_app = outer_bundle.is_some()
+        && exe_path.is_some_and(|p| {
+            p.starts_with("/Applications/")
+                || p.starts_with("/System/Applications/")
+                || p.contains("/Applications/")
+                || (p.contains(".app/Contents/") && !p.starts_with("/System/Library/"))
+        });
+
+    if is_user_gui_app {
+        (ProcessTier::App, display_name, group_key)
+    } else {
+        (ProcessTier::Background, display_name, group_key)
+    }
+}
+
+fn extract_outermost_app_bundle(exe_path: &str) -> Option<String> {
+    for segment in exe_path.split('/') {
+        if segment.ends_with(".app") && segment.len() > 4 {
+            return Some(segment.to_string());
+        }
+    }
+    None
+}

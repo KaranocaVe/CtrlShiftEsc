@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
 
 namespace CtrlShiftEsc.UI.Views.Dialogs;
@@ -13,6 +14,7 @@ public partial class RunNewTaskDialog : Window
     public RunNewTaskDialog()
     {
         InitializeComponent();
+        WindowPlatformHelper.ApplyPlatformRenderingDefaults(this);
         CommandInput.PlaceholderText = OperatingSystem.IsWindows()
             ? "notepad.exe / cmd / powershell"
             : OperatingSystem.IsMacOS()

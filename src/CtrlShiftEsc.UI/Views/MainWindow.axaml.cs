@@ -1,11 +1,15 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Helpers;
@@ -18,7 +22,12 @@ namespace CtrlShiftEsc.UI.Views;
 
 public partial class MainWindow : Window
 {
+    private readonly TranslateTransform _drawerTranslate = new(-MainWindowViewModel.OpenPaneLength, 0.0);
     private MainWindowViewModel? _vm;
+    private Action? _refreshResizeHandles;
+    private CancellationTokenSource? _drawerAnimCts;
+    private CancellationTokenSource? _pageAnimCts;
+    private Control? _animatingPageControl;
     private PixelPoint _lastNormalPosition;
     private Size _lastNormalSize = new(1180, 740);
     private bool _hasNormalBounds;
@@ -26,13 +35,13 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-
-        if (OperatingSystem.IsWindows())
-        {
-            // Enable DirectWrite ClearType subpixel antialiasing so Segoe UI / Microsoft YaHei UI
-            // match native Win11 stem thickness instead of thin Skia grayscale AA.
-            TextOptions.SetTextRenderingMode(this, TextRenderingMode.SubpixelAntialias);
-        }
+        WindowPlatformHelper.ApplyPlatformRenderingDefaults(this);
+        MotionPolicy.ApplyMotionClass(this);
+        OverlayDrawerCard.RenderTransform = _drawerTranslate;
+        _refreshResizeHandles = WindowPlatformHelper.AttachBorderOnlyResizeHandles(
+            this,
+            RootChromeHost,
+            () => (_vm?.UseCustomWin11Chrome ?? false) && WindowState == WindowState.Normal);
 
         DataContextChanged += OnDataContextChanged;
         SizeChanged += OnWindowSizeChanged;
@@ -59,6 +68,7 @@ public partial class MainWindow : Window
         if (change.Property == WindowStateProperty && _vm is not null)
         {
             _vm.IsMaximized = WindowState == WindowState.Maximized;
+            _refreshResizeHandles?.Invoke();
             if (WindowState == WindowState.Minimized &&
                 _vm.Settings.Current.HideWhenMinimized &&
                 Application.Current is App { HasTrayIcon: true, IsAutomationRun: false })
@@ -104,7 +114,7 @@ public partial class MainWindow : Window
                 _ = DwmSetWindowAttribute(hwnd, 38, ref micaBackdrop, sizeof(int));
             }
         }
-        else if (OperatingSystem.IsMacOS() &&
+        else if (!OperatingSystem.IsWindows() &&
                  (_vm?.UseCustomWin11Chrome ?? true) &&
                  ActualTransparencyLevel == WindowTransparencyLevel.Transparent)
         {
@@ -114,6 +124,12 @@ public partial class MainWindow : Window
         {
             ClearValue(BackgroundProperty);
         }
+
+        // Prevent opaque corner artifacts outside CornerRadius="8" on Linux X11 compositors without RGBA alpha.
+        bool noAlphaCorner = !OperatingSystem.IsWindows() &&
+                             (_vm?.UseCustomWin11Chrome ?? false) &&
+                             ActualTransparencyLevel != WindowTransparencyLevel.Transparent;
+        WindowFrameBorder.Classes.Set("no-alpha-corner", noAlphaCorner);
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -122,6 +138,7 @@ public partial class MainWindow : Window
         if (DataContext is MainWindowViewModel vm)
         {
             _vm = vm;
+            vm.PropertyChanged += OnVmPropertyChanged;
             vm.RequestOpenRunNewTaskDialog += OnRequestOpenRunNewTaskDialog;
             vm.RequestOpenProcessPropertiesDialog += OnRequestOpenProcessPropertiesDialog;
             vm.ConfirmDialogHandler += OnConfirmDialogAsync;
@@ -134,6 +151,7 @@ public partial class MainWindow : Window
 
             vm.IsMaximized = WindowState == WindowState.Maximized;
             ApplyWindowChrome();
+            SyncOverlayDrawer(vm.IsOverlayDrawerOpen, animate: false);
 
             RestoreWindowBounds(vm.Settings.Current.WindowBounds);
             vm.UpdateResponsiveLayout(Bounds.Width > 0 ? Bounds.Width : Width);
@@ -148,6 +166,9 @@ public partial class MainWindow : Window
             return;
         }
 
+        CancelDrawerAnimation();
+        CancelPageAnimation();
+        _vm.PropertyChanged -= OnVmPropertyChanged;
         _vm.RequestOpenRunNewTaskDialog -= OnRequestOpenRunNewTaskDialog;
         _vm.RequestOpenProcessPropertiesDialog -= OnRequestOpenProcessPropertiesDialog;
         _vm.ConfirmDialogHandler -= OnConfirmDialogAsync;
@@ -173,11 +194,7 @@ public partial class MainWindow : Window
         }
         else if (_vm?.UseCustomWin11Chrome ?? true)
         {
-            if (OperatingSystem.IsMacOS())
-            {
-                TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
-            }
-
+            TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
             WindowDecorations = WindowDecorations.BorderOnly;
             ExtendClientAreaToDecorationsHint = true;
             ExtendClientAreaTitleBarHeightHint = 52;
@@ -189,7 +206,6 @@ public partial class MainWindow : Window
             {
                 TransparencyLevelHint =
                 [
-                    WindowTransparencyLevel.Mica,
                     WindowTransparencyLevel.AcrylicBlur,
                     WindowTransparencyLevel.Transparent,
                 ];
@@ -206,7 +222,267 @@ public partial class MainWindow : Window
                 (OperatingSystem.IsMacOS() ? TitleBarDecorations.FullScreenButton : TitleBarDecorations.None));
         }
 
+        _refreshResizeHandles?.Invoke();
         ApplyBackdropTransparency();
+    }
+
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.IsNavMinimalMode))
+        {
+            // Snap instantly when crossing the 0 <-> 48 Minimal breakpoint while preserving smooth 48 <-> 240 glide.
+            PersistentNavRailBorder.Classes.Add("nav-rail-snap");
+            Dispatcher.UIThread.Post(
+                () => PersistentNavRailBorder.Classes.Remove("nav-rail-snap"),
+                DispatcherPriority.Render);
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.IsOverlayDrawerOpen))
+        {
+            SyncOverlayDrawer(_vm.IsOverlayDrawerOpen, animate: MotionPolicy.IsEnabled);
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.SelectedPage))
+        {
+            if (MotionPolicy.IsEnabled)
+            {
+                PlayPageEntrance(_vm.SelectedPage);
+            }
+        }
+    }
+
+    private void SyncOverlayDrawer(bool isOpen, bool animate)
+    {
+        CancelDrawerAnimation();
+
+        if (!animate)
+        {
+            OverlayDrawerHost.IsVisible = isOpen;
+            _drawerTranslate.X = isOpen ? 0.0 : -MainWindowViewModel.OpenPaneLength;
+            OverlayDrawerCard.Opacity = 1.0;
+            if (isOpen)
+            {
+                OverlayNavRail.SyncSelectionIndicatorImmediate();
+            }
+
+            return;
+        }
+
+        _ = AnimateOverlayDrawerAsync(isOpen);
+    }
+
+    private async Task AnimateOverlayDrawerAsync(bool isOpen)
+    {
+        var cts = new CancellationTokenSource();
+        _drawerAnimCts = cts;
+
+        if (isOpen)
+        {
+            OverlayDrawerHost.IsVisible = true;
+            Dispatcher.UIThread.Post(() => OverlayNavRail.SyncSelectionIndicatorImmediate(), DispatcherPriority.Loaded);
+
+            double fromX = _drawerTranslate.X < -1.0 ? _drawerTranslate.X : -MainWindowViewModel.OpenPaneLength;
+            _drawerTranslate.X = 0.0;
+            OverlayDrawerCard.Opacity = 1.0;
+
+            var openAnim = new Animation
+            {
+                Duration = MotionPolicy.DrawerOpenDuration,
+                Easing = MotionPolicy.DecelerateEasing,
+                FillMode = FillMode.None,
+                Children =
+                {
+                    new KeyFrame
+                    {
+                        Cue = new Cue(0.0),
+                        Setters =
+                        {
+                            new Setter(TranslateTransform.XProperty, fromX),
+                            new Setter(OpacityProperty, 0.92),
+                        },
+                    },
+                    new KeyFrame
+                    {
+                        Cue = new Cue(1.0),
+                        Setters =
+                        {
+                            new Setter(TranslateTransform.XProperty, 0.0),
+                            new Setter(OpacityProperty, 1.0),
+                        },
+                    },
+                },
+            };
+
+            try
+            {
+                await openAnim.RunAsync(OverlayDrawerCard, cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                // Superseded by rapid toggle
+            }
+        }
+        else
+        {
+            if (!OverlayDrawerHost.IsVisible)
+            {
+                return;
+            }
+
+            double fromX = _drawerTranslate.X;
+            double toX = -MainWindowViewModel.OpenPaneLength;
+            _drawerTranslate.X = toX;
+
+            var closeAnim = new Animation
+            {
+                Duration = MotionPolicy.DrawerCloseDuration,
+                Easing = MotionPolicy.AccelerateEasing,
+                FillMode = FillMode.None,
+                Children =
+                {
+                    new KeyFrame
+                    {
+                        Cue = new Cue(0.0),
+                        Setters = { new Setter(TranslateTransform.XProperty, fromX) },
+                    },
+                    new KeyFrame
+                    {
+                        Cue = new Cue(1.0),
+                        Setters = { new Setter(TranslateTransform.XProperty, toX) },
+                    },
+                },
+            };
+
+            try
+            {
+                await closeAnim.RunAsync(OverlayDrawerCard, cts.Token);
+                if (!cts.IsCancellationRequested)
+                {
+                    OverlayDrawerHost.IsVisible = false;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Re-opened while closing
+            }
+        }
+    }
+
+    private void CancelDrawerAnimation()
+    {
+        if (_drawerAnimCts is not null)
+        {
+            _drawerAnimCts.Cancel();
+            _drawerAnimCts.Dispose();
+            _drawerAnimCts = null;
+        }
+    }
+
+    private void PlayPageEntrance(NavPage page)
+    {
+        Control? target = page switch
+        {
+            NavPage.Processes => ProcessesPageView,
+            NavPage.Performance => PerformancePageView,
+            NavPage.AppHistory => AppHistoryPageView,
+            NavPage.StartupApps => StartupAppsPageView,
+            NavPage.Users => UsersPageView,
+            NavPage.Details => DetailsPageView,
+            NavPage.Services => ServicesPageView,
+            NavPage.Settings => SettingsPageView,
+            _ => null,
+        };
+
+        if (target is null)
+        {
+            return;
+        }
+
+        _ = RunPageEntranceAsync(target);
+    }
+
+    private async Task RunPageEntranceAsync(Control target)
+    {
+        CancelPageAnimation();
+        var cts = new CancellationTokenSource();
+        _pageAnimCts = cts;
+        _animatingPageControl = target;
+
+        var translate = target.RenderTransform as TranslateTransform;
+        if (translate is null)
+        {
+            translate = new TranslateTransform(0.0, 0.0);
+            target.RenderTransform = translate;
+        }
+
+        translate.Y = 0.0;
+        target.Opacity = 1.0;
+
+        var anim = new Animation
+        {
+            Duration = MotionPolicy.PageEntranceDuration,
+            Easing = MotionPolicy.DecelerateEasing,
+            FillMode = FillMode.None,
+            Children =
+            {
+                new KeyFrame
+                {
+                    Cue = new Cue(0.0),
+                    Setters =
+                    {
+                        new Setter(TranslateTransform.YProperty, 14.0),
+                        new Setter(OpacityProperty, 0.0),
+                    },
+                },
+                new KeyFrame
+                {
+                    Cue = new Cue(1.0),
+                    Setters =
+                    {
+                        new Setter(TranslateTransform.YProperty, 0.0),
+                        new Setter(OpacityProperty, 1.0),
+                    },
+                },
+            },
+        };
+
+        try
+        {
+            await anim.RunAsync(target, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by rapid page switch
+        }
+        finally
+        {
+            translate.Y = 0.0;
+            target.Opacity = 1.0;
+        }
+    }
+
+    private void CancelPageAnimation()
+    {
+        if (_pageAnimCts is not null)
+        {
+            _pageAnimCts.Cancel();
+            _pageAnimCts.Dispose();
+            _pageAnimCts = null;
+        }
+
+        if (_animatingPageControl is { } ctrl)
+        {
+            if (ctrl.RenderTransform is TranslateTransform t)
+            {
+                t.Y = 0.0;
+            }
+
+            ctrl.Opacity = 1.0;
+            _animatingPageControl = null;
+        }
     }
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e)

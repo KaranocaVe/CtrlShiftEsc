@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
+             xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
+             xmlns:controls="using:CtrlShiftEsc.UI.Views.Controls"
+             x:Class="CtrlShiftEsc.UI.Views.Controls.NotificationBanner"
+             x:DataType="vm:MainWindowViewModel"
+             IsVisible="{Binding BannerVisible}">
+
+  <Border x:Name="BannerCard"
+          Margin="{Binding BannerMargin, RelativeSource={RelativeSource AncestorType=controls:NotificationBanner}}"
+          CornerRadius="4"
+          Background="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityBackgroundBrush}}"
+          BorderBrush="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
+          BorderThickness="1"
+          Padding="12,8">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+      <PathIcon Grid.Column="0"
+                Data="{DynamicResource Icon.Info.Filled}"
+                Width="16" Height="16"
+                Foreground="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
+                VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <TextBlock Text="{Binding BannerTitle}"
+                   FontSize="13"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource CseTextPrimaryBrush}" />
+        <TextBlock Text="{Binding BannerMessage}"
+                   FontSize="13"
+                   Foreground="{DynamicResource CseTextSecondaryBrush}"
+                   TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+      <Button Grid.Column="2"
+              Classes="icon-btn"
+              Width="24" Height="24"
+              Command="{Binding DismissNotificationCommand}">
+        <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="11" Height="11" />
+      </Button>
+    </Grid>
+  </Border>
+</UserControl>

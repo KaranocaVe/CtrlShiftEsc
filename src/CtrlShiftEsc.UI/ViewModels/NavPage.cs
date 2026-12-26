@@ -61,12 +61,11 @@ public interface IUiInteractionHost
 
 public sealed partial class NavItemViewModel : ObservableObject
 {
-    public NavItemViewModel(NavPage page, string titleKey, string regularIconKey, string filledIconKey, string shortcutHint)
+    public NavItemViewModel(NavPage page, string titleKey, string regularIconKey, string shortcutHint)
     {
         Page = page;
         TitleKey = titleKey;
         RegularIconKey = regularIconKey;
-        FilledIconKey = filledIconKey;
         ShortcutHint = shortcutHint;
         RefreshLocalization();
     }
@@ -74,7 +73,6 @@ public sealed partial class NavItemViewModel : ObservableObject
     public NavPage Page { get; }
     public string TitleKey { get; }
     public string RegularIconKey { get; }
-    public string FilledIconKey { get; }
     public string ShortcutHint { get; }
 
     public double IconWidth => Page switch

@@ -30,7 +30,7 @@
                   IsEnabled="{Binding CanDisconnect}"
                   ToolTip.Tip="{Binding DisconnectTooltip}">
             <StackPanel Orientation="Horizontal" Spacing="7">
-              <PathIcon Data="{DynamicResource Icon.Disconnect.Regular}" Width="14" Height="14" />
+              <PathIcon Data="{DynamicResource Icon.SignOut.Regular}" Width="14" Height="14" />
               <TextBlock Text="{DynamicResource Str.Cmd.Disconnect}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -332,16 +332,11 @@
                           CommandParameter="{Binding}"
                           Margin="4,0,4,0"
                           VerticalAlignment="Center">
-                    <Panel>
-                      <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                                Width="8" Height="8"
-                                Foreground="{DynamicResource CseTextSecondaryBrush}"
-                                IsVisible="{Binding IsExpanded}" />
-                      <PathIcon Data="{DynamicResource Icon.ChevronRight.Regular}"
-                                Width="8" Height="8"
-                                Foreground="{DynamicResource CseTextSecondaryBrush}"
-                                IsVisible="{Binding !IsExpanded}" />
-                    </Panel>
+                    <PathIcon Classes="tree-chevron-icon"
+                              Classes.expanded="{Binding IsExpanded}"
+                              Data="{DynamicResource Icon.ChevronRight.Regular}"
+                              Width="8" Height="8"
+                              Foreground="{DynamicResource CseTextSecondaryBrush}" />
                   </Button>
                   <Border Grid.Column="0" Width="24" IsVisible="{Binding !IsExpandable}" />
 
@@ -354,7 +349,7 @@
                             CornerRadius="2"
                             Background="#FF4A78A8"
                             IsVisible="{Binding IsUserSession}">
-                      <PathIcon Data="M10 3C8.34315 3 7 4.34315 7 6C7 7.65685 8.34315 9 10 9C11.6569 9 13 7.65685 13 6C13 4.34315 11.6569 3 10 3ZM4.5 13.5C4.5 11.8431 5.84315 10.5 7.5 10.5H12.5C14.1569 10.5 15.5 11.8431 15.5 13.5V14.2C15.5 15.9 13.1 17 10 17C6.9 17 4.5 15.9 4.5 14.2V13.5Z"
+                      <PathIcon Data="{DynamicResource Icon.UserAvatar.Filled}"
                                 Width="11" Height="11"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"

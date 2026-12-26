@@ -572,16 +572,11 @@
                                 CommandParameter="{Binding}"
                                 Margin="4,0,4,0"
                                 VerticalAlignment="Center">
-                          <Panel>
-                            <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                                      Width="8" Height="8"
-                                      Foreground="{DynamicResource CseTextSecondaryBrush}"
-                                      IsVisible="{Binding IsExpanded}" />
-                            <PathIcon Data="{DynamicResource Icon.ChevronRight.Regular}"
-                                      Width="8" Height="8"
-                                      Foreground="{DynamicResource CseTextSecondaryBrush}"
-                                      IsVisible="{Binding !IsExpanded}" />
-                          </Panel>
+                          <PathIcon Classes="tree-chevron-icon"
+                                    Classes.expanded="{Binding IsExpanded}"
+                                    Data="{DynamicResource Icon.ChevronRight.Regular}"
+                                    Width="8" Height="8"
+                                    Foreground="{DynamicResource CseTextSecondaryBrush}" />
                         </Button>
                         <Border Grid.Column="0" Width="24" IsVisible="{Binding !IsExpandable}" />
 

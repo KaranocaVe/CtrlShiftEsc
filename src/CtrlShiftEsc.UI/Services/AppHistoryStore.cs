@@ -20,11 +20,58 @@ public sealed record AppHistoryRecord(
 /// </summary>
 public sealed class AppHistoryStore : IDisposable
 {
+    private sealed class MutableAppHistoryEntry
+    {
+        public MutableAppHistoryEntry(
+            string appKey,
+            string displayName,
+            string publisher,
+            bool isGuiApp,
+            double cpuTimeSeconds,
+            long networkBytes,
+            long diskBytes,
+            DateTimeOffset lastSeenUtc,
+            string exePath)
+        {
+            AppKey = appKey;
+            DisplayName = displayName;
+            Publisher = publisher;
+            IsGuiApp = isGuiApp;
+            CpuTimeSeconds = cpuTimeSeconds;
+            NetworkBytes = networkBytes;
+            DiskBytes = diskBytes;
+            LastSeenUtc = lastSeenUtc;
+            ExePath = exePath;
+        }
+
+        public string AppKey { get; }
+        public string DisplayName;
+        public string Publisher;
+        public bool IsGuiApp;
+        public double CpuTimeSeconds;
+        public long NetworkBytes;
+        public long DiskBytes;
+        public DateTimeOffset LastSeenUtc;
+        public string ExePath;
+
+        public AppHistoryRecord ToRecord() => new(
+            AppKey,
+            DisplayName,
+            Publisher,
+            IsGuiApp,
+            CpuTimeSeconds,
+            NetworkBytes,
+            DiskBytes,
+            LastSeenUtc,
+            ExePath);
+    }
+
     private readonly string _connectionString;
     private readonly Lock _gate = new();
     private readonly Lock _dbLock = new();
-    private readonly Dictionary<string, AppHistoryRecord> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, MutableAppHistoryEntry> _cache = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset _trackingSinceUtc;
+    private bool _dirty;
     private bool _disposed;
 
     public AppHistoryStore(string? customDbPath = null)
@@ -61,13 +108,66 @@ public sealed class AppHistoryStore : IDisposable
 
     public IReadOnlyList<AppHistoryRecord> GetSnapshot(bool includeAllProcesses)
     {
+        List<AppHistoryRecord> result = GetSnapshotUnsorted(includeAllProcesses);
+        result.Sort(static (a, b) =>
+        {
+            int cmp = b.CpuTimeSeconds.CompareTo(a.CpuTimeSeconds);
+            return cmp != 0 ? cmp : (b.DiskBytes + b.NetworkBytes).CompareTo(a.DiskBytes + a.NetworkBytes);
+        });
+        return result;
+    }
+
+    internal List<AppHistoryRecord> GetSnapshotUnsorted(bool includeAllProcesses)
+    {
         lock (_gate)
         {
-            return _cache.Values
-                .Where(r => includeAllProcesses || r.IsGuiApp)
-                .OrderByDescending(r => r.CpuTimeSeconds)
-                .ThenByDescending(r => r.DiskBytes + r.NetworkBytes)
-                .ToList();
+            var result = new List<AppHistoryRecord>(_cache.Count);
+            foreach (MutableAppHistoryEntry entry in _cache.Values)
+            {
+                if (includeAllProcesses || entry.IsGuiApp)
+                {
+                    result.Add(entry.ToRecord());
+                }
+            }
+
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Accumulates a batch of process deltas under a single lock acquisition with zero
+    /// per-sample record allocations (runs safely on the background polling thread).
+    /// </summary>
+    public void AccumulateBatch(
+        IReadOnlyList<(string AppKey, string DisplayName, string Publisher, bool IsGuiApp, double DeltaCpuSeconds, long DeltaNetworkBytes, long DeltaDiskBytes, string? ExePath)> samples)
+    {
+        if (samples.Count == 0)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            for (int i = 0; i < samples.Count; i++)
+            {
+                var s = samples[i];
+                AccumulateUnlocked(
+                    s.AppKey,
+                    s.DisplayName,
+                    s.Publisher,
+                    s.IsGuiApp,
+                    s.DeltaCpuSeconds,
+                    s.DeltaNetworkBytes,
+                    s.DeltaDiskBytes,
+                    s.ExePath,
+                    now);
+            }
         }
     }
 
@@ -86,11 +186,6 @@ public sealed class AppHistoryStore : IDisposable
             return;
         }
 
-        double safeCpu = double.IsFinite(deltaCpuSeconds) && deltaCpuSeconds > 0 ? deltaCpuSeconds : 0;
-        long safeNet = Math.Max(0, deltaNetworkBytes);
-        long safeDisk = Math.Max(0, deltaDiskBytes);
-        string trimmedExe = exePath?.Trim() ?? string.Empty;
-
         lock (_gate)
         {
             if (_disposed)
@@ -98,35 +193,66 @@ public sealed class AppHistoryStore : IDisposable
                 return;
             }
 
-            DateTimeOffset now = DateTimeOffset.UtcNow;
-            if (_cache.TryGetValue(appKey, out AppHistoryRecord? existing))
-            {
-                _cache[appKey] = existing with
-                {
-                    DisplayName = string.IsNullOrWhiteSpace(displayName) ? existing.DisplayName : displayName,
-                    Publisher = string.IsNullOrWhiteSpace(publisher) ? existing.Publisher : publisher,
-                    IsGuiApp = existing.IsGuiApp || isGuiApp,
-                    CpuTimeSeconds = existing.CpuTimeSeconds + safeCpu,
-                    NetworkBytes = existing.NetworkBytes + safeNet,
-                    DiskBytes = existing.DiskBytes + safeDisk,
-                    LastSeenUtc = now,
-                    ExePath = string.IsNullOrWhiteSpace(trimmedExe) ? existing.ExePath : trimmedExe,
-                };
-            }
-            else
-            {
-                _cache[appKey] = new AppHistoryRecord(
-                    appKey,
-                    string.IsNullOrWhiteSpace(displayName) ? appKey : displayName,
-                    publisher,
-                    isGuiApp,
-                    safeCpu,
-                    safeNet,
-                    safeDisk,
-                    now,
-                    trimmedExe);
-            }
+            AccumulateUnlocked(
+                appKey,
+                displayName,
+                publisher,
+                isGuiApp,
+                deltaCpuSeconds,
+                deltaNetworkBytes,
+                deltaDiskBytes,
+                exePath,
+                DateTimeOffset.UtcNow);
         }
+    }
+
+    private void AccumulateUnlocked(
+        string appKey,
+        string displayName,
+        string publisher,
+        bool isGuiApp,
+        double deltaCpuSeconds,
+        long deltaNetworkBytes,
+        long deltaDiskBytes,
+        string? exePath,
+        DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(appKey))
+        {
+            return;
+        }
+
+        double safeCpu = double.IsFinite(deltaCpuSeconds) && deltaCpuSeconds > 0 ? deltaCpuSeconds : 0;
+        long safeNet = Math.Max(0, deltaNetworkBytes);
+        long safeDisk = Math.Max(0, deltaDiskBytes);
+        string trimmedExe = exePath?.Trim() ?? string.Empty;
+
+        if (_cache.TryGetValue(appKey, out MutableAppHistoryEntry? existing))
+        {
+            if (!string.IsNullOrWhiteSpace(displayName)) existing.DisplayName = displayName;
+            if (!string.IsNullOrWhiteSpace(publisher)) existing.Publisher = publisher;
+            existing.IsGuiApp |= isGuiApp;
+            existing.CpuTimeSeconds += safeCpu;
+            existing.NetworkBytes += safeNet;
+            existing.DiskBytes += safeDisk;
+            existing.LastSeenUtc = now;
+            if (!string.IsNullOrWhiteSpace(trimmedExe)) existing.ExePath = trimmedExe;
+        }
+        else
+        {
+            _cache[appKey] = new MutableAppHistoryEntry(
+                appKey,
+                string.IsNullOrWhiteSpace(displayName) ? appKey : displayName,
+                publisher,
+                isGuiApp,
+                safeCpu,
+                safeNet,
+                safeDisk,
+                now,
+                trimmedExe);
+        }
+
+        _dirty = true;
     }
 
     public void Flush()
@@ -136,12 +262,18 @@ public sealed class AppHistoryStore : IDisposable
             List<AppHistoryRecord> items;
             lock (_gate)
             {
-                if (_disposed || _cache.Count == 0)
+                if (_disposed || _cache.Count == 0 || !_dirty)
                 {
                     return;
                 }
 
-                items = [.. _cache.Values];
+                items = new List<AppHistoryRecord>(_cache.Count);
+                foreach (MutableAppHistoryEntry entry in _cache.Values)
+                {
+                    items.Add(entry.ToRecord());
+                }
+
+                _dirty = false;
             }
 
             using var conn = OpenConnection();
@@ -198,6 +330,7 @@ public sealed class AppHistoryStore : IDisposable
             lock (_gate)
             {
                 _cache.Clear();
+                _dirty = false;
                 _trackingSinceUtc = DateTimeOffset.UtcNow;
                 since = _trackingSinceUtc;
             }
@@ -299,7 +432,7 @@ public sealed class AppHistoryStore : IDisposable
                     ? parsed
                     : DateTimeOffset.UtcNow;
                 string exePath = reader.IsDBNull(8) ? string.Empty : reader.GetString(8);
-                _cache[key] = new AppHistoryRecord(key, name, pub, isGui, cpu, net, disk, seen, exePath);
+                _cache[key] = new MutableAppHistoryEntry(key, name, pub, isGui, cpu, net, disk, seen, exePath);
             }
         }
     }

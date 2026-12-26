@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
         xmlns:views="using:CtrlShiftEsc.UI.Views"
+        xmlns:controls="using:CtrlShiftEsc.UI.Views.Controls"
         xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
         x:Class="CtrlShiftEsc.UI.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
@@ -10,6 +11,7 @@
         Height="740"
         MinWidth="480"
         MinHeight="440"
+        UseLayoutRounding="True"
         Topmost="{Binding AlwaysOnTop}"
         Background="{DynamicResource CseBackdropBrush}"
         TransparencyLevelHint="Mica, AcrylicBlur, Transparent"
@@ -32,8 +34,12 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
     </Style>
+    <Style Selector="Border.window-frame.win11-chrome.no-alpha-corner">
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
   </Window.Styles>
 
+  <Panel x:Name="RootChromeHost">
   <Border x:Name="WindowFrameBorder"
           Classes="window-frame"
           Classes.win11-chrome="{Binding UseCustomWin11Chrome}"
@@ -61,43 +67,14 @@
             <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
           </Button>
 
-          <!-- Clean-room MIT 3-band layered blue waveform card icon (16x12 @ x=15, title @ x=57) -->
-          <Border Width="16"
-                  Height="12"
-                  CornerRadius="1.2"
-                  ClipToBounds="True"
-                  VerticalAlignment="Center"
-                  Margin="15,0,26,0"
-                  IsHitTestVisible="False">
-            <Viewbox Width="16" Height="12" Stretch="Fill">
-              <Canvas Width="32" Height="24">
-                <Rectangle Width="32" Height="24">
-                  <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                      <GradientStop Color="#0768BA" Offset="0" />
-                      <GradientStop Color="#055CAE" Offset="1" />
-                    </LinearGradientBrush>
-                  </Rectangle.Fill>
-                </Rectangle>
-                <Path Data="M 0,10.2 L 3.8,10.2 C 5.0,10.2 6.0,4.2 8.2,4.2 C 10.4,4.2 13.8,12.0 16.5,12.0 C 19.0,12.0 19.8,4.2 22.0,4.2 C 24.2,4.2 25.0,8.2 26.5,8.2 L 32,8.2 L 32,24 L 0,24 Z">
-                  <Path.Fill>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                      <GradientStop Color="#24ACEA" Offset="0" />
-                      <GradientStop Color="#1694E0" Offset="1" />
-                    </LinearGradientBrush>
-                  </Path.Fill>
-                </Path>
-                <Path Data="M 0,16.2 L 4.4,16.2 C 5.8,16.2 6.4,9.8 8.3,9.8 C 10.2,9.8 13.8,18.0 16.5,18.0 C 19.0,18.0 19.8,9.6 22.0,9.6 C 24.2,9.6 25.0,14.2 26.5,14.2 L 32,14.2 L 32,24 L 0,24 Z">
-                  <Path.Fill>
-                    <LinearGradientBrush StartPoint="0%,35%" EndPoint="0%,100%">
-                      <GradientStop Color="#B6E8FF" Offset="0" />
-                      <GradientStop Color="#7ED2FF" Offset="1" />
-                    </LinearGradientBrush>
-                  </Path.Fill>
-                </Path>
-              </Canvas>
-            </Viewbox>
-          </Border>
+          <!-- App Icon (native Taskmgr.exe icon on Windows at runtime; shared clean-room MIT waveform card on macOS/Linux) -->
+          <Image Source="{DynamicResource CseAppIconImage}"
+                 Width="16"
+                 Height="16"
+                 Stretch="Uniform"
+                 VerticalAlignment="Center"
+                 Margin="15,0,26,0"
+                 IsHitTestVisible="False" />
 
           <!-- App Title: 12px Regular @ x=57, Padding="0,0,24,0", dims when window is inactive -->
           <TextBlock x:Name="AppTitleText"
@@ -188,7 +165,7 @@
               <Canvas Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
                 <Line StartPoint="0,5" EndPoint="10,5"
                       Stroke="{Binding $parent[Button].Foreground}"
-                      StrokeThickness="0.95" />
+                      StrokeThickness="1" />
               </Canvas>
             </Button>
 
@@ -200,18 +177,18 @@
                 <Rectangle Width="10" Height="10"
                            RadiusX="1" RadiusY="1"
                            Stroke="{Binding $parent[Button].Foreground}"
-                           StrokeThickness="0.95"
+                           StrokeThickness="1"
                            IsVisible="{Binding !IsMaximized}" />
                 <Canvas Width="10" Height="10"
                         IsVisible="{Binding IsMaximized}">
                   <Path Data="M 2.5,2 L 2.5,0.5 L 9.5,0.5 L 9.5,7.5 L 8,7.5"
                         Stroke="{Binding $parent[Button].Foreground}"
-                        StrokeThickness="0.95" />
+                        StrokeThickness="1" />
                   <Rectangle Canvas.Left="0" Canvas.Top="2"
                              Width="8" Height="8"
                              RadiusX="1" RadiusY="1"
                              Stroke="{Binding $parent[Button].Foreground}"
-                             StrokeThickness="0.95" />
+                             StrokeThickness="1" />
                 </Canvas>
               </Panel>
             </Button>
@@ -223,7 +200,7 @@
               <Canvas Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
                 <Path Data="M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5"
                       Stroke="{Binding $parent[Button].Foreground}"
-                      StrokeThickness="0.95" />
+                      StrokeThickness="1" />
               </Canvas>
             </Button>
           </StackPanel>
@@ -235,100 +212,15 @@
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
 
       <!-- ADAPTIVE WIN11 25H2 NAVIGATION RAIL (48px compact default / 240px expanded / 0px minimal) -->
-      <Grid Grid.Column="0"
-            Width="{Binding NavPaneWidth}"
-            RowDefinitions="Auto,*,Auto">
-
-        <!-- Hamburger Toggle Button at TOP of NavigationView Rail (x=4..44, y=56..92; hidden in Minimal mode) -->
-        <Button Grid.Row="0"
-                Classes="nav-toggle"
-                Margin="4,4,4,2"
-                HorizontalAlignment="Left"
-                IsVisible="{Binding !IsNavMinimalMode}"
-                Command="{Binding ToggleNavPaneCommand}"
-                ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
-          <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
-        </Button>
-
-        <!-- Primary 7 Pages (40 DIP vertical pitch: Height=36, Margin=4,2) -->
-        <ScrollViewer Grid.Row="1"
-                      HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto">
-          <ItemsControl ItemsSource="{Binding NavItems}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:NavItemViewModel">
-                <Button Classes="nav-item"
-                        Classes.selected="{Binding IsSelected}"
-                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNavPageCommand}"
-                        CommandParameter="{Binding Page}"
-                        ToolTip.Tip="{Binding Title}">
-                  <Grid ColumnDefinitions="40,*">
-                    <!-- Crisp 3x16 Accent Active Pill cleanly inset inside rounded selection rect -->
-                    <Border Grid.Column="0"
-                            Width="3" Height="16"
-                            Margin="3,0,0,0"
-                            CornerRadius="1.5"
-                            Background="{DynamicResource CseAccentBrush}"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            IsVisible="{Binding IsSelected}" />
-
-                    <!-- Optically-sized Fluent Icon centered in 40px box -->
-                    <PathIcon Grid.Column="0"
-                              Data="{Binding ActiveIcon}"
-                              Width="{Binding IconWidth}"
-                              Height="{Binding IconHeight}"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center" />
-
-                    <!-- Label (14px Regular, Margin="4,-1,8,-1") -->
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding Title}"
-                               VerticalAlignment="Center"
-                               Margin="4,-1,8,-1"
-                               TextTrimming="CharacterEllipsis"
-                               IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNavPaneExpanded}" />
-                  </Grid>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-
-        <!-- Footer: Settings (no separator or elevated badge, Win11 25H2 parity) -->
-        <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,7">
-          <!-- Settings Nav Item -->
-          <Button Classes="nav-item"
-                  Margin="4,2,4,0"
-                  Classes.selected="{Binding SettingsNavItem.IsSelected}"
-                  Command="{Binding SelectNavPageCommand}"
-                  CommandParameter="{Binding SettingsNavItem.Page}"
-                  ToolTip.Tip="{Binding SettingsNavItem.Title}">
-            <Grid ColumnDefinitions="40,*">
-              <Border Grid.Column="0"
-                      Width="3" Height="16"
-                      Margin="3,0,0,0"
-                      CornerRadius="1.5"
-                      Background="{DynamicResource CseAccentBrush}"
-                      HorizontalAlignment="Left"
-                      VerticalAlignment="Center"
-                      IsVisible="{Binding SettingsNavItem.IsSelected}" />
-              <PathIcon Grid.Column="0"
-                        Data="{Binding SettingsNavItem.ActiveIcon}"
-                        Width="{Binding SettingsNavItem.IconWidth}"
-                        Height="{Binding SettingsNavItem.IconHeight}"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1"
-                         Text="{Binding SettingsNavItem.Title}"
-                         VerticalAlignment="Center"
-                         Margin="4,-1,8,-1"
-                         TextTrimming="CharacterEllipsis"
-                         IsVisible="{Binding IsNavPaneExpanded}" />
-            </Grid>
-          </Button>
-        </StackPanel>
-      </Grid>
+      <Border x:Name="PersistentNavRailBorder"
+              Grid.Column="0"
+              Classes="nav-rail-persistent"
+              Width="{Binding NavPaneWidth}"
+              ClipToBounds="True">
+        <controls:NavRailView x:Name="PersistentNavRail"
+                              ShowLabels="{Binding IsNavPaneExpanded}"
+                              ShowHamburger="{Binding !IsNavMinimalMode}" />
+      </Border>
 
       <!-- PAGE HOST: OPAQUE ROUNDED FRAME FOR 7 DATA PAGES vs. TRANSPARENT BACKDROP FOR SETTINGS -->
       <Panel Grid.Column="1">
@@ -338,45 +230,17 @@
           <Grid RowDefinitions="Auto,*">
 
             <!-- Dismissible Inline Fluent InfoBar Banner -->
-            <Border Grid.Row="0"
-                    IsVisible="{Binding BannerVisible}"
-                    Margin="12,10,12,0"
-                    CornerRadius="4"
-                    Background="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityBackgroundBrush}}"
-                    BorderBrush="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
-                    BorderThickness="1"
-                    Padding="12,8">
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Info.Filled}"
-                          Width="16" Height="16"
-                          Foreground="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
-                          VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding BannerTitle}" FontSize="13" FontWeight="SemiBold"
-                             Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                  <TextBlock Text="{Binding BannerMessage}" FontSize="13"
-                             Foreground="{DynamicResource CseTextSecondaryBrush}"
-                             TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <Button Grid.Column="2"
-                        Classes="icon-btn"
-                        Width="24" Height="24"
-                        Command="{Binding DismissNotificationCommand}">
-                  <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="11" Height="11" />
-                </Button>
-              </Grid>
-            </Border>
+            <controls:NotificationBanner Grid.Row="0" BannerMargin="12,10,12,0" />
 
             <!-- Active Data Page Host -->
             <Panel Grid.Row="1">
-              <views:ProcessesView DataContext="{Binding ProcessesVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsProcessesSelected}" />
-              <views:PerformanceView DataContext="{Binding PerformanceVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPerformanceSelected}" />
-              <views:AppHistoryView DataContext="{Binding AppHistoryVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsAppHistorySelected}" />
-              <views:StartupAppsView DataContext="{Binding StartupAppsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsStartupAppsSelected}" />
-              <views:UsersView DataContext="{Binding UsersVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsUsersSelected}" />
-              <views:DetailsView DataContext="{Binding DetailsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsDetailsSelected}" />
-              <views:ServicesView DataContext="{Binding ServicesVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsServicesSelected}" />
+              <views:ProcessesView x:Name="ProcessesPageView" DataContext="{Binding ProcessesVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsProcessesSelected}" />
+              <views:PerformanceView x:Name="PerformancePageView" DataContext="{Binding PerformanceVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPerformanceSelected}" />
+              <views:AppHistoryView x:Name="AppHistoryPageView" DataContext="{Binding AppHistoryVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsAppHistorySelected}" />
+              <views:StartupAppsView x:Name="StartupAppsPageView" DataContext="{Binding StartupAppsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsStartupAppsSelected}" />
+              <views:UsersView x:Name="UsersPageView" DataContext="{Binding UsersVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsUsersSelected}" />
+              <views:DetailsView x:Name="DetailsPageView" DataContext="{Binding DetailsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsDetailsSelected}" />
+              <views:ServicesView x:Name="ServicesPageView" DataContext="{Binding ServicesVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsServicesSelected}" />
             </Panel>
           </Grid>
         </Border>
@@ -385,100 +249,34 @@
         <Grid Background="Transparent"
               RowDefinitions="Auto,*"
               IsVisible="{Binding IsSettingsSelected}">
-          <Border Grid.Row="0"
-                  IsVisible="{Binding BannerVisible}"
-                  Margin="24,10,24,0"
-                  CornerRadius="4"
-                  Background="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityBackgroundBrush}}"
-                  BorderBrush="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
-                  BorderThickness="1"
-                  Padding="12,8">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-              <PathIcon Grid.Column="0"
-                        Data="{DynamicResource Icon.Info.Filled}"
-                        Width="16" Height="16"
-                        Foreground="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
-                        VerticalAlignment="Center" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock Text="{Binding BannerTitle}" FontSize="13" FontWeight="SemiBold"
-                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <TextBlock Text="{Binding BannerMessage}" FontSize="13"
-                           Foreground="{DynamicResource CseTextSecondaryBrush}"
-                           TextTrimming="CharacterEllipsis" />
-              </StackPanel>
-              <Button Grid.Column="2"
-                      Classes="icon-btn"
-                      Width="24" Height="24"
-                      Command="{Binding DismissNotificationCommand}">
-                <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="11" Height="11" />
-              </Button>
-            </Grid>
-          </Border>
-
-          <views:SettingsView Grid.Row="1" DataContext="{Binding SettingsVm}" />
+          <controls:NotificationBanner Grid.Row="0" BannerMargin="24,10,24,0" />
+          <views:SettingsView x:Name="SettingsPageView" Grid.Row="1" DataContext="{Binding SettingsVm}" />
         </Grid>
       </Panel>
 
-      <!-- Compact / Minimal Overlay Drawer (< 1008 DIP) with transparent WinUI 3 light-dismiss backdrop -->
-      <Panel Grid.Column="0" Grid.ColumnSpan="2"
-             IsVisible="{Binding IsOverlayDrawerOpen}">
-        <Border Background="Transparent"
+      <!-- Compact / Minimal Overlay Drawer (< 1008 DIP) with WinUI 3 horizontal slide & light-dismiss backdrop -->
+      <Panel x:Name="OverlayDrawerHost"
+             Grid.Column="0"
+             Grid.ColumnSpan="2"
+             IsVisible="False">
+        <Border x:Name="OverlayDrawerBackdrop"
+                Background="Transparent"
                 PointerPressed="OnOverlayBackdropPointerPressed" />
-        <Border Width="240"
+        <Border x:Name="OverlayDrawerCard"
+                Width="240"
                 HorizontalAlignment="Left"
                 Background="{DynamicResource CseFlyoutBackgroundBrush}"
                 BorderBrush="{DynamicResource CseFlyoutBorderBrush}"
                 BorderThickness="0,1,1,1"
                 CornerRadius="0,8,8,0"
                 BoxShadow="{DynamicResource CseFlyoutShadow}">
-          <Grid RowDefinitions="Auto,*,Auto">
-            <Button Grid.Row="0"
-                    Classes="nav-toggle"
-                    Margin="4,4,4,2"
-                    HorizontalAlignment="Left"
-                    Command="{Binding ToggleNavPaneCommand}"
-                    ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
-              <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
-            </Button>
-
-            <ScrollViewer Grid.Row="1"
-                          HorizontalScrollBarVisibility="Disabled"
-                          VerticalScrollBarVisibility="Auto">
-              <ItemsControl ItemsSource="{Binding NavItems}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:NavItemViewModel">
-                    <Button Classes="nav-item"
-                            Classes.selected="{Binding IsSelected}"
-                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNavPageCommand}"
-                            CommandParameter="{Binding Page}">
-                      <Grid ColumnDefinitions="40,*">
-                        <Border Grid.Column="0" Width="3" Height="16" Margin="3,0,0,0" CornerRadius="1.5" Background="{DynamicResource CseAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding IsSelected}" />
-                        <PathIcon Grid.Column="0" Data="{Binding ActiveIcon}" Width="{Binding IconWidth}" Height="{Binding IconHeight}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" Margin="4,-1,8,-1" TextTrimming="CharacterEllipsis" />
-                      </Grid>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
-
-            <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,7">
-              <Button Classes="nav-item"
-                      Margin="4,2,4,0"
-                      Classes.selected="{Binding SettingsNavItem.IsSelected}"
-                      Command="{Binding SelectNavPageCommand}"
-                      CommandParameter="{Binding SettingsNavItem.Page}">
-                <Grid ColumnDefinitions="40,*">
-                  <Border Grid.Column="0" Width="3" Height="16" Margin="3,0,0,0" CornerRadius="1.5" Background="{DynamicResource CseAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding SettingsNavItem.IsSelected}" />
-                  <PathIcon Grid.Column="0" Data="{Binding SettingsNavItem.ActiveIcon}" Width="{Binding SettingsNavItem.IconWidth}" Height="{Binding SettingsNavItem.IconHeight}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="{Binding SettingsNavItem.Title}" VerticalAlignment="Center" Margin="4,-1,8,-1" TextTrimming="CharacterEllipsis" />
-                </Grid>
-              </Button>
-            </StackPanel>
-          </Grid>
+          <controls:NavRailView x:Name="OverlayNavRail"
+                                ShowLabels="True"
+                                ShowHamburger="True" />
         </Border>
       </Panel>
     </Grid>
     </Grid>
   </Border>
+  </Panel>
 </Window>

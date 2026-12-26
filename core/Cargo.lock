@@ -259,7 +259,7 @@ dependencies = [
 
 [[package]]
 name = "cse-cli"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "clap",
  "ctrlshiftesc-core",
@@ -270,7 +270,7 @@ dependencies = [
 
 [[package]]
 name = "ctrlshiftesc-core"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "bitflags",
  "serde",
@@ -279,7 +279,7 @@ dependencies = [
 
 [[package]]
 name = "ctrlshiftesc-ffi"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "csbindgen",
  "ctrlshiftesc-core",
@@ -288,7 +288,7 @@ dependencies = [
 
 [[package]]
 name = "ctrlshiftesc-platform"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ctrlshiftesc-core",
  "libc",
