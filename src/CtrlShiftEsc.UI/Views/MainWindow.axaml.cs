@@ -126,10 +126,14 @@ public partial class MainWindow : Window
         }
 
         // Prevent opaque corner artifacts outside CornerRadius="8" on Linux X11 compositors without RGBA alpha.
-        bool noAlphaCorner = !OperatingSystem.IsWindows() &&
-                             (_vm?.UseCustomWin11Chrome ?? false) &&
-                             ActualTransparencyLevel != WindowTransparencyLevel.Transparent;
-        WindowFrameBorder.Classes.Set("no-alpha-corner", noAlphaCorner);
+        // Guard against null because Win32 fires ActualTransparencyLevelChanged mid-InitializeComponent().
+        if (WindowFrameBorder is not null)
+        {
+            bool noAlphaCorner = !OperatingSystem.IsWindows() &&
+                                 (_vm?.UseCustomWin11Chrome ?? false) &&
+                                 ActualTransparencyLevel != WindowTransparencyLevel.Transparent;
+            WindowFrameBorder.Classes.Set("no-alpha-corner", noAlphaCorner);
+        }
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)

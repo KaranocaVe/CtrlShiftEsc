@@ -34,7 +34,7 @@ public partial class NotificationBanner : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsVisibleProperty)
+        if (change.Property == IsVisibleProperty && BannerCard is not null)
         {
             if (change.GetNewValue<bool>() && MotionPolicy.IsEnabled)
             {
