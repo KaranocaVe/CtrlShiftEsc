@@ -215,10 +215,17 @@ verify-version tag:
     fi
     echo "Version metadata verified cleanly for ${TAG}."
 
-# Publish self-contained .NET desktop app for a target RID
+# Publish self-contained, trimmed, ReadyToRun .NET desktop app for a Unix target RID
 [group('release')]
+[unix]
 publish version rid=default_rid out_dir="":
-    {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} --self-contained true -p:PublishSingleFile=false -p:Version={{ version }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
+    {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} --self-contained true -p:PublishSingleFile=false -p:PublishReadyToRun=true -p:PublishTrimmed=true -p:TrimMode=partial -p:Version={{ version }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
+
+# Publish single-file, compressed, trimmed, ReadyToRun Windows .exe
+[group('release')]
+[windows]
+publish version rid=default_rid out_dir="":
+    {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishReadyToRun=true -p:PublishTrimmed=true -p:TrimMode=partial -p:Version={{ version }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
 
 # Compile macOS Liquid Glass icon bundle (assets/icons/CtrlShiftEsc.icon) with Xcode actool
 [group('dev')]
@@ -244,7 +251,7 @@ compile-icon:
       --platform macosx
     ls -lh "${OUT_DIR}/Assets.car" "${OUT_DIR}/CtrlShiftEsc.icns"
 
-# Package macOS release artifacts (.app.tar.gz and compressed .dmg with bottom-up codesign)
+# Package macOS release artifact (compressed .dmg only, bottom-up codesign + Liquid Glass Assets.car)
 [group('release')]
 [macos]
 package version rid=default_rid publish_dir="" out_dir="dist/release":
@@ -329,22 +336,20 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
       codesign --force --options runtime --timestamp --sign "${SIGN_ID}" "${APP_DIR}"
     fi
 
-    tar -C "${STAGE_DIR}" -czf "${OUT_DIR}/CtrlShiftEsc-${VERSION}-${RID}.app.tar.gz" "${APP_NAME}"
-
     DMG_STAGE="${STAGE_DIR}/dmg-root"
     mkdir -p "${DMG_STAGE}"
     cp -a "${APP_DIR}" "${DMG_STAGE}/"
     ln -s /Applications "${DMG_STAGE}/Applications"
 
-    DMG_PATH="${OUT_DIR}/CtrlShiftEsc-${VERSION}-${RID}.dmg"
+    DMG_PATH="${OUT_DIR}/CtrlShiftEsc-${RID}.dmg"
     rm -f "${DMG_PATH}"
     hdiutil create -volname "CtrlShiftEsc ${VERSION}" \
       -srcfolder "${DMG_STAGE}" \
       -ov -format UDZO \
       "${DMG_PATH}"
 
-    echo "Built macOS artifacts:"
-    ls -lh "${OUT_DIR}/CtrlShiftEsc-${VERSION}-${RID}."*
+    echo "Built macOS DMG:"
+    ls -lh "${DMG_PATH}"
 
 # Package Linux release artifacts (portable .tar.gz and Debian .deb)
 [group('release')]
@@ -361,7 +366,7 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     STAGE="$(mktemp -d)"
     trap 'rm -rf "${STAGE}"' EXIT
 
-    PKG_DIR="${STAGE}/CtrlShiftEsc-${VERSION}-${RID}"
+    PKG_DIR="${STAGE}/CtrlShiftEsc-${RID}"
     mkdir -p "${PKG_DIR}"
     cp -a "${PUBLISH_DIR}/." "${PKG_DIR}/"
     find "${PKG_DIR}" -type f \( -name '*.pdb' -o -name '*.dbg' \) -delete
@@ -372,7 +377,7 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     fi
     chmod +x "${PKG_DIR}/CtrlShiftEsc" "${PKG_DIR}/ctrlshiftesc" 2>/dev/null || true
 
-    tar -C "${STAGE}" -czf "${OUT_DIR}/CtrlShiftEsc-${VERSION}-${RID}-portable.tar.gz" "CtrlShiftEsc-${VERSION}-${RID}"
+    tar -C "${STAGE}" -czf "${OUT_DIR}/CtrlShiftEsc-${RID}.tar.gz" "CtrlShiftEsc-${RID}"
 
     if command -v dpkg-deb >/dev/null 2>&1; then
       case "${RID}" in
@@ -418,43 +423,123 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
      powered by a Rust telemetry core and Avalonia Fluent 2 UI.
     EOF
 
-      dpkg-deb --build --root-owner-group "${DEB_ROOT}" "${OUT_DIR}/ctrlshiftesc_${VERSION}_${DEB_ARCH}.deb"
+      dpkg-deb --build --root-owner-group "${DEB_ROOT}" "${OUT_DIR}/ctrlshiftesc-${DEB_ARCH}.deb"
     fi
 
     ls -lh "${OUT_DIR}"
 
-# Package Windows release artifact (portable .zip)
+# Package Windows release artifact (single standalone self-contained .exe)
 [extension('.ps1')]
 [group('release')]
 [windows]
 package version rid=default_rid publish_dir="" out_dir="dist/release":
     #!/usr/bin/env pwsh
     $ErrorActionPreference = "Stop"
-    $Version = "{{ version }}"
     $Rid = "{{ rid }}"
     $PublishDir = "{{ if publish_dir == "" { "dist/publish-" + rid } else { publish_dir } }}"
     $OutDir = "{{ out_dir }}"
 
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-    $ZipPath = Join-Path $OutDir "CtrlShiftEsc-$Version-$Rid-portable.zip"
-    if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
-
-    $StageDir = Join-Path ([System.IO.Path]::GetTempPath()) ("CtrlShiftEsc-stage-" + [System.Guid]::NewGuid().ToString("N"))
-    $PkgDir = Join-Path $StageDir "CtrlShiftEsc-$Version-$Rid"
-    New-Item -ItemType Directory -Force -Path $PkgDir | Out-Null
-    try {
-        Copy-Item -Path (Join-Path $PublishDir "*") -Destination $PkgDir -Recurse -Force
-        Get-ChildItem -Path $PkgDir -Filter "*.pdb" -Recurse -File | Remove-Item -Force
-        Compress-Archive -Path $PkgDir -DestinationPath $ZipPath -CompressionLevel Optimal
+    $SrcExe = Join-Path $PublishDir "CtrlShiftEsc.exe"
+    if (-not (Test-Path $SrcExe)) {
+        throw "Expected single-file binary not found at $SrcExe"
     }
-    finally {
-        if (Test-Path $StageDir) {
-            Remove-Item -Path $StageDir -Recurse -Force
-        }
-    }
+    $OutExe = Join-Path $OutDir "CtrlShiftEsc-$Rid.exe"
+    Copy-Item -Path $SrcExe -Destination $OutExe -Force
 
-    Write-Host "Built Windows portable archive: $ZipPath"
-    Get-Item $ZipPath | Format-Table Name, Length
+    Write-Host "Built Windows single-file binary: $OutExe"
+    Get-Item $OutExe | Format-Table Name, Length
+
+# Update Homebrew Tap cask (KaranocaVe/homebrew-tap) for a released version and DMG checksums
+[group('release')]
+[unix]
+update-tap version arm64_sha x64_sha tap_repo="KaranocaVe/homebrew-tap":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    VERSION="{{ version }}"
+    ARM64_SHA="{{ arm64_sha }}"
+    X64_SHA="{{ x64_sha }}"
+    TAP_REPO="{{ tap_repo }}"
+    TMP_TAP="$(mktemp -d)"
+    trap 'rm -rf "${TMP_TAP}"' EXIT
+
+    if [ -n "${HOMEBREW_TAP_TOKEN:-}" ]; then
+      git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${TAP_REPO}.git" "${TMP_TAP}"
+    else
+      gh repo clone "${TAP_REPO}" "${TMP_TAP}"
+    fi
+
+    mkdir -p "${TMP_TAP}/Casks"
+    cat > "${TMP_TAP}/Casks/ctrlshiftesc.rb" <<EOF
+    cask "ctrlshiftesc" do
+      arch arm: "arm64", intel: "x64"
+
+      version "${VERSION}"
+      sha256 arm:   "${ARM64_SHA}",
+             intel: "${X64_SHA}"
+
+      url "https://github.com/KaranocaVe/CtrlShiftEsc/releases/download/v#{version}/CtrlShiftEsc-osx-#{arch}.dmg"
+      name "CtrlShiftEsc"
+      desc "Windows 11 Task Manager for macOS — yes, really"
+      homepage "https://github.com/KaranocaVe/CtrlShiftEsc"
+
+      livecheck do
+        url :url
+        strategy :github_latest
+      end
+
+      depends_on macos: ">= :ventura"
+
+      app "CtrlShiftEsc.app"
+
+      postflight do
+        system_command "/usr/bin/xattr",
+                       args: ["-cr", "#{appdir}/CtrlShiftEsc.app"],
+                       sudo: false
+      end
+
+      zap trash: [
+        "~/Library/Application Support/CtrlShiftEsc",
+        "~/Library/Saved Application State/io.github.karanocave.ctrlshiftesc.savedState",
+      ]
+    end
+    EOF
+
+    cat > "${TMP_TAP}/README.md" <<'EOF'
+    # KaranocaVe Homebrew Tap
+
+    Official Homebrew Tap for [CtrlShiftEsc](https://github.com/KaranocaVe/CtrlShiftEsc) — Windows 11 Task Manager for macOS.
+
+    ## Install
+
+    ```bash
+    brew install --cask karanocave/tap/ctrlshiftesc
+    ```
+
+    ## Upgrade
+
+    ```bash
+    brew upgrade --cask ctrlshiftesc
+    ```
+
+    ## Uninstall
+
+    ```bash
+    brew uninstall --cask ctrlshiftesc
+    ```
+    EOF
+
+    cd "${TMP_TAP}"
+    git config user.name "${GIT_AUTHOR_NAME:-github-actions[bot]}"
+    git config user.email "${GIT_AUTHOR_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
+    git add Casks/ctrlshiftesc.rb README.md
+    if git diff --cached --quiet; then
+      echo "Homebrew tap already up to date for v${VERSION}."
+      exit 0
+    fi
+    git commit -m "chore(ctrlshiftesc): update cask to ${VERSION}"
+    GIT_SSH_COMMAND="ssh -o ClearAllForwardings=yes" git push origin HEAD:main
+    echo "Updated ${TAP_REPO} to v${VERSION}."
 
 # Build, stage, publish, and package native release artifacts in one step
 [group('release')]

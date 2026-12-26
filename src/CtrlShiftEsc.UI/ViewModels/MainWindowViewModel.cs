@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Avalonia;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -525,16 +527,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
             string fileName = $"ctrlshiftesc-diagnostics-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.json";
             string outPath = Path.Combine(dir, fileName);
 
-            var payload = new
-            {
-                exportedAtUtc = DateTimeOffset.UtcNow,
-                version = SettingsVm.VersionText,
-                abiVersion = SettingsVm.AbiVersionText,
-                dotnetRuntime = Environment.Version.ToString(),
-                osDescription = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
-                capabilities = _capabilities,
-                settings = new
-                {
+            var payload = new DiagnosticsExportPayload(
+                ExportedAtUtc: DateTimeOffset.UtcNow,
+                Version: SettingsVm.VersionText,
+                AbiVersion: SettingsVm.AbiVersionText,
+                DotnetRuntime: Environment.Version.ToString(),
+                OsDescription: System.Runtime.InteropServices.RuntimeInformation.OSDescription,
+                Capabilities: _capabilities,
+                Settings: new DiagnosticsSettingsSummary(
                     _settings.Current.DefaultStartPage,
                     _settings.Current.UpdateSpeed,
                     _settings.Current.Theme,
@@ -545,30 +545,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
                     _settings.Current.ShowFullAccountName,
                     _settings.Current.ShowHistoryForAllProcesses,
                     _settings.Current.MinimizeOnUse,
-                    _settings.Current.HideWhenMinimized,
-                },
-                latestSnapshotSummary = _latestSnapshot is { } snap
-                    ? new
-                    {
+                    _settings.Current.HideWhenMinimized),
+                LatestSnapshotSummary: _latestSnapshot is { } snap
+                    ? new DiagnosticsSnapshotSummary(
                         snap.Host.Platform,
                         snap.Host.Arch,
                         snap.Host.OsName,
                         snap.Host.OsVersion,
                         snap.Host.CpuModel,
-                        processCount = snap.Processes.Count,
-                        diskCount = snap.Disks.Count,
-                        networkCount = snap.Networks.Count,
-                        gpuCount = snap.Gpus.Count,
-                        startupAppCount = snap.StartupApps.Count,
-                        serviceCount = snap.Services.Count,
-                        userCount = snap.Users.Count,
-                    }
-                    : null,
-            };
+                        snap.Processes.Count,
+                        snap.Disks.Count,
+                        snap.Networks.Count,
+                        snap.Gpus.Count,
+                        snap.StartupApps.Count,
+                        snap.Services.Count,
+                        snap.Users.Count)
+                    : null);
 
-            string json = System.Text.Json.JsonSerializer.Serialize(
-                payload,
-                new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            string json = JsonSerializer.Serialize(payload, DiagnosticsJsonContext.Default.DiagnosticsExportPayload);
             await File.WriteAllTextAsync(outPath, json);
             ShellLauncher.OpenFileLocation(outPath);
             ShowNotification("success", title, $"Saved diagnostics bundle: {outPath}");
@@ -771,3 +765,47 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         _immediateRefreshLock.Dispose();
     }
 }
+
+internal sealed record DiagnosticsSettingsSummary(
+    string DefaultStartPage,
+    UpdateSpeedOption UpdateSpeed,
+    AppThemeOption Theme,
+    string Language,
+    RowDensityOption Density,
+    HeatmapPaletteOption HeatmapPalette,
+    WindowChromeStyleOption WindowChromeStyle,
+    bool ShowFullAccountName,
+    bool ShowHistoryForAllProcesses,
+    bool MinimizeOnUse,
+    bool HideWhenMinimized);
+
+internal sealed record DiagnosticsSnapshotSummary(
+    PlatformId Platform,
+    ArchId Arch,
+    string OsName,
+    string OsVersion,
+    string CpuModel,
+    int ProcessCount,
+    int DiskCount,
+    int NetworkCount,
+    int GpuCount,
+    int StartupAppCount,
+    int ServiceCount,
+    int UserCount);
+
+internal sealed record DiagnosticsExportPayload(
+    DateTimeOffset ExportedAtUtc,
+    string Version,
+    string AbiVersion,
+    string DotnetRuntime,
+    string OsDescription,
+    PlatformCapabilities Capabilities,
+    DiagnosticsSettingsSummary Settings,
+    DiagnosticsSnapshotSummary? LatestSnapshotSummary);
+
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    UseStringEnumConverter = true)]
+[JsonSerializable(typeof(DiagnosticsExportPayload))]
+internal sealed partial class DiagnosticsJsonContext : JsonSerializerContext;

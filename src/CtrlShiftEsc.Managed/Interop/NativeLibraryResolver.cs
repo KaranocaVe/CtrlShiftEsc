@@ -33,7 +33,7 @@ internal static class NativeLibraryResolver
         var fileName = GetPlatformLibraryFileName();
         var rid = GetRuntimeIdentifier();
 
-        foreach (var root in EnumerateSearchRoots(assembly))
+        foreach (var root in EnumerateSearchRoots())
         {
             var directPath = Path.Combine(root, fileName);
             if (File.Exists(directPath) && NativeLibrary.TryLoad(directPath, out var directHandle))
@@ -59,23 +59,28 @@ internal static class NativeLibraryResolver
         return 0;
     }
 
-    private static IEnumerable<string> EnumerateSearchRoots(Assembly assembly)
+    private static IEnumerable<string> EnumerateSearchRoots()
     {
-        var baseDir = AppContext.BaseDirectory;
-        if (!string.IsNullOrEmpty(baseDir))
+        var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+
+        static string Normalize(string dir) =>
+            dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        if (AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") is string nativeDirs && !string.IsNullOrWhiteSpace(nativeDirs))
         {
-            yield return baseDir;
+            foreach (var raw in nativeDirs.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!string.IsNullOrEmpty(raw) && seen.Add(Normalize(raw)))
+                {
+                    yield return raw;
+                }
+            }
         }
 
-        var assemblyLocation = assembly.Location;
-        if (!string.IsNullOrEmpty(assemblyLocation))
+        var baseDir = AppContext.BaseDirectory;
+        if (!string.IsNullOrEmpty(baseDir) && seen.Add(Normalize(baseDir)))
         {
-            var asmDir = Path.GetDirectoryName(assemblyLocation);
-            if (!string.IsNullOrEmpty(asmDir) &&
-                !string.Equals(asmDir, baseDir?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), StringComparison.Ordinal))
-            {
-                yield return asmDir;
-            }
+            yield return baseDir;
         }
     }
 

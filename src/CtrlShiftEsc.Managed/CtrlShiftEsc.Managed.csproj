@@ -12,10 +12,16 @@
     <InternalsVisibleTo Include="CtrlShiftEsc.Managed.Tests" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="Exists('runtimes') AND '$(RuntimeIdentifier)' != ''">
+    <Content Include="runtimes\$(RuntimeIdentifier)\native\*.dll;runtimes\$(RuntimeIdentifier)\native\*.dylib;runtimes\$(RuntimeIdentifier)\native\*.so"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('runtimes') AND '$(RuntimeIdentifier)' == ''">
     <Content Include="runtimes\**\native\*.dll;runtimes\**\native\*.dylib;runtimes\**\native\*.so"
              CopyToOutputDirectory="PreserveNewest"
-             Condition="Exists('runtimes')" />
+             CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

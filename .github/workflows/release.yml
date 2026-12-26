@@ -152,3 +152,16 @@ jobs:
           gh release create "${RELEASE_TAG}" dist/all/* \
             --title "CtrlShiftEsc ${RELEASE_TAG}" \
             --generate-notes
+
+      - name: Update Homebrew Tap Cask (when HOMEBREW_TAP_TOKEN is configured)
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          RELEASE_VERSION: ${{ needs.verify-tag.outputs.version }}
+        run: |
+          if [ -z "${HOMEBREW_TAP_TOKEN}" ]; then
+            echo "INFO: HOMEBREW_TAP_TOKEN not configured; run 'just update-tap' manually to sync KaranocaVe/homebrew-tap."
+            exit 0
+          fi
+          ARM64_SHA="$(awk '$2 == "CtrlShiftEsc-osx-arm64.dmg" { print $1 }' dist/all/SHA256SUMS.txt)"
+          X64_SHA="$(awk '$2 == "CtrlShiftEsc-osx-x64.dmg" { print $1 }' dist/all/SHA256SUMS.txt)"
+          just update-tap "${RELEASE_VERSION}" "${ARM64_SHA}" "${X64_SHA}"

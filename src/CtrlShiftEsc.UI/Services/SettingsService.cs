@@ -87,17 +87,17 @@ public sealed class AppSettings
     };
 }
 
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    AllowTrailingCommas = true,
+    ReadCommentHandling = JsonCommentHandling.Skip,
+    UseStringEnumConverter = true)]
+[JsonSerializable(typeof(AppSettings))]
+internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;
+
 public sealed class SettingsService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        AllowTrailingCommas = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
-    };
-
     private readonly string _settingsPath;
 
     public SettingsService(string? customDirectory = null)
@@ -170,7 +170,7 @@ public sealed class SettingsService
         try
         {
             string raw = File.ReadAllText(_settingsPath);
-            AppSettings? parsed = JsonSerializer.Deserialize<AppSettings>(raw, JsonOptions);
+            AppSettings? parsed = JsonSerializer.Deserialize(raw, AppSettingsJsonContext.Default.AppSettings);
             if (parsed is null)
             {
                 return new AppSettings();
@@ -233,7 +233,7 @@ public sealed class SettingsService
         }
 
         string tempPath = $"{_settingsPath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
-        string json = JsonSerializer.Serialize(settings, JsonOptions);
+        string json = JsonSerializer.Serialize(settings, AppSettingsJsonContext.Default.AppSettings);
         File.WriteAllText(tempPath, json);
         File.Move(tempPath, _settingsPath, overwrite: true);
     }
