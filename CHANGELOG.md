@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-26
+
+### Added
+- **macOS Liquid Glass App Icon (Apple Icon Composer):**
+  - Created layered Icon Composer source bundle (`assets/icons/CtrlShiftEsc.icon`) derived from `assets/icons/app-icon.svg` with native macOS Default, Dark, and Tinted Liquid Glass appearances, compiled via Xcode `actool` into `src/CtrlShiftEsc.App/Assets/Assets.car` + squircle fallback `CtrlShiftEsc.icns` and wired with `CFBundleIconName` + `CFBundleIconFile` in macOS `.app` packaging.
+- **Unified `just` Workflow & Repository Governance:**
+  - Replaced all ad-hoc packaging, Docker, benchmark, and asset scripts with a single cross-platform root `justfile` (`bash` on Unix, `pwsh` on Windows), migrated `.github/workflows/ci.yml` and `.github/workflows/release.yml` onto `just` with Node 24 actions, least-privilege release permissions, and pre-release `just verify-version` gating.
+  - Added `.editorconfig`, `.gitattributes`, `.github/CODEOWNERS`, `.github/release.yml`, `.github/ISSUE_TEMPLATE/config.yml`, MSBuild `NuGetAudit` (`NuGetAuditMode=all`), and grouped Dependabot configuration.
+
+### Fixed
+- **Linux `.deb` Missing `libicu` Dependency & Launcher Icon:** Added `libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66` to `DEBIAN/control` `Depends:` (fixing immediate `.NET 10` `SIGABRT` on minimal Debian/Ubuntu systems without ICU), installed `/usr/share/icons/hicolor/scalable/apps/ctrlshiftesc.svg`, and added `Icon=ctrlshiftesc` + `StartupWMClass=CtrlShiftEsc` to `ctrlshiftesc.desktop`.
+- **Windows Portable `.zip` Archive Layout:** Wrapped published binaries in a single top-level `CtrlShiftEsc-<version>-<rid>/` directory instead of extracting 230 loose files into the target folder.
+- **macOS Native Library `LC_ID_DYLIB` Path & Debug Symbols:** Set `@rpath/libctrlshiftesc_core.dylib` at link time in `core/crates/ffi/build.rs` (eliminating leaked CI runner build paths) and enabled `strip = "debuginfo"` in `[profile.release]`.
+
+### Changed
+- Refreshed `README.md` and `README.zh-CN.md` with real live Retina 2x macOS screenshots (`Apple M5` / `Metal` / `Unified memory`) and a lighter, user-first overview.
+- Updated `nix` to `0.32.0`, `Microsoft.Data.Sqlite` to `11.0.1`, `Microsoft.NET.Test.Sdk` to `18.13.0`, and `xunit.runner.visualstudio` to `4.0.2`.
+
 ## [0.10.0] - 2026-12-26
 
 ### Added
