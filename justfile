@@ -220,6 +220,30 @@ verify-version tag:
 publish version rid=default_rid out_dir="":
     {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} --self-contained true -p:PublishSingleFile=false -p:Version={{ version }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
 
+# Compile macOS Liquid Glass icon bundle (assets/icons/CtrlShiftEsc.icon) with Xcode actool
+[group('dev')]
+[macos]
+compile-icon:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    REPO_ROOT="{{ justfile_directory() }}"
+    OUT_DIR="${REPO_ROOT}/src/CtrlShiftEsc.App/Assets"
+    TMP_PLIST="$(mktemp)"
+    trap 'rm -f "${TMP_PLIST}"' EXIT
+    xcrun actool "${REPO_ROOT}/assets/icons/CtrlShiftEsc.icon" \
+      --compile "${OUT_DIR}" \
+      --output-format human-readable-text \
+      --notices --warnings --errors \
+      --output-partial-info-plist "${TMP_PLIST}" \
+      --app-icon CtrlShiftEsc \
+      --include-all-app-icons \
+      --enable-on-demand-resources NO \
+      --development-region en \
+      --target-device mac \
+      --minimum-deployment-target 13.0 \
+      --platform macosx
+    ls -lh "${OUT_DIR}/Assets.car" "${OUT_DIR}/CtrlShiftEsc.icns"
+
 # Package macOS release artifacts (.app.tar.gz and compressed .dmg with bottom-up codesign)
 [group('release')]
 [macos]
@@ -242,6 +266,9 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     if [ -f "${REPO_ROOT}/src/CtrlShiftEsc.App/Assets/CtrlShiftEsc.icns" ]; then
       cp "${REPO_ROOT}/src/CtrlShiftEsc.App/Assets/CtrlShiftEsc.icns" "${APP_DIR}/Contents/Resources/CtrlShiftEsc.icns"
     fi
+    if [ -f "${REPO_ROOT}/src/CtrlShiftEsc.App/Assets/Assets.car" ]; then
+      cp "${REPO_ROOT}/src/CtrlShiftEsc.App/Assets/Assets.car" "${APP_DIR}/Contents/Resources/Assets.car"
+    fi
     find "${APP_DIR}/Contents/MacOS" -type f -name "*.pdb" -delete
 
     if [ -f "${APP_DIR}/Contents/MacOS/CtrlShiftEsc.App" ] && [ ! -f "${APP_DIR}/Contents/MacOS/CtrlShiftEsc" ]; then
@@ -259,7 +286,9 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
       <key>CFBundleExecutable</key>
       <string>CtrlShiftEsc</string>
       <key>CFBundleIconFile</key>
-      <string>CtrlShiftEsc.icns</string>
+      <string>CtrlShiftEsc</string>
+      <key>CFBundleIconName</key>
+      <string>CtrlShiftEsc</string>
       <key>CFBundleIdentifier</key>
       <string>io.github.karanocave.ctrlshiftesc</string>
       <key>CFBundleInfoDictionaryVersion</key>
@@ -355,16 +384,22 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
       mkdir -p "${DEB_ROOT}/DEBIAN" \
                "${DEB_ROOT}/usr/lib/ctrlshiftesc" \
                "${DEB_ROOT}/usr/bin" \
-               "${DEB_ROOT}/usr/share/applications"
+               "${DEB_ROOT}/usr/share/applications" \
+               "${DEB_ROOT}/usr/share/icons/hicolor/scalable/apps"
 
       cp -a "${PKG_DIR}/." "${DEB_ROOT}/usr/lib/ctrlshiftesc/"
       ln -s /usr/lib/ctrlshiftesc/ctrlshiftesc "${DEB_ROOT}/usr/bin/ctrlshiftesc"
+      if [ -f "{{ justfile_directory() }}/assets/icons/app-icon.svg" ]; then
+        cp "{{ justfile_directory() }}/assets/icons/app-icon.svg" "${DEB_ROOT}/usr/share/icons/hicolor/scalable/apps/ctrlshiftesc.svg"
+      fi
 
       cat > "${DEB_ROOT}/usr/share/applications/ctrlshiftesc.desktop" <<EOF
     [Desktop Entry]
     Name=CtrlShiftEsc
     Comment=Cross-platform system monitor and task manager
     Exec=/usr/bin/ctrlshiftesc
+    Icon=ctrlshiftesc
+    StartupWMClass=CtrlShiftEsc
     Terminal=false
     Type=Application
     Categories=System;Monitor;
@@ -376,7 +411,7 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     Section: utils
     Priority: optional
     Architecture: ${DEB_ARCH}
-    Depends: libx11-6, libice6, libsm6, libfontconfig1, libfreetype6
+    Depends: libx11-6, libice6, libsm6, libfontconfig1, libfreetype6, libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66
     Maintainer: CtrlShiftEsc Contributors <noreply@github.com>
     Description: Modern cross-platform desktop task manager
      CtrlShiftEsc is an open-source, high-performance desktop task manager
@@ -404,11 +439,12 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
 
     $StageDir = Join-Path ([System.IO.Path]::GetTempPath()) ("CtrlShiftEsc-stage-" + [System.Guid]::NewGuid().ToString("N"))
-    New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
+    $PkgDir = Join-Path $StageDir "CtrlShiftEsc-$Version-$Rid"
+    New-Item -ItemType Directory -Force -Path $PkgDir | Out-Null
     try {
-        Copy-Item -Path (Join-Path $PublishDir "*") -Destination $StageDir -Recurse -Force
-        Get-ChildItem -Path $StageDir -Filter "*.pdb" -Recurse -File | Remove-Item -Force
-        Compress-Archive -Path (Join-Path $StageDir "*") -DestinationPath $ZipPath -CompressionLevel Optimal
+        Copy-Item -Path (Join-Path $PublishDir "*") -Destination $PkgDir -Recurse -Force
+        Get-ChildItem -Path $PkgDir -Filter "*.pdb" -Recurse -File | Remove-Item -Force
+        Compress-Archive -Path $PkgDir -DestinationPath $ZipPath -CompressionLevel Optimal
     }
     finally {
         if (Test-Path $StageDir) {

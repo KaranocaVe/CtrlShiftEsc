@@ -25,7 +25,7 @@ This file documents the third-party open-source software, fonts, icon assets, an
 | `plist` *(macOS)* | `1.11.x` | `MIT` | https://github.com/ebarnard/rust-plist |
 | `sysctl` *(macOS)* | `0.7.x` | `MIT` | https://github.com/johalun/sysctl-rs |
 | `procfs` *(Linux)* | `0.18.x` | `MIT OR Apache-2.0` | https://github.com/eminence/procfs |
-| `nix` *(Linux)* | `0.31.x` | `MIT` | https://github.com/nix-rust/nix |
+| `nix` *(Linux)* | `0.32.x` | `MIT` | https://github.com/nix-rust/nix |
 | `windows` *(Windows)* | `0.101.x` | `MIT OR Apache-2.0` | https://github.com/microsoft/windows-rs |
 | `csbindgen` *(FFI build dependency)* | `1.9.x` | `MIT` | https://github.com/Cysharp/csbindgen |
 
@@ -42,12 +42,12 @@ This file documents the third-party open-source software, fonts, icon assets, an
 | `Avalonia.Themes.Fluent2` | `12.2.2` | `MIT` | https://github.com/AvaloniaUI/Avalonia |
 | `Avalonia.Fonts.Inter` | `12.2.2` | `MIT` *(bundles Inter typeface under `OFL-1.1`)* | https://github.com/AvaloniaUI/Avalonia |
 | `CommunityToolkit.Mvvm` | `8.4.2` | `MIT` | https://github.com/CommunityToolkit/dotnet |
-| `Microsoft.Data.Sqlite` | `10.0.16` | `MIT` | https://github.com/dotnet/efcore |
+| `Microsoft.Data.Sqlite` | `11.0.1` | `MIT` | https://github.com/dotnet/efcore |
 | `SQLitePCLRaw.lib.e_sqlite3` | `2.1.14` | `Apache-2.0` *(SQLite: Public Domain)* | https://github.com/ericsink/SQLitePCL.raw |
-| `Microsoft.NET.Test.Sdk` *(test only)* | `18.0.1` | `MIT` | https://github.com/microsoft/vstest |
+| `Microsoft.NET.Test.Sdk` *(test only)* | `18.13.0` | `MIT` | https://github.com/microsoft/vstest |
 | `Avalonia.Headless.XUnit` *(test only)* | `12.2.2` | `MIT` | https://github.com/AvaloniaUI/Avalonia |
 | `xunit.v3` *(test only)* | `3.2.2` | `Apache-2.0` | https://github.com/xunit/xunit |
-| `xunit.runner.visualstudio` *(test only)* | `3.1.5` | `Apache-2.0` | https://github.com/xunit/xunit |
+| `xunit.runner.visualstudio` *(test only)* | `4.0.2` | `Apache-2.0` | https://github.com/xunit/xunit |
 
 ---
 

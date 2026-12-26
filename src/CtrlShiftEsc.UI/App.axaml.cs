@@ -294,9 +294,12 @@ public partial class App : Application
 
         _ = Task.Run(async () =>
         {
-            // Wait for initial live snapshot (up to 6s) plus several live ticks so charts render real curves
+            // Wait for initial live snapshot (up to 6s) plus live ticks so charts render real curves
             await Task.WhenAny(firstSnapTcs.Task, Task.Delay(6000)).ConfigureAwait(false);
-            await Task.Delay(_coreClient is NativeCoreClient ? 3500 : 400).ConfigureAwait(false);
+            int settleMs = _launchOptions.SmokeExitMs is int customMs && customMs > 0
+                ? customMs
+                : (_coreClient is NativeCoreClient ? 3500 : 400);
+            await Task.Delay(settleMs).ConfigureAwait(false);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
