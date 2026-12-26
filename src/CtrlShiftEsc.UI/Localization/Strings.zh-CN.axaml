@@ -14,6 +14,10 @@
   <sys:String x:Key="Str.App.PausedCtrlBadge">已暂停 (Ctrl)</sys:String>
   <sys:String x:Key="Str.App.ElevatedBadge">管理员权限</sys:String>
   <sys:String x:Key="Str.App.ToggleNavigation">切换导航栏</sys:String>
+  <sys:String x:Key="Str.Window.Minimize">最小化</sys:String>
+  <sys:String x:Key="Str.Window.Maximize">最大化</sys:String>
+  <sys:String x:Key="Str.Window.Restore">向下还原</sys:String>
+  <sys:String x:Key="Str.Window.Close">关闭</sys:String>
 
   <!-- ===================== 导航栏项 (8) ===================== -->
   <sys:String x:Key="Str.Nav.Processes">进程</sys:String>
@@ -309,6 +313,11 @@
   <sys:String x:Key="Str.Settings.HeatmapStyleDesc">选择进程页面资源占用单元格的强度配色方案。</sys:String>
   <sys:String x:Key="Str.Settings.HeatmapAmber">经典琥珀色</sys:String>
   <sys:String x:Key="Str.Settings.HeatmapAccent">系统强调色 (Win11)</sys:String>
+
+  <sys:String x:Key="Str.Settings.WindowChromeStyle">窗口标题栏样式</sys:String>
+  <sys:String x:Key="Str.Settings.WindowChromeStyleDesc">选择 Windows 11 风格窗口控制按钮或当前系统原生标题栏。</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeWindows11">Windows 11</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeNative">系统原生</sys:String>
 
   <sys:String x:Key="Str.Settings.ShowFullAccountName">显示完整账户名</sys:String>
   <sys:String x:Key="Str.Settings.ShowFullAccountNameDesc">在用户和详细信息页面显示完整域或账户标识。</sys:String>

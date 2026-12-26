@@ -1,12 +1,15 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Localization;
 using CtrlShiftEsc.UI.Services;
 using CtrlShiftEsc.UI.ViewModels;
 using CtrlShiftEsc.UI.Views;
+using CtrlShiftEsc.UI.Views.Dialogs;
 using Xunit;
 
 namespace CtrlShiftEsc.UI.Tests;
@@ -73,7 +76,8 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
                 FullWidth,
                 FullHeight,
                 isDark: true,
-                docScreenshotName: "processes-dark.png");
+                docScreenshotName: "processes-dark.png",
+                auditName: "01-processes-dark.png");
 
             // 2. Processes Light (1180x740)
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "en");
@@ -81,7 +85,8 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
                 window,
                 FullWidth,
                 FullHeight,
-                isDark: false);
+                isDark: false,
+                auditName: "02-processes-light.png");
 
             Assert.True(
                 darkFull.DiffFraction(lightFull) > 0.70,
@@ -100,7 +105,8 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
                 window,
                 CompactWidth,
                 CompactHeight,
-                isDark: true);
+                isDark: true,
+                auditName: "03-processes-compact-dark.png");
         }
         finally
         {
@@ -153,17 +159,18 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
                 FullWidth,
                 FullHeight,
                 isDark: true,
-                docScreenshotName: "performance-cpu-dark.png");
+                docScreenshotName: "performance-cpu-dark.png",
+                auditName: "04-perf-cpu-dark.png");
 
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "en");
-            CaptureAndVerify(window, FullWidth, FullHeight, isDark: false);
+            CaptureAndVerify(window, FullWidth, FullHeight, isDark: false, auditName: "05-perf-cpu-light.png");
 
             // 2. CPU Logical Processors Grid (10 P/E cores) — Dark & Light
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Dark, "en");
             vm.PerformanceVm.ShowLogicalProcessors = true;
             SettleVisuals(window);
 
-            FrameSnapshot cpuLogicalDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true);
+            FrameSnapshot cpuLogicalDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "06-perf-cpu-logical-dark.png");
             Assert.True(
                 cpuOverallDark.DiffFraction(cpuLogicalDark) > 0.03,
                 $"CPU Logical Processors grid should visually differ from CPU Overall chart (diff={cpuOverallDark.DiffFraction(cpuLogicalDark):P2}).");
@@ -180,20 +187,30 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
                 FullWidth,
                 FullHeight,
                 isDark: false,
-                docScreenshotName: "performance-memory-light.png");
+                docScreenshotName: "performance-memory-light.png",
+                auditName: "07-perf-memory-light.png");
 
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Dark, "en");
-            FrameSnapshot memoryDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true);
+            FrameSnapshot memoryDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "08-perf-memory-dark.png");
             Assert.True(
                 cpuOverallDark.DiffFraction(memoryDark) > 0.08,
                 "Performance Memory page should visually differ from CPU page.");
             Assert.True(memoryLight.DiffFraction(memoryDark) > 0.70);
 
-            // 4. GPU (unified memory + 4 engines) — Dark & Light
+            // 4. Disk & Network — Dark
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Disk);
+            SettleVisuals(window);
+            CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "09-perf-disk-dark.png");
+
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Network);
+            SettleVisuals(window);
+            CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "10-perf-network-dark.png");
+
+            // 5. GPU (unified memory + 4 engines) — Dark & Light
             vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Gpu);
             SettleVisuals(window);
 
-            FrameSnapshot gpuDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true);
+            FrameSnapshot gpuDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "11-perf-gpu-dark.png");
             Assert.True(
                 memoryDark.DiffFraction(gpuDark) > 0.08,
                 "Performance GPU page should visually differ from Memory page.");
@@ -251,7 +268,7 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
             vm.AppHistoryVm.Refresh();
             SettleVisuals(window);
             Assert.NotEmpty(vm.AppHistoryVm.Rows);
-            FrameSnapshot appHistoryDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true);
+            FrameSnapshot appHistoryDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "12-apphistory-dark.png");
 
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "en");
             CaptureAndVerify(window, FullWidth, FullHeight, isDark: false);
@@ -262,7 +279,7 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
             await vm.RequestImmediateRefreshAsync();
             SettleVisuals(window);
             Assert.NotEmpty(vm.StartupAppsVm.Rows);
-            FrameSnapshot startupDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true);
+            FrameSnapshot startupDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "13-startup-dark.png");
 
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "en");
             CaptureAndVerify(window, FullWidth, FullHeight, isDark: false);
@@ -273,7 +290,7 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
             await vm.RequestImmediateRefreshAsync();
             SettleVisuals(window);
             Assert.NotEmpty(vm.UsersVm.Rows);
-            FrameSnapshot usersDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true);
+            FrameSnapshot usersDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "14-users-dark.png");
 
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "en");
             CaptureAndVerify(window, FullWidth, FullHeight, isDark: false);
@@ -289,10 +306,11 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
                 FullWidth,
                 FullHeight,
                 isDark: true,
-                docScreenshotName: "details-dark.png");
+                docScreenshotName: "details-dark.png",
+                auditName: "15-details-dark.png");
 
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "en");
-            CaptureAndVerify(window, FullWidth, FullHeight, isDark: false);
+            CaptureAndVerify(window, FullWidth, FullHeight, isDark: false, auditName: "16-details-light.png");
 
             // Services — Dark & Light
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Dark, "en");
@@ -300,19 +318,27 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
             await vm.RequestImmediateRefreshAsync();
             SettleVisuals(window);
             Assert.NotEmpty(vm.ServicesVm.Rows);
-            FrameSnapshot servicesDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true);
+            FrameSnapshot servicesDark = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "17-services-dark.png");
 
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "en");
             CaptureAndVerify(window, FullWidth, FullHeight, isDark: false);
 
-            // Settings — Dark EN, Light EN, and Light zh-CN
+            // Settings — Dark EN (top + scrolled), Light EN, and Light zh-CN
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Dark, "en");
             vm.NavigateToPage(NavPage.Settings);
             SettleVisuals(window);
-            FrameSnapshot settingsDarkEn = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true);
+            FrameSnapshot settingsDarkEn = CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "18-settings-dark.png");
+
+            if (window.GetVisualDescendants().OfType<SettingsView>().FirstOrDefault()?.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } settingsScroll)
+            {
+                settingsScroll.Offset = new Vector(0, 420);
+                SettleVisuals(window);
+                CaptureAndVerify(window, FullWidth, FullHeight, isDark: true, auditName: "19-settings-scrolled-dark.png");
+                settingsScroll.Offset = new Vector(0, 0);
+            }
 
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "en");
-            FrameSnapshot settingsLightEn = CaptureAndVerify(window, FullWidth, FullHeight, isDark: false);
+            FrameSnapshot settingsLightEn = CaptureAndVerify(window, FullWidth, FullHeight, isDark: false, auditName: "20-settings-light-en.png");
 
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "zh-CN");
             SettleVisuals(window);
@@ -321,7 +347,8 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
                 FullWidth,
                 FullHeight,
                 isDark: false,
-                docScreenshotName: "settings-zh-light.png");
+                docScreenshotName: "settings-zh-light.png",
+                auditName: "21-settings-light-zh.png");
 
             // Distinct page assertions (never stuck on one view or blank overlay)
             Assert.True(processesDark.DiffFraction(performanceDark) > 0.05, "Processes and Performance frames must differ.");
@@ -371,12 +398,86 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
         DispatcherPump.Flush();
     }
 
+    [AvaloniaFact]
+    public void WinUI3_ContentDialogs_RenderTwoToneLayoutInDarkAndLight()
+    {
+        var app = Assert.IsType<App>(Application.Current);
+        LocalizationService.Instance.SetLanguage("en");
+        app.ApplyTheme(AppThemeOption.Dark);
+        DispatcherPump.Flush();
+
+        var runDlg = new RunNewTaskDialog(["open -a Terminal", "pwsh"]);
+        try
+        {
+            runDlg.Show();
+            DispatcherPump.Flush();
+            runDlg.UpdateLayout();
+            DispatcherPump.Flush();
+            SaveAuditWindow(runDlg, "22-dialog-runnewtask-dark.png");
+
+            app.ApplyTheme(AppThemeOption.Light);
+            DispatcherPump.Flush();
+            runDlg.UpdateLayout();
+            DispatcherPump.Flush();
+            SaveAuditWindow(runDlg, "23-dialog-runnewtask-light.png");
+        }
+        finally
+        {
+            runDlg.Close();
+            DispatcherPump.Flush();
+        }
+
+        app.ApplyTheme(AppThemeOption.Dark);
+        var confirmDlg = new ConfirmActionDialog(new ConfirmDialogRequest(
+            Title: "Do you want to end System Process?",
+            Body: "Ending this process (PID 4) may cause the system to become unstable or lose unsaved data.",
+            ConfirmButtonText: "End task",
+            IsDestructive: true,
+            CheckBoxText: "Abandon unsaved data and end process",
+            RequireCheckBoxToConfirm: true));
+        try
+        {
+            confirmDlg.Show();
+            DispatcherPump.Flush();
+            confirmDlg.UpdateLayout();
+            DispatcherPump.Flush();
+            SaveAuditWindow(confirmDlg, "24-dialog-confirm-dark.png");
+        }
+        finally
+        {
+            confirmDlg.Close();
+            DispatcherPump.Flush();
+        }
+    }
+
+    private static void SaveAuditWindow(Window window, string fileName)
+    {
+        WriteableBitmap? bmp = window.CaptureRenderedFrame();
+        Assert.NotNull(bmp);
+        try
+        {
+            FrameSnapshot snap = FrameSnapshot.Analyze(bmp);
+            Assert.True(snap.LuminanceStdDev > 4.0);
+            string? auditDir = Environment.GetEnvironmentVariable("CSE_EXPORT_AUDIT_SCREENSHOTS");
+            if (!string.IsNullOrWhiteSpace(auditDir))
+            {
+                Directory.CreateDirectory(auditDir);
+                bmp.Save(Path.Combine(auditDir, fileName), new PngBitmapEncoderOptions());
+            }
+        }
+        finally
+        {
+            bmp.Dispose();
+        }
+    }
+
     private static FrameSnapshot CaptureAndVerify(
         MainWindow window,
         int expectedWidth,
         int expectedHeight,
         bool isDark,
-        string? docScreenshotName = null)
+        string? docScreenshotName = null,
+        string? auditName = null)
     {
         SettleVisuals(window);
 
@@ -417,6 +518,17 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
                 {
                     Directory.CreateDirectory(exportDir);
                     string outputPath = Path.Combine(exportDir, docScreenshotName);
+                    bitmap.Save(outputPath, new PngBitmapEncoderOptions());
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(auditName))
+            {
+                string? auditDir = Environment.GetEnvironmentVariable("CSE_EXPORT_AUDIT_SCREENSHOTS");
+                if (!string.IsNullOrWhiteSpace(auditDir))
+                {
+                    Directory.CreateDirectory(auditDir);
+                    string outputPath = Path.Combine(auditDir, auditName);
                     bitmap.Save(outputPath, new PngBitmapEncoderOptions());
                 }
             }

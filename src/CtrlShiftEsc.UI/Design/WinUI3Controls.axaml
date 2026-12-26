@@ -1,0 +1,526 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- =========================================================================
+       WINUI 3 (WINDOWS 11 25H2) HIGH-FIDELITY CONTROL STYLES & TEMPLATES
+       Applies authentic WinUI 3 elevation bevel borders, typography, flyouts,
+       3x16 ComboBoxItem accent pills, 20x20 CheckBoxes, thin overlay ScrollBars,
+       two-tone ContentDialogs, and exact 46x46 Win11 caption chrome buttons.
+       ========================================================================= -->
+
+  <!-- Global Font Family Inheritance -->
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <!-- ===================== 1. WINUI 3 ELEVATION BUTTONS ===================== -->
+
+  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.scope-pill):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn)">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="11,5,11,6" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlElevationBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.scope-pill):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn):pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseControlHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlElevationBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.scope-pill):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn):pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseControlPressedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
+  </Style>
+
+  <Style Selector="Button:not(.command-btn):not(.icon-btn):not(.nav-toggle):not(.nav-item):not(.col-header):not(.scope-pill):not(.tree-chevron):not(.settings-expander-trigger):not(.inline-link):not(.caption-btn):disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseControlDisabledBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+  </Style>
+
+  <!-- Accent Primary Button -->
+  <Style Selector="Button.accent">
+    <Setter Property="Background" Value="{DynamicResource CseAccentBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentControlElevationBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextOnAccentBrush}" />
+  </Style>
+
+  <Style Selector="Button.accent:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseAccentHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentControlElevationBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextOnAccentBrush}" />
+  </Style>
+
+  <Style Selector="Button.accent:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseAccentPressedBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextOnAccentBrush}" />
+  </Style>
+
+  <Style Selector="Button.accent:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseControlDisabledBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+  </Style>
+
+  <!-- ===================== 2. WIN11 CAPTION CHROME BUTTONS (46x46) ===================== -->
+
+  <Style Selector="Button.caption-btn">
+    <Setter Property="Width" Value="46" />
+    <Setter Property="Height" Value="46" />
+    <Setter Property="MinWidth" Value="46" />
+    <Setter Property="MinHeight" Value="46" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="PART_CaptionBg"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.caption-btn:pointerover /template/ Border#PART_CaptionBg">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+  </Style>
+
+  <Style Selector="Button.caption-btn:pressed /template/ Border#PART_CaptionBg">
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+  </Style>
+
+  <Style Selector="Button.caption-btn.caption-close:pointerover">
+    <Setter Property="Foreground" Value="#FFFFFFFF" />
+  </Style>
+
+  <Style Selector="Button.caption-btn.caption-close:pointerover /template/ Border#PART_CaptionBg">
+    <Setter Property="Background" Value="{DynamicResource CseCaptionCloseHoverBrush}" />
+  </Style>
+
+  <Style Selector="Button.caption-btn.caption-close:pressed">
+    <Setter Property="Foreground" Value="#E0FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.caption-btn.caption-close:pressed /template/ Border#PART_CaptionBg">
+    <Setter Property="Background" Value="{DynamicResource CseCaptionClosePressedBrush}" />
+  </Style>
+
+  <!-- ===================== 3. WINUI 3 COMBOBOX & 3x16 ACCENT PILL ITEMS ===================== -->
+
+  <Style Selector="ComboBox">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="11,5,30,6" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlElevationBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="ComboBox:pointerover /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource CseControlHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlElevationBorderBrush}" />
+  </Style>
+
+  <Style Selector="ComboBox:pressed /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource CseControlPressedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+  </Style>
+
+  <Style Selector="ComboBox /template/ Border#PopupBorder">
+    <Setter Property="Background" Value="{DynamicResource CseFlyoutSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="BoxShadow" Value="{DynamicResource CseFlyoutShadow}" />
+  </Style>
+
+  <Style Selector="ComboBoxItem">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="11,5,11,6" />
+    <Setter Property="Margin" Value="0,1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="PART_ItemBg"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                MinHeight="{TemplateBinding MinHeight}">
+          <Grid>
+            <!-- Iconic WinUI 3 3x16 Accent Selection Indicator Pill -->
+            <Border x:Name="PART_SelectionPill"
+                    Width="3"
+                    Height="16"
+                    CornerRadius="1.5"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource CseAccentBrush}"
+                    IsVisible="False" />
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Margin="{TemplateBinding Padding}"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ComboBoxItem:pointerover /template/ Border#PART_ItemBg">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+  </Style>
+
+  <Style Selector="ComboBoxItem:pressed /template/ Border#PART_ItemBg">
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+  </Style>
+
+  <Style Selector="ComboBoxItem:selected /template/ Border#PART_ItemBg">
+    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+  </Style>
+
+  <Style Selector="ComboBoxItem:selected /template/ Border#PART_SelectionPill">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <!-- ===================== 4. WINUI 3 CHECKBOX (20x20, CornerRadius=4) ===================== -->
+
+  <Style Selector="CheckBox">
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="8,0,0,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="Auto,*" Background="Transparent">
+          <Border x:Name="PART_CheckBox"
+                  Grid.Column="0"
+                  Width="20"
+                  Height="20"
+                  CornerRadius="4"
+                  BorderThickness="1"
+                  VerticalAlignment="Center"
+                  Background="{DynamicResource CseCheckBoxUncheckedFillBrush}"
+                  BorderBrush="{DynamicResource CseControlStrongStrokeBrush}">
+            <Panel>
+              <PathIcon x:Name="PART_CheckGlyph"
+                        Data="{DynamicResource Icon.CheckmarkTick.Regular}"
+                        Width="12"
+                        Height="12"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Foreground="{DynamicResource CseTextOnAccentBrush}"
+                        IsVisible="False" />
+              <Border x:Name="PART_IndeterminateGlyph"
+                      Width="10"
+                      Height="2"
+                      CornerRadius="1"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Background="{DynamicResource CseTextOnAccentBrush}"
+                      IsVisible="False" />
+            </Panel>
+          </Border>
+          <ContentPresenter x:Name="PART_ContentPresenter"
+                            Grid.Column="1"
+                            Margin="{TemplateBinding Padding}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                            RecognizesAccessKey="True" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="CheckBox:pointerover /template/ Border#PART_CheckBox">
+    <Setter Property="Background" Value="{DynamicResource CseCheckBoxUncheckedHoverFillBrush}" />
+  </Style>
+
+  <Style Selector="CheckBox:checked /template/ Border#PART_CheckBox">
+    <Setter Property="Background" Value="{DynamicResource CseAccentBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentBrush}" />
+  </Style>
+
+  <Style Selector="CheckBox:checked:pointerover /template/ Border#PART_CheckBox">
+    <Setter Property="Background" Value="{DynamicResource CseAccentHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentHoverBrush}" />
+  </Style>
+
+  <Style Selector="CheckBox:checked /template/ PathIcon#PART_CheckGlyph">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <Style Selector="CheckBox:indeterminate /template/ Border#PART_CheckBox">
+    <Setter Property="Background" Value="{DynamicResource CseAccentBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentBrush}" />
+  </Style>
+
+  <Style Selector="CheckBox:indeterminate /template/ Border#PART_IndeterminateGlyph">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <Style Selector="CheckBox:disabled">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <!-- ===================== 5. WINUI 3 TEXTBOX (NON-SEARCH) ===================== -->
+
+  <Style Selector="TextBox:not(.search-input)">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Padding" Value="10,5,10,6" />
+    <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlElevationBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <!-- ===================== 6. WINUI 3 FLYOUTS, CONTEXT MENUS & TOOLTIPS ===================== -->
+
+  <Style Selector="MenuFlyoutPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseFlyoutSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="MinWidth" Value="160" />
+  </Style>
+
+  <Style Selector="ContextMenu">
+    <Setter Property="Background" Value="{DynamicResource CseFlyoutSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="MinWidth" Value="176" />
+  </Style>
+
+  <Style Selector="MenuItem">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="11,5,11,6" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Margin" Value="0,4" />
+    <Setter Property="Background" Value="{DynamicResource CseDividerBrush}" />
+  </Style>
+
+  <Style Selector="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource CseFlyoutSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="8,5,8,7" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <!-- ===================== 7. WINUI 3 AUTO-EXPANDING OVERLAY SCROLLBAR ===================== -->
+
+  <Style Selector="ScrollBar:vertical">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="MinWidth" Value="12" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid x:Name="PART_Root" Background="Transparent">
+          <RepeatButton x:Name="PART_LineUpButton" IsVisible="False" />
+          <RepeatButton x:Name="PART_LineDownButton" IsVisible="False" />
+          <Track Maximum="{TemplateBinding Maximum}"
+                 Minimum="{TemplateBinding Minimum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}"
+                 ViewportSize="{TemplateBinding ViewportSize}"
+                 Orientation="Vertical"
+                 IsDirectionReversed="True"
+                 Margin="0,2">
+            <Track.DecreaseButton>
+              <RepeatButton x:Name="PART_PageUpButton" Background="Transparent" BorderThickness="0" Opacity="0" />
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton x:Name="PART_PageDownButton" Background="Transparent" BorderThickness="0" Opacity="0" />
+            </Track.IncreaseButton>
+            <Track.Thumb>
+              <Thumb x:Name="PART_Thumb" MinHeight="24" Background="Transparent">
+                <Thumb.Template>
+                  <ControlTemplate>
+                    <Border Background="Transparent" Padding="4,0">
+                      <Border x:Name="PART_ThumbPill"
+                              Width="2"
+                              CornerRadius="1"
+                              HorizontalAlignment="Center"
+                              Background="{DynamicResource CseScrollBarThumbBrush}" />
+                    </Border>
+                  </ControlTemplate>
+                </Thumb.Template>
+              </Thumb>
+            </Track.Thumb>
+          </Track>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ScrollBar:vertical:pointerover /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill">
+    <Setter Property="Width" Value="6" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Background" Value="{DynamicResource CseScrollBarThumbHoverBrush}" />
+  </Style>
+
+  <Style Selector="ScrollBar:horizontal">
+    <Setter Property="Height" Value="12" />
+    <Setter Property="MinHeight" Value="12" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid x:Name="PART_Root" Background="Transparent">
+          <RepeatButton x:Name="PART_LineUpButton" IsVisible="False" />
+          <RepeatButton x:Name="PART_LineDownButton" IsVisible="False" />
+          <Track Maximum="{TemplateBinding Maximum}"
+                 Minimum="{TemplateBinding Minimum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}"
+                 ViewportSize="{TemplateBinding ViewportSize}"
+                 Orientation="Horizontal"
+                 Margin="2,0">
+            <Track.DecreaseButton>
+              <RepeatButton x:Name="PART_PageUpButton" Background="Transparent" BorderThickness="0" Opacity="0" />
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton x:Name="PART_PageDownButton" Background="Transparent" BorderThickness="0" Opacity="0" />
+            </Track.IncreaseButton>
+            <Track.Thumb>
+              <Thumb x:Name="PART_Thumb" MinWidth="24" Background="Transparent">
+                <Thumb.Template>
+                  <ControlTemplate>
+                    <Border Background="Transparent" Padding="0,4">
+                      <Border x:Name="PART_ThumbPill"
+                              Height="2"
+                              CornerRadius="1"
+                              VerticalAlignment="Center"
+                              Background="{DynamicResource CseScrollBarThumbBrush}" />
+                    </Border>
+                  </ControlTemplate>
+                </Thumb.Template>
+              </Thumb>
+            </Track.Thumb>
+          </Track>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ScrollBar:horizontal:pointerover /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill">
+    <Setter Property="Height" Value="6" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Background" Value="{DynamicResource CseScrollBarThumbHoverBrush}" />
+  </Style>
+
+  <!-- ===================== 8. WINUI 3 CONTENT DIALOG TWO-TONE SURFACES ===================== -->
+
+  <Style Selector="Border.winui-dialog-shell">
+    <Setter Property="Background" Value="{DynamicResource CseDialogSurfaceBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseWindowBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+
+  <Style Selector="Border.winui-dialog-body">
+    <Setter Property="Background" Value="{DynamicResource CseDialogSurfaceBackgroundBrush}" />
+    <Setter Property="Padding" Value="24,22,24,20" />
+  </Style>
+
+  <Style Selector="Border.winui-dialog-footer">
+    <Setter Property="Background" Value="{DynamicResource CseDialogFooterBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDividerBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="24,16" />
+  </Style>
+
+  <!-- ===================== 9. INTERACTIVE COLUMN HEADER RESIZER THUMB ===================== -->
+
+  <Style Selector="Thumb.col-resizer">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Margin" Value="0,0,-3,0" />
+    <Setter Property="Cursor" Value="SizeWestEast" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <Border x:Name="PART_ResizerIndicator"
+                  Width="2"
+                  Margin="0,6"
+                  CornerRadius="1"
+                  HorizontalAlignment="Center"
+                  Background="{DynamicResource CseAccentBrush}"
+                  Opacity="0" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Thumb.col-resizer:pointerover /template/ Border#PART_ResizerIndicator">
+    <Setter Property="Opacity" Value="0.7" />
+  </Style>
+
+  <Style Selector="Thumb.col-resizer:pressed /template/ Border#PART_ResizerIndicator">
+    <Setter Property="Opacity" Value="1.0" />
+  </Style>
+
+</Styles>

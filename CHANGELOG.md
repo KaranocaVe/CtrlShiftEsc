@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+### Added
+- **Authentic WinUI 3 Control Theme (`src/CtrlShiftEsc.UI/Design/WinUI3Controls.axaml`):**
+  - Pixel-accurate WinUI 3 `ControlElevationBorderBrush` / `AccentControlElevationBorderBrush` vertical bevel strokes (bottom bevel in Light, top specular highlight in Dark).
+  - Custom WinUI 3 control templates and styles across `Button` / `Button.accent`, `ComboBox` & `ComboBoxItem` (with the signature `3×16` vertical Accent selection pill and `CornerRadius="8"` shadow popup), `20×20` `CornerRadius="4"` `CheckBox`, `MenuFlyoutPresenter` / `ContextMenu` / `MenuItem`, `ToolTip`, auto-expanding thin overlay `ScrollBar` (`2px` resting → `6px` hover pill), and two-tone WinUI 3 `ContentDialog`s (`RunNewTaskDialog`, `ConfirmActionDialog`, `AffinityDialog`, `ProcessPropertiesDialog`).
+- **Windows 11 Desktop Experience on macOS & Linux (Default `Windows11` Chrome + Optional `Native` Toggle):**
+  - Bundled **Microsoft Selawik `1.01`** (`OFL-1.1`, Microsoft's official open-source metric-identical Segoe UI twin) in `src/CtrlShiftEsc.UI/Assets/Fonts/` for macOS & Linux while automatically promoting native optical `Segoe UI Variable Display/Text/Small` on Windows.
+  - Default `WindowChromeStyle = Windows11` on macOS & Linux using `WindowDecorations.BorderOnly`, crisp `1px` DWM-style outer window border, subtle Bloom-tinted Mica ambient backdrop gradient (`CseMicaBackdropBrush`), top-left `18×18` multi-layered vector Task Manager monitor-with-waveform app icon at `x=16` DIP directly over the navigation rail, and pixel-exact `46×46` top-right Windows 11 `— □/❐ ×` caption buttons (with `#C42B1C` red Close hover). Users on macOS/Linux can switch live to `Native platform` traffic lights in **Settings → Appearance → Window title bar style** (automatically hidden on Windows, where native DWM `— □ ×` & Snap Layouts remain untouched).
+- **Interactive Resizable Table Columns & Expanded MIT Fluent Icon Set:**
+  - Added interactive draggable `Thumb.col-resizer` column splitters across **Processes**, **Details**, and **Services**, plus a sortable **Description** column on **Details** surfacing PE `FileDescription` / bundle names.
+  - Expanded `scripts/sync-fluent-icons.py` to 52 icon pairs (`104` MIT `microsoft/fluentui-system-icons` `StreamGeometry` paths) including `RunNewTask` (`Add Square`), `Palette` (`Color`), `WindowMultiple`, `Options`, `OpenExternal`, `Disconnect`, `Heatmap` (`Data Bar Vertical`), `Laptop`, and `CheckmarkTick`.
+
+### Changed
+- **Dynamic Full-Height Performance Charts:** Converted all 5 Performance detail panes (`CPU`, `Memory`, `Disk`, `Network`, `GPU`, including `MultiCoreGrid` and 2×2 GPU engines) from fixed-height `StackPanel`s into viewport-filling star-sized `Grid`s, eliminating empty bottom space while preserving smooth scrolling on compact windows.
+- **Native `SysListView32` & Processes Table Cleanliness:**
+  - Moved `7×7`/`8×8` sort chevrons to top-center across all 6 data tables (**Processes**, **Users**, **Details**, **Services**, **Startup apps**, **App history**).
+  - Removed vertical gridlines from unshaded data rows across all tables (keeping crisp `1px` vertical dividers strictly in column headers, plus crisp `1px` right/bottom tile outlines exclusively on shaded heatmap cells so active rows read as distinct Win11 tiles).
+  - Upgraded **Processes** tier group headers (`Apps`, `Background processes`, `Windows processes`) to clean full-span rows with clickable expand/collapse chevrons and zero slicing dividers.
+  - Refined **Settings** `SettingsExpander` child rows to secondary surface tint (`CseCardSecondaryBrush`) and fixed disabled CommandBar button icon opacity inheritance.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

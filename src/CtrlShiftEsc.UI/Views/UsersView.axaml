@@ -5,7 +5,7 @@
              x:Class="CtrlShiftEsc.UI.Views.UsersView"
              x:DataType="vm:UsersViewModel">
 
-  <Grid RowDefinitions="52,49,*">
+  <Grid RowDefinitions="52,52,*">
 
     <!-- ===================== WIN11 25H2 PAGE COMMAND BAR (52 DIP) ===================== -->
     <Border Grid.Row="0" Classes="page-commandbar">
@@ -20,7 +20,7 @@
                   Click="OnRunNewTaskClick"
                   ToolTip.Tip="{DynamicResource Str.Cmd.RunNewTask}">
             <StackPanel Orientation="Horizontal" Spacing="7">
-              <PathIcon Data="{DynamicResource Icon.Add.Regular}" Width="14" Height="14" />
+              <PathIcon Data="{DynamicResource Icon.RunNewTask.Regular}" Width="15" Height="15" />
               <TextBlock Text="{DynamicResource Str.Cmd.RunNewTask}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -36,7 +36,7 @@
                   IsEnabled="{Binding CanDisconnect}"
                   ToolTip.Tip="{Binding DisconnectTooltip}">
             <StackPanel Orientation="Horizontal" Spacing="7">
-              <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="12" Height="12" />
+              <PathIcon Data="{DynamicResource Icon.Disconnect.Regular}" Width="14" Height="14" />
               <TextBlock Text="{DynamicResource Str.Cmd.Disconnect}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -88,12 +88,12 @@
                 CommandParameter="User"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="14,0,6,4">
-          <Grid RowDefinitions="14,*">
+                Padding="6,1,6,4">
+          <Grid RowDefinitions="12,*">
             <Panel Grid.Row="0"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Top"
-                   Margin="0,4,0,0"
+                   Margin="0,2,0,0"
                    IsVisible="{Binding IsSortedByUser}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
                         Width="8" Height="8"
@@ -107,6 +107,7 @@
             <TextBlock Grid.Row="1"
                        Text="{DynamicResource Str.Col.User}"
                        Classes="col-label"
+                       Margin="8,0,0,0"
                        VerticalAlignment="Bottom" />
           </Grid>
         </Button>
@@ -118,12 +119,12 @@
                 CommandParameter="SessionId"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,0,6,4">
-          <Grid RowDefinitions="14,*">
+                Padding="6,1,6,4">
+          <Grid RowDefinitions="12,*">
             <Panel Grid.Row="0"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Top"
-                   Margin="0,4,0,0"
+                   Margin="0,2,0,0"
                    IsVisible="{Binding IsSortedBySessionId}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
                         Width="8" Height="8"
@@ -148,12 +149,12 @@
                 CommandParameter="Status"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,0,6,4">
-          <Grid RowDefinitions="14,*">
+                Padding="6,1,6,4">
+          <Grid RowDefinitions="12,*">
             <Panel Grid.Row="0"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Top"
-                   Margin="0,4,0,0"
+                   Margin="0,2,0,0"
                    IsVisible="{Binding IsSortedByStatus}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
                         Width="8" Height="8"
@@ -178,30 +179,29 @@
                 CommandParameter="Cpu"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,3,6,4">
-          <Grid RowDefinitions="*,Auto">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
-              <Panel Grid.Column="0"
-                     Width="12"
-                     HorizontalAlignment="Left"
-                     VerticalAlignment="Center"
-                     IsVisible="{Binding IsSortedByCpu}">
-                <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                          Width="8" Height="8"
-                          Foreground="{DynamicResource CseColumnHeaderTextBrush}"
-                          IsVisible="{Binding SortDescending}" />
-                <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
-                          Width="8" Height="8"
-                          Foreground="{DynamicResource CseColumnHeaderTextBrush}"
-                          IsVisible="{Binding !SortDescending}" />
-              </Panel>
-              <TextBlock Grid.Column="1"
-                         Text="{Binding TotalCpuSummary}"
-                         Classes="header-summary"
-                         HorizontalAlignment="Right"
-                         VerticalAlignment="Center" />
-            </Grid>
+                Padding="6,1,6,4">
+          <Grid RowDefinitions="12,*,Auto">
+            <Panel Grid.Row="0"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Top"
+                   Margin="0,2,0,0"
+                   IsVisible="{Binding IsSortedByCpu}">
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
+                        Width="7" Height="7"
+                        Foreground="{DynamicResource CseColumnHeaderTextBrush}"
+                        IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
+                        Width="7" Height="7"
+                        Foreground="{DynamicResource CseColumnHeaderTextBrush}"
+                        IsVisible="{Binding !SortDescending}" />
+            </Panel>
             <TextBlock Grid.Row="1"
+                       Text="{Binding TotalCpuSummary}"
+                       Classes="header-summary"
+                       LineHeight="18"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center" />
+            <TextBlock Grid.Row="2"
                        Text="{DynamicResource Str.Col.Cpu}"
                        Classes="col-label"
                        HorizontalAlignment="Right"
@@ -216,30 +216,29 @@
                 CommandParameter="Memory"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,3,6,4">
-          <Grid RowDefinitions="*,Auto">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
-              <Panel Grid.Column="0"
-                     Width="12"
-                     HorizontalAlignment="Left"
-                     VerticalAlignment="Center"
-                     IsVisible="{Binding IsSortedByMemory}">
-                <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                          Width="8" Height="8"
-                          Foreground="{DynamicResource CseColumnHeaderTextBrush}"
-                          IsVisible="{Binding SortDescending}" />
-                <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
-                          Width="8" Height="8"
-                          Foreground="{DynamicResource CseColumnHeaderTextBrush}"
-                          IsVisible="{Binding !SortDescending}" />
-              </Panel>
-              <TextBlock Grid.Column="1"
-                         Text="{Binding TotalMemorySummary}"
-                         Classes="header-summary"
-                         HorizontalAlignment="Right"
-                         VerticalAlignment="Center" />
-            </Grid>
+                Padding="6,1,6,4">
+          <Grid RowDefinitions="12,*,Auto">
+            <Panel Grid.Row="0"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Top"
+                   Margin="0,2,0,0"
+                   IsVisible="{Binding IsSortedByMemory}">
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
+                        Width="7" Height="7"
+                        Foreground="{DynamicResource CseColumnHeaderTextBrush}"
+                        IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
+                        Width="7" Height="7"
+                        Foreground="{DynamicResource CseColumnHeaderTextBrush}"
+                        IsVisible="{Binding !SortDescending}" />
+            </Panel>
             <TextBlock Grid.Row="1"
+                       Text="{Binding TotalMemorySummary}"
+                       Classes="header-summary"
+                       LineHeight="18"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center" />
+            <TextBlock Grid.Row="2"
                        Text="{DynamicResource Str.Col.Memory}"
                        Classes="col-label"
                        HorizontalAlignment="Right"
@@ -254,30 +253,29 @@
                 CommandParameter="Disk"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,3,6,4">
-          <Grid RowDefinitions="*,Auto">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
-              <Panel Grid.Column="0"
-                     Width="12"
-                     HorizontalAlignment="Left"
-                     VerticalAlignment="Center"
-                     IsVisible="{Binding IsSortedByDisk}">
-                <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                          Width="8" Height="8"
-                          Foreground="{DynamicResource CseColumnHeaderTextBrush}"
-                          IsVisible="{Binding SortDescending}" />
-                <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
-                          Width="8" Height="8"
-                          Foreground="{DynamicResource CseColumnHeaderTextBrush}"
-                          IsVisible="{Binding !SortDescending}" />
-              </Panel>
-              <TextBlock Grid.Column="1"
-                         Text="{Binding TotalDiskSummary}"
-                         Classes="header-summary"
-                         HorizontalAlignment="Right"
-                         VerticalAlignment="Center" />
-            </Grid>
+                Padding="6,1,6,4">
+          <Grid RowDefinitions="12,*,Auto">
+            <Panel Grid.Row="0"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Top"
+                   Margin="0,2,0,0"
+                   IsVisible="{Binding IsSortedByDisk}">
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
+                        Width="7" Height="7"
+                        Foreground="{DynamicResource CseColumnHeaderTextBrush}"
+                        IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
+                        Width="7" Height="7"
+                        Foreground="{DynamicResource CseColumnHeaderTextBrush}"
+                        IsVisible="{Binding !SortDescending}" />
+            </Panel>
             <TextBlock Grid.Row="1"
+                       Text="{Binding TotalDiskSummary}"
+                       Classes="header-summary"
+                       LineHeight="18"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center" />
+            <TextBlock Grid.Row="2"
                        Text="{DynamicResource Str.Col.Disk}"
                        Classes="col-label"
                        HorizontalAlignment="Right"
@@ -293,30 +291,29 @@
                 CommandParameter="Network"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,3,6,4">
-          <Grid RowDefinitions="*,Auto">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
-              <Panel Grid.Column="0"
-                     Width="12"
-                     HorizontalAlignment="Left"
-                     VerticalAlignment="Center"
-                     IsVisible="{Binding IsSortedByNetwork}">
-                <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                          Width="8" Height="8"
-                          Foreground="{DynamicResource CseColumnHeaderTextBrush}"
-                          IsVisible="{Binding SortDescending}" />
-                <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
-                          Width="8" Height="8"
-                          Foreground="{DynamicResource CseColumnHeaderTextBrush}"
-                          IsVisible="{Binding !SortDescending}" />
-              </Panel>
-              <TextBlock Grid.Column="1"
-                         Text="{Binding TotalNetworkSummary}"
-                         Classes="header-summary"
-                         HorizontalAlignment="Right"
-                         VerticalAlignment="Center" />
-            </Grid>
+                Padding="6,1,6,4">
+          <Grid RowDefinitions="12,*,Auto">
+            <Panel Grid.Row="0"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Top"
+                   Margin="0,2,0,0"
+                   IsVisible="{Binding IsSortedByNetwork}">
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
+                        Width="7" Height="7"
+                        Foreground="{DynamicResource CseColumnHeaderTextBrush}"
+                        IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
+                        Width="7" Height="7"
+                        Foreground="{DynamicResource CseColumnHeaderTextBrush}"
+                        IsVisible="{Binding !SortDescending}" />
+            </Panel>
             <TextBlock Grid.Row="1"
+                       Text="{Binding TotalNetworkSummary}"
+                       Classes="header-summary"
+                       LineHeight="18"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center" />
+            <TextBlock Grid.Row="2"
                        Text="{DynamicResource Str.Col.Network}"
                        Classes="col-label"
                        HorizontalAlignment="Right"
@@ -361,8 +358,6 @@
 
               <!-- Column 0: User / Child Process Name + Icon + Chevron -->
               <Border Grid.Column="0"
-                      BorderBrush="{DynamicResource CseColumnDividerBrush}"
-                      BorderThickness="0,0,1,0"
                       Padding="6,0,6,0">
                 <Grid ColumnDefinitions="Auto,Auto,*"
                       Margin="{Binding Depth, Converter={x:Static helpers:UiConverters.IndentToMargin}}">
@@ -431,16 +426,12 @@
 
               <!-- Column 1: Session ID / PID -->
               <Border Grid.Column="1"
-                      BorderBrush="{DynamicResource CseColumnDividerBrush}"
-                      BorderThickness="0,0,1,0"
                       Padding="6,0">
                 <TextBlock Text="{Binding SessionIdText}" Classes="metric" />
               </Border>
 
               <!-- Column 2: Status -->
               <Border Grid.Column="2"
-                      BorderBrush="{DynamicResource CseColumnDividerBrush}"
-                      BorderThickness="0,0,1,0"
                       Padding="6,0">
                 <TextBlock Text="{Binding StatusText}"
                            Classes="caption"
@@ -448,50 +439,68 @@
                            VerticalAlignment="Center" />
               </Border>
 
-              <!-- Column 3: CPU (Full-Height Heatmap Cell) -->
+              <!-- Column 3: CPU (Full-Height Heatmap Cell + 1px Shaded Cell Outline) -->
               <Border Grid.Column="3"
-                      Background="{Binding CpuHeatBrush}"
-                      BorderBrush="{DynamicResource CseColumnDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      Padding="4,0,6,0">
-                <TextBlock Text="{Binding CpuText}"
-                           Classes="metric"
-                           Foreground="{Binding CpuForegroundBrush}"
-                           HorizontalAlignment="Right" />
+                      Background="{Binding CpuHeatBrush}">
+                <Panel>
+                  <TextBlock Text="{Binding CpuText}"
+                             Classes="metric"
+                             Foreground="{Binding CpuForegroundBrush}"
+                             HorizontalAlignment="Right"
+                             Margin="4,0,6,0" />
+                  <Border BorderBrush="{DynamicResource CseHeatmapCellDividerBrush}"
+                          BorderThickness="0,0,1,1"
+                          IsHitTestVisible="False"
+                          IsVisible="{Binding HasCpuHeat}" />
+                </Panel>
               </Border>
 
-              <!-- Column 4: Memory (Full-Height Heatmap Cell) -->
+              <!-- Column 4: Memory (Full-Height Heatmap Cell + 1px Shaded Cell Outline) -->
               <Border Grid.Column="4"
-                      Background="{Binding MemoryHeatBrush}"
-                      BorderBrush="{DynamicResource CseColumnDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      Padding="4,0,6,0">
-                <TextBlock Text="{Binding MemoryText}"
-                           Classes="metric"
-                           Foreground="{Binding MemoryForegroundBrush}"
-                           HorizontalAlignment="Right" />
+                      Background="{Binding MemoryHeatBrush}">
+                <Panel>
+                  <TextBlock Text="{Binding MemoryText}"
+                             Classes="metric"
+                             Foreground="{Binding MemoryForegroundBrush}"
+                             HorizontalAlignment="Right"
+                             Margin="4,0,6,0" />
+                  <Border BorderBrush="{DynamicResource CseHeatmapCellDividerBrush}"
+                          BorderThickness="0,0,1,1"
+                          IsHitTestVisible="False"
+                          IsVisible="{Binding HasMemoryHeat}" />
+                </Panel>
               </Border>
 
-              <!-- Column 5: Disk (Full-Height Heatmap Cell) -->
+              <!-- Column 5: Disk (Full-Height Heatmap Cell + 1px Shaded Cell Outline) -->
               <Border Grid.Column="5"
-                      Background="{Binding DiskHeatBrush}"
-                      BorderBrush="{DynamicResource CseColumnDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      Padding="4,0,6,0">
-                <TextBlock Text="{Binding DiskText}"
-                           Classes="metric"
-                           Foreground="{Binding DiskForegroundBrush}"
-                           HorizontalAlignment="Right" />
+                      Background="{Binding DiskHeatBrush}">
+                <Panel>
+                  <TextBlock Text="{Binding DiskText}"
+                             Classes="metric"
+                             Foreground="{Binding DiskForegroundBrush}"
+                             HorizontalAlignment="Right"
+                             Margin="4,0,6,0" />
+                  <Border BorderBrush="{DynamicResource CseHeatmapCellDividerBrush}"
+                          BorderThickness="0,0,1,1"
+                          IsHitTestVisible="False"
+                          IsVisible="{Binding HasDiskHeat}" />
+                </Panel>
               </Border>
 
-              <!-- Column 6: Network (Full-Height Heatmap Cell) -->
+              <!-- Column 6: Network (Full-Height Heatmap Cell + 1px Shaded Cell Outline) -->
               <Border Grid.Column="6"
-                      Background="{Binding NetworkHeatBrush}"
-                      Padding="4,0,6,0">
-                <TextBlock Text="{Binding NetworkText}"
-                           Classes="metric"
-                           Foreground="{Binding NetworkForegroundBrush}"
-                           HorizontalAlignment="Right" />
+                      Background="{Binding NetworkHeatBrush}">
+                <Panel>
+                  <TextBlock Text="{Binding NetworkText}"
+                             Classes="metric"
+                             Foreground="{Binding NetworkForegroundBrush}"
+                             HorizontalAlignment="Right"
+                             Margin="4,0,14,0" />
+                  <Border BorderBrush="{DynamicResource CseHeatmapCellDividerBrush}"
+                          BorderThickness="0,0,1,1"
+                          IsHitTestVisible="False"
+                          IsVisible="{Binding HasNetworkHeat}" />
+                </Panel>
               </Border>
             </Grid>
           </DataTemplate>

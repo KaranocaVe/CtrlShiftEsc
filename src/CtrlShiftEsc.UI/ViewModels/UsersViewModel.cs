@@ -46,6 +46,27 @@ public sealed partial class UserTreeRowViewModel : ObservableObject
     [ObservableProperty] private string _diskText = string.Empty;
     [ObservableProperty] private string _networkText = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCpuHeat))]
+    private int _cpuHeatTier;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMemoryHeat))]
+    private int _memoryHeatTier;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDiskHeat))]
+    private int _diskHeatTier;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNetworkHeat))]
+    private int _networkHeatTier;
+
+    public bool HasCpuHeat => CpuHeatTier > 0;
+    public bool HasMemoryHeat => MemoryHeatTier > 0;
+    public bool HasDiskHeat => DiskHeatTier > 0;
+    public bool HasNetworkHeat => NetworkHeatTier > 0;
+
     [ObservableProperty] private IBrush _cpuHeatBrush = Brushes.Transparent;
     [ObservableProperty] private IBrush _cpuForegroundBrush = Brushes.Transparent;
     [ObservableProperty] private IBrush _memoryHeatBrush = Brushes.Transparent;
@@ -539,6 +560,7 @@ public sealed partial class UsersViewModel : ObservableObject
     {
         row.CpuText = cpu.IsAvailable ? MetricFormatter.FormatPercent(cpu.Value, decimals: 1) : MetricFormatter.UnavailableDash;
         int cpuTier = cpu.IsAvailable ? HeatmapHelper.ComputeCpuOrGpuTier(cpu.Value) : 0;
+        row.CpuHeatTier = cpuTier;
         row.CpuHeatBrush = HeatmapHelper.GetBackgroundBrush(cpuTier, palette, isDark);
         row.CpuForegroundBrush = HeatmapHelper.GetForegroundBrush(cpuTier, palette, isDark, !cpu.IsAvailable);
 
@@ -547,6 +569,7 @@ public sealed partial class UsersViewModel : ObservableObject
             : MetricFormatter.UnavailableDash;
         double memPct = mem.IsAvailable ? (mem.Value * 100.0) / totalRam : 0;
         int memTier = mem.IsAvailable ? HeatmapHelper.ComputeMemoryTier(memPct) : 0;
+        row.MemoryHeatTier = memTier;
         row.MemoryHeatBrush = HeatmapHelper.GetBackgroundBrush(memTier, palette, isDark);
         row.MemoryForegroundBrush = HeatmapHelper.GetForegroundBrush(memTier, palette, isDark, !mem.IsAvailable);
 
@@ -554,6 +577,7 @@ public sealed partial class UsersViewModel : ObservableObject
             ? string.Format(CultureInfo.CurrentUICulture, "{0:F1} MB/s", disk.Value / (1024.0 * 1024.0))
             : MetricFormatter.UnavailableDash;
         int diskTier = disk.IsAvailable ? HeatmapHelper.ComputeDiskTier(disk.Value) : 0;
+        row.DiskHeatTier = diskTier;
         row.DiskHeatBrush = HeatmapHelper.GetBackgroundBrush(diskTier, palette, isDark);
         row.DiskForegroundBrush = HeatmapHelper.GetForegroundBrush(diskTier, palette, isDark, !disk.IsAvailable);
 
@@ -561,6 +585,7 @@ public sealed partial class UsersViewModel : ObservableObject
             ? string.Format(CultureInfo.CurrentUICulture, "{0:F1} Mbps", (net.Value * 8.0) / 1_000_000.0)
             : MetricFormatter.UnavailableDash;
         int netTier = net.IsAvailable ? HeatmapHelper.ComputeNetworkTier(net.Value) : 0;
+        row.NetworkHeatTier = netTier;
         row.NetworkHeatBrush = HeatmapHelper.GetBackgroundBrush(netTier, palette, isDark);
         row.NetworkForegroundBrush = HeatmapHelper.GetForegroundBrush(netTier, palette, isDark, !net.IsAvailable);
     }

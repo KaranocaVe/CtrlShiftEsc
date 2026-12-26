@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <AvaloniaResource Include="Assets\Fonts\*.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CtrlShiftEsc.Managed\CtrlShiftEsc.Managed.csproj" />
   </ItemGroup>
 

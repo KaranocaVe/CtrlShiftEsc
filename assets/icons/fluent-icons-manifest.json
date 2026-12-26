@@ -291,6 +291,118 @@
       "file": "assets/Window/SVG/ic_fluent_window_20_filled.svg"
     },
     {
+      "key": "Icon.WindowNew.Regular",
+      "file": "assets/Window New/SVG/ic_fluent_window_new_20_regular.svg"
+    },
+    {
+      "key": "Icon.WindowNew.Filled",
+      "file": "assets/Window New/SVG/ic_fluent_window_new_20_filled.svg"
+    },
+    {
+      "key": "Icon.WindowMultiple.Regular",
+      "file": "assets/Window Multiple/SVG/ic_fluent_window_multiple_20_regular.svg"
+    },
+    {
+      "key": "Icon.WindowMultiple.Filled",
+      "file": "assets/Window Multiple/SVG/ic_fluent_window_multiple_20_filled.svg"
+    },
+    {
+      "key": "Icon.RunNewTask.Regular",
+      "file": "assets/Add Square/SVG/ic_fluent_add_square_20_regular.svg"
+    },
+    {
+      "key": "Icon.RunNewTask.Filled",
+      "file": "assets/Add Square/SVG/ic_fluent_add_square_20_filled.svg"
+    },
+    {
+      "key": "Icon.Palette.Regular",
+      "file": "assets/Color/SVG/ic_fluent_color_20_regular.svg"
+    },
+    {
+      "key": "Icon.Palette.Filled",
+      "file": "assets/Color/SVG/ic_fluent_color_20_filled.svg"
+    },
+    {
+      "key": "Icon.DarkTheme.Regular",
+      "file": "assets/Dark Theme/SVG/ic_fluent_dark_theme_20_regular.svg"
+    },
+    {
+      "key": "Icon.DarkTheme.Filled",
+      "file": "assets/Dark Theme/SVG/ic_fluent_dark_theme_20_filled.svg"
+    },
+    {
+      "key": "Icon.Options.Regular",
+      "file": "assets/Options/SVG/ic_fluent_options_20_regular.svg"
+    },
+    {
+      "key": "Icon.Options.Filled",
+      "file": "assets/Options/SVG/ic_fluent_options_20_filled.svg"
+    },
+    {
+      "key": "Icon.OpenExternal.Regular",
+      "file": "assets/Open/SVG/ic_fluent_open_20_regular.svg"
+    },
+    {
+      "key": "Icon.OpenExternal.Filled",
+      "file": "assets/Open/SVG/ic_fluent_open_20_filled.svg"
+    },
+    {
+      "key": "Icon.SignOut.Regular",
+      "file": "assets/Sign Out/SVG/ic_fluent_sign_out_20_regular.svg"
+    },
+    {
+      "key": "Icon.SignOut.Filled",
+      "file": "assets/Sign Out/SVG/ic_fluent_sign_out_20_filled.svg"
+    },
+    {
+      "key": "Icon.Disconnect.Regular",
+      "file": "assets/Plug Disconnected/SVG/ic_fluent_plug_disconnected_20_regular.svg"
+    },
+    {
+      "key": "Icon.Disconnect.Filled",
+      "file": "assets/Plug Disconnected/SVG/ic_fluent_plug_disconnected_20_filled.svg"
+    },
+    {
+      "key": "Icon.RestartTask.Regular",
+      "file": "assets/Arrow Counterclockwise/SVG/ic_fluent_arrow_counterclockwise_20_regular.svg"
+    },
+    {
+      "key": "Icon.RestartTask.Filled",
+      "file": "assets/Arrow Counterclockwise/SVG/ic_fluent_arrow_counterclockwise_20_filled.svg"
+    },
+    {
+      "key": "Icon.Heatmap.Regular",
+      "file": "assets/Data Bar Vertical/SVG/ic_fluent_data_bar_vertical_20_regular.svg"
+    },
+    {
+      "key": "Icon.Heatmap.Filled",
+      "file": "assets/Data Bar Vertical/SVG/ic_fluent_data_bar_vertical_20_filled.svg"
+    },
+    {
+      "key": "Icon.Document.Regular",
+      "file": "assets/Document/SVG/ic_fluent_document_20_regular.svg"
+    },
+    {
+      "key": "Icon.Document.Filled",
+      "file": "assets/Document/SVG/ic_fluent_document_20_filled.svg"
+    },
+    {
+      "key": "Icon.CheckmarkTick.Regular",
+      "file": "assets/Checkmark/SVG/ic_fluent_checkmark_20_regular.svg"
+    },
+    {
+      "key": "Icon.CheckmarkTick.Filled",
+      "file": "assets/Checkmark/SVG/ic_fluent_checkmark_20_filled.svg"
+    },
+    {
+      "key": "Icon.Laptop.Regular",
+      "file": "assets/Laptop/SVG/ic_fluent_laptop_20_regular.svg"
+    },
+    {
+      "key": "Icon.Laptop.Filled",
+      "file": "assets/Laptop/SVG/ic_fluent_laptop_20_filled.svg"
+    },
+    {
       "key": "Icon.Stop.Regular",
       "file": "assets/Stop/SVG/ic_fluent_stop_20_regular.svg"
     },

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -42,6 +43,15 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+
+        // On Windows 11, promote native optical-size Segoe UI Variable families;
+        // macOS & Linux retain bundled Microsoft Selawik (OFL-1.1 metric-identical Segoe UI twin).
+        if (OperatingSystem.IsWindows())
+        {
+            Resources["CseUiFontFamily"] = new FontFamily("Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI");
+            Resources["CseDisplayFontFamily"] = new FontFamily("Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI");
+            Resources["CseSmallFontFamily"] = new FontFamily("Segoe UI Variable Small, Segoe UI, Microsoft YaHei UI");
+        }
     }
 
     public void InitializeForDesktop(

@@ -71,7 +71,15 @@ This file documents the third-party open-source software, fonts, icon assets, an
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **License:** MIT License.
 
-### 3.2 Inter Typeface via `Avalonia.Fonts.Inter` (`MIT` / `OFL-1.1`)
+### 3.2 Microsoft Selawik Typeface (`OFL-1.1`)
+
+- **Component:** `microsoft/Selawik` (`v1.01`)
+- **Source:** https://github.com/microsoft/Selawik
+- **Usage:** Embedded metric-compatible Segoe UI open-source twin (`selawkl.ttf`, `selawksl.ttf`, `selawk.ttf`, `selawksb.ttf`, `selawkb.ttf`) bundled in `src/CtrlShiftEsc.UI/Assets/Fonts/` so macOS and Linux render native Windows 11 typography metrics and visual density alongside `Segoe UI Variable` on Windows.
+- **Copyright:** Copyright (c) Microsoft Corporation.
+- **License:** SIL Open Font License 1.1 (`OFL-1.1`).
+
+### 3.3 Inter Typeface via `Avalonia.Fonts.Inter` (`MIT` / `OFL-1.1`)
 
 - **Package:** `Avalonia.Fonts.Inter 12.2.2` (`MIT` — Copyright (c) AvaloniaUI OÜ)
 - **Typeface:** Inter Font Family (https://rsms.me/inter/ — https://github.com/rsms/inter)

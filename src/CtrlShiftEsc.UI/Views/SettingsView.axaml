@@ -71,7 +71,7 @@
                   <Border Classes="settings-card">
                     <Grid ColumnDefinitions="Auto,*,Auto">
                       <PathIcon Grid.Column="0"
-                                Data="{DynamicResource Icon.Settings.Regular}"
+                                Data="{DynamicResource Icon.Palette.Regular}"
                                 Width="24" Height="24"
                                 Margin="0,0,23,0"
                                 VerticalAlignment="Center"
@@ -176,7 +176,7 @@
                   <Border Classes="settings-card">
                     <Grid ColumnDefinitions="Auto,*,Auto">
                       <PathIcon Grid.Column="0"
-                                Data="{DynamicResource Icon.Processes.Regular}"
+                                Data="{DynamicResource Icon.Heatmap.Regular}"
                                 Width="24" Height="24"
                                 Margin="0,0,23,0"
                                 VerticalAlignment="Center"
@@ -198,6 +198,42 @@
                                 VerticalAlignment="Center"
                                 ItemsSource="{Binding HeatmapChoices}"
                                 SelectedItem="{Binding SelectedHeatmap, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ISettingChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </Grid>
+                  </Border>
+
+                  <!-- Window title bar style (non-Windows only) -->
+                  <Border Classes="settings-card"
+                          IsVisible="{Binding ShowWindowChromeOption}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <PathIcon Grid.Column="0"
+                                Data="{DynamicResource Icon.Laptop.Regular}"
+                                Width="24" Height="24"
+                                Margin="0,0,23,0"
+                                VerticalAlignment="Center"
+                                Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{DynamicResource Str.Settings.WindowChromeStyle}"
+                                   FontFamily="{DynamicResource CseUiFontFamily}"
+                                   FontSize="14"
+                                   FontWeight="Normal"
+                                   Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                        <TextBlock Text="{DynamicResource Str.Settings.WindowChromeStyleDesc}"
+                                   Classes="caption"
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+                      <ComboBox Grid.Column="2"
+                                MinWidth="130"
+                                MinHeight="32"
+                                Margin="32,0,0,0"
+                                VerticalAlignment="Center"
+                                ItemsSource="{Binding WindowChromeChoices}"
+                                SelectedItem="{Binding SelectedWindowChrome, Mode=TwoWay}">
                         <ComboBox.ItemTemplate>
                           <DataTemplate x:DataType="vm:ISettingChoice">
                             <TextBlock Text="{Binding Label}" />
@@ -297,7 +333,7 @@
                               Classes.expanded="{Binding IsWindowManagementExpanded}">
                         <Grid ColumnDefinitions="Auto,*,Auto">
                           <PathIcon Grid.Column="0"
-                                    Data="{DynamicResource Icon.Window.Regular}"
+                                    Data="{DynamicResource Icon.WindowMultiple.Regular}"
                                     Width="24" Height="24"
                                     Margin="0,0,23,0"
                                     VerticalAlignment="Center"
@@ -363,7 +399,7 @@
                               Classes.expanded="{Binding IsOtherOptionsExpanded}">
                         <Grid ColumnDefinitions="Auto,*,Auto">
                           <PathIcon Grid.Column="0"
-                                    Data="{DynamicResource Icon.More.Regular}"
+                                    Data="{DynamicResource Icon.Options.Regular}"
                                     Width="24" Height="24"
                                     Margin="0,0,23,0"
                                     VerticalAlignment="Center"

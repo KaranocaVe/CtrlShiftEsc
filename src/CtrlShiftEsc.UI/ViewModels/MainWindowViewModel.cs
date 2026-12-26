@@ -33,6 +33,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private SystemSnapshot? _latestSnapshot;
     private AppThemeOption _lastSettingsTheme;
     private string _lastSettingsLanguage;
+    private WindowChromeStyleOption _lastWindowChromeStyle;
     private bool _hasBufferedFrozenSnapshot;
     private bool _wasExplicitlyPaused;
     private bool _firstSnapshotFired;
@@ -53,6 +54,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         _capabilities = coreClient.GetCapabilities();
         _lastSettingsTheme = settings.Current.Theme;
         _lastSettingsLanguage = settings.Current.Language;
+        _lastWindowChromeStyle = settings.Current.WindowChromeStyle;
         ActiveThemeOverride = themeOverride;
         ActiveLanguageOverride = !string.IsNullOrWhiteSpace(languageOverride) ? languageOverride.Trim() : null;
 
@@ -115,6 +117,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     public bool IsMacOs { get; }
     public bool IsWindows => OperatingSystem.IsWindows();
+    public bool UseCustomWin11Chrome =>
+        !OperatingSystem.IsWindows() &&
+        _settings.Current.WindowChromeStyle == WindowChromeStyleOption.Windows11;
+    public bool ShowMacTrafficLightSpacer => OperatingSystem.IsMacOS() && !UseCustomWin11Chrome;
+    public bool ShowWindowsNativeCaptionSpacer => OperatingSystem.IsWindows();
     public bool IsElevated { get; }
 
     public ObservableCollection<NavItemViewModel> NavItems { get; }
@@ -136,6 +143,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public event Func<ProcessInfo, uint, Task<ulong?>>? AffinityDialogHandler;
     public event Func<string, Task>? ClipboardCopyHandler;
     public event Action<AppThemeOption>? ThemeChangeRequested;
+    public event Action? WindowChromeChanged;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsProcessesSelected))]
@@ -189,6 +197,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private bool _isWindowActive = true;
 
     public double TitleTextOpacity => IsWindowActive ? 1.0 : 0.55;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MaximizeRestoreTooltip))]
+    private bool _isMaximized;
+
+    public string MaximizeRestoreTooltip => IsMaximized
+        ? LocalizationService.Instance.GetString("Str.Window.Restore", "Restore down")
+        : LocalizationService.Instance.GetString("Str.Window.Maximize", "Maximize");
 
     [ObservableProperty]
     private string _searchQuery = string.Empty;
@@ -535,6 +551,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
             ActiveLanguageOverride = null;
         }
 
+        if (s.WindowChromeStyle != _lastWindowChromeStyle)
+        {
+            _lastWindowChromeStyle = s.WindowChromeStyle;
+            OnPropertyChanged(nameof(UseCustomWin11Chrome));
+            OnPropertyChanged(nameof(ShowMacTrafficLightSpacer));
+            WindowChromeChanged?.Invoke();
+        }
+
         LocalizationService.Instance.SetLanguage(ActiveLanguageOverride ?? s.Language);
         ThemeChangeRequested?.Invoke(ActiveThemeOverride ?? s.Theme);
 
@@ -875,6 +899,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
             SettingsNavItem.RefreshLocalization();
             OnPropertyChanged(nameof(ActivePageTitle));
+            OnPropertyChanged(nameof(MaximizeRestoreTooltip));
             UpdateSearchAvailability();
             UpdatePauseState();
 

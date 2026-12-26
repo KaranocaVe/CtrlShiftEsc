@@ -22,18 +22,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        // Suppress Avalonia 12's drawn window title text while preserving native/Fluent caption buttons.
-        // Only macOS exposes a FullScreenButton in window chrome; Windows/Linux use Minimize/Maximize/Close only.
-        TitleBarDecorations decorations =
-            TitleBarDecorations.MinimizeButton |
-            TitleBarDecorations.MaximizeButton |
-            TitleBarDecorations.CloseButton;
-        if (OperatingSystem.IsMacOS())
-        {
-            decorations |= TitleBarDecorations.FullScreenButton;
-        }
-
-        WindowDrawnDecorations.SetTitleBarDecorations(this, decorations);
+        // Default to authentic Windows 11 chrome on non-Windows before DataContext attaches.
+        ApplyWindowChrome();
 
         DataContextChanged += OnDataContextChanged;
         SizeChanged += OnWindowSizeChanged;
@@ -44,6 +34,15 @@ public partial class MainWindow : Window
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty && _vm is not null)
+        {
+            _vm.IsMaximized = WindowState == WindowState.Maximized;
+        }
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -58,6 +57,10 @@ public partial class MainWindow : Window
             vm.AffinityDialogHandler += OnAffinityDialogAsync;
             vm.ClipboardCopyHandler += OnClipboardCopyAsync;
             vm.ThemeChangeRequested += OnThemeChangeRequested;
+            vm.WindowChromeChanged += ApplyWindowChrome;
+
+            vm.IsMaximized = WindowState == WindowState.Maximized;
+            ApplyWindowChrome();
 
             RestoreWindowBounds(vm.Settings.Current.WindowBounds);
             vm.UpdateResponsiveLayout(Bounds.Width > 0 ? Bounds.Width : Width);
@@ -78,7 +81,57 @@ public partial class MainWindow : Window
         _vm.AffinityDialogHandler -= OnAffinityDialogAsync;
         _vm.ClipboardCopyHandler -= OnClipboardCopyAsync;
         _vm.ThemeChangeRequested -= OnThemeChangeRequested;
+        _vm.WindowChromeChanged -= ApplyWindowChrome;
         _vm = null;
+    }
+
+    private void ApplyWindowChrome()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            WindowDecorations = WindowDecorations.Full;
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 46;
+            WindowDrawnDecorations.SetTitleBarDecorations(
+                this,
+                TitleBarDecorations.MinimizeButton |
+                TitleBarDecorations.MaximizeButton |
+                TitleBarDecorations.CloseButton);
+        }
+        else if (_vm?.UseCustomWin11Chrome ?? true)
+        {
+            WindowDecorations = WindowDecorations.BorderOnly;
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 46;
+            WindowDrawnDecorations.SetTitleBarDecorations(this, TitleBarDecorations.None);
+        }
+        else
+        {
+            WindowDecorations = WindowDecorations.Full;
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 46;
+            WindowDrawnDecorations.SetTitleBarDecorations(
+                this,
+                TitleBarDecorations.MinimizeButton |
+                TitleBarDecorations.MaximizeButton |
+                TitleBarDecorations.CloseButton |
+                (OperatingSystem.IsMacOS() ? TitleBarDecorations.FullScreenButton : TitleBarDecorations.None));
+        }
+    }
+
+    private void OnMinimizeClick(object? sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void OnMaximizeRestoreClick(object? sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    private void OnCloseClick(object? sender, RoutedEventArgs e)
+    {
+        Close();
     }
 
     private void RestoreWindowBounds(WindowBoundsSettings bounds)

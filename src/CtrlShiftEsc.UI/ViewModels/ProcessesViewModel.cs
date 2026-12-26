@@ -115,19 +115,30 @@ public sealed partial class ProcessRowViewModel : ObservableObject
     private string _powerUsageText = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCpuHeat))]
     private int _cpuHeatTier;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMemoryHeat))]
     private int _memoryHeatTier;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDiskHeat))]
     private int _diskHeatTier;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNetworkHeat))]
     private int _networkHeatTier;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGpuHeat))]
     private int _gpuHeatTier;
+
+    public bool HasCpuHeat => CpuHeatTier > 0;
+    public bool HasMemoryHeat => MemoryHeatTier > 0;
+    public bool HasDiskHeat => DiskHeatTier > 0;
+    public bool HasNetworkHeat => NetworkHeatTier > 0;
+    public bool HasGpuHeat => GpuHeatTier > 0;
 
     [ObservableProperty]
     private IBrush _cpuHeatBrush = Brushes.Transparent;
@@ -240,6 +251,61 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _sortDescending = true;
+
+    private const double MinColumnWidth = 56;
+    private const double MaxColumnWidth = 260;
+
+    [ObservableProperty]
+    private double _statusColWidth = 74;
+
+    [ObservableProperty]
+    private double _cpuColWidth = 72;
+
+    [ObservableProperty]
+    private double _memoryColWidth = 98;
+
+    [ObservableProperty]
+    private double _diskColWidth = 78;
+
+    [ObservableProperty]
+    private double _networkColWidth = 76;
+
+    [ObservableProperty]
+    private double _gpuColWidth = 64;
+
+    [ObservableProperty]
+    private double _powerColWidth = 90;
+
+    public double TotalFixedColumnsWidth =>
+        StatusColWidth + CpuColWidth + MemoryColWidth + DiskColWidth + NetworkColWidth + GpuColWidth + PowerColWidth;
+
+    public void AdjustColumnWidth(string columnKey, double delta)
+    {
+        switch (columnKey)
+        {
+            case "Status":
+                StatusColWidth = Math.Clamp(StatusColWidth + delta, MinColumnWidth, MaxColumnWidth);
+                break;
+            case "Cpu":
+                CpuColWidth = Math.Clamp(CpuColWidth + delta, MinColumnWidth, MaxColumnWidth);
+                break;
+            case "Memory":
+                MemoryColWidth = Math.Clamp(MemoryColWidth + delta, MinColumnWidth, MaxColumnWidth);
+                break;
+            case "Disk":
+                DiskColWidth = Math.Clamp(DiskColWidth + delta, MinColumnWidth, MaxColumnWidth);
+                break;
+            case "Network":
+                NetworkColWidth = Math.Clamp(NetworkColWidth + delta, MinColumnWidth, MaxColumnWidth);
+                break;
+            case "Gpu":
+                GpuColWidth = Math.Clamp(GpuColWidth + delta, MinColumnWidth, MaxColumnWidth);
+                break;
+            case "Power":
+                PowerColWidth = Math.Clamp(PowerColWidth + delta, MinColumnWidth, MaxColumnWidth);
+                break;
+        }
+    }
 
     [ObservableProperty]
     private bool _isEmptySearchResult;

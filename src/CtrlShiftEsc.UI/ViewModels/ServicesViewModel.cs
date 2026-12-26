@@ -75,6 +75,17 @@ public sealed partial class ServicesViewModel : ObservableObject
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private bool _isEmptyState;
 
+    [ObservableProperty] private double _nameColWidth = 164;
+    [ObservableProperty] private double _pidColWidth = 66;
+    [ObservableProperty] private double _statusColWidth = 104;
+    [ObservableProperty] private double _groupColWidth = 176;
+
+    public bool IsSortedByName => SortColumn == "Name";
+    public bool IsSortedByPid => SortColumn == "Pid";
+    public bool IsSortedByDescription => SortColumn == "Description";
+    public bool IsSortedByStatus => SortColumn == "Status";
+    public bool IsSortedByGroup => SortColumn == "Group";
+
     public bool ShowScopeFilter => _host.Capabilities.ServicesBackend != ServicesBackendKind.WindowsScm;
     public bool HasSelection => SelectedRow?.Raw is not null;
     public bool IsScopeAll => SelectedScope == "all";
@@ -142,6 +153,41 @@ public sealed partial class ServicesViewModel : ObservableObject
         RebuildRows();
     }
 
+    public void AdjustColumnWidth(string key, double delta)
+    {
+        if (double.IsNaN(delta) || double.IsInfinity(delta) || Math.Abs(delta) < 0.01)
+        {
+            return;
+        }
+
+        switch (key)
+        {
+            case "Name":
+                NameColWidth = Math.Clamp(NameColWidth + delta, 80, 360);
+                break;
+            case "Pid":
+                PidColWidth = Math.Clamp(PidColWidth + delta, 44, 160);
+                break;
+            case "Description":
+                StatusColWidth = Math.Clamp(StatusColWidth - delta, 64, 220);
+                break;
+            case "Status":
+            {
+                const double minStatus = 64;
+                const double maxStatus = 220;
+                const double minGroup = 80;
+                const double maxGroup = 320;
+                double actualDelta = Math.Clamp(
+                    delta,
+                    Math.Max(minStatus - StatusColWidth, GroupColWidth - maxGroup),
+                    Math.Min(maxStatus - StatusColWidth, GroupColWidth - minGroup));
+                StatusColWidth += actualDelta;
+                GroupColWidth -= actualDelta;
+                break;
+            }
+        }
+    }
+
     [RelayCommand]
     private void RunNewTask() => _host.OpenRunNewTaskDialog();
 
@@ -156,7 +202,7 @@ public sealed partial class ServicesViewModel : ObservableObject
     [RelayCommand]
     private void SortBy(string column)
     {
-        if (SortColumn == column)
+        if (string.Equals(SortColumn, column, StringComparison.Ordinal))
         {
             SortDescending = !SortDescending;
         }
@@ -166,6 +212,7 @@ public sealed partial class ServicesViewModel : ObservableObject
             SortDescending = column is "Status" or "Pid";
         }
 
+        NotifySortProperties();
         RebuildRows();
     }
 
@@ -455,5 +502,14 @@ public sealed partial class ServicesViewModel : ObservableObject
             "loaded (idle)" or "idle" or "loaded" => loc.GetString("Str.Status.LoadedIdle", "Loaded (Idle)"),
             _ => string.IsNullOrWhiteSpace(status) ? string.Empty : status,
         };
+    }
+
+    private void NotifySortProperties()
+    {
+        OnPropertyChanged(nameof(IsSortedByName));
+        OnPropertyChanged(nameof(IsSortedByPid));
+        OnPropertyChanged(nameof(IsSortedByDescription));
+        OnPropertyChanged(nameof(IsSortedByStatus));
+        OnPropertyChanged(nameof(IsSortedByGroup));
     }
 }

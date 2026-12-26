@@ -14,6 +14,10 @@
   <sys:String x:Key="Str.App.PausedCtrlBadge">Paused (Ctrl)</sys:String>
   <sys:String x:Key="Str.App.ElevatedBadge">Elevated</sys:String>
   <sys:String x:Key="Str.App.ToggleNavigation">Toggle navigation</sys:String>
+  <sys:String x:Key="Str.Window.Minimize">Minimize</sys:String>
+  <sys:String x:Key="Str.Window.Maximize">Maximize</sys:String>
+  <sys:String x:Key="Str.Window.Restore">Restore down</sys:String>
+  <sys:String x:Key="Str.Window.Close">Close</sys:String>
 
   <!-- ===================== NAVIGATION ITEMS (8) ===================== -->
   <sys:String x:Key="Str.Nav.Processes">Processes</sys:String>
@@ -309,6 +313,11 @@
   <sys:String x:Key="Str.Settings.HeatmapStyleDesc">Choose the intensity color palette for Processes resource cells.</sys:String>
   <sys:String x:Key="Str.Settings.HeatmapAmber">Classic amber</sys:String>
   <sys:String x:Key="Str.Settings.HeatmapAccent">System accent (Win11)</sys:String>
+
+  <sys:String x:Key="Str.Settings.WindowChromeStyle">Window title bar style</sys:String>
+  <sys:String x:Key="Str.Settings.WindowChromeStyleDesc">Choose Windows 11 caption buttons or native platform window controls.</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeWindows11">Windows 11</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeNative">Native platform</sys:String>
 
   <sys:String x:Key="Str.Settings.ShowFullAccountName">Show full account name</sys:String>
   <sys:String x:Key="Str.Settings.ShowFullAccountNameDesc">Display full domain or account identity on Users and Details pages.</sys:String>

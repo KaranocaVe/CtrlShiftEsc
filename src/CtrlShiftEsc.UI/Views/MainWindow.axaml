@@ -16,7 +16,26 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="46">
 
-  <Grid RowDefinitions="46,*">
+  <Window.Styles>
+    <Style Selector="Border.window-frame">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.window-frame.win11-chrome">
+      <Setter Property="Background" Value="{DynamicResource CseMicaBackdropBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CseWindowBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.window-frame.win11-chrome.maximized">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+  </Window.Styles>
+
+  <Border x:Name="WindowFrameBorder"
+          Classes="window-frame"
+          Classes.win11-chrome="{Binding UseCustomWin11Chrome}"
+          Classes.maximized="{Binding IsMaximized}">
+    <Grid RowDefinitions="46,*">
 
     <!-- ===================== INTEGRATED WIN11 25H2 TITLE BAR (46 DIP) ===================== -->
     <Grid Grid.Row="0"
@@ -25,10 +44,10 @@
           Background="Transparent"
           PointerPressed="OnTitleBarPointerPressed">
 
-      <!-- Left: macOS Traffic-Light Safe Spacer + Minimal-Mode Hamburger + 16x16 App Icon + 12px Regular Title -->
+      <!-- Left: macOS Traffic-Light Safe Spacer + Minimal-Mode Hamburger + 18x18 Win11 Task Manager Icon + 12px Regular Title -->
       <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-        <!-- macOS native traffic-light safe spacer (76 DIP) -->
-        <Border Width="76" IsVisible="{Binding IsMacOs}" />
+        <!-- macOS native traffic-light safe spacer (76 DIP, only in Native chrome mode) -->
+        <Border Width="76" IsVisible="{Binding ShowMacTrafficLightSpacer}" />
 
         <!-- Minimal-mode Hamburger button (ONLY visible when < 540 DIP) -->
         <Button Classes="nav-toggle"
@@ -39,16 +58,59 @@
           <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
         </Button>
 
-        <!-- Crisp 16x16 App Icon (centered at x=24 DIP on Windows/Linux) -->
-        <Border Width="16" Height="16"
-                CornerRadius="3"
-                Background="{DynamicResource CseAccentBrush}"
-                Margin="16,0,12,0"
-                VerticalAlignment="Center">
-          <PathIcon Data="{DynamicResource Icon.Performance.Filled}"
-                    Width="10" Height="10"
-                    Foreground="{DynamicResource CseTextOnAccentBrush}" />
-        </Border>
+        <!-- Authentic Win11 Task Manager 18x18 vector monitor-with-waveform app icon -->
+        <Viewbox Width="18" Height="18"
+                 Margin="16,0,11,0"
+                 VerticalAlignment="Center"
+                 IsHitTestVisible="False">
+          <Canvas Width="20" Height="20">
+            <!-- Monitor stand neck -->
+            <Rectangle Canvas.Left="8.5" Canvas.Top="14.5" Width="3" Height="2.3" Fill="#FF005A9E" />
+            <!-- Monitor stand base -->
+            <Rectangle Canvas.Left="5.5" Canvas.Top="16.5" Width="9" Height="1.7" RadiusX="0.85" RadiusY="0.85">
+              <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                  <GradientStop Color="#FF1B84DF" Offset="0.0" />
+                  <GradientStop Color="#FF0063B1" Offset="1.0" />
+                </LinearGradientBrush>
+              </Rectangle.Fill>
+            </Rectangle>
+            <!-- Rounded Win11 blue monitor bezel -->
+            <Rectangle Canvas.Left="1" Canvas.Top="2" Width="18" Height="13" RadiusX="2.4" RadiusY="2.4">
+              <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Color="#FF36B7F7" Offset="0.0" />
+                  <GradientStop Color="#FF0078D4" Offset="0.55" />
+                  <GradientStop Color="#FF005A9E" Offset="1.0" />
+                </LinearGradientBrush>
+              </Rectangle.Fill>
+            </Rectangle>
+            <!-- Dark slate-navy inner display screen -->
+            <Rectangle Canvas.Left="2.4" Canvas.Top="3.4" Width="15.2" Height="10.2" RadiusX="1.2" RadiusY="1.2">
+              <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Color="#FF0E2F54" Offset="0.0" />
+                  <GradientStop Color="#FF081D36" Offset="1.0" />
+                </LinearGradientBrush>
+              </Rectangle.Fill>
+            </Rectangle>
+            <!-- Soft cyan area glow beneath activity waveform -->
+            <Path Data="M 3.2,9.4 L 5.8,9.4 L 6.7,10.6 L 8.4,5.2 L 10.6,11.7 L 12.4,7.6 L 13.7,9.4 L 16.8,9.4 L 16.8,13.4 L 3.2,13.4 Z">
+              <Path.Fill>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                  <GradientStop Color="#664CD4FF" Offset="0.0" />
+                  <GradientStop Color="#0A4CD4FF" Offset="1.0" />
+                </LinearGradientBrush>
+              </Path.Fill>
+            </Path>
+            <!-- Crisp white/cyan ECG activity pulse waveform -->
+            <Path Data="M 3.2,9.4 L 5.8,9.4 L 6.7,10.6 L 8.4,5.2 L 10.6,11.7 L 12.4,7.6 L 13.7,9.4 L 16.8,9.4"
+                  Stroke="#FFE6F9FF"
+                  StrokeThickness="1.35"
+                  StrokeLineCap="Round"
+                  StrokeJoin="Round" />
+          </Canvas>
+        </Viewbox>
 
         <!-- App Title: 12px Regular, Padding="0,0,24,0", dims when window is inactive -->
         <TextBlock Text="{DynamicResource Str.App.Title}"
@@ -107,9 +169,9 @@
         </Panel>
       </Border>
 
-      <!-- Right: Subtle Paused Badge + Windows Caption-Buttons Safe Spacer (144 DIP) -->
-      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-        <Border Classes="paused-badge" IsVisible="{Binding ShowPausedBadge}" Margin="0,0,12,0">
+      <!-- Right: Subtle Paused Badge + Windows Native Spacer (144 DIP) / Custom Win11 46x46 Caption Buttons -->
+      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch" Margin="8,0,0,0">
+        <Border Classes="paused-badge" IsVisible="{Binding ShowPausedBadge}" Margin="0,0,12,0" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <PathIcon Data="{DynamicResource Icon.Pause.Filled}" Width="10" Height="10"
                       Foreground="{DynamicResource CseCautionBrush}" />
@@ -118,8 +180,59 @@
           </StackPanel>
         </Border>
 
-        <!-- Safe spacer for Windows native/Fluent Minimize, Maximize, Close caption buttons -->
-        <Border Width="144" IsVisible="{Binding IsWindows}" />
+        <!-- Safe spacer for Windows native DWM Minimize, Maximize, Close caption buttons -->
+        <Border Width="144" IsVisible="{Binding ShowWindowsNativeCaptionSpacer}" />
+
+        <!-- Pixel-exact Windows 11 46x46 caption buttons (macOS/Linux Windows11 chrome mode) -->
+        <StackPanel Orientation="Horizontal"
+                    VerticalAlignment="Stretch"
+                    IsVisible="{Binding UseCustomWin11Chrome}">
+          <!-- Minimize -->
+          <Button Classes="caption-btn"
+                  Click="OnMinimizeClick"
+                  ToolTip.Tip="{DynamicResource Str.Window.Minimize}">
+            <Canvas Width="10" Height="10" IsHitTestVisible="False">
+              <Line StartPoint="0,5" EndPoint="10,5"
+                    Stroke="{Binding $parent[Button].Foreground}"
+                    StrokeThickness="1" />
+            </Canvas>
+          </Button>
+
+          <!-- Maximize / Restore -->
+          <Button Classes="caption-btn"
+                  Click="OnMaximizeRestoreClick"
+                  ToolTip.Tip="{Binding MaximizeRestoreTooltip}">
+            <Panel Width="10" Height="10" IsHitTestVisible="False">
+              <Border Width="10" Height="10"
+                      CornerRadius="1"
+                      BorderThickness="1"
+                      BorderBrush="{Binding $parent[Button].Foreground}"
+                      IsVisible="{Binding !IsMaximized}" />
+              <Canvas Width="10" Height="10"
+                      IsVisible="{Binding IsMaximized}">
+                <Path Data="M 2.5,2 L 2.5,0.5 L 9.5,0.5 L 9.5,7.5 L 8,7.5"
+                      Stroke="{Binding $parent[Button].Foreground}"
+                      StrokeThickness="1" />
+                <Rectangle Canvas.Left="0" Canvas.Top="2"
+                           Width="8" Height="8"
+                           RadiusX="1" RadiusY="1"
+                           Stroke="{Binding $parent[Button].Foreground}"
+                           StrokeThickness="1" />
+              </Canvas>
+            </Panel>
+          </Button>
+
+          <!-- Close -->
+          <Button Classes="caption-btn caption-close"
+                  Click="OnCloseClick"
+                  ToolTip.Tip="{DynamicResource Str.Window.Close}">
+            <Canvas Width="10" Height="10" IsHitTestVisible="False">
+              <Path Data="M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5"
+                    Stroke="{Binding $parent[Button].Foreground}"
+                    StrokeThickness="1" />
+            </Canvas>
+          </Button>
+        </StackPanel>
       </StackPanel>
     </Grid>
 
@@ -379,5 +492,6 @@
         </Grid>
       </Border>
     </Grid>
-  </Grid>
+    </Grid>
+  </Border>
 </Window>

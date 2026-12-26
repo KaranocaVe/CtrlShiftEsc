@@ -30,6 +30,12 @@ public enum HeatmapPaletteOption
     SystemAccent,
 }
 
+public enum WindowChromeStyleOption
+{
+    Windows11,
+    Native,
+}
+
 public sealed class WindowBoundsSettings
 {
     public int X { get; set; } = 120;
@@ -54,6 +60,7 @@ public sealed class AppSettings
     public string Language { get; set; } = "system";
     public RowDensityOption Density { get; set; } = RowDensityOption.Default;
     public HeatmapPaletteOption HeatmapPalette { get; set; } = HeatmapPaletteOption.SystemAccent;
+    public WindowChromeStyleOption WindowChromeStyle { get; set; } = WindowChromeStyleOption.Windows11;
     public bool ShowFullAccountName { get; set; }
     public bool ShowHistoryForAllProcesses { get; set; }
     public bool ConfirmEndCriticalProcess { get; set; } = true;

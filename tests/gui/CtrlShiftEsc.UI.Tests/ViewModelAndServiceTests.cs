@@ -759,4 +759,61 @@ public sealed class ViewModelAndServiceTests : IDisposable
             DispatcherPump.Flush();
         }
     }
+
+    [AvaloniaFact]
+    public async Task WindowChromeStyle_AndColumnResizers_WorkAndClampCleanly()
+    {
+        using var temp = new TempTestDirectory("winui3-chrome-cols");
+        using var client = new AnimatedFixtureCoreClient(FixtureLocator.ResolveSyntheticDesktopPath());
+        SettingsService settings = temp.CreateSettingsService();
+        using AppHistoryStore history = temp.CreateAppHistoryStore();
+
+        using var vm = new MainWindowViewModel(client, settings, history, NavPage.Processes);
+        await vm.RequestImmediateRefreshAsync();
+        DispatcherPump.Flush();
+
+        // Default chrome style is Windows 11 across platforms
+        Assert.Equal(WindowChromeStyleOption.Windows11, settings.Current.WindowChromeStyle);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.True(vm.UseCustomWin11Chrome);
+            Assert.False(vm.ShowMacTrafficLightSpacer);
+            Assert.True(vm.SettingsVm.ShowWindowChromeOption);
+
+            bool chromeChangedFired = false;
+            vm.WindowChromeChanged += () => chromeChangedFired = true;
+            vm.SettingsVm.SelectedWindowChrome = vm.SettingsVm.WindowChromeChoices.First(c => c.Value == WindowChromeStyleOption.Native);
+            Assert.True(chromeChangedFired);
+            Assert.False(vm.UseCustomWin11Chrome);
+            Assert.Equal(OperatingSystem.IsMacOS(), vm.ShowMacTrafficLightSpacer);
+        }
+
+        // Processes resizable column clamping + Has*Heat flags
+        double origCpuWidth = vm.ProcessesVm.CpuColWidth;
+        vm.ProcessesVm.AdjustColumnWidth("Cpu", 40);
+        Assert.Equal(origCpuWidth + 40, vm.ProcessesVm.CpuColWidth);
+        vm.ProcessesVm.AdjustColumnWidth("Cpu", -999);
+        Assert.Equal(56.0, vm.ProcessesVm.CpuColWidth);
+        vm.ProcessesVm.AdjustColumnWidth("Cpu", 999);
+        Assert.Equal(260.0, vm.ProcessesVm.CpuColWidth);
+        Assert.Contains(vm.ProcessesVm.Rows, r => r.IsMetricRow && (r.HasCpuHeat || r.HasMemoryHeat));
+
+        // Details Description column + resizer clamping
+        vm.NavigateToPage(NavPage.Details);
+        await vm.RequestImmediateRefreshAsync();
+        DispatcherPump.Flush();
+        Assert.NotEmpty(vm.DetailsVm.Rows);
+        Assert.Contains(vm.DetailsVm.Rows, r => !string.IsNullOrWhiteSpace(r.Description));
+        double origDetailsNameWidth = vm.DetailsVm.NameColWidth;
+        vm.DetailsVm.AdjustColumnWidth("Name", 50);
+        Assert.Equal(origDetailsNameWidth + 50, vm.DetailsVm.NameColWidth);
+        vm.DetailsVm.AdjustColumnWidth("Name", -999);
+        Assert.Equal(44.0, vm.DetailsVm.NameColWidth);
+
+        // Services resizer clamping
+        vm.ServicesVm.AdjustColumnWidth("Pid", 20);
+        Assert.Equal(86.0, vm.ServicesVm.PidColWidth);
+        vm.ServicesVm.AdjustColumnWidth("Pid", -999);
+        Assert.Equal(44.0, vm.ServicesVm.PidColWidth);
+    }
 }

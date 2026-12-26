@@ -31,6 +31,8 @@ public sealed partial class DetailRowViewModel : ObservableObject
     [ObservableProperty] private string? _handlesTooltip;
     [ObservableProperty] private string _priorityText = string.Empty;
     [ObservableProperty] private string _archText = string.Empty;
+    [ObservableProperty] private string _description = string.Empty;
+    [ObservableProperty] private string? _descriptionTooltip;
     [ObservableProperty] private string _commandLine = string.Empty;
     [ObservableProperty] private bool _isSuspended;
     [ObservableProperty] private bool _isEfficiencyMode;
@@ -79,6 +81,29 @@ public sealed partial class DetailsViewModel : ObservableObject
     [ObservableProperty] private bool _sortDescending = true;
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private bool _isEmptyState;
+
+    [ObservableProperty] private double _nameColWidth = 144;
+    [ObservableProperty] private double _pidColWidth = 50;
+    [ObservableProperty] private double _statusColWidth = 62;
+    [ObservableProperty] private double _userColWidth = 74;
+    [ObservableProperty] private double _cpuColWidth = 50;
+    [ObservableProperty] private double _memoryColWidth = 80;
+    [ObservableProperty] private double _threadsColWidth = 56;
+    [ObservableProperty] private double _handlesColWidth = 94;
+    [ObservableProperty] private double _priorityColWidth = 86;
+    [ObservableProperty] private double _archColWidth = 82;
+
+    public bool IsSortedByName => SortColumn == "Name";
+    public bool IsSortedByPid => SortColumn == "Pid";
+    public bool IsSortedByStatus => SortColumn == "Status";
+    public bool IsSortedByUser => SortColumn == "User";
+    public bool IsSortedByCpu => SortColumn == "Cpu";
+    public bool IsSortedByMemory => SortColumn == "Memory";
+    public bool IsSortedByThreads => SortColumn == "Threads";
+    public bool IsSortedByHandles => SortColumn == "Handles";
+    public bool IsSortedByPriority => SortColumn == "Priority";
+    public bool IsSortedByArch => SortColumn == "Arch";
+    public bool IsSortedByDescription => SortColumn == "Description";
 
     public bool HasSelection => SelectedRow?.Raw is not null;
     public bool CanSetAffinity => HasSelection && _host.Capabilities.ProcessAffinity;
@@ -149,13 +174,35 @@ public sealed partial class DetailsViewModel : ObservableObject
         }
     }
 
+    public void AdjustColumnWidth(string key, double delta)
+    {
+        if (double.IsNaN(delta) || double.IsInfinity(delta) || Math.Abs(delta) < 0.01)
+        {
+            return;
+        }
+
+        switch (key)
+        {
+            case "Name": NameColWidth = Math.Clamp(NameColWidth + delta, 44, 300); break;
+            case "Pid": PidColWidth = Math.Clamp(PidColWidth + delta, 44, 300); break;
+            case "Status": StatusColWidth = Math.Clamp(StatusColWidth + delta, 44, 300); break;
+            case "User": UserColWidth = Math.Clamp(UserColWidth + delta, 44, 300); break;
+            case "Cpu": CpuColWidth = Math.Clamp(CpuColWidth + delta, 44, 300); break;
+            case "Memory": MemoryColWidth = Math.Clamp(MemoryColWidth + delta, 44, 300); break;
+            case "Threads": ThreadsColWidth = Math.Clamp(ThreadsColWidth + delta, 44, 300); break;
+            case "Handles": HandlesColWidth = Math.Clamp(HandlesColWidth + delta, 44, 300); break;
+            case "Priority": PriorityColWidth = Math.Clamp(PriorityColWidth + delta, 44, 300); break;
+            case "Arch": ArchColWidth = Math.Clamp(ArchColWidth + delta, 44, 300); break;
+        }
+    }
+
     [RelayCommand]
     private void RunNewTask() => _host.OpenRunNewTaskDialog();
 
     [RelayCommand]
     private void SortBy(string column)
     {
-        if (SortColumn == column)
+        if (string.Equals(SortColumn, column, StringComparison.Ordinal))
         {
             SortDescending = !SortDescending;
         }
@@ -165,6 +212,7 @@ public sealed partial class DetailsViewModel : ObservableObject
             SortDescending = column is "Cpu" or "Memory" or "Threads" or "Handles" or "Pid";
         }
 
+        NotifySortProperties();
         RebuildRows();
     }
 
@@ -418,6 +466,21 @@ public sealed partial class DetailsViewModel : ObservableObject
             row.CommandLine = !string.IsNullOrWhiteSpace(proc.CommandLine)
                 ? proc.CommandLine
                 : proc.ExePath ?? string.Empty;
+            row.Description = !string.IsNullOrWhiteSpace(proc.DisplayName) &&
+                              !string.Equals(proc.DisplayName, proc.Name, StringComparison.OrdinalIgnoreCase)
+                ? proc.DisplayName
+                : !string.IsNullOrWhiteSpace(proc.CommandLine)
+                    ? proc.CommandLine
+                    : proc.ExePath ?? string.Empty;
+            row.DescriptionTooltip = !string.IsNullOrWhiteSpace(row.Description) &&
+                                     !string.IsNullOrWhiteSpace(row.CommandLine) &&
+                                     !string.Equals(row.Description, row.CommandLine, StringComparison.Ordinal)
+                ? $"{row.Description}\n{row.CommandLine}"
+                : !string.IsNullOrWhiteSpace(row.CommandLine)
+                    ? row.CommandLine
+                    : !string.IsNullOrWhiteSpace(row.Description)
+                        ? row.Description
+                        : null;
             row.IsSuspended = proc.Status == ProcessStatus.Suspended;
             row.IsEfficiencyMode = proc.EfficiencyMode.IsAvailable && proc.EfficiencyMode.Value;
             row.IsCritical = PlatformFormatter.IsCriticalProcess(proc);
@@ -443,6 +506,7 @@ public sealed partial class DetailsViewModel : ObservableObject
                 "Handles" => a.SortHandles.CompareTo(b.SortHandles),
                 "Priority" => StringComparer.CurrentCultureIgnoreCase.Compare(a.PriorityText, b.PriorityText),
                 "Arch" => StringComparer.CurrentCultureIgnoreCase.Compare(a.ArchText, b.ArchText),
+                "Description" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Description, b.Description),
                 _ => a.SortCpu.CompareTo(b.SortCpu),
             };
             if (cmp == 0)
@@ -518,5 +582,20 @@ public sealed partial class DetailsViewModel : ObservableObject
         }
 
         return false;
+    }
+
+    private void NotifySortProperties()
+    {
+        OnPropertyChanged(nameof(IsSortedByName));
+        OnPropertyChanged(nameof(IsSortedByPid));
+        OnPropertyChanged(nameof(IsSortedByStatus));
+        OnPropertyChanged(nameof(IsSortedByUser));
+        OnPropertyChanged(nameof(IsSortedByCpu));
+        OnPropertyChanged(nameof(IsSortedByMemory));
+        OnPropertyChanged(nameof(IsSortedByThreads));
+        OnPropertyChanged(nameof(IsSortedByHandles));
+        OnPropertyChanged(nameof(IsSortedByPriority));
+        OnPropertyChanged(nameof(IsSortedByArch));
+        OnPropertyChanged(nameof(IsSortedByDescription));
     }
 }

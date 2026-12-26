@@ -2,8 +2,12 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
-  <!-- Typography Font Families -->
-  <FontFamily x:Key="CseUiFontFamily">Segoe UI Variable Text, Segoe UI, SF Pro Text, Inter, $Default</FontFamily>
+  <!-- Typography Font Families
+       Default targets bundled Microsoft Selawik (OFL-1.1 metric-identical Segoe UI twin) for macOS & Linux.
+       On Windows, App.Initialize() promotes native Segoe UI Variable Text/Display/Small automatically. -->
+  <FontFamily x:Key="CseUiFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
+  <FontFamily x:Key="CseDisplayFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
+  <FontFamily x:Key="CseSmallFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
   <FontFamily x:Key="CseMonoFontFamily">Cascadia Mono, SF Mono, JetBrains Mono, Menlo, Consolas, monospace</FontFamily>
 
   <!-- Typography Scale (Win11 25H2 Task Manager) -->
@@ -40,7 +44,7 @@
 
     <!-- ===================== LIGHT THEME (Win11 25H2 Build 26200) ===================== -->
     <ResourceDictionary x:Key="Light">
-      <!-- Surfaces -->
+      <!-- Surfaces & Simulated Win11 Mica Backdrop -->
       <Color x:Key="CseBackdropColor">#FFF3F3F3</Color>
       <Color x:Key="CseLayerColor">#FFFFFFFF</Color>
       <Color x:Key="CseSidebarChartBackgroundColor">#FFFFFFFF</Color>
@@ -58,6 +62,14 @@
       <Color x:Key="CseSelectionOverlayColor">#09000000</Color>
 
       <SolidColorBrush x:Key="CseBackdropBrush" Color="{StaticResource CseBackdropColor}" />
+      <!-- Subtle Win11 Bloom-tinted Mica ambient backdrop for macOS/Linux & non-DWM surfaces -->
+      <LinearGradientBrush x:Key="CseMicaBackdropBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#FFEEF3FA" Offset="0.0" />
+        <GradientStop Color="#FFF2F4F8" Offset="0.35" />
+        <GradientStop Color="#FFF3F3F5" Offset="0.72" />
+        <GradientStop Color="#FFF4F2F6" Offset="1.0" />
+      </LinearGradientBrush>
+
       <SolidColorBrush x:Key="CseLayerBrush" Color="{StaticResource CseLayerColor}" />
       <SolidColorBrush x:Key="CseSidebarChartBackgroundBrush" Color="{StaticResource CseSidebarChartBackgroundColor}" />
       <SolidColorBrush x:Key="CseCardBrush" Color="{StaticResource CseCardColor}" />
@@ -71,9 +83,24 @@
       <SolidColorBrush x:Key="CseSubtlePressedBrush" Color="{StaticResource CseSubtlePressedColor}" />
       <SolidColorBrush x:Key="CseHeaderBackgroundBrush" Color="{StaticResource CseHeaderBackgroundColor}" />
       <SolidColorBrush x:Key="CseFlyoutBackgroundBrush" Color="{StaticResource CseFlyoutBackgroundColor}" />
+      <SolidColorBrush x:Key="CseFlyoutSurfaceBrush" Color="#FFF9F9F9" />
+      <SolidColorBrush x:Key="CseFlyoutBorderBrush" Color="#14000000" />
       <SolidColorBrush x:Key="CseSelectionOverlayBrush" Color="{StaticResource CseSelectionOverlayColor}" />
+      <SolidColorBrush x:Key="CseDialogSurfaceBackgroundBrush" Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="CseDialogFooterBackgroundBrush" Color="#FFF3F3F3" />
 
-      <!-- Strokes & Dividers -->
+      <!-- WinUI 3 Control Elevation Borders & Strokes -->
+      <LinearGradientBrush x:Key="CseControlElevationBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#0F000000" Offset="0.0" />
+        <GradientStop Color="#0F000000" Offset="0.90" />
+        <GradientStop Color="#29000000" Offset="1.0" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="CseAccentControlElevationBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#14FFFFFF" Offset="0.0" />
+        <GradientStop Color="#14FFFFFF" Offset="0.90" />
+        <GradientStop Color="#66000000" Offset="1.0" />
+      </LinearGradientBrush>
+
       <Color x:Key="CseControlStrokeColor">#0F000000</Color>
       <Color x:Key="CseControlStrokeSecondaryColor">#29000000</Color>
       <Color x:Key="CseCardStrokeColor">#0F000000</Color>
@@ -87,14 +114,27 @@
 
       <SolidColorBrush x:Key="CseControlStrokeBrush" Color="{StaticResource CseControlStrokeColor}" />
       <SolidColorBrush x:Key="CseControlStrokeSecondaryBrush" Color="{StaticResource CseControlStrokeSecondaryColor}" />
+      <SolidColorBrush x:Key="CseControlStrongStrokeBrush" Color="#9C000000" />
+      <SolidColorBrush x:Key="CseCheckBoxUncheckedFillBrush" Color="#06000000" />
+      <SolidColorBrush x:Key="CseCheckBoxUncheckedHoverFillBrush" Color="#0F000000" />
       <SolidColorBrush x:Key="CseCardStrokeBrush" Color="{StaticResource CseCardStrokeColor}" />
+      <SolidColorBrush x:Key="CseLayerBorderBrush" Color="#14000000" />
+      <SolidColorBrush x:Key="CseWindowBorderBrush" Color="#26000000" />
       <SolidColorBrush x:Key="CseDividerBrush" Color="{StaticResource CseDividerColor}" />
       <SolidColorBrush x:Key="CseColumnHeaderDividerTopBrush" Color="{StaticResource CseColumnHeaderDividerTopColor}" />
       <SolidColorBrush x:Key="CseColumnHeaderDividerBottomBrush" Color="{StaticResource CseColumnHeaderDividerBottomColor}" />
       <SolidColorBrush x:Key="CseColumnDividerBrush" Color="{StaticResource CseColumnDividerColor}" />
+      <SolidColorBrush x:Key="CseHeatmapCellDividerBrush" Color="#1A000000" />
       <SolidColorBrush x:Key="CseChartGridBrush" Color="{StaticResource CseChartGridColor}" />
       <SolidColorBrush x:Key="CseChartScaleLineBrush" Color="{StaticResource CseChartScaleLineColor}" />
       <SolidColorBrush x:Key="CseHeatMapBorderBrush" Color="{StaticResource CseHeatMapBorderColor}" />
+      <SolidColorBrush x:Key="CseScrollBarThumbBrush" Color="#72000000" />
+      <SolidColorBrush x:Key="CseScrollBarThumbHoverBrush" Color="#9E000000" />
+      <BoxShadows x:Key="CseFlyoutShadow">0 8 16 0 #26000000</BoxShadows>
+
+      <!-- Win11 Caption Close Hover -->
+      <SolidColorBrush x:Key="CseCaptionCloseHoverBrush" Color="#FFC42B1C" />
+      <SolidColorBrush x:Key="CseCaptionClosePressedBrush" Color="#E5B32619" />
 
       <!-- Text -->
       <Color x:Key="CseTextPrimaryColor">#E4000000</Color>
@@ -125,6 +165,8 @@
       <Color x:Key="CseCriticalColor">#FFC42B1C</Color>
 
       <SolidColorBrush x:Key="CseAccentBrush" Color="{StaticResource CseAccentColor}" />
+      <SolidColorBrush x:Key="CseAccentHoverBrush" Color="#E6005FB8" />
+      <SolidColorBrush x:Key="CseAccentPressedBrush" Color="#CC005FB8" />
       <SolidColorBrush x:Key="CseTextOnAccentBrush" Color="{StaticResource CseTextOnAccentColor}" />
       <SolidColorBrush x:Key="CseSuccessBrush" Color="{StaticResource CseSuccessColor}" />
       <SolidColorBrush x:Key="CseCautionBrush" Color="{StaticResource CseCautionColor}" />
@@ -194,12 +236,12 @@
 
     <!-- ===================== DARK THEME (Win11 25H2 Build 26200) ===================== -->
     <ResourceDictionary x:Key="Dark">
-      <!-- Surfaces -->
+      <!-- Surfaces & Simulated Win11 Dark Mica Backdrop -->
       <Color x:Key="CseBackdropColor">#FF202020</Color>
       <Color x:Key="CseLayerColor">#FF191919</Color>
       <Color x:Key="CseSidebarChartBackgroundColor">#FF292929</Color>
       <Color x:Key="CseCardColor">#0DFFFFFF</Color>
-      <Color x:Key="CseCardSecondaryColor">#08FFFFFF</Color>
+      <Color x:Key="CseCardSecondaryColor">#07FFFFFF</Color>
       <Color x:Key="CseControlColor">#0FFFFFFF</Color>
       <Color x:Key="CseControlHoverColor">#15FFFFFF</Color>
       <Color x:Key="CseControlPressedColor">#08FFFFFF</Color>
@@ -208,10 +250,18 @@
       <Color x:Key="CseSubtleHoverColor">#0FFFFFFF</Color>
       <Color x:Key="CseSubtlePressedColor">#0AFFFFFF</Color>
       <Color x:Key="CseHeaderBackgroundColor">#FF191919</Color>
-      <Color x:Key="CseFlyoutBackgroundColor">#FF282828</Color>
+      <Color x:Key="CseFlyoutBackgroundColor">#FF2C2C2C</Color>
       <Color x:Key="CseSelectionOverlayColor">#0FFFFFFF</Color>
 
       <SolidColorBrush x:Key="CseBackdropBrush" Color="{StaticResource CseBackdropColor}" />
+      <!-- Subtle Win11 Dark Bloom-tinted Mica ambient backdrop for macOS/Linux & non-DWM surfaces -->
+      <LinearGradientBrush x:Key="CseMicaBackdropBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#FF1D222B" Offset="0.0" />
+        <GradientStop Color="#FF1F2126" Offset="0.38" />
+        <GradientStop Color="#FF202022" Offset="0.72" />
+        <GradientStop Color="#FF222024" Offset="1.0" />
+      </LinearGradientBrush>
+
       <SolidColorBrush x:Key="CseLayerBrush" Color="{StaticResource CseLayerColor}" />
       <SolidColorBrush x:Key="CseSidebarChartBackgroundBrush" Color="{StaticResource CseSidebarChartBackgroundColor}" />
       <SolidColorBrush x:Key="CseCardBrush" Color="{StaticResource CseCardColor}" />
@@ -225,9 +275,24 @@
       <SolidColorBrush x:Key="CseSubtlePressedBrush" Color="{StaticResource CseSubtlePressedColor}" />
       <SolidColorBrush x:Key="CseHeaderBackgroundBrush" Color="{StaticResource CseHeaderBackgroundColor}" />
       <SolidColorBrush x:Key="CseFlyoutBackgroundBrush" Color="{StaticResource CseFlyoutBackgroundColor}" />
+      <SolidColorBrush x:Key="CseFlyoutSurfaceBrush" Color="#FF2C2C2C" />
+      <SolidColorBrush x:Key="CseFlyoutBorderBrush" Color="#18FFFFFF" />
       <SolidColorBrush x:Key="CseSelectionOverlayBrush" Color="{StaticResource CseSelectionOverlayColor}" />
+      <SolidColorBrush x:Key="CseDialogSurfaceBackgroundBrush" Color="#FF2B2B2B" />
+      <SolidColorBrush x:Key="CseDialogFooterBackgroundBrush" Color="#FF202020" />
 
-      <!-- Strokes & Dividers -->
+      <!-- WinUI 3 Control Elevation Borders & Strokes (Top specular highlight in Dark mode) -->
+      <LinearGradientBrush x:Key="CseControlElevationBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#1CFFFFFF" Offset="0.0" />
+        <GradientStop Color="#12FFFFFF" Offset="0.12" />
+        <GradientStop Color="#12FFFFFF" Offset="1.0" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="CseAccentControlElevationBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#14FFFFFF" Offset="0.0" />
+        <GradientStop Color="#14FFFFFF" Offset="0.90" />
+        <GradientStop Color="#24000000" Offset="1.0" />
+      </LinearGradientBrush>
+
       <Color x:Key="CseControlStrokeColor">#12FFFFFF</Color>
       <Color x:Key="CseControlStrokeSecondaryColor">#18FFFFFF</Color>
       <Color x:Key="CseCardStrokeColor">#19000000</Color>
@@ -241,14 +306,27 @@
 
       <SolidColorBrush x:Key="CseControlStrokeBrush" Color="{StaticResource CseControlStrokeColor}" />
       <SolidColorBrush x:Key="CseControlStrokeSecondaryBrush" Color="{StaticResource CseControlStrokeSecondaryColor}" />
+      <SolidColorBrush x:Key="CseControlStrongStrokeBrush" Color="#9AFFFFFF" />
+      <SolidColorBrush x:Key="CseCheckBoxUncheckedFillBrush" Color="#08FFFFFF" />
+      <SolidColorBrush x:Key="CseCheckBoxUncheckedHoverFillBrush" Color="#12FFFFFF" />
       <SolidColorBrush x:Key="CseCardStrokeBrush" Color="{StaticResource CseCardStrokeColor}" />
+      <SolidColorBrush x:Key="CseLayerBorderBrush" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="CseWindowBorderBrush" Color="#26FFFFFF" />
       <SolidColorBrush x:Key="CseDividerBrush" Color="{StaticResource CseDividerColor}" />
       <SolidColorBrush x:Key="CseColumnHeaderDividerTopBrush" Color="{StaticResource CseColumnHeaderDividerTopColor}" />
       <SolidColorBrush x:Key="CseColumnHeaderDividerBottomBrush" Color="{StaticResource CseColumnHeaderDividerBottomColor}" />
       <SolidColorBrush x:Key="CseColumnDividerBrush" Color="{StaticResource CseColumnDividerColor}" />
+      <SolidColorBrush x:Key="CseHeatmapCellDividerBrush" Color="#22FFFFFF" />
       <SolidColorBrush x:Key="CseChartGridBrush" Color="{StaticResource CseChartGridColor}" />
       <SolidColorBrush x:Key="CseChartScaleLineBrush" Color="{StaticResource CseChartScaleLineColor}" />
       <SolidColorBrush x:Key="CseHeatMapBorderBrush" Color="{StaticResource CseHeatMapBorderColor}" />
+      <SolidColorBrush x:Key="CseScrollBarThumbBrush" Color="#72FFFFFF" />
+      <SolidColorBrush x:Key="CseScrollBarThumbHoverBrush" Color="#9EFFFFFF" />
+      <BoxShadows x:Key="CseFlyoutShadow">0 8 16 0 #52000000</BoxShadows>
+
+      <!-- Win11 Caption Close Hover -->
+      <SolidColorBrush x:Key="CseCaptionCloseHoverBrush" Color="#FFC42B1C" />
+      <SolidColorBrush x:Key="CseCaptionClosePressedBrush" Color="#E5B32619" />
 
       <!-- Text -->
       <Color x:Key="CseTextPrimaryColor">#FFFFFFFF</Color>
@@ -279,6 +357,8 @@
       <Color x:Key="CseCriticalColor">#FFFF99A4</Color>
 
       <SolidColorBrush x:Key="CseAccentBrush" Color="{StaticResource CseAccentColor}" />
+      <SolidColorBrush x:Key="CseAccentHoverBrush" Color="#E660CDFF" />
+      <SolidColorBrush x:Key="CseAccentPressedBrush" Color="#CC60CDFF" />
       <SolidColorBrush x:Key="CseTextOnAccentBrush" Color="{StaticResource CseTextOnAccentColor}" />
       <SolidColorBrush x:Key="CseSuccessBrush" Color="{StaticResource CseSuccessColor}" />
       <SolidColorBrush x:Key="CseCautionBrush" Color="{StaticResource CseCautionColor}" />

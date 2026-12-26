@@ -65,6 +65,12 @@ public sealed partial class AppHistoryViewModel : ObservableObject
     [ObservableProperty]
     private bool _isEmptyState;
 
+    public bool IsSortedByName => SortColumn == "Name";
+    public bool IsSortedByPublisher => SortColumn == "Publisher";
+    public bool IsSortedByCpuTime => SortColumn == "CpuTime";
+    public bool IsSortedByNetwork => SortColumn == "Network";
+    public bool IsSortedByDisk => SortColumn == "Disk";
+
     partial void OnShowAllProcessesChanged(bool value)
     {
         _host.Settings.Current.ShowHistoryForAllProcesses = value;
@@ -176,7 +182,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject
     [RelayCommand]
     private void SortBy(string column)
     {
-        if (SortColumn == column)
+        if (string.Equals(SortColumn, column, StringComparison.Ordinal))
         {
             SortDescending = !SortDescending;
         }
@@ -186,6 +192,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject
             SortDescending = column != "Name" && column != "Publisher";
         }
 
+        NotifySortProperties();
         Refresh();
     }
 
@@ -210,5 +217,14 @@ public sealed partial class AppHistoryViewModel : ObservableObject
         _cache.Clear();
         Refresh();
         _host.ShowNotification("info", loc.GetString("Str.Nav.AppHistory", "App history"), "Cleared local application usage history.");
+    }
+
+    private void NotifySortProperties()
+    {
+        OnPropertyChanged(nameof(IsSortedByName));
+        OnPropertyChanged(nameof(IsSortedByPublisher));
+        OnPropertyChanged(nameof(IsSortedByCpuTime));
+        OnPropertyChanged(nameof(IsSortedByNetwork));
+        OnPropertyChanged(nameof(IsSortedByDisk));
     }
 }

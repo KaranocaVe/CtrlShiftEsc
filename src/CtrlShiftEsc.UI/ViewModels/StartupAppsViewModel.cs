@@ -69,6 +69,12 @@ public sealed partial class StartupAppsViewModel : ObservableObject
     [ObservableProperty]
     private bool _isEmptyState;
 
+    public bool IsSortedByName => SortColumn == "Name";
+    public bool IsSortedByPublisher => SortColumn == "Publisher";
+    public bool IsSortedByStatus => SortColumn == "Status";
+    public bool IsSortedByImpact => SortColumn == "Impact";
+    public bool IsSortedBySource => SortColumn == "Source";
+
     public bool HasSelection => SelectedRow?.Raw is not null;
     public bool CanEnableSelected => SelectedRow is { CanToggle: true, Enabled: false };
     public bool CanDisableSelected => SelectedRow is { CanToggle: true, Enabled: true };
@@ -116,7 +122,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject
     [RelayCommand]
     private void SortBy(string column)
     {
-        if (SortColumn == column)
+        if (string.Equals(SortColumn, column, StringComparison.Ordinal))
         {
             SortDescending = !SortDescending;
         }
@@ -126,6 +132,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject
             SortDescending = false;
         }
 
+        NotifySortProperties();
         RebuildRows();
     }
 
@@ -329,5 +336,14 @@ public sealed partial class StartupAppsViewModel : ObservableObject
 
         int space = trimmed.IndexOf(' ');
         return space > 0 ? trimmed[..space] : trimmed;
+    }
+
+    private void NotifySortProperties()
+    {
+        OnPropertyChanged(nameof(IsSortedByName));
+        OnPropertyChanged(nameof(IsSortedByPublisher));
+        OnPropertyChanged(nameof(IsSortedByStatus));
+        OnPropertyChanged(nameof(IsSortedByImpact));
+        OnPropertyChanged(nameof(IsSortedBySource));
     }
 }

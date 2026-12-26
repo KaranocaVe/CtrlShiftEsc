@@ -23,9 +23,9 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- TASKMANAGER part 14: 29px Regular -->
+  <!-- TASKMANAGER part 14: 29px Semilight/Regular Display -->
   <Style Selector="TextBlock.perf-title">
-    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseDisplayFontFamily}" />
     <Setter Property="FontSize" Value="29" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="36" />
@@ -34,7 +34,7 @@
 
   <!-- TASKMANAGER part 15: 16px Regular -->
   <Style Selector="TextBlock.perf-subtitle">
-    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseDisplayFontFamily}" />
     <Setter Property="FontSize" Value="16" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="22" />
@@ -49,9 +49,9 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
-  <!-- TASKMANAGER part 19: 21px Regular -->
+  <!-- TASKMANAGER part 19: 21px Display Regular -->
   <Style Selector="TextBlock.kpi-value">
-    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseDisplayFontFamily}" />
     <Setter Property="FontSize" Value="21" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="28" />
@@ -68,9 +68,9 @@
     <Setter Property="Foreground" Value="{DynamicResource CseChartTextBrush}" />
   </Style>
 
-  <!-- TASKMANAGER part 44: 11px Regular -->
+  <!-- TASKMANAGER part 44: 11px Small Regular -->
   <Style Selector="TextBlock.chart-axis">
-    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseSmallFontFamily}" />
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="14" />
@@ -150,7 +150,7 @@
 
   <Style Selector="Border.content-layer">
     <Setter Property="Background" Value="{DynamicResource CseLayerBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseLayerBorderBrush}" />
     <Setter Property="BorderThickness" Value="1,1,0,0" />
     <Setter Property="CornerRadius" Value="8,0,0,0" />
     <Setter Property="ClipToBounds" Value="True" />
@@ -189,7 +189,7 @@
   <Style Selector="Border.settings-expander-row">
     <Setter Property="MinHeight" Value="48" />
     <Setter Property="Padding" Value="63,8,16,8" />
-    <Setter Property="Background" Value="{DynamicResource CseCardBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseCardSecondaryBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1,0,1,1" />
   </Style>
@@ -337,6 +337,10 @@
     <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.command-btn:disabled">
+    <Setter Property="Opacity" Value="0.42" />
   </Style>
 
   <Style Selector="Button.command-btn:disabled /template/ ContentPresenter">
@@ -553,13 +557,13 @@
   <Style Selector="ListBox.perf-sidebar">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="3,7,0,0" />
+    <Setter Property="Padding" Value="4,6,2,6" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem">
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Margin" Value="0,2" />
+    <Setter Property="Margin" Value="0,1" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Background" Value="Transparent" />

@@ -22,12 +22,25 @@ public partial class PerformanceView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        if (DetailScrollViewer is not null)
+        {
+            DetailScrollViewer.SizeChanged += OnDetailScrollViewerSizeChanged;
+            DetailScrollViewer.PropertyChanged += OnDetailScrollViewerPropertyChanged;
+        }
+
         _subscribedVm?.UpdateThemeColors();
         UpdateSummaryViewLayout();
+        UpdateDetailViewportMinHeight();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (DetailScrollViewer is not null)
+        {
+            DetailScrollViewer.SizeChanged -= OnDetailScrollViewerSizeChanged;
+            DetailScrollViewer.PropertyChanged -= OnDetailScrollViewerPropertyChanged;
+        }
+
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         base.OnDetachedFromVisualTree(e);
     }
@@ -63,6 +76,52 @@ public partial class PerformanceView : UserControl
         if (e.PropertyName == nameof(PerformanceViewModel.IsSummaryView))
         {
             UpdateSummaryViewLayout();
+            UpdateDetailViewportMinHeight();
+        }
+        else if (e.PropertyName == nameof(PerformanceViewModel.SelectedTile) && DetailScrollViewer is not null)
+        {
+            DetailScrollViewer.Offset = default;
+            UpdateDetailViewportMinHeight();
+        }
+    }
+
+    private void OnDetailScrollViewerSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        UpdateDetailViewportMinHeight();
+    }
+
+    private void OnDetailScrollViewerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == ScrollViewer.ViewportProperty ||
+            e.Property == Visual.BoundsProperty ||
+            e.Property == IsVisibleProperty)
+        {
+            UpdateDetailViewportMinHeight();
+        }
+    }
+
+    private void UpdateDetailViewportMinHeight()
+    {
+        if (DetailScrollViewer is null || DetailViewportHost is null)
+        {
+            return;
+        }
+
+        double rawHeight = DetailScrollViewer.Viewport.Height > 0.0
+            ? DetailScrollViewer.Viewport.Height
+            : DetailScrollViewer.Bounds.Height;
+
+        if (!double.IsFinite(rawHeight) || rawHeight <= 0.0)
+        {
+            return;
+        }
+
+        // Floor to whole DIPs so subpixel layout rounding never exceeds Viewport.Height
+        // and triggers a spurious vertical scrollbar while Stretch still fills the full viewport.
+        double targetMinHeight = Math.Floor(rawHeight);
+        if (Math.Abs(DetailViewportHost.MinHeight - targetMinHeight) > 0.25)
+        {
+            DetailViewportHost.MinHeight = targetMinHeight;
         }
     }
 

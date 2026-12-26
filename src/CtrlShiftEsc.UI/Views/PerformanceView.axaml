@@ -26,7 +26,7 @@
                   Command="{Binding OpenRunNewTaskCommand}"
                   ToolTip.Tip="{DynamicResource Str.Cmd.RunNewTask}">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <PathIcon Data="{DynamicResource Icon.Add.Regular}" Width="14" Height="14" />
+              <PathIcon Data="{DynamicResource Icon.RunNewTask.Regular}" Width="15" Height="15" />
               <TextBlock Text="{DynamicResource Str.Cmd.RunNewTask}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -54,7 +54,7 @@
                           Command="{Binding OpenResourceMonitorCommand}"
                           IsVisible="{Binding IsWindows}">
                   <MenuItem.Icon>
-                    <PathIcon Data="{DynamicResource Icon.Performance.Regular}" Width="14" Height="14" />
+                    <PathIcon Data="{DynamicResource Icon.OpenExternal.Regular}" Width="14" Height="14" />
                   </MenuItem.Icon>
                 </MenuItem>
                 <Separator />
@@ -119,12 +119,12 @@
         </ListBox.ContextMenu>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PerformanceTileViewModel">
-            <Border Padding="10,5,9,10" MinHeight="56">
+            <Border Padding="8,6,9,6" MinHeight="54">
               <Grid ColumnDefinitions="Auto,*">
                 <!-- Live 60x45 Sparkline Chart (or DotIcon when Hide graphs enabled) -->
                 <Panel Grid.Column="0" VerticalAlignment="Center">
                   <controls:TelemetryChartControl Width="60" Height="45"
-                                                  Margin="4,4,10,4"
+                                                  Margin="2,2,10,2"
                                                   IsSparkline="True"
                                                   ShowGrid="False"
                                                   ShowHoverCrosshair="False"
@@ -139,7 +139,7 @@
 
                   <Border Width="10" Height="10"
                           CornerRadius="5"
-                          Margin="4,0,10,0"
+                          Margin="2,0,10,0"
                           VerticalAlignment="Center"
                           Background="{Binding StrokeBrush}"
                           IsVisible="{Binding $parent[UserControl].((vm:PerformanceViewModel)DataContext).HideSidebarGraphs}" />
@@ -240,620 +240,686 @@
           </ContextMenu>
         </ScrollViewer.ContextMenu>
 
-        <Panel Margin="17,10,24,20" Background="Transparent">
+        <Border x:Name="DetailViewportHost"
+                Padding="17,10,24,18"
+                Background="Transparent"
+                VerticalAlignment="Stretch">
+          <Panel Background="Transparent">
 
-          <!-- ==================== 1. CPU DETAIL ==================== -->
-          <StackPanel IsVisible="{Binding IsCpuSelected}">
-            <Grid ColumnDefinitions="Auto,*">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.Cpu}" Classes="perf-title" />
-              <TextBlock Grid.Column="1" Text="{Binding CpuModelName}"
-                         Classes="perf-subtitle"
-                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                         Margin="15,0,0,3"
-                         TextTrimming="CharacterEllipsis"
-                         ToolTip.Tip="{Binding CpuModelName}" />
-            </Grid>
+            <!-- ==================== 1. CPU DETAIL ==================== -->
+            <Grid IsVisible="{Binding IsCpuSelected}">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="200" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
 
-            <Grid ColumnDefinitions="*,Auto" Margin="0,5,0,3">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.PercentUtilization}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-
-            <Panel Height="240">
-              <controls:TelemetryChartControl x:Name="CpuChart"
-                                              IsVisible="{Binding !ShowLogicalProcessors}"
-                                              PrimarySeries="{Binding CpuOverallSeries}"
-                                              SecondarySeries="{Binding CpuKernelSeries}"
-                                              SecondaryStyle="{Binding CpuSecondaryStyle}"
-                                              StrokeColor="{Binding CpuStrokeColor}"
-                                              FillColor="{Binding CpuFillColor}"
-                                              MaxValue="100"
-                                              UnitSuffix="%"
-                                              SeriesTitle="CPU" />
-
-              <controls:MultiCoreGridControl x:Name="CpuMultiCoreGrid"
-                                             IsVisible="{Binding ShowLogicalProcessors}"
-                                             SeriesList="{Binding CoreSeriesList}"
-                                             KernelSeriesList="{Binding CoreKernelSeriesList}"
-                                             ShowKernelTimes="{Binding ShowKernelTimes}"
-                                             StrokeColor="{Binding CpuStrokeColor}"
-                                             FillColor="{Binding CpuFillColor}" />
-            </Panel>
-
-            <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,10">
-              <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-
-            <!-- Authentic Win11 25H2 Two-Column Dynamic KPIs + Static Hardware Metadata -->
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="28">
-              <!-- Left Dynamic KPIs (6-KPI Win11 layout + optional Temperature/Power sensors) -->
-              <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Top">
-                <StackPanel Orientation="Horizontal" Spacing="20">
-                  <StackPanel>
-                    <TextBlock Text="{DynamicResource Str.Perf.Utilization}" Classes="kpi-label" />
-                    <TextBlock Text="{Binding CpuUtilizationText}" Classes="kpi-value" />
-                  </StackPanel>
-                  <StackPanel ToolTip.Tip="{Binding CpuSpeedTooltip}">
-                    <TextBlock Text="{DynamicResource Str.Perf.Speed}" Classes="kpi-label" />
-                    <TextBlock Text="{Binding CpuSpeedText}" Classes="kpi-value" />
-                  </StackPanel>
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal" Spacing="20">
-                  <StackPanel>
-                    <TextBlock Text="{DynamicResource Str.Perf.Processes}" Classes="kpi-label" />
-                    <TextBlock Text="{Binding CpuProcessesText}" Classes="kpi-value" />
-                  </StackPanel>
-                  <StackPanel>
-                    <TextBlock Text="{DynamicResource Str.Perf.Threads}" Classes="kpi-label" />
-                    <TextBlock Text="{Binding CpuThreadsText}" Classes="kpi-value" />
-                  </StackPanel>
-                  <StackPanel ToolTip.Tip="{Binding CpuHandlesTooltip}">
-                    <TextBlock Text="{Binding CpuHandlesLabel}" Classes="kpi-label" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding CpuHandlesText}" Classes="kpi-value" />
-                  </StackPanel>
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal" Spacing="20">
-                  <StackPanel>
-                    <TextBlock Text="{DynamicResource Str.Perf.UpTime}" Classes="kpi-label" />
-                    <TextBlock Text="{Binding CpuUptimeText}" Classes="kpi-value" />
-                  </StackPanel>
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal" Spacing="20" IsVisible="{Binding ShowCpuSensorsRow}">
-                  <StackPanel IsVisible="{Binding ShowCpuTemperature}" ToolTip.Tip="{Binding CpuTemperatureTooltip}">
-                    <TextBlock Text="Temperature" Classes="kpi-label" />
-                    <TextBlock Text="{Binding CpuTemperatureText}" Classes="kpi-value" />
-                  </StackPanel>
-                  <StackPanel IsVisible="{Binding ShowCpuPower}" ToolTip.Tip="{Binding CpuPowerTooltip}">
-                    <TextBlock Text="{DynamicResource Str.Perf.Power}" Classes="kpi-label" />
-                    <TextBlock Text="{Binding CpuPowerText}" Classes="kpi-value" />
-                  </StackPanel>
-                </StackPanel>
-              </StackPanel>
-
-              <!-- Right Static Hardware Metadata -->
-              <Border Grid.Column="1" Padding="10,0,0,0">
-                <Grid ColumnDefinitions="Auto,*"
-                      RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
-                      RowSpacing="3"
-                      ColumnSpacing="14"
-                      VerticalAlignment="Top">
-                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Perf.BaseSpeed}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding CpuBaseSpeedText}" Classes="metric" ToolTip.Tip="{Binding CpuBaseSpeedTooltip}" />
-
-                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Perf.Sockets}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CpuSocketsText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Perf.Cores}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CpuCoresText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Perf.LogicalProcessors}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CpuLogicalProcessorsText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Str.Perf.Virtualization}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding CpuVirtualizationText}" Classes="metric" ToolTip.Tip="{Binding CpuVirtualizationTooltip}" />
-
-                  <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Str.Perf.L1Cache}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding CpuL1CacheText}" Classes="metric" ToolTip.Tip="{Binding CpuL1Tooltip}" />
-
-                  <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Str.Perf.L2Cache}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding CpuL2CacheText}" Classes="metric" ToolTip.Tip="{Binding CpuL2Tooltip}" />
-
-                  <TextBlock Grid.Row="7" Grid.Column="0" Text="{DynamicResource Str.Perf.L3Cache}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding CpuL3CacheText}" Classes="metric" ToolTip.Tip="{Binding CpuL3Tooltip}" />
-
-                  <TextBlock Grid.Row="8" Grid.Column="0" Text="Load average" Classes="kpi-label" IsVisible="{Binding ShowLoadAvg}" />
-                  <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding CpuLoadAvgText}" Classes="metric" IsVisible="{Binding ShowLoadAvg}" />
-                </Grid>
-              </Border>
-            </Grid>
-          </StackPanel>
-
-          <!-- ==================== 2. MEMORY DETAIL ==================== -->
-          <StackPanel IsVisible="{Binding IsMemorySelected}">
-            <Grid ColumnDefinitions="Auto,*">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.Memory}" Classes="perf-title" />
-              <TextBlock Grid.Column="1" Text="{Binding MemoryHardwareSubtitle}"
-                         Classes="perf-subtitle"
-                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                         Margin="15,0,0,3"
-                         TextTrimming="CharacterEllipsis" />
-            </Grid>
-
-            <Grid ColumnDefinitions="*,Auto" Margin="0,5,0,3">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.MemoryUsage}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="{Binding MemoryGraphTopLabel}" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-
-            <controls:TelemetryChartControl x:Name="MemoryChart"
-                                            Height="196"
-                                            PrimarySeries="{Binding MemorySeries}"
-                                            StrokeColor="{Binding MemoryStrokeColor}"
-                                            FillColor="{Binding MemoryFillColor}"
-                                            MaxValue="100"
-                                            UnitSuffix="%"
-                                            SeriesTitle="Memory" />
-
-            <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,8">
-              <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-
-            <!-- 4-Segment Memory Composition Bar (52 DIP height, hover tooltips only, NO inline legend row) -->
-            <TextBlock Text="{DynamicResource Str.Perf.MemoryComposition}" Classes="chart-axis" />
-            <controls:MemoryCompositionBar Height="52"
-                                           Margin="0,6,0,14"
-                                           InUseBytes="{Binding MemoryInUseBytes}"
-                                           ModifiedBytes="{Binding MemoryModifiedBytes}"
-                                           StandbyBytes="{Binding MemoryStandbyBytes}"
-                                           FreeBytes="{Binding MemoryFreeBytes}"
-                                           TotalBytes="{Binding MemoryTotalBytes}"
-                                           AccentColor="{Binding MemoryStrokeColor}" />
-
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="28">
-              <Grid Grid.Column="0"
-                    ColumnDefinitions="Auto,Auto"
-                    RowDefinitions="Auto,Auto,Auto"
-                    ColumnSpacing="20"
-                    RowSpacing="8"
-                    VerticalAlignment="Top">
-                <StackPanel Grid.Row="0" Grid.Column="0">
-                  <TextBlock Text="{DynamicResource Str.Perf.InUseCompressed}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding MemoryInUseText}" Classes="kpi-value" />
-                </StackPanel>
-                <StackPanel Grid.Row="0" Grid.Column="1">
-                  <TextBlock Text="{DynamicResource Str.Perf.Available}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding MemoryAvailableText}" Classes="kpi-value" />
-                </StackPanel>
-
-                <StackPanel Grid.Row="1" Grid.Column="0">
-                  <TextBlock Text="{Binding MemoryCommittedLabel}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding MemoryCommittedText}" Classes="kpi-value" />
-                </StackPanel>
-                <StackPanel Grid.Row="1" Grid.Column="1">
-                  <TextBlock Text="{DynamicResource Str.Perf.Cached}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding MemoryCachedText}" Classes="kpi-value" />
-                </StackPanel>
-
-                <StackPanel Grid.Row="2" Grid.Column="0" ToolTip.Tip="{Binding MemoryPool1Tooltip}">
-                  <TextBlock Text="{Binding MemoryPool1Label}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding MemoryPool1Text}" Classes="kpi-value" />
-                </StackPanel>
-                <StackPanel Grid.Row="2" Grid.Column="1" ToolTip.Tip="{Binding MemoryPool2Tooltip}">
-                  <TextBlock Text="{Binding MemoryPool2Label}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding MemoryPool2Text}" Classes="kpi-value" />
-                </StackPanel>
+              <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
+                <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.Cpu}" Classes="perf-title" />
+                <TextBlock Grid.Column="1" Text="{Binding CpuModelName}"
+                           Classes="perf-subtitle"
+                           HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                           Margin="15,0,0,3"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding CpuModelName}" />
               </Grid>
 
-              <Border Grid.Column="1" Padding="10,0,0,0">
-                <Grid ColumnDefinitions="Auto,*"
-                      RowDefinitions="Auto,Auto,Auto,Auto"
-                      RowSpacing="3"
-                      ColumnSpacing="14"
-                      VerticalAlignment="Top">
-                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Perf.MemorySpeed}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding MemorySpeedText}" Classes="metric" ToolTip.Tip="{Binding MemorySpeedTooltip}" />
-
-                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Perf.SlotsUsed}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MemorySlotsText}" Classes="metric" ToolTip.Tip="{Binding MemorySlotsTooltip}" />
-
-                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Perf.FormFactor}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MemoryFormFactorText}" Classes="metric" ToolTip.Tip="{Binding MemoryFormFactorTooltip}" />
-
-                  <TextBlock Grid.Row="3" Grid.Column="0" Text="Memory pressure" Classes="kpi-label" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding MemoryPressureText}" Classes="metric" />
-                </Grid>
-              </Border>
-            </Grid>
-          </StackPanel>
-
-          <!-- ==================== 3. DISK DETAIL ==================== -->
-          <StackPanel IsVisible="{Binding IsDiskSelected}">
-            <Grid ColumnDefinitions="Auto,*">
-              <TextBlock Grid.Column="0" Text="{Binding DiskTitle}" Classes="perf-title" />
-              <TextBlock Grid.Column="1" Text="{Binding DiskModelSubtitle}"
-                         Classes="perf-subtitle"
-                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                         Margin="15,0,0,3"
-                         TextTrimming="CharacterEllipsis"
-                         ToolTip.Tip="{Binding DiskModelSubtitle}" />
-            </Grid>
-
-            <Grid ColumnDefinitions="*,Auto" Margin="0,5,0,3">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.ActiveTime}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-            <controls:TelemetryChartControl x:Name="DiskActiveChart"
-                                            Height="170"
-                                            PrimarySeries="{Binding ActiveDiskActiveSeries}"
-                                            StrokeColor="{Binding DiskStrokeColor}"
-                                            FillColor="{Binding DiskFillColor}"
-                                            MaxValue="100"
-                                            UnitSuffix="%"
-                                            SeriesTitle="Disk active time" />
-            <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,8">
-              <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-
-            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.DiskTransferRate}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="{Binding DiskTransferRateMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-            <controls:TelemetryChartControl x:Name="DiskTransferChart"
-                                            Height="67"
-                                            PrimarySeries="{Binding ActiveDiskReadSeries}"
-                                            SecondarySeries="{Binding ActiveDiskWriteSeries}"
-                                            SecondaryStyle="DashedLine"
-                                            StrokeColor="{Binding DiskStrokeColor}"
-                                            FillColor="{Binding DiskFillColor}"
-                                            MaxValue="10"
-                                            AutoScale="True"
-                                            UnitSuffix=" MB/s"
-                                            SeriesTitle="Disk transfer rate" />
-            <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,10">
-              <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="28">
-              <!-- Left Dynamic KPIs with authentic 2x32 TmLegendElement vertical bars -->
-              <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Top">
-                <StackPanel Orientation="Horizontal" Spacing="20">
-                  <StackPanel>
-                    <TextBlock Text="{DynamicResource Str.Perf.ActiveTime}" Classes="kpi-label" />
-                    <TextBlock Text="{Binding DiskActiveTimeText}" Classes="kpi-value" />
-                  </StackPanel>
-                  <StackPanel ToolTip.Tip="{Binding DiskAvgResponseTooltip}">
-                    <TextBlock Text="{DynamicResource Str.Perf.AverageResponseTime}" Classes="kpi-label" />
-                    <TextBlock Text="{Binding DiskAvgResponseText}" Classes="kpi-value" />
-                  </StackPanel>
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal" Spacing="20">
-                  <!-- Read speed: crisp 2x32 solid vertical legend bar -->
-                  <StackPanel Orientation="Horizontal">
-                    <Border Width="2" Height="32"
-                            Background="{DynamicResource CseChartDiskBrush}"
-                            VerticalAlignment="Center"
-                            Margin="0,0,6,0" />
-                    <StackPanel>
-                      <TextBlock Text="{DynamicResource Str.Perf.ReadSpeed}" Classes="kpi-label" />
-                      <TextBlock Text="{Binding DiskReadSpeedText}" Classes="kpi-value" />
-                    </StackPanel>
-                  </StackPanel>
-
-                  <!-- Write speed: crisp 2x32 dashed vertical legend bar -->
-                  <StackPanel Orientation="Horizontal">
-                    <Line StartPoint="1,0" EndPoint="1,32"
-                          Width="2" Height="32"
-                          Stroke="{DynamicResource CseChartDiskBrush}"
-                          StrokeThickness="2"
-                          StrokeDashArray="2,2"
-                          VerticalAlignment="Center"
-                          Margin="0,0,6,0" />
-                    <StackPanel>
-                      <TextBlock Text="{DynamicResource Str.Perf.WriteSpeed}" Classes="kpi-label" />
-                      <TextBlock Text="{Binding DiskWriteSpeedText}" Classes="kpi-value" />
-                    </StackPanel>
-                  </StackPanel>
-                </StackPanel>
-              </StackPanel>
-
-              <Border Grid.Column="1" Padding="10,0,0,0">
-                <Grid ColumnDefinitions="Auto,*"
-                      RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
-                      RowSpacing="3"
-                      ColumnSpacing="14"
-                      VerticalAlignment="Top">
-                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Perf.Capacity}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DiskCapacityText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Perf.Available}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DiskAvailableText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Perf.SystemDisk}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DiskSystemDiskText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Perf.DiskType}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DiskTypeText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="4" Grid.Column="0" Text="File system" Classes="kpi-label" />
-                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DiskFileSystemText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="5" Grid.Column="0" Text="Mount" Classes="kpi-label" />
-                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding DiskMountPointsText}" Classes="metric" TextTrimming="CharacterEllipsis" />
-                </Grid>
-              </Border>
-            </Grid>
-          </StackPanel>
-
-          <!-- ==================== 4. NETWORK DETAIL ==================== -->
-          <StackPanel IsVisible="{Binding IsNetworkSelected}">
-            <Grid ColumnDefinitions="Auto,*">
-              <TextBlock Grid.Column="0" Text="{Binding NetTitle}" Classes="perf-title" />
-              <TextBlock Grid.Column="1" Text="{Binding NetAdapterSubtitle}"
-                         Classes="perf-subtitle"
-                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                         Margin="15,0,0,3"
-                         TextTrimming="CharacterEllipsis"
-                         ToolTip.Tip="{Binding NetAdapterSubtitle}" />
-            </Grid>
-
-            <Grid ColumnDefinitions="*,Auto" Margin="0,5,0,3">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.Throughput}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="{Binding NetThroughputMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-
-            <controls:TelemetryChartControl x:Name="NetChart"
-                                            Height="220"
-                                            PrimarySeries="{Binding ActiveNetRxSeries}"
-                                            SecondarySeries="{Binding ActiveNetTxSeries}"
-                                            SecondaryStyle="DashedLine"
-                                            StrokeColor="{Binding NetStrokeColor}"
-                                            FillColor="{Binding NetFillColor}"
-                                            MaxValue="100"
-                                            AutoScale="True"
-                                            UnitSuffix=" Kbps"
-                                            SeriesTitle="Network" />
-
-            <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,10">
-              <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="28">
-              <!-- Left Dynamic KPIs with authentic 2x32 TmLegendElement vertical bars -->
-              <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Top">
-                <!-- Send: crisp 2x32 dashed vertical legend bar -->
-                <StackPanel Orientation="Horizontal">
-                  <Line StartPoint="1,0" EndPoint="1,32"
-                        Width="2" Height="32"
-                        Stroke="{DynamicResource CseChartNetworkBrush}"
-                        StrokeThickness="2"
-                        StrokeDashArray="2,2"
-                        VerticalAlignment="Center"
-                        Margin="0,0,6,0" />
-                  <StackPanel>
-                    <TextBlock Text="{DynamicResource Str.Perf.Send}" Classes="kpi-label" />
-                    <TextBlock Text="{Binding NetSendText}" Classes="kpi-value" />
-                  </StackPanel>
-                </StackPanel>
-
-                <!-- Receive: crisp 2x32 solid vertical legend bar -->
-                <StackPanel Orientation="Horizontal">
-                  <Border Width="2" Height="32"
-                          Background="{DynamicResource CseChartNetworkBrush}"
-                          VerticalAlignment="Center"
-                          Margin="0,0,6,0" />
-                  <StackPanel>
-                    <TextBlock Text="{DynamicResource Str.Perf.Receive}" Classes="kpi-label" />
-                    <TextBlock Text="{Binding NetReceiveText}" Classes="kpi-value" />
-                  </StackPanel>
-                </StackPanel>
-              </StackPanel>
-
-              <Border Grid.Column="1" Padding="10,0,0,0">
-                <Grid ColumnDefinitions="Auto,*"
-                      RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
-                      RowSpacing="3"
-                      ColumnSpacing="14"
-                      VerticalAlignment="Top">
-                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Perf.AdapterName}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding NetAdapterNameText}" Classes="metric" TextTrimming="CharacterEllipsis" />
-
-                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Perf.ConnectionType}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NetConnectionTypeText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Col.Status}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding NetOperStateText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Perf.Ipv4Address}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding NetIpv4Text}" Classes="metric" />
-
-                  <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Str.Perf.Ipv6Address}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding NetIpv6Text}" Classes="metric" TextTrimming="CharacterEllipsis" />
-
-                  <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Str.Perf.MacAddress}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding NetMacText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Str.Perf.LinkSpeed}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding NetLinkSpeedText}" Classes="metric" ToolTip.Tip="{Binding NetLinkSpeedTooltip}" />
-                </Grid>
-              </Border>
-            </Grid>
-          </StackPanel>
-
-          <!-- ==================== 5. GPU DETAIL ==================== -->
-          <StackPanel IsVisible="{Binding IsGpuSelected}">
-            <Grid ColumnDefinitions="Auto,Auto,*">
-              <TextBlock Grid.Column="0" Text="{Binding GpuTitle}" Classes="perf-title" />
-              <Border Grid.Column="1" Classes="pill-badge" Margin="10,0,0,0" IsVisible="{Binding GpuIsUnifiedMemory}">
-                <TextBlock Text="{DynamicResource Str.Perf.UnifiedMemory}" Classes="caption" />
-              </Border>
-              <TextBlock Grid.Column="2" Text="{Binding GpuModelSubtitle}"
-                         Classes="perf-subtitle"
-                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                         Margin="15,0,0,3"
-                         TextTrimming="CharacterEllipsis"
-                         ToolTip.Tip="{Binding GpuModelSubtitle}" />
-            </Grid>
-
-            <!-- Single Overall GPU Chart (when per-engine counters are unavailable) -->
-            <StackPanel IsVisible="{Binding !GpuHasEngines}">
-              <Grid ColumnDefinitions="*,Auto" Margin="0,5,0,3">
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,5,0,3">
                 <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.PercentUtilization}" Classes="chart-axis" />
                 <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
               </Grid>
 
-              <controls:TelemetryChartControl x:Name="GpuOverallChart"
-                                              Height="210"
-                                              PrimarySeries="{Binding ActiveGpuOverallSeries}"
-                                              StrokeColor="{Binding GpuStrokeColor}"
-                                              FillColor="{Binding GpuFillColor}"
-                                              MaxValue="100"
-                                              UnitSuffix="%"
-                                              SeriesTitle="GPU" />
+              <Panel Grid.Row="2" MinHeight="200">
+                <controls:TelemetryChartControl x:Name="CpuChart"
+                                                IsVisible="{Binding !ShowLogicalProcessors}"
+                                                PrimarySeries="{Binding CpuOverallSeries}"
+                                                SecondarySeries="{Binding CpuKernelSeries}"
+                                                SecondaryStyle="{Binding CpuSecondaryStyle}"
+                                                StrokeColor="{Binding CpuStrokeColor}"
+                                                FillColor="{Binding CpuFillColor}"
+                                                MaxValue="100"
+                                                UnitSuffix="%"
+                                                SeriesTitle="CPU" />
 
-              <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,8">
+                <controls:MultiCoreGridControl x:Name="CpuMultiCoreGrid"
+                                               IsVisible="{Binding ShowLogicalProcessors}"
+                                               SeriesList="{Binding CoreSeriesList}"
+                                               KernelSeriesList="{Binding CoreKernelSeriesList}"
+                                               ShowKernelTimes="{Binding ShowKernelTimes}"
+                                               StrokeColor="{Binding CpuStrokeColor}"
+                                               FillColor="{Binding CpuFillColor}" />
+              </Panel>
+
+              <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,12">
                 <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
                 <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
               </Grid>
-            </StackPanel>
 
-            <!-- 2x2 Multi-Engine GPU Grid (3D, Copy, Video Decode, Video Encode) -->
-            <StackPanel IsVisible="{Binding GpuHasEngines}">
-              <Grid ColumnDefinitions="*,*"
-                    RowDefinitions="Auto,Auto"
-                    ColumnSpacing="8"
-                    RowSpacing="8"
-                    Margin="0,5,0,6">
-                <StackPanel Grid.Row="0" Grid.Column="0">
-                  <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-                    <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.Engine3D}" Classes="chart-axis" />
-                    <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
+              <!-- Authentic Win11 25H2 Two-Column Dynamic KPIs + Static Hardware Metadata -->
+              <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="28" VerticalAlignment="Bottom">
+                <!-- Left Dynamic KPIs (6-KPI Win11 layout + optional Temperature/Power sensors) -->
+                <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Top">
+                  <StackPanel Orientation="Horizontal" Spacing="20">
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Str.Perf.Utilization}" Classes="kpi-label" />
+                      <TextBlock Text="{Binding CpuUtilizationText}" Classes="kpi-value" />
+                    </StackPanel>
+                    <StackPanel ToolTip.Tip="{Binding CpuSpeedTooltip}">
+                      <TextBlock Text="{DynamicResource Str.Perf.Speed}" Classes="kpi-label" />
+                      <TextBlock Text="{Binding CpuSpeedText}" Classes="kpi-value" />
+                    </StackPanel>
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" Spacing="20">
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Str.Perf.Processes}" Classes="kpi-label" />
+                      <TextBlock Text="{Binding CpuProcessesText}" Classes="kpi-value" />
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Str.Perf.Threads}" Classes="kpi-label" />
+                      <TextBlock Text="{Binding CpuThreadsText}" Classes="kpi-value" />
+                    </StackPanel>
+                    <StackPanel ToolTip.Tip="{Binding CpuHandlesTooltip}">
+                      <TextBlock Text="{Binding CpuHandlesLabel}" Classes="kpi-label" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding CpuHandlesText}" Classes="kpi-value" />
+                    </StackPanel>
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" Spacing="20">
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Str.Perf.UpTime}" Classes="kpi-label" />
+                      <TextBlock Text="{Binding CpuUptimeText}" Classes="kpi-value" />
+                    </StackPanel>
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" Spacing="20" IsVisible="{Binding ShowCpuSensorsRow}">
+                    <StackPanel IsVisible="{Binding ShowCpuTemperature}" ToolTip.Tip="{Binding CpuTemperatureTooltip}">
+                      <TextBlock Text="Temperature" Classes="kpi-label" />
+                      <TextBlock Text="{Binding CpuTemperatureText}" Classes="kpi-value" />
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding ShowCpuPower}" ToolTip.Tip="{Binding CpuPowerTooltip}">
+                      <TextBlock Text="{DynamicResource Str.Perf.Power}" Classes="kpi-label" />
+                      <TextBlock Text="{Binding CpuPowerText}" Classes="kpi-value" />
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+
+                <!-- Right Static Hardware Metadata -->
+                <Border Grid.Column="1" Padding="10,0,0,0">
+                  <Grid ColumnDefinitions="Auto,*"
+                        RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                        RowSpacing="3"
+                        ColumnSpacing="14"
+                        VerticalAlignment="Top">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Perf.BaseSpeed}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding CpuBaseSpeedText}" Classes="metric" ToolTip.Tip="{Binding CpuBaseSpeedTooltip}" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Perf.Sockets}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CpuSocketsText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Perf.Cores}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CpuCoresText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Perf.LogicalProcessors}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CpuLogicalProcessorsText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Str.Perf.Virtualization}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding CpuVirtualizationText}" Classes="metric" ToolTip.Tip="{Binding CpuVirtualizationTooltip}" />
+
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Str.Perf.L1Cache}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding CpuL1CacheText}" Classes="metric" ToolTip.Tip="{Binding CpuL1Tooltip}" />
+
+                    <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Str.Perf.L2Cache}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding CpuL2CacheText}" Classes="metric" ToolTip.Tip="{Binding CpuL2Tooltip}" />
+
+                    <TextBlock Grid.Row="7" Grid.Column="0" Text="{DynamicResource Str.Perf.L3Cache}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding CpuL3CacheText}" Classes="metric" ToolTip.Tip="{Binding CpuL3Tooltip}" />
+
+                    <TextBlock Grid.Row="8" Grid.Column="0" Text="Load average" Classes="kpi-label" IsVisible="{Binding ShowLoadAvg}" />
+                    <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding CpuLoadAvgText}" Classes="metric" IsVisible="{Binding ShowLoadAvg}" />
                   </Grid>
-                  <controls:TelemetryChartControl x:Name="Gpu3dChart" Height="106"
-                                                  PrimarySeries="{Binding ActiveGpu3dSeries}"
-                                                  StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                                  MaxValue="100" UnitSuffix="%" SeriesTitle="3D" />
-                </StackPanel>
-                <StackPanel Grid.Row="0" Grid.Column="1">
-                  <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-                    <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.EngineCopy}" Classes="chart-axis" />
-                    <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
-                  </Grid>
-                  <controls:TelemetryChartControl x:Name="GpuCopyChart" Height="106"
-                                                  PrimarySeries="{Binding ActiveGpuCopySeries}"
-                                                  StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                                  MaxValue="100" UnitSuffix="%" SeriesTitle="Copy" />
-                </StackPanel>
-                <StackPanel Grid.Row="1" Grid.Column="0">
-                  <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-                    <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.EngineVideoDecode}" Classes="chart-axis" />
-                    <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
-                  </Grid>
-                  <controls:TelemetryChartControl x:Name="GpuDecodeChart" Height="106"
-                                                  PrimarySeries="{Binding ActiveGpuDecodeSeries}"
-                                                  StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                                  MaxValue="100" UnitSuffix="%" SeriesTitle="Video Decode" />
-                </StackPanel>
-                <StackPanel Grid.Row="1" Grid.Column="1">
-                  <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-                    <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.EngineVideoEncode}" Classes="chart-axis" />
-                    <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
-                  </Grid>
-                  <controls:TelemetryChartControl x:Name="GpuEncodeChart" Height="106"
-                                                  PrimarySeries="{Binding ActiveGpuEncodeSeries}"
-                                                  StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                                  MaxValue="100" UnitSuffix="%" SeriesTitle="Video Encode" />
-                </StackPanel>
+                </Border>
               </Grid>
-
-              <Grid ColumnDefinitions="*,Auto" Margin="0,-2,0,8" IsVisible="{Binding !ShowGpuMemoryChart}">
-                <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
-                <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
-              </Grid>
-            </StackPanel>
-
-            <!-- Secondary GPU Memory Chart (67 DIP secondaryChart, when usage + total available) -->
-            <StackPanel IsVisible="{Binding ShowGpuMemoryChart}" Margin="0,4,0,8">
-              <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-                <TextBlock Grid.Column="0" Text="{Binding GpuMemoryChartTitle}" Classes="chart-axis" />
-                <TextBlock Grid.Column="1" Text="{Binding GpuMemoryChartMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
-              </Grid>
-              <controls:TelemetryChartControl x:Name="GpuMemoryChart"
-                                              Height="67"
-                                              PrimarySeries="{Binding ActiveGpuMemorySeries}"
-                                              StrokeColor="{Binding GpuStrokeColor}"
-                                              FillColor="{Binding GpuFillColor}"
-                                              MaxValue="100"
-                                              UnitSuffix="%"
-                                              SeriesTitle="GPU Memory" />
-              <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
-                <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
-                <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
-              </Grid>
-            </StackPanel>
-
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="28" Margin="0,6,0,0">
-              <Grid Grid.Column="0"
-                    ColumnDefinitions="Auto,Auto"
-                    RowDefinitions="Auto,Auto,Auto"
-                    ColumnSpacing="20"
-                    RowSpacing="8"
-                    VerticalAlignment="Top">
-                <StackPanel Grid.Row="0" Grid.Column="0">
-                  <TextBlock Text="{DynamicResource Str.Perf.Utilization}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding GpuUtilizationText}" Classes="kpi-value" />
-                </StackPanel>
-                <StackPanel Grid.Row="0" Grid.Column="1" ToolTip.Tip="{Binding GpuDedicatedMemTooltip}">
-                  <TextBlock Text="{Binding GpuDedicatedMemLabel}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding GpuDedicatedMemText}" Classes="kpi-value" />
-                </StackPanel>
-
-                <StackPanel Grid.Row="1" Grid.Column="0" ToolTip.Tip="{Binding GpuSharedMemTooltip}">
-                  <TextBlock Text="{Binding GpuSharedMemLabel}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding GpuSharedMemText}" Classes="kpi-value" />
-                </StackPanel>
-                <StackPanel Grid.Row="1" Grid.Column="1" IsVisible="{Binding ShowGpuTemperature}" ToolTip.Tip="{Binding GpuTempTooltip}">
-                  <TextBlock Text="{DynamicResource Str.Perf.GpuTemperature}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding GpuTempText}" Classes="kpi-value" />
-                </StackPanel>
-
-                <StackPanel Grid.Row="2" Grid.Column="0" IsVisible="{Binding ShowGpuPower}" ToolTip.Tip="{Binding GpuPowerTooltip}">
-                  <TextBlock Text="{DynamicResource Str.Perf.Power}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding GpuPowerText}" Classes="kpi-value" />
-                </StackPanel>
-                <StackPanel Grid.Row="2" Grid.Column="1" IsVisible="{Binding ShowGpuClock}" ToolTip.Tip="{Binding GpuClockTooltip}">
-                  <TextBlock Text="{DynamicResource Str.Perf.Clock}" Classes="kpi-label" />
-                  <TextBlock Text="{Binding GpuClockText}" Classes="kpi-value" />
-                </StackPanel>
-              </Grid>
-
-              <Border Grid.Column="1" Padding="10,0,0,0">
-                <Grid ColumnDefinitions="Auto,*"
-                      RowDefinitions="Auto,Auto,Auto"
-                      RowSpacing="3"
-                      ColumnSpacing="14"
-                      VerticalAlignment="Top">
-                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Perf.Cores}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding GpuCoreCountText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Perf.GraphicsApi}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding GpuGraphicsApiText}" Classes="metric" />
-
-                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Perf.DriverVersion}" Classes="kpi-label" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding GpuDriverVersionText}" Classes="metric" TextTrimming="CharacterEllipsis" />
-                </Grid>
-              </Border>
             </Grid>
-          </StackPanel>
 
-        </Panel>
+            <!-- ==================== 2. MEMORY DETAIL ==================== -->
+            <Grid IsVisible="{Binding IsMemorySelected}">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="160" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+
+              <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
+                <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.Memory}" Classes="perf-title" />
+                <TextBlock Grid.Column="1" Text="{Binding MemoryHardwareSubtitle}"
+                           Classes="perf-subtitle"
+                           HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                           Margin="15,0,0,3"
+                           TextTrimming="CharacterEllipsis" />
+              </Grid>
+
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,5,0,3">
+                <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.MemoryUsage}" Classes="chart-axis" />
+                <TextBlock Grid.Column="1" Text="{Binding MemoryGraphTopLabel}" Classes="chart-axis" FontFeatures="+tnum" />
+              </Grid>
+
+              <controls:TelemetryChartControl x:Name="MemoryChart"
+                                              Grid.Row="2"
+                                              MinHeight="160"
+                                              PrimarySeries="{Binding MemorySeries}"
+                                              StrokeColor="{Binding MemoryStrokeColor}"
+                                              FillColor="{Binding MemoryFillColor}"
+                                              MaxValue="100"
+                                              UnitSuffix="%"
+                                              SeriesTitle="Memory" />
+
+              <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,10">
+                <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
+                <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
+              </Grid>
+
+              <!-- 4-Segment Memory Composition Bar (52 DIP height, hover tooltips only, NO inline legend row) -->
+              <TextBlock Grid.Row="4" Text="{DynamicResource Str.Perf.MemoryComposition}" Classes="chart-axis" />
+              <controls:MemoryCompositionBar Grid.Row="5"
+                                             Height="52"
+                                             Margin="0,5,0,14"
+                                             InUseBytes="{Binding MemoryInUseBytes}"
+                                             ModifiedBytes="{Binding MemoryModifiedBytes}"
+                                             StandbyBytes="{Binding MemoryStandbyBytes}"
+                                             FreeBytes="{Binding MemoryFreeBytes}"
+                                             TotalBytes="{Binding MemoryTotalBytes}"
+                                             AccentColor="{Binding MemoryStrokeColor}" />
+
+              <Grid Grid.Row="6" ColumnDefinitions="Auto,*" ColumnSpacing="28" VerticalAlignment="Bottom">
+                <Grid Grid.Column="0"
+                      ColumnDefinitions="Auto,Auto"
+                      RowDefinitions="Auto,Auto,Auto"
+                      ColumnSpacing="20"
+                      RowSpacing="8"
+                      VerticalAlignment="Top">
+                  <StackPanel Grid.Row="0" Grid.Column="0">
+                    <TextBlock Text="{DynamicResource Str.Perf.InUseCompressed}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding MemoryInUseText}" Classes="kpi-value" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="0" Grid.Column="1">
+                    <TextBlock Text="{DynamicResource Str.Perf.Available}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding MemoryAvailableText}" Classes="kpi-value" />
+                  </StackPanel>
+
+                  <StackPanel Grid.Row="1" Grid.Column="0">
+                    <TextBlock Text="{Binding MemoryCommittedLabel}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding MemoryCommittedText}" Classes="kpi-value" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="1" Grid.Column="1">
+                    <TextBlock Text="{DynamicResource Str.Perf.Cached}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding MemoryCachedText}" Classes="kpi-value" />
+                  </StackPanel>
+
+                  <StackPanel Grid.Row="2" Grid.Column="0" ToolTip.Tip="{Binding MemoryPool1Tooltip}">
+                    <TextBlock Text="{Binding MemoryPool1Label}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding MemoryPool1Text}" Classes="kpi-value" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="2" Grid.Column="1" ToolTip.Tip="{Binding MemoryPool2Tooltip}">
+                    <TextBlock Text="{Binding MemoryPool2Label}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding MemoryPool2Text}" Classes="kpi-value" />
+                  </StackPanel>
+                </Grid>
+
+                <Border Grid.Column="1" Padding="10,0,0,0">
+                  <Grid ColumnDefinitions="Auto,*"
+                        RowDefinitions="Auto,Auto,Auto,Auto"
+                        RowSpacing="3"
+                        ColumnSpacing="14"
+                        VerticalAlignment="Top">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Perf.MemorySpeed}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding MemorySpeedText}" Classes="metric" ToolTip.Tip="{Binding MemorySpeedTooltip}" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Perf.SlotsUsed}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MemorySlotsText}" Classes="metric" ToolTip.Tip="{Binding MemorySlotsTooltip}" />
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Perf.FormFactor}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MemoryFormFactorText}" Classes="metric" ToolTip.Tip="{Binding MemoryFormFactorTooltip}" />
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Memory pressure" Classes="kpi-label" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding MemoryPressureText}" Classes="metric" />
+                  </Grid>
+                </Border>
+              </Grid>
+            </Grid>
+
+            <!-- ==================== 3. DISK DETAIL ==================== -->
+            <Grid IsVisible="{Binding IsDiskSelected}">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="150" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+
+              <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
+                <TextBlock Grid.Column="0" Text="{Binding DiskTitle}" Classes="perf-title" />
+                <TextBlock Grid.Column="1" Text="{Binding DiskModelSubtitle}"
+                           Classes="perf-subtitle"
+                           HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                           Margin="15,0,0,3"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding DiskModelSubtitle}" />
+              </Grid>
+
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,5,0,3">
+                <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.ActiveTime}" Classes="chart-axis" />
+                <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
+              </Grid>
+              <controls:TelemetryChartControl x:Name="DiskActiveChart"
+                                              Grid.Row="2"
+                                              MinHeight="150"
+                                              PrimarySeries="{Binding ActiveDiskActiveSeries}"
+                                              StrokeColor="{Binding DiskStrokeColor}"
+                                              FillColor="{Binding DiskFillColor}"
+                                              MaxValue="100"
+                                              UnitSuffix="%"
+                                              SeriesTitle="Disk active time" />
+              <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,8">
+                <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
+                <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
+              </Grid>
+
+              <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
+                <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.DiskTransferRate}" Classes="chart-axis" />
+                <TextBlock Grid.Column="1" Text="{Binding DiskTransferRateMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
+              </Grid>
+              <controls:TelemetryChartControl x:Name="DiskTransferChart"
+                                              Grid.Row="5"
+                                              Height="76"
+                                              PrimarySeries="{Binding ActiveDiskReadSeries}"
+                                              SecondarySeries="{Binding ActiveDiskWriteSeries}"
+                                              SecondaryStyle="DashedLine"
+                                              StrokeColor="{Binding DiskStrokeColor}"
+                                              FillColor="{Binding DiskFillColor}"
+                                              MaxValue="10"
+                                              AutoScale="True"
+                                              UnitSuffix=" MB/s"
+                                              SeriesTitle="Disk transfer rate" />
+              <Grid Grid.Row="6" ColumnDefinitions="*,Auto" Margin="0,2,0,12">
+                <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
+                <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
+              </Grid>
+
+              <Grid Grid.Row="7" ColumnDefinitions="Auto,*" ColumnSpacing="28" VerticalAlignment="Bottom">
+                <!-- Left Dynamic KPIs with authentic 2x32 TmLegendElement vertical bars -->
+                <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Top">
+                  <StackPanel Orientation="Horizontal" Spacing="20">
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Str.Perf.ActiveTime}" Classes="kpi-label" />
+                      <TextBlock Text="{Binding DiskActiveTimeText}" Classes="kpi-value" />
+                    </StackPanel>
+                    <StackPanel ToolTip.Tip="{Binding DiskAvgResponseTooltip}">
+                      <TextBlock Text="{DynamicResource Str.Perf.AverageResponseTime}" Classes="kpi-label" />
+                      <TextBlock Text="{Binding DiskAvgResponseText}" Classes="kpi-value" />
+                    </StackPanel>
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" Spacing="20">
+                    <!-- Read speed: crisp 2x32 solid vertical legend bar -->
+                    <StackPanel Orientation="Horizontal">
+                      <Border Width="2" Height="32"
+                              Background="{DynamicResource CseChartDiskBrush}"
+                              VerticalAlignment="Center"
+                              Margin="0,2,8,0" />
+                      <StackPanel>
+                        <TextBlock Text="{DynamicResource Str.Perf.ReadSpeed}" Classes="kpi-label" />
+                        <TextBlock Text="{Binding DiskReadSpeedText}" Classes="kpi-value" />
+                      </StackPanel>
+                    </StackPanel>
+
+                    <!-- Write speed: crisp 2x32 dashed vertical legend bar -->
+                    <StackPanel Orientation="Horizontal">
+                      <Line StartPoint="1,0" EndPoint="1,32"
+                            Width="2" Height="32"
+                            Stroke="{DynamicResource CseChartDiskBrush}"
+                            StrokeThickness="2"
+                            StrokeDashArray="2,2"
+                            VerticalAlignment="Center"
+                            Margin="0,2,8,0" />
+                      <StackPanel>
+                        <TextBlock Text="{DynamicResource Str.Perf.WriteSpeed}" Classes="kpi-label" />
+                        <TextBlock Text="{Binding DiskWriteSpeedText}" Classes="kpi-value" />
+                      </StackPanel>
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+
+                <Border Grid.Column="1" Padding="10,0,0,0">
+                  <Grid ColumnDefinitions="Auto,*"
+                        RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+                        RowSpacing="3"
+                        ColumnSpacing="14"
+                        VerticalAlignment="Top">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Perf.Capacity}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DiskCapacityText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Perf.Available}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DiskAvailableText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Perf.SystemDisk}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DiskSystemDiskText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Perf.DiskType}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DiskTypeText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="File system" Classes="kpi-label" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DiskFileSystemText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Mount" Classes="kpi-label" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding DiskMountPointsText}" Classes="metric" TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                </Border>
+              </Grid>
+            </Grid>
+
+            <!-- ==================== 4. NETWORK DETAIL ==================== -->
+            <Grid IsVisible="{Binding IsNetworkSelected}">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="190" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+
+              <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
+                <TextBlock Grid.Column="0" Text="{Binding NetTitle}" Classes="perf-title" />
+                <TextBlock Grid.Column="1" Text="{Binding NetAdapterSubtitle}"
+                           Classes="perf-subtitle"
+                           HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                           Margin="15,0,0,3"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding NetAdapterSubtitle}" />
+              </Grid>
+
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,5,0,3">
+                <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.Throughput}" Classes="chart-axis" />
+                <TextBlock Grid.Column="1" Text="{Binding NetThroughputMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
+              </Grid>
+
+              <controls:TelemetryChartControl x:Name="NetChart"
+                                              Grid.Row="2"
+                                              MinHeight="190"
+                                              PrimarySeries="{Binding ActiveNetRxSeries}"
+                                              SecondarySeries="{Binding ActiveNetTxSeries}"
+                                              SecondaryStyle="DashedLine"
+                                              StrokeColor="{Binding NetStrokeColor}"
+                                              FillColor="{Binding NetFillColor}"
+                                              MaxValue="100"
+                                              AutoScale="True"
+                                              UnitSuffix=" Kbps"
+                                              SeriesTitle="Network" />
+
+              <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,12">
+                <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
+                <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
+              </Grid>
+
+              <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="28" VerticalAlignment="Bottom">
+                <!-- Left Dynamic KPIs with authentic 2x32 TmLegendElement vertical bars -->
+                <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Top">
+                  <!-- Send: crisp 2x32 dashed vertical legend bar -->
+                  <StackPanel Orientation="Horizontal">
+                    <Line StartPoint="1,0" EndPoint="1,32"
+                          Width="2" Height="32"
+                          Stroke="{DynamicResource CseChartNetworkBrush}"
+                          StrokeThickness="2"
+                          StrokeDashArray="2,2"
+                          VerticalAlignment="Center"
+                          Margin="0,2,8,0" />
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Str.Perf.Send}" Classes="kpi-label" />
+                      <TextBlock Text="{Binding NetSendText}" Classes="kpi-value" />
+                    </StackPanel>
+                  </StackPanel>
+
+                  <!-- Receive: crisp 2x32 solid vertical legend bar -->
+                  <StackPanel Orientation="Horizontal">
+                    <Border Width="2" Height="32"
+                            Background="{DynamicResource CseChartNetworkBrush}"
+                            VerticalAlignment="Center"
+                            Margin="0,2,8,0" />
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Str.Perf.Receive}" Classes="kpi-label" />
+                      <TextBlock Text="{Binding NetReceiveText}" Classes="kpi-value" />
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+
+                <Border Grid.Column="1" Padding="10,0,0,0">
+                  <Grid ColumnDefinitions="Auto,*"
+                        RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                        RowSpacing="3"
+                        ColumnSpacing="14"
+                        VerticalAlignment="Top">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Perf.AdapterName}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding NetAdapterNameText}" Classes="metric" TextTrimming="CharacterEllipsis" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Perf.ConnectionType}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NetConnectionTypeText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Col.Status}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding NetOperStateText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Perf.Ipv4Address}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding NetIpv4Text}" Classes="metric" />
+
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Str.Perf.Ipv6Address}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding NetIpv6Text}" Classes="metric" TextTrimming="CharacterEllipsis" />
+
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Str.Perf.MacAddress}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding NetMacText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Str.Perf.LinkSpeed}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding NetLinkSpeedText}" Classes="metric" ToolTip.Tip="{Binding NetLinkSpeedTooltip}" />
+                  </Grid>
+                </Border>
+              </Grid>
+            </Grid>
+
+            <!-- ==================== 5. GPU DETAIL ==================== -->
+            <Grid IsVisible="{Binding IsGpuSelected}">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="190" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+
+              <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*">
+                <TextBlock Grid.Column="0" Text="{Binding GpuTitle}" Classes="perf-title" />
+                <Border Grid.Column="1" Classes="pill-badge" Margin="10,0,0,0" IsVisible="{Binding GpuIsUnifiedMemory}">
+                  <TextBlock Text="{DynamicResource Str.Perf.UnifiedMemory}" Classes="caption" />
+                </Border>
+                <TextBlock Grid.Column="2" Text="{Binding GpuModelSubtitle}"
+                           Classes="perf-subtitle"
+                           HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                           Margin="15,0,0,3"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding GpuModelSubtitle}" />
+              </Grid>
+
+              <Panel Grid.Row="1" MinHeight="190">
+                <!-- Single Overall GPU Chart (when per-engine counters are unavailable) -->
+                <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding !GpuHasEngines}">
+                  <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,5,0,3">
+                    <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.PercentUtilization}" Classes="chart-axis" />
+                    <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
+                  </Grid>
+
+                  <controls:TelemetryChartControl x:Name="GpuOverallChart"
+                                                  Grid.Row="1"
+                                                  MinHeight="150"
+                                                  PrimarySeries="{Binding ActiveGpuOverallSeries}"
+                                                  StrokeColor="{Binding GpuStrokeColor}"
+                                                  FillColor="{Binding GpuFillColor}"
+                                                  MaxValue="100"
+                                                  UnitSuffix="%"
+                                                  SeriesTitle="GPU" />
+
+                  <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,2,0,10">
+                    <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
+                    <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
+                  </Grid>
+                </Grid>
+
+                <!-- 2x2 Multi-Engine GPU Grid (3D, Copy, Video Decode, Video Encode) -->
+                <Grid RowDefinitions="*,Auto" IsVisible="{Binding GpuHasEngines}">
+                  <Grid Grid.Row="0"
+                        ColumnDefinitions="*,*"
+                        RowDefinitions="*,*"
+                        ColumnSpacing="10"
+                        RowSpacing="8"
+                        Margin="0,5,0,6">
+                    <Grid Grid.Row="0" Grid.Column="0" RowDefinitions="Auto,*">
+                      <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
+                        <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.Engine3D}" Classes="chart-axis" />
+                        <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
+                      </Grid>
+                      <controls:TelemetryChartControl x:Name="Gpu3dChart"
+                                                      Grid.Row="1"
+                                                      MinHeight="80"
+                                                      PrimarySeries="{Binding ActiveGpu3dSeries}"
+                                                      StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
+                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="3D" />
+                    </Grid>
+                    <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,*">
+                      <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
+                        <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.EngineCopy}" Classes="chart-axis" />
+                        <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
+                      </Grid>
+                      <controls:TelemetryChartControl x:Name="GpuCopyChart"
+                                                      Grid.Row="1"
+                                                      MinHeight="80"
+                                                      PrimarySeries="{Binding ActiveGpuCopySeries}"
+                                                      StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
+                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="Copy" />
+                    </Grid>
+                    <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,*">
+                      <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
+                        <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.EngineVideoDecode}" Classes="chart-axis" />
+                        <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
+                      </Grid>
+                      <controls:TelemetryChartControl x:Name="GpuDecodeChart"
+                                                      Grid.Row="1"
+                                                      MinHeight="80"
+                                                      PrimarySeries="{Binding ActiveGpuDecodeSeries}"
+                                                      StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
+                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="Video Decode" />
+                    </Grid>
+                    <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*">
+                      <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
+                        <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.EngineVideoEncode}" Classes="chart-axis" />
+                        <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
+                      </Grid>
+                      <controls:TelemetryChartControl x:Name="GpuEncodeChart"
+                                                      Grid.Row="1"
+                                                      MinHeight="80"
+                                                      PrimarySeries="{Binding ActiveGpuEncodeSeries}"
+                                                      StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
+                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="Video Encode" />
+                    </Grid>
+                  </Grid>
+
+                  <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,-2,0,10" IsVisible="{Binding !ShowGpuMemoryChart}">
+                    <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
+                    <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
+                  </Grid>
+                </Grid>
+              </Panel>
+
+              <!-- Secondary GPU Memory Chart (72 DIP secondaryChart, when usage + total available) -->
+              <StackPanel Grid.Row="2" IsVisible="{Binding ShowGpuMemoryChart}" Margin="0,2,0,10">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
+                  <TextBlock Grid.Column="0" Text="{Binding GpuMemoryChartTitle}" Classes="chart-axis" />
+                  <TextBlock Grid.Column="1" Text="{Binding GpuMemoryChartMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
+                </Grid>
+                <controls:TelemetryChartControl x:Name="GpuMemoryChart"
+                                                Height="72"
+                                                PrimarySeries="{Binding ActiveGpuMemorySeries}"
+                                                StrokeColor="{Binding GpuStrokeColor}"
+                                                FillColor="{Binding GpuFillColor}"
+                                                MaxValue="100"
+                                                UnitSuffix="%"
+                                                SeriesTitle="GPU Memory" />
+                <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
+                  <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
+                  <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
+                </Grid>
+              </StackPanel>
+
+              <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="28" Margin="0,2,0,0" VerticalAlignment="Bottom">
+                <Grid Grid.Column="0"
+                      ColumnDefinitions="Auto,Auto"
+                      RowDefinitions="Auto,Auto,Auto"
+                      ColumnSpacing="20"
+                      RowSpacing="8"
+                      VerticalAlignment="Top">
+                  <StackPanel Grid.Row="0" Grid.Column="0">
+                    <TextBlock Text="{DynamicResource Str.Perf.Utilization}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding GpuUtilizationText}" Classes="kpi-value" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="0" Grid.Column="1" ToolTip.Tip="{Binding GpuDedicatedMemTooltip}">
+                    <TextBlock Text="{Binding GpuDedicatedMemLabel}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding GpuDedicatedMemText}" Classes="kpi-value" />
+                  </StackPanel>
+
+                  <StackPanel Grid.Row="1" Grid.Column="0" ToolTip.Tip="{Binding GpuSharedMemTooltip}">
+                    <TextBlock Text="{Binding GpuSharedMemLabel}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding GpuSharedMemText}" Classes="kpi-value" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="1" Grid.Column="1" IsVisible="{Binding ShowGpuTemperature}" ToolTip.Tip="{Binding GpuTempTooltip}">
+                    <TextBlock Text="{DynamicResource Str.Perf.GpuTemperature}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding GpuTempText}" Classes="kpi-value" />
+                  </StackPanel>
+
+                  <StackPanel Grid.Row="2" Grid.Column="0" IsVisible="{Binding ShowGpuPower}" ToolTip.Tip="{Binding GpuPowerTooltip}">
+                    <TextBlock Text="{DynamicResource Str.Perf.Power}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding GpuPowerText}" Classes="kpi-value" />
+                  </StackPanel>
+                  <StackPanel Grid.Row="2" Grid.Column="1" IsVisible="{Binding ShowGpuClock}" ToolTip.Tip="{Binding GpuClockTooltip}">
+                    <TextBlock Text="{DynamicResource Str.Perf.Clock}" Classes="kpi-label" />
+                    <TextBlock Text="{Binding GpuClockText}" Classes="kpi-value" />
+                  </StackPanel>
+                </Grid>
+
+                <Border Grid.Column="1" Padding="10,0,0,0">
+                  <Grid ColumnDefinitions="Auto,*"
+                        RowDefinitions="Auto,Auto,Auto"
+                        RowSpacing="3"
+                        ColumnSpacing="14"
+                        VerticalAlignment="Top">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Perf.Cores}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding GpuCoreCountText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Perf.GraphicsApi}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding GpuGraphicsApiText}" Classes="metric" />
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Perf.DriverVersion}" Classes="kpi-label" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding GpuDriverVersionText}" Classes="metric" TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                </Border>
+              </Grid>
+            </Grid>
+
+          </Panel>
+        </Border>
       </ScrollViewer>
     </Grid>
   </Grid>

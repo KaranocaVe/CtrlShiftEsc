@@ -27,12 +27,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         LoadFromSettings();
     }
 
+    public bool ShowWindowChromeOption => !OperatingSystem.IsWindows();
+
     public ObservableCollection<SettingChoice<string>> StartPageChoices { get; } = [];
     public ObservableCollection<SettingChoice<UpdateSpeedOption>> UpdateSpeedChoices { get; } = [];
     public ObservableCollection<SettingChoice<AppThemeOption>> ThemeChoices { get; } = [];
     public ObservableCollection<SettingChoice<string>> LanguageChoices { get; } = [];
     public ObservableCollection<SettingChoice<RowDensityOption>> DensityChoices { get; } = [];
     public ObservableCollection<SettingChoice<HeatmapPaletteOption>> HeatmapChoices { get; } = [];
+    public ObservableCollection<SettingChoice<WindowChromeStyleOption>> WindowChromeChoices { get; } = [];
     public ObservableCollection<string> LogLevelChoices { get; } = ["Error", "Warn", "Info", "Debug"];
 
     [ObservableProperty] private SettingChoice<string>? _selectedStartPage;
@@ -44,6 +47,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private SettingChoice<string>? _selectedLanguage;
     [ObservableProperty] private SettingChoice<RowDensityOption>? _selectedDensity;
     [ObservableProperty] private SettingChoice<HeatmapPaletteOption>? _selectedHeatmap;
+    [ObservableProperty] private SettingChoice<WindowChromeStyleOption>? _selectedWindowChrome;
     [ObservableProperty] private bool _showFullAccountName;
     [ObservableProperty] private bool _showHistoryForAllProcesses;
     [ObservableProperty] private bool _confirmEndCriticalProcess;
@@ -78,6 +82,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             SelectedLanguage = ResolveLanguageChoice(effectiveLang);
             SelectedDensity = DensityChoices.FirstOrDefault(c => c.Value == s.Density) ?? DensityChoices.FirstOrDefault();
             SelectedHeatmap = HeatmapChoices.FirstOrDefault(c => c.Value == s.HeatmapPalette) ?? HeatmapChoices.FirstOrDefault();
+            SelectedWindowChrome = WindowChromeChoices.FirstOrDefault(c => c.Value == s.WindowChromeStyle) ?? WindowChromeChoices.FirstOrDefault();
             ShowFullAccountName = s.ShowFullAccountName;
             ShowHistoryForAllProcesses = s.ShowHistoryForAllProcesses;
             ConfirmEndCriticalProcess = s.ConfirmEndCriticalProcess;
@@ -142,12 +147,17 @@ public sealed partial class SettingsViewModel : ObservableObject
             HeatmapChoices.Add(new(HeatmapPaletteOption.ClassicAmber, loc.GetString("Str.Settings.HeatmapAmber", "Classic amber")));
             HeatmapChoices.Add(new(HeatmapPaletteOption.SystemAccent, loc.GetString("Str.Settings.HeatmapAccent", "System accent (Win11)")));
 
+            WindowChromeChoices.Clear();
+            WindowChromeChoices.Add(new(WindowChromeStyleOption.Windows11, loc.GetString("Str.Settings.ChromeWindows11", "Windows 11")));
+            WindowChromeChoices.Add(new(WindowChromeStyleOption.Native, loc.GetString("Str.Settings.ChromeNative", "Native platform")));
+
             SelectedStartPage = StartPageChoices.FirstOrDefault(c => string.Equals(c.Value, s.DefaultStartPage, StringComparison.OrdinalIgnoreCase)) ?? StartPageChoices[0];
             SelectedUpdateSpeed = UpdateSpeedChoices.FirstOrDefault(c => c.Value == s.UpdateSpeed) ?? UpdateSpeedChoices[1];
             SelectedTheme = ThemeChoices.FirstOrDefault(c => c.Value == effectiveTheme) ?? ThemeChoices[0];
             SelectedLanguage = ResolveLanguageChoice(effectiveLang);
             SelectedDensity = DensityChoices.FirstOrDefault(c => c.Value == s.Density) ?? DensityChoices[0];
             SelectedHeatmap = HeatmapChoices.FirstOrDefault(c => c.Value == s.HeatmapPalette) ?? HeatmapChoices[0];
+            SelectedWindowChrome = WindowChromeChoices.FirstOrDefault(c => c.Value == s.WindowChromeStyle) ?? WindowChromeChoices[0];
         }
         finally
         {
@@ -188,6 +198,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnSelectedLanguageChanged(SettingChoice<string>? value) => Persist(s => { if (value is not null) s.Language = value.Value; });
     partial void OnSelectedDensityChanged(SettingChoice<RowDensityOption>? value) => Persist(s => { if (value is not null) s.Density = value.Value; });
     partial void OnSelectedHeatmapChanged(SettingChoice<HeatmapPaletteOption>? value) => Persist(s => { if (value is not null) s.HeatmapPalette = value.Value; });
+    partial void OnSelectedWindowChromeChanged(SettingChoice<WindowChromeStyleOption>? value) => Persist(s => { if (value is not null) s.WindowChromeStyle = value.Value; });
     partial void OnShowFullAccountNameChanged(bool value) => Persist(s => s.ShowFullAccountName = value);
     partial void OnShowHistoryForAllProcessesChanged(bool value) => Persist(s => s.ShowHistoryForAllProcesses = value);
     partial void OnConfirmEndCriticalProcessChanged(bool value) => Persist(s => s.ConfirmEndCriticalProcess = value);
