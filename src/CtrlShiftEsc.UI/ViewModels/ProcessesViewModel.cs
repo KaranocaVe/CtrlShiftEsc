@@ -58,10 +58,15 @@ public sealed partial class ProcessRowViewModel : ObservableObject
     private ulong _startTimeNs;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TierHeaderDisplayText))]
     private string _name = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TierHeaderDisplayText))]
     private string _countBadge = string.Empty;
+
+    public string TierHeaderDisplayText =>
+        string.IsNullOrEmpty(CountBadge) ? Name : $"{Name} {CountBadge}";
 
     [ObservableProperty]
     private string _statusText = string.Empty;
@@ -256,25 +261,25 @@ public sealed partial class ProcessesViewModel : ObservableObject
     private const double MaxColumnWidth = 260;
 
     [ObservableProperty]
-    private double _statusColWidth = 74;
+    private double _statusColWidth = 120;
 
     [ObservableProperty]
-    private double _cpuColWidth = 72;
+    private double _cpuColWidth = 73;
 
     [ObservableProperty]
-    private double _memoryColWidth = 98;
+    private double _memoryColWidth = 73;
 
     [ObservableProperty]
-    private double _diskColWidth = 78;
+    private double _diskColWidth = 73;
 
     [ObservableProperty]
-    private double _networkColWidth = 76;
+    private double _networkColWidth = 73;
 
     [ObservableProperty]
-    private double _gpuColWidth = 64;
+    private double _gpuColWidth = 73;
 
     [ObservableProperty]
-    private double _powerColWidth = 90;
+    private double _powerColWidth = 92;
 
     public double TotalFixedColumnsWidth =>
         StatusColWidth + CpuColWidth + MemoryColWidth + DiskColWidth + NetworkColWidth + GpuColWidth + PowerColWidth;
@@ -781,17 +786,16 @@ public sealed partial class ProcessesViewModel : ObservableObject
                 }
 
                 string tierKey = $"tier:{tier}";
-                bool tierExpanded = hasSearch || _expandedKeys.Contains(tierKey);
                 ProcessRowViewModel tierRow = GetOrCreateRow(tierKey, ProcessRowKind.TierHeader);
                 tierRow.Depth = 0;
-                tierRow.EffectiveRowHeight = 36;
+                tierRow.EffectiveRowHeight = 38;
                 tierRow.IconExePath = null;
                 tierRow.AppIcon = null;
                 tierRow.Tier = tier;
                 tierRow.Name = PlatformFormatter.FormatTierName(tier, snap.Host.Platform);
                 tierRow.CountBadge = $"({tierProcs.Count})";
-                tierRow.IsExpandable = true;
-                tierRow.IsExpanded = tierExpanded;
+                tierRow.IsExpandable = false;
+                tierRow.IsExpanded = true;
                 tierRow.CpuText = string.Empty;
                 tierRow.MemoryText = string.Empty;
                 tierRow.DiskText = string.Empty;
@@ -799,23 +803,30 @@ public sealed partial class ProcessesViewModel : ObservableObject
                 tierRow.GpuText = string.Empty;
                 tierRow.PowerUsageText = string.Empty;
                 tierRow.StatusText = string.Empty;
+                tierRow.CpuHeatTier = 0;
+                tierRow.MemoryHeatTier = 0;
+                tierRow.DiskHeatTier = 0;
+                tierRow.NetworkHeatTier = 0;
+                tierRow.GpuHeatTier = 0;
+                tierRow.CpuHeatBrush = Brushes.Transparent;
+                tierRow.MemoryHeatBrush = Brushes.Transparent;
+                tierRow.DiskHeatBrush = Brushes.Transparent;
+                tierRow.NetworkHeatBrush = Brushes.Transparent;
+                tierRow.GpuHeatBrush = Brushes.Transparent;
                 desired.Add(tierRow);
 
-                if (tierExpanded)
-                {
-                    AppendGroupedOrFlatNodes(
-                        desired,
-                        tierProcs,
-                        tier,
-                        baseDepth: 0,
-                        hasSearch,
-                        snap,
-                        totalRam,
-                        palette,
-                        isDark,
-                        parentRowHeight,
-                        childRowHeight);
-                }
+                AppendGroupedOrFlatNodes(
+                    desired,
+                    tierProcs,
+                    tier,
+                    baseDepth: 0,
+                    hasSearch,
+                    snap,
+                    totalRam,
+                    palette,
+                    isDark,
+                    parentRowHeight,
+                    childRowHeight);
             }
         }
         else
@@ -1141,8 +1152,8 @@ public sealed partial class ProcessesViewModel : ObservableObject
         (row.CpuText, row.CpuTooltip) = PlatformFormatter.FormatMetricPercent(cpu, 1);
         row.SortCpu = cpu.IsAvailable ? cpu.Value : -1;
         row.CpuHeatTier = cpu.IsAvailable ? HeatmapHelper.ComputeCpuOrGpuTier(cpu.Value) : 0;
-        row.CpuHeatBrush = HeatmapHelper.GetBackgroundBrush(row.CpuHeatTier, palette, isDark);
-        row.CpuForegroundBrush = HeatmapHelper.GetForegroundBrush(row.CpuHeatTier, palette, isDark, !cpu.IsAvailable);
+        row.CpuHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(row.CpuHeatTier, palette, isDark, cpu.IsAvailable);
+        row.CpuForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(row.CpuHeatTier, palette, isDark, !cpu.IsAvailable);
 
         // Memory
         double memPct = memory.IsAvailable ? (memory.Value * 100.0) / totalRam : 0;
@@ -1164,8 +1175,8 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
         row.SortMemoryBytes = memory.IsAvailable ? memory.Value : -1;
         row.MemoryHeatTier = memory.IsAvailable ? HeatmapHelper.ComputeMemoryTier(memPct) : 0;
-        row.MemoryHeatBrush = HeatmapHelper.GetBackgroundBrush(row.MemoryHeatTier, palette, isDark);
-        row.MemoryForegroundBrush = HeatmapHelper.GetForegroundBrush(row.MemoryHeatTier, palette, isDark, !memory.IsAvailable);
+        row.MemoryHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(row.MemoryHeatTier, palette, isDark, memory.IsAvailable);
+        row.MemoryForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(row.MemoryHeatTier, palette, isDark, !memory.IsAvailable);
 
         // Disk
         if (!diskBytesPerSec.IsAvailable)
@@ -1187,8 +1198,8 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
         row.SortDiskBytesPerSec = diskBytesPerSec.IsAvailable ? diskBytesPerSec.Value : -1;
         row.DiskHeatTier = diskBytesPerSec.IsAvailable ? HeatmapHelper.ComputeDiskTier(diskBytesPerSec.Value) : 0;
-        row.DiskHeatBrush = HeatmapHelper.GetBackgroundBrush(row.DiskHeatTier, palette, isDark);
-        row.DiskForegroundBrush = HeatmapHelper.GetForegroundBrush(row.DiskHeatTier, palette, isDark, !diskBytesPerSec.IsAvailable);
+        row.DiskHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(row.DiskHeatTier, palette, isDark, diskBytesPerSec.IsAvailable);
+        row.DiskForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(row.DiskHeatTier, palette, isDark, !diskBytesPerSec.IsAvailable);
 
         // Network
         if (!netBytesPerSec.IsAvailable)
@@ -1210,15 +1221,15 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
         row.SortNetworkBytesPerSec = netBytesPerSec.IsAvailable ? netBytesPerSec.Value : -1;
         row.NetworkHeatTier = netBytesPerSec.IsAvailable ? HeatmapHelper.ComputeNetworkTier(netBytesPerSec.Value) : 0;
-        row.NetworkHeatBrush = HeatmapHelper.GetBackgroundBrush(row.NetworkHeatTier, palette, isDark);
-        row.NetworkForegroundBrush = HeatmapHelper.GetForegroundBrush(row.NetworkHeatTier, palette, isDark, !netBytesPerSec.IsAvailable);
+        row.NetworkHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(row.NetworkHeatTier, palette, isDark, netBytesPerSec.IsAvailable);
+        row.NetworkForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(row.NetworkHeatTier, palette, isDark, !netBytesPerSec.IsAvailable);
 
         // GPU
         (row.GpuText, row.GpuTooltip) = PlatformFormatter.FormatMetricPercent(gpu, 1);
         row.SortGpu = gpu.IsAvailable ? gpu.Value : -1;
         row.GpuHeatTier = gpu.IsAvailable ? HeatmapHelper.ComputeCpuOrGpuTier(gpu.Value) : 0;
-        row.GpuHeatBrush = HeatmapHelper.GetBackgroundBrush(row.GpuHeatTier, palette, isDark);
-        row.GpuForegroundBrush = HeatmapHelper.GetForegroundBrush(row.GpuHeatTier, palette, isDark, !gpu.IsAvailable);
+        row.GpuHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(row.GpuHeatTier, palette, isDark, gpu.IsAvailable);
+        row.GpuForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(row.GpuHeatTier, palette, isDark, !gpu.IsAvailable);
 
         // Power usage
         double cpuVal = cpu.IsAvailable ? cpu.Value : 0;

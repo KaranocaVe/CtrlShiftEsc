@@ -67,8 +67,15 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
             window.Show();
             await FeedTicksAsync(vm, 12);
 
+            // Win11 25H2 opens in 48 DIP compact icon rail by default at 1180x740; hamburger toggles 48 <-> 240 DIP
+            Assert.False(vm.IsNavPaneExpanded);
+            Assert.Equal(48.0, vm.NavPaneWidth);
+            vm.ToggleNavPaneCommand.Execute(null);
             Assert.True(vm.IsNavPaneExpanded);
             Assert.Equal(240.0, vm.NavPaneWidth);
+            vm.ToggleNavPaneCommand.Execute(null);
+            Assert.False(vm.IsNavPaneExpanded);
+            Assert.Equal(48.0, vm.NavPaneWidth);
 
             // 1. Processes Dark (1180x740)
             FrameSnapshot darkFull = CaptureAndVerify(
@@ -92,7 +99,7 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
                 darkFull.DiffFraction(lightFull) > 0.70,
                 $"Light and Dark renders should differ substantially (diff={darkFull.DiffFraction(lightFull):P1}).");
 
-            // 3. Compact Breakpoint (760x620) collapses navigation rail to 48px icon strip
+            // 3. Compact Breakpoint (760x620) retains 48px icon strip and toggles cleanly
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Dark, "en");
             window.Width = CompactWidth;
             window.Height = CompactHeight;
@@ -358,12 +365,99 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
             Assert.True(usersDark.DiffFraction(detailsDark) > 0.03, "Users and Details frames must differ.");
             Assert.True(detailsDark.DiffFraction(servicesDark) > 0.03, "Details and Services frames must differ.");
             Assert.True(settingsLightEn.DiffFraction(settingsLightZh) > 0.005, "Settings EN and zh-CN frames must visibly differ.");
+
+            string? zhDiffDir = Environment.GetEnvironmentVariable("CSE_EXPORT_ZH_DIFF_DIR");
+            if (!string.IsNullOrWhiteSpace(zhDiffDir))
+            {
+                await ExportZhParitySuiteAsync(app, vm, window, zhDiffDir);
+            }
         }
         finally
         {
             window.Close();
             vm.Dispose();
             DispatcherPump.Flush();
+        }
+    }
+
+    private static async Task ExportZhParitySuiteAsync(
+        App app,
+        MainWindowViewModel vm,
+        MainWindow window,
+        string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+        vm.PerformanceVm.ShowLogicalProcessors = false;
+        vm.PerformanceVm.ShowKernelTimes = false;
+
+        foreach ((string themeTag, AppThemeOption themeOpt, bool isDark) in new[]
+        {
+            ("dark", AppThemeOption.Dark, true),
+            ("light", AppThemeOption.Light, false),
+        })
+        {
+            ApplyThemeAndLanguage(app, vm, themeOpt, "zh-CN");
+            await FeedTicksAsync(vm, 20);
+
+            void SaveFrame(string suffix)
+            {
+                SettleVisuals(window);
+                WriteableBitmap? bmp = window.CaptureRenderedFrame();
+                Assert.NotNull(bmp);
+                try
+                {
+                    bmp.Save(Path.Combine(outputDir, $"tm-{themeTag}-{suffix}.png"), new PngBitmapEncoderOptions());
+                }
+                finally
+                {
+                    bmp.Dispose();
+                }
+            }
+
+            vm.NavigateToPage(NavPage.Processes);
+            await vm.RequestImmediateRefreshAsync();
+            SaveFrame("01-processes");
+
+            vm.NavigateToPage(NavPage.Performance);
+            await vm.RequestImmediateRefreshAsync();
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Cpu);
+            SaveFrame("02-performance");
+            SaveFrame("perf-cpu");
+
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Memory);
+            SaveFrame("perf-memory");
+
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Disk);
+            SaveFrame("perf-disk");
+
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Network);
+            SaveFrame("perf-network");
+
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Gpu);
+            SaveFrame("perf-gpu");
+
+            vm.NavigateToPage(NavPage.AppHistory);
+            vm.AppHistoryVm.Refresh();
+            SaveFrame("03-apphistory");
+
+            vm.NavigateToPage(NavPage.StartupApps);
+            await vm.RequestImmediateRefreshAsync();
+            SaveFrame("04-startup");
+
+            vm.NavigateToPage(NavPage.Users);
+            await vm.RequestImmediateRefreshAsync();
+            SaveFrame("05-users");
+
+            vm.NavigateToPage(NavPage.Details);
+            await vm.RequestImmediateRefreshAsync();
+            SaveFrame("06-details");
+
+            vm.NavigateToPage(NavPage.Services);
+            await vm.RequestImmediateRefreshAsync();
+            SaveFrame("07-services");
+
+            vm.NavigateToPage(NavPage.Settings);
+            SaveFrame("08-settings");
         }
     }
 

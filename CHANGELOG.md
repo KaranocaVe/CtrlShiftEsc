@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
+### Added
+- **Clean-Room MIT 3-Band Layered Blue Waveform Card App Icon (`scripts/generate-app-icon.py`):**
+  - Replaced the monitor-with-stand app icon with a clean-room MIT-licensed 3-band double-wave rounded card (`assets/icons/app-icon.svg`, `src/CtrlShiftEsc.App/Assets/CtrlShiftEsc.ico` at 16–256px, `src/CtrlShiftEsc.App/Assets/CtrlShiftEsc.icns` wired into `packaging/macos/bundle.sh` via `CFBundleIconFile`, and `16×12` DIP titlebar vector at `x=15` DIP).
+- **Windows 11 25H2 (Build `26200.10253`) Ground-Truth Pixel-Diff Parity Across All 8 Pages:**
+  - Measured live `2360×1480` (200% DPI) native `Taskmgr.exe` screenshots + UI Automation bounding trees across Dark & Light themes and eliminated structural, chrome, color, icon, and typography diffs (final live Windows 11 25H2 200% DPI MAE: `Title 3.2–5.3`, `CommandBar 2.2–4.9`, `Startup 2.9–3.1`, `Performance 4.8–6.0`, `Settings 6.5–6.7`).
+  - **Full-Sheet Seamless Windows 11 DWM Mica & Top-Aligned `46×32` Caption Buttons:** Enabled `WindowDecorations.BorderOnly` + `DwmExtendFrameIntoClientArea(-1)` + `DWMSBT_MAINWINDOW` on Windows and `46×32` top-aligned `— □/❐ ×` caption buttons across Windows, macOS, and Linux (Title MAE reduced from `21.3` to `3.2`).
+  - **Exact `52` DIP Titlebar, Hidden Search on Performance/Settings, & Compact `48` DIP Rail Default:** Updated titlebar height to `52` DIP (`x=57` title text), centered `MaxWidth="400"` `FilterControl` at exact Win11 coordinates and completely hid it on **Performance** and **Settings**, removed the separator above **Settings** in the nav rail, switched the default startup rail width to `48` DIP compact icon strip (toggleable to `240` DIP via `≡`), and updated Light Accent to `#0067C0`.
+  - **Neutral `#757575` Performance Chart Frames & Authentic Memory Composition Bar:** Updated `TelemetryChartControl` and `MultiCoreGridControl` to draw neutral `#757575` `1px` outer frames across all charts & sparklines (preserving colored curves and translucent fills), removed the vertical hairline inside the Performance `GridSplitter`, set sidebar width to `218` DIP with crisp `CornerRadius="0"` selected tiles (`#272727`/`#F6F6F6`), matched `MemoryCompositionBar` (`#0F1D34` Dark / `#C9E1FF` Light `In use` + clean canvas compartments separated by `1px` Memory accent dividers), added trailing colons on hardware specs, and localized CPU `Temperature` / `Load average`.
+  - **Continuous Tier 1+ Heatmap Across Processes, Users, & App History:** Calibrated System Accent heatmap stops (`#11243E`/`#08336E` Dark, `#D6F1FF`/`#9CDDFF` Light) and shaded all data rows from Tier 1+ with zero horizontal row borders and crisp `1px` vertical column hairlines (`#233C5F`/`#B3D7E9`), removed chevrons from Processes tier headers (`38` DIP, `16px Regular` primary text `#1A1A1A`/`#FFFFFF`), aligned **Users** to the exact 6-column Win11 layout (`User | Status | CPU | Memory | Disk | Network`) with localized session statuses, and added `16×16` app icons + Tier 1+ heatmaps to **App history**.
+  - **Startup Apps, Details, Services, & UIA-Calibrated Settings:** Added the right-aligned `Last BIOS time` / `Last boot time` strip and `Properties` CommandBar button to **Startup apps**, two-digit integer CPU formatting (`00`, `02`, `15`) to **Details**, `12×12` gear icons + `22` DIP compact rows to **Services**, synced exact Win11 MIT Fluent icons (`PulseSquare`, `Gauge`, `Prohibited`, `LeafTwo`, `AppsAddIn`, `AppsSettings`, `PersonProhibited`, `SlideText`), and reordered **Settings** (`Appearance` → `General` → `Display & platform` → `Diagnostics & data` → `About`) with exact UIA spacing (`Spacing="8"`, `MinHeight="69"`, `49` DIP expander rows, and subtitles on `Window management` / `Other options`).
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

@@ -40,7 +40,7 @@ public sealed class WindowBoundsSettings
 {
     public int X { get; set; } = 120;
     public int Y { get; set; } = 80;
-    public double Width { get; set; } = 1140;
+    public double Width { get; set; } = 1180;
     public double Height { get; set; } = 740;
     public bool Maximized { get; set; }
     public bool HasCustomBounds { get; set; }
@@ -72,7 +72,7 @@ public sealed class AppSettings
     public bool CpuShowLogicalProcessors { get; set; }
     public bool CpuShowKernelTimes { get; set; }
     public bool HidePerformanceSidebarGraphs { get; set; }
-    public bool NavPaneExpanded { get; set; } = true;
+    public bool NavPaneExpanded { get; set; }
     public string LogLevel { get; set; } = "Warn";
     public WindowBoundsSettings WindowBounds { get; set; } = new();
     public List<string> RunMruHistory { get; set; } = [];

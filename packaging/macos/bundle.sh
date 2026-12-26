@@ -19,6 +19,9 @@ APP_DIR="${STAGE_DIR}/${APP_NAME}"
 mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources" "${OUT_DIR}"
 
 cp -a "${PUBLISH_DIR}/." "${APP_DIR}/Contents/MacOS/"
+if [ -f "${REPO_ROOT}/src/CtrlShiftEsc.App/Assets/CtrlShiftEsc.icns" ]; then
+  cp "${REPO_ROOT}/src/CtrlShiftEsc.App/Assets/CtrlShiftEsc.icns" "${APP_DIR}/Contents/Resources/CtrlShiftEsc.icns"
+fi
 # Strip debug symbols not meant for release .app bundles (also avoids unsigned subcomponent errors in codesign)
 find "${APP_DIR}/Contents/MacOS" -type f -name "*.pdb" -delete
 
@@ -37,6 +40,8 @@ cat > "${APP_DIR}/Contents/Info.plist" <<EOF
   <string>en</string>
   <key>CFBundleExecutable</key>
   <string>CtrlShiftEsc</string>
+  <key>CFBundleIconFile</key>
+  <string>CtrlShiftEsc.icns</string>
   <key>CFBundleIdentifier</key>
   <string>io.github.karanocave.ctrlshiftesc</string>
   <key>CFBundleInfoDictionaryVersion</key>

@@ -10,7 +10,7 @@ namespace CtrlShiftEsc.UI.Views;
 public partial class PerformanceView : UserControl
 {
     private PerformanceViewModel? _subscribedVm;
-    private double _savedSidebarWidth = 240.0;
+    private double _savedSidebarWidth = 218.0;
 
     public PerformanceView()
     {
@@ -140,7 +140,7 @@ public partial class PerformanceView : UserControl
         if (_subscribedVm.IsSummaryView)
         {
             double currentWidth = MasterDetailGrid.ColumnDefinitions[0].ActualWidth;
-            if (currentWidth >= 150.0)
+            if (currentWidth >= 170.0)
             {
                 _savedSidebarWidth = currentWidth;
             }
@@ -154,8 +154,8 @@ public partial class PerformanceView : UserControl
         }
         else
         {
-            MasterDetailGrid.ColumnDefinitions[0].MinWidth = 150;
-            MasterDetailGrid.ColumnDefinitions[0].MaxWidth = 460;
+            MasterDetailGrid.ColumnDefinitions[0].MinWidth = 170;
+            MasterDetailGrid.ColumnDefinitions[0].MaxWidth = 360;
             MasterDetailGrid.ColumnDefinitions[0].Width = new GridLength(_savedSidebarWidth, GridUnitType.Pixel);
             MasterDetailGrid.ColumnDefinitions[1].Width = new GridLength(8, GridUnitType.Pixel);
             MasterDetailGrid.ColumnDefinitions[2].MinWidth = 300;

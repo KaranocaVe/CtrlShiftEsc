@@ -255,6 +255,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         _host.Settings.RestoreDefaults();
+        IsWindowManagementExpanded = true;
+        IsOtherOptionsExpanded = true;
         RefreshLocalizedChoices();
         LoadFromSettings();
         _host.NotifySettingsApplied();

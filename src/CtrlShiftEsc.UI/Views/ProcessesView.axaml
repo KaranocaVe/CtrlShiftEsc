@@ -477,44 +477,15 @@
           <DataTemplate x:DataType="vm:ProcessRowViewModel">
             <Panel Height="{Binding EffectiveRowHeight}">
 
-              <!-- Full-Span Tier Group Header (Apps / Background processes / Windows processes): 36 DIP, ZERO column dividers -->
+              <!-- Full-Span Tier Group Header (Apps / Background processes / Windows processes): 38 DIP, ZERO column dividers, NO chevron -->
               <Border IsVisible="{Binding IsTierHeader}"
-                      Padding="6,4,12,4"
+                      Padding="14,0,12,0"
                       Background="Transparent">
-                <Grid ColumnDefinitions="Auto,*,Auto"
-                      HorizontalAlignment="Left"
-                      VerticalAlignment="Center">
-                  <Button Grid.Column="0"
-                          Classes="tree-chevron"
-                          Command="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ToggleRowExpandedCommand}"
-                          CommandParameter="{Binding}"
-                          Margin="4,0,6,0"
-                          VerticalAlignment="Center">
-                    <Panel>
-                      <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                                Width="10" Height="10"
-                                Foreground="{DynamicResource CseTextSecondaryBrush}"
-                                IsVisible="{Binding IsExpanded}" />
-                      <PathIcon Data="{DynamicResource Icon.ChevronRight.Regular}"
-                                Width="10" Height="10"
-                                Foreground="{DynamicResource CseTextSecondaryBrush}"
-                                IsVisible="{Binding !IsExpanded}" />
-                    </Panel>
-                  </Button>
-                  <TextBlock Grid.Column="1"
-                             Text="{Binding Name}"
-                             Classes="group-header"
-                             LineHeight="22"
-                             TextTrimming="CharacterEllipsis"
-                             VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2"
-                             Text="{Binding CountBadge}"
-                             Classes="caption"
-                             FontFeatures="+tnum"
-                             Margin="6,2,0,0"
-                             VerticalAlignment="Center"
-                             IsVisible="{Binding CountBadge, Converter={x:Static helpers:UiConverters.StringNotEmpty}}" />
-                </Grid>
+                <TextBlock Text="{Binding TierHeaderDisplayText}"
+                           Classes="group-header"
+                           LineHeight="22"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
               </Border>
 
               <!-- Metric Row (AppGroup / Process / Child): 28 DIP parent, 22 DIP child, 12px Regular -->
@@ -524,6 +495,8 @@
                 <!-- Column 0: Chevron + Native Icon + Name + Count -->
                 <Border Grid.Column="0"
                         Padding="6,0,6,0"
+                        BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                        BorderThickness="0,0,1,0"
                         ClipToBounds="True">
                   <Grid ColumnDefinitions="Auto,Auto,*"
                         Margin="{Binding Depth, Converter={x:Static helpers:UiConverters.IndentToMargin}}">
@@ -565,7 +538,7 @@
                                 IsVisible="{Binding ShowFallbackIcon}" />
                     </Panel>
 
-                    <!-- Process / Group Friendly Name + Inline Count Badge -->
+                    <!-- Process / Group Friendly Name + Inline Count Badge (same 12px Regular primary foreground) -->
                     <Grid Grid.Column="2"
                           ColumnDefinitions="*,Auto"
                           HorizontalAlignment="Left"
@@ -577,10 +550,8 @@
                                  ToolTip.Tip="{Binding Name}" />
                       <TextBlock Grid.Column="1"
                                  Text="{Binding CountBadge}"
-                                 Classes="caption"
-                                 FontFeatures="+tnum"
-                                 Margin="5,0,0,0"
-                                 VerticalAlignment="Center"
+                                 Classes="metric"
+                                 Margin="4,0,0,0"
                                  IsVisible="{Binding CountBadge, Converter={x:Static helpers:UiConverters.StringNotEmpty}}" />
                     </Grid>
                   </Grid>
@@ -590,6 +561,8 @@
                 <Border Grid.Column="1"
                         Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).StatusColWidth}"
                         Padding="6,0"
+                        BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                        BorderThickness="0,0,1,0"
                         ClipToBounds="True">
                   <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
                     <PathIcon Grid.Column="0"
@@ -607,104 +580,84 @@
                   </Grid>
                 </Border>
 
-                <!-- Column 2: CPU (Full-Height Heatmap Cell + 1px Shaded Cell Outline) -->
+                <!-- Column 2: CPU (Win11 25H2 Tier 1+ Heatmap Cell, 1px Vertical Column Divider, Zero Horizontal Borders) -->
                 <Border Grid.Column="2"
                         Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).CpuColWidth}"
                         Background="{Binding CpuHeatBrush}"
+                        BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                        BorderThickness="0,0,1,0"
                         ClipToBounds="True"
                         ToolTip.Tip="{Binding CpuTooltip}">
-                  <Panel>
-                    <TextBlock Text="{Binding CpuText}"
-                               Classes="metric"
-                               Foreground="{Binding CpuForegroundBrush}"
-                               TextTrimming="CharacterEllipsis"
-                               HorizontalAlignment="Right"
-                               Margin="4,0,6,0" />
-                    <Border BorderBrush="{DynamicResource CseHeatmapCellDividerBrush}"
-                            BorderThickness="0,0,1,1"
-                            IsHitTestVisible="False"
-                            IsVisible="{Binding HasCpuHeat}" />
-                  </Panel>
+                  <TextBlock Text="{Binding CpuText}"
+                             Classes="metric"
+                             Foreground="{Binding CpuForegroundBrush}"
+                             TextTrimming="CharacterEllipsis"
+                             HorizontalAlignment="Right"
+                             Margin="4,0,6,0" />
                 </Border>
 
-                <!-- Column 3: Memory (Full-Height Heatmap Cell + 1px Shaded Cell Outline) -->
+                <!-- Column 3: Memory (Win11 25H2 Tier 1+ Heatmap Cell, 1px Vertical Column Divider, Zero Horizontal Borders) -->
                 <Border Grid.Column="3"
                         Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).MemoryColWidth}"
                         Background="{Binding MemoryHeatBrush}"
+                        BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                        BorderThickness="0,0,1,0"
                         ClipToBounds="True"
                         ToolTip.Tip="{Binding MemoryTooltip}">
-                  <Panel>
-                    <TextBlock Text="{Binding MemoryText}"
-                               Classes="metric"
-                               Foreground="{Binding MemoryForegroundBrush}"
-                               TextTrimming="CharacterEllipsis"
-                               HorizontalAlignment="Right"
-                               Margin="4,0,6,0" />
-                    <Border BorderBrush="{DynamicResource CseHeatmapCellDividerBrush}"
-                            BorderThickness="0,0,1,1"
-                            IsHitTestVisible="False"
-                            IsVisible="{Binding HasMemoryHeat}" />
-                  </Panel>
+                  <TextBlock Text="{Binding MemoryText}"
+                             Classes="metric"
+                             Foreground="{Binding MemoryForegroundBrush}"
+                             TextTrimming="CharacterEllipsis"
+                             HorizontalAlignment="Right"
+                             Margin="4,0,6,0" />
                 </Border>
 
-                <!-- Column 4: Disk (Full-Height Heatmap Cell + 1px Shaded Cell Outline) -->
+                <!-- Column 4: Disk (Win11 25H2 Tier 1+ Heatmap Cell, 1px Vertical Column Divider, Zero Horizontal Borders) -->
                 <Border Grid.Column="4"
                         Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).DiskColWidth}"
                         Background="{Binding DiskHeatBrush}"
+                        BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                        BorderThickness="0,0,1,0"
                         ClipToBounds="True"
                         ToolTip.Tip="{Binding DiskTooltip}">
-                  <Panel>
-                    <TextBlock Text="{Binding DiskText}"
-                               Classes="metric"
-                               Foreground="{Binding DiskForegroundBrush}"
-                               TextTrimming="CharacterEllipsis"
-                               HorizontalAlignment="Right"
-                               Margin="4,0,6,0" />
-                    <Border BorderBrush="{DynamicResource CseHeatmapCellDividerBrush}"
-                            BorderThickness="0,0,1,1"
-                            IsHitTestVisible="False"
-                            IsVisible="{Binding HasDiskHeat}" />
-                  </Panel>
+                  <TextBlock Text="{Binding DiskText}"
+                             Classes="metric"
+                             Foreground="{Binding DiskForegroundBrush}"
+                             TextTrimming="CharacterEllipsis"
+                             HorizontalAlignment="Right"
+                             Margin="4,0,6,0" />
                 </Border>
 
-                <!-- Column 5: Network (Full-Height Heatmap Cell + 1px Shaded Cell Outline) -->
+                <!-- Column 5: Network (Win11 25H2 Tier 1+ Heatmap Cell, 1px Vertical Column Divider, Zero Horizontal Borders) -->
                 <Border Grid.Column="5"
                         Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkColWidth}"
                         Background="{Binding NetworkHeatBrush}"
+                        BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                        BorderThickness="0,0,1,0"
                         ClipToBounds="True"
                         ToolTip.Tip="{Binding NetworkTooltip}">
-                  <Panel>
-                    <TextBlock Text="{Binding NetworkText}"
-                               Classes="metric"
-                               Foreground="{Binding NetworkForegroundBrush}"
-                               TextTrimming="CharacterEllipsis"
-                               HorizontalAlignment="Right"
-                               Margin="4,0,6,0" />
-                    <Border BorderBrush="{DynamicResource CseHeatmapCellDividerBrush}"
-                            BorderThickness="0,0,1,1"
-                            IsHitTestVisible="False"
-                            IsVisible="{Binding HasNetworkHeat}" />
-                  </Panel>
+                  <TextBlock Text="{Binding NetworkText}"
+                             Classes="metric"
+                             Foreground="{Binding NetworkForegroundBrush}"
+                             TextTrimming="CharacterEllipsis"
+                             HorizontalAlignment="Right"
+                             Margin="4,0,6,0" />
                 </Border>
 
-                <!-- Column 6: GPU (Full-Height Heatmap Cell + 1px Shaded Cell Outline) -->
+                <!-- Column 6: GPU (Win11 25H2 Tier 1+ Heatmap Cell, 1px Vertical Column Divider, Zero Horizontal Borders) -->
                 <Border Grid.Column="6"
                         Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuColWidth}"
                         Background="{Binding GpuHeatBrush}"
+                        BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                        BorderThickness="0,0,1,0"
                         ClipToBounds="True"
                         ToolTip.Tip="{Binding GpuTooltip}">
-                  <Panel>
-                    <TextBlock Text="{Binding GpuText}"
-                               Classes="metric"
-                               Foreground="{Binding GpuForegroundBrush}"
-                               TextTrimming="CharacterEllipsis"
-                               HorizontalAlignment="Right"
-                               Margin="4,0,6,0" />
-                    <Border BorderBrush="{DynamicResource CseHeatmapCellDividerBrush}"
-                            BorderThickness="0,0,1,1"
-                            IsHitTestVisible="False"
-                            IsVisible="{Binding HasGpuHeat}" />
-                  </Panel>
+                  <TextBlock Text="{Binding GpuText}"
+                             Classes="metric"
+                             Foreground="{Binding GpuForegroundBrush}"
+                             TextTrimming="CharacterEllipsis"
+                             HorizontalAlignment="Right"
+                             Margin="4,0,6,0" />
                 </Border>
 
                 <!-- Column 7: Power Usage -->

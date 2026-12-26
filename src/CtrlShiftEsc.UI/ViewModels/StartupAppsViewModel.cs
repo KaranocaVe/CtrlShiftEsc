@@ -67,6 +67,9 @@ public sealed partial class StartupAppsViewModel : ObservableObject
     private string _summaryCountText = string.Empty;
 
     [ObservableProperty]
+    private string _lastBiosTimeText = string.Empty;
+
+    [ObservableProperty]
     private bool _isEmptyState;
 
     public bool IsSortedByName => SortColumn == "Name";
@@ -151,6 +154,37 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         }
 
         return ExecuteToggleAsync(row, row.Enabled ? StartupActionKind.Disable : StartupActionKind.Enable);
+    }
+
+    [RelayCommand]
+    private void ShowProperties(StartupAppRowViewModel? target = null)
+    {
+        StartupAppRowViewModel? row = target ?? SelectedRow;
+        if (row?.Raw is not { } item)
+        {
+            return;
+        }
+
+        string candidatePath = ExtractPathFromCommand(item.Command);
+        ProcessInfo? matchingProcess = _lastSnapshot?.Processes.FirstOrDefault(p =>
+            (!string.IsNullOrWhiteSpace(candidatePath) &&
+             !string.IsNullOrWhiteSpace(p.ExePath) &&
+             string.Equals(p.ExePath, candidatePath, StringComparison.OrdinalIgnoreCase)) ||
+            string.Equals(p.Name, item.Name, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(p.DisplayName, item.Name, StringComparison.OrdinalIgnoreCase));
+
+        if (matchingProcess is not null)
+        {
+            _host.OpenProcessPropertiesDialog(matchingProcess);
+            return;
+        }
+
+        var loc = LocalizationService.Instance;
+        string title = $"{row.Name} — {loc.GetString("Str.Cmd.Properties", "Properties")}";
+        string detail = string.IsNullOrWhiteSpace(row.CommandText)
+            ? $"{row.SourceText} · {row.StatusText}"
+            : $"{row.SourceText} · {row.StatusText} · {row.CommandText}";
+        _host.ShowNotification("info", title, detail);
     }
 
     [RelayCommand]
@@ -274,10 +308,39 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         SummaryCountText = hasSearch
             ? loc.FormatString("Str.App.ShowingCount", desired.Count, items.Count)
             : string.Empty;
+        LastBiosTimeText = FormatBootMetadata(_lastSnapshot, loc);
         IsEmptyState = Rows.Count == 0;
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(CanEnableSelected));
         OnPropertyChanged(nameof(CanDisableSelected));
+    }
+
+    private static string FormatBootMetadata(SystemSnapshot snapshot, LocalizationService loc)
+    {
+        if (snapshot.Host.Platform == PlatformId.Windows)
+        {
+            string zeroDuration = loc.ResolvedLanguageCode == LocalizationService.SimplifiedChineseLanguageCode
+                ? "0.0 秒"
+                : "0.0 seconds";
+            return loc.FormatString("Str.Startup.LastBiosTime", zeroDuration);
+        }
+
+        if (snapshot.Host.BootTimeUnixSecs is > 0 and <= 253_402_300_799UL)
+        {
+            DateTimeOffset bootLocal = DateTimeOffset.FromUnixTimeSeconds((long)snapshot.Host.BootTimeUnixSecs).ToLocalTime();
+            return loc.FormatString("Str.Startup.LastBootTime", bootLocal.ToString("g", loc.CurrentCulture));
+        }
+
+        ulong uptimeSecs = snapshot.Host.UptimeSecs > 0 ? snapshot.Host.UptimeSecs : snapshot.Cpu.UptimeSecs;
+        if (uptimeSecs > 0)
+        {
+            return loc.FormatString("Str.Startup.LastBootTime", MetricFormatter.FormatUptime(uptimeSecs));
+        }
+
+        string fallbackDuration = loc.ResolvedLanguageCode == LocalizationService.SimplifiedChineseLanguageCode
+            ? "0.0 秒"
+            : "0.0 seconds";
+        return loc.FormatString("Str.Startup.LastBiosTime", fallbackDuration);
     }
 
     private void ReconcileCollection(List<StartupAppRowViewModel> desired)

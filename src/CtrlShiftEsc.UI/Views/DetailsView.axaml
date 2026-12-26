@@ -325,7 +325,9 @@
               <!-- Name + 16x16 Native AppIcon -->
               <Border Grid.Column="0"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).NameColWidth, FallbackValue=168}"
-                      Padding="8,0,6,0">
+                      Padding="8,0,6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <Grid ColumnDefinitions="16,*" ColumnSpacing="6">
                   <Panel Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
                     <Image Source="{Binding AppIcon}"
@@ -352,13 +354,17 @@
               <!-- PID -->
               <Border Grid.Column="1"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).PidColWidth, FallbackValue=56}"
-                      Padding="4,0,6,0">
+                      Padding="4,0,6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding PidText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Status -->
               <Border Grid.Column="2"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).StatusColWidth, FallbackValue=68}"
-                      Padding="6,0">
+                      Padding="6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding StatusText}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
@@ -370,7 +376,9 @@
               <!-- User name -->
               <Border Grid.Column="3"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).UserColWidth, FallbackValue=84}"
-                      Padding="6,0">
+                      Padding="6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding UserName}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
@@ -382,32 +390,42 @@
               <!-- CPU -->
               <Border Grid.Column="4"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).CpuColWidth, FallbackValue=52}"
-                      Padding="4,0,6,0">
+                      Padding="4,0,6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding CpuText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Memory -->
               <Border Grid.Column="5"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).MemoryColWidth, FallbackValue=88}"
-                      Padding="4,0,6,0">
+                      Padding="4,0,6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding MemoryText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Threads -->
               <Border Grid.Column="6"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ThreadsColWidth, FallbackValue=64}"
-                      Padding="4,0,6,0">
+                      Padding="4,0,6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding ThreadsText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Handles / File descriptors -->
               <Border Grid.Column="7"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).HandlesColWidth, FallbackValue=104}"
                       Padding="4,0,6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0"
                       ToolTip.Tip="{Binding HandlesTooltip}">
                 <TextBlock Text="{Binding HandlesText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Base priority -->
               <Border Grid.Column="8"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).PriorityColWidth, FallbackValue=86}"
-                      Padding="6,0">
+                      Padding="6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding PriorityText}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
@@ -419,7 +437,9 @@
               <!-- Architecture -->
               <Border Grid.Column="9"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ArchColWidth, FallbackValue=78}"
-                      Padding="6,0">
+                      Padding="6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding ArchText}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"

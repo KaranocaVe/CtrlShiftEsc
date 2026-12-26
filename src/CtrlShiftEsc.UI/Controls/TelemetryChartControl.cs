@@ -39,6 +39,13 @@ public sealed class TelemetryChartControl : Control
 {
     private const long AutomationUpdateIntervalTicks = TimeSpan.TicksPerSecond * 5;
 
+    private static readonly Color DefaultBorderColor = Color.Parse("#FF757575");
+    private static readonly Color DefaultLightGridColor = Color.Parse("#FFEBEBEB");
+    private static readonly Color DefaultDarkGridColor = Color.Parse("#FF2C2C2C");
+    private static readonly Color DefaultLightCanvasColor = Color.Parse("#FFFFFFFF");
+    private static readonly Color DefaultDarkMainCanvasColor = Color.Parse("#FF191919");
+    private static readonly Color DefaultDarkSparklineCanvasColor = Color.Parse("#FF292929");
+
     public static readonly StyledProperty<RingSeries?> PrimarySeriesProperty =
         AvaloniaProperty.Register<TelemetryChartControl, RingSeries?>(nameof(PrimarySeries));
 
@@ -51,6 +58,15 @@ public sealed class TelemetryChartControl : Control
     public static readonly StyledProperty<Color> FillColorProperty =
         AvaloniaProperty.Register<TelemetryChartControl, Color>(nameof(FillColor), Color.FromArgb(0x4D, 0x38, 0xBF, 0xEF));
 
+    public static readonly StyledProperty<Color> BorderColorProperty =
+        AvaloniaProperty.Register<TelemetryChartControl, Color>(nameof(BorderColor), DefaultBorderColor);
+
+    public static readonly StyledProperty<Color> GridColorProperty =
+        AvaloniaProperty.Register<TelemetryChartControl, Color>(nameof(GridColor), DefaultLightGridColor);
+
+    public static readonly StyledProperty<IBrush?> BackgroundProperty =
+        AvaloniaProperty.Register<TelemetryChartControl, IBrush?>(nameof(Background));
+
     public static readonly StyledProperty<ChartSecondaryStyle> SecondaryStyleProperty =
         AvaloniaProperty.Register<TelemetryChartControl, ChartSecondaryStyle>(nameof(SecondaryStyle), ChartSecondaryStyle.None);
 
@@ -59,6 +75,9 @@ public sealed class TelemetryChartControl : Control
 
     public static readonly StyledProperty<bool> AutoScaleProperty =
         AvaloniaProperty.Register<TelemetryChartControl, bool>(nameof(AutoScale), false);
+
+    public static readonly StyledProperty<bool> ShowTopScaleLineProperty =
+        AvaloniaProperty.Register<TelemetryChartControl, bool>(nameof(ShowTopScaleLine), false);
 
     public static readonly StyledProperty<int> GridColumnsProperty =
         AvaloniaProperty.Register<TelemetryChartControl, int>(nameof(GridColumns), 10);
@@ -99,9 +118,13 @@ public sealed class TelemetryChartControl : Control
             SecondarySeriesProperty,
             StrokeColorProperty,
             FillColorProperty,
+            BorderColorProperty,
+            GridColorProperty,
+            BackgroundProperty,
             SecondaryStyleProperty,
             MaxValueProperty,
             AutoScaleProperty,
+            ShowTopScaleLineProperty,
             GridColumnsProperty,
             GridRowsProperty,
             ShowGridProperty,
@@ -139,6 +162,24 @@ public sealed class TelemetryChartControl : Control
         set => SetValue(FillColorProperty, value);
     }
 
+    public Color BorderColor
+    {
+        get => GetValue(BorderColorProperty);
+        set => SetValue(BorderColorProperty, value);
+    }
+
+    public Color GridColor
+    {
+        get => GetValue(GridColorProperty);
+        set => SetValue(GridColorProperty, value);
+    }
+
+    public IBrush? Background
+    {
+        get => GetValue(BackgroundProperty);
+        set => SetValue(BackgroundProperty, value);
+    }
+
     public ChartSecondaryStyle SecondaryStyle
     {
         get => GetValue(SecondaryStyleProperty);
@@ -155,6 +196,12 @@ public sealed class TelemetryChartControl : Control
     {
         get => GetValue(AutoScaleProperty);
         set => SetValue(AutoScaleProperty, value);
+    }
+
+    public bool ShowTopScaleLine
+    {
+        get => GetValue(ShowTopScaleLineProperty);
+        set => SetValue(ShowTopScaleLineProperty, value);
     }
 
     public int GridColumns
@@ -332,13 +379,19 @@ public sealed class TelemetryChartControl : Control
         var resources = EnsureResources();
         var effectiveMax = UpdateEffectiveMaxValue();
         var isDark = ActualThemeVariant == ThemeVariant.Dark;
+        var effectiveBackground = ResolveBackgroundColor(isDark);
+        var effectiveGridColor = ResolveGridColor(isDark);
 
         var renderParams = new ChartRenderParams(
             bounds,
             StrokeColor,
             FillColor,
+            BorderColor,
+            effectiveGridColor,
+            effectiveBackground,
             SecondaryStyle,
             effectiveMax,
+            ShowTopScaleLine && AutoScale && !IsSparkline,
             Math.Max(1, GridColumns),
             Math.Max(1, GridRows),
             ShowGrid && !IsSparkline,
@@ -349,6 +402,38 @@ public sealed class TelemetryChartControl : Control
             isDark);
 
         context.Custom(new ChartDrawOperation(resources, PrimarySeries, SecondarySeries, renderParams));
+    }
+
+    private Color ResolveBackgroundColor(bool isDark)
+    {
+        if (Background is ISolidColorBrush solid)
+        {
+            var c = solid.Color;
+            var a = (byte)Math.Round(c.A * Math.Clamp(solid.Opacity, 0.0, 1.0));
+            return Color.FromArgb(a, c.R, c.G, c.B);
+        }
+
+        if (!isDark)
+        {
+            return DefaultLightCanvasColor;
+        }
+
+        return IsSparkline ? DefaultDarkSparklineCanvasColor : DefaultDarkMainCanvasColor;
+    }
+
+    private Color ResolveGridColor(bool isDark)
+    {
+        if (IsSet(GridColorProperty))
+        {
+            return GridColor;
+        }
+
+        if (this.TryFindResource("CseChartGridColor", ActualThemeVariant, out var res) && res is Color tokenColor)
+        {
+            return tokenColor;
+        }
+
+        return isDark ? DefaultDarkGridColor : DefaultLightGridColor;
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
@@ -432,8 +517,12 @@ public sealed class TelemetryChartControl : Control
         Rect Bounds,
         Color StrokeColor,
         Color FillColor,
+        Color BorderColor,
+        Color GridColor,
+        Color BackgroundColor,
         ChartSecondaryStyle SecondaryStyle,
         double EffectiveMax,
+        bool ShowTopScaleLine,
         int GridColumns,
         int GridRows,
         bool ShowGrid,
@@ -453,6 +542,7 @@ public sealed class TelemetryChartControl : Control
 
         public readonly SKPaint BackgroundPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
         public readonly SKPaint GridPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
+        public readonly SKPaint ScaleLinePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
         public readonly SKPaint BorderPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
         public readonly SKPaint PrimaryStrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
         public readonly SKPaint PrimaryFillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
@@ -504,6 +594,8 @@ public sealed class TelemetryChartControl : Control
 
                 BackgroundPaint.Dispose();
                 GridPaint.Dispose();
+                ScaleLinePaint.PathEffect = null;
+                ScaleLinePaint.Dispose();
                 BorderPaint.Dispose();
                 PrimaryStrokePaint.Dispose();
                 PrimaryFillPaint.Dispose();
@@ -528,17 +620,6 @@ public sealed class TelemetryChartControl : Control
         RingSeries? secondarySeries,
         ChartRenderParams renderParams) : ICustomDrawOperation
     {
-        private static readonly SKColor LightCanvasSkColor = SKColors.White;
-        private static readonly SKColor DarkMainCanvasSkColor = new(0x19, 0x19, 0x19, 0xFF);
-        private static readonly SKColor DarkSparklineCanvasSkColor = new(0x29, 0x29, 0x29, 0xFF);
-        private static readonly SKColor LightGridSkColor = new(0xEB, 0xEB, 0xEB, 0xFF);
-        private static readonly SKColor DarkGridSkColor = new(0x2C, 0x2C, 0x2C, 0xFF);
-
-        private static readonly IImmutableBrush LightCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FFFFFFFF"));
-        private static readonly IImmutableBrush DarkMainCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FF191919"));
-        private static readonly IImmutableBrush DarkSparklineCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FF292929"));
-        private static readonly ImmutablePen LightGridPen = new(new ImmutableSolidColorBrush(Color.Parse("#FFEBEBEB")), 1.0);
-        private static readonly ImmutablePen DarkGridPen = new(new ImmutableSolidColorBrush(Color.Parse("#FF2C2C2C")), 1.0);
         private static readonly ImmutableDashStyle SecondaryDashStyle = new([4.0, 3.0], 0.0);
 
         private readonly ulong _primaryTick = primarySeries?.TickIndex ?? 0;
@@ -630,29 +711,38 @@ public sealed class TelemetryChartControl : Control
 
                 var strokeSk = ToSkColor(renderParams.StrokeColor).WithAlpha(0xFF);
                 var fillSk = ToSkColor(renderParams.FillColor);
+                var borderSk = ToSkColor(renderParams.BorderColor);
+                var gridSk = ToSkColor(renderParams.GridColor);
+                var bgSk = ToSkColor(renderParams.BackgroundColor);
                 var effectiveMax = (float)Math.Max(1e-6, renderParams.EffectiveMax);
 
                 canvas.Save();
                 canvas.ClipRect(new SKRect(0f, 0f, width, height));
 
                 // 0. Opaque Win11 25H2 ChartView canvas background
-                resources.BackgroundPaint.Color = !renderParams.IsDarkTheme
-                    ? LightCanvasSkColor
-                    : renderParams.IsSparkline
-                        ? DarkSparklineCanvasSkColor
-                        : DarkMainCanvasSkColor;
+                resources.BackgroundPaint.Color = bgSk;
                 canvas.DrawRect(0f, 0f, width, height, resources.BackgroundPaint);
+
+                var drawTopScaleLine = renderParams.ShowTopScaleLine && plotHeight >= 16f;
+                var topScaleY = drawTopScaleLine
+                    ? Snap(plotTop + (plotHeight * 0.20f), scale, invScale, halfPx)
+                    : 0f;
 
                 // 1. Crisp 1px pixel-aligned neutral gray gridlines (scrolling vertical phase tied to TickIndex)
                 if (renderParams.ShowGrid)
                 {
-                    resources.GridPaint.Color = renderParams.IsDarkTheme ? DarkGridSkColor : LightGridSkColor;
+                    resources.GridPaint.Color = gridSk;
                     resources.GridPaint.StrokeWidth = onePx;
 
                     var rows = renderParams.GridRows;
                     for (var r = 1; r < rows; r++)
                     {
                         var y = Snap(plotTop + (plotHeight * r / rows), scale, invScale, halfPx);
+                        if (drawTopScaleLine && MathF.Abs(y - topScaleY) < onePx * 1.5f)
+                        {
+                            continue;
+                        }
+
                         canvas.DrawLine(plotLeft, y, plotRight, y, resources.GridPaint);
                     }
 
@@ -674,6 +764,15 @@ public sealed class TelemetryChartControl : Control
                             canvas.DrawLine(x, plotTop, x, plotBottom, resources.GridPaint);
                         }
                     }
+                }
+
+                // 1b. Subtle horizontal dashed scale reference line near the top of auto-scaling throughput charts
+                if (drawTopScaleLine)
+                {
+                    resources.ScaleLinePaint.PathEffect = resources.DashEffect;
+                    resources.ScaleLinePaint.Color = new SKColor(borderSk.Red, borderSk.Green, borderSk.Blue, 0x66);
+                    resources.ScaleLinePaint.StrokeWidth = onePx;
+                    canvas.DrawLine(plotLeft + onePx, topScaleY, plotRight - onePx, topScaleY, resources.ScaleLinePaint);
                 }
 
                 // 2. Primary flat translucent area fill + crisp opaque stroke (gap-aware for float.NaN)
@@ -736,8 +835,8 @@ public sealed class TelemetryChartControl : Control
                     }
                 }
 
-                // 4. Outer crisp 1px pixel-aligned 100% opaque border in StrokeColor (aero.msstyles parts 35/37/39/41/50)
-                resources.BorderPaint.Color = strokeSk;
+                // 4. Outer crisp 1px pixel-aligned neutral gray border (#757575 in Win11 25H2 Light & Dark)
+                resources.BorderPaint.Color = borderSk;
                 resources.BorderPaint.StrokeWidth = onePx;
                 canvas.DrawRect(plotLeft, plotTop, plotWidth, plotHeight, resources.BorderPaint);
 
@@ -1001,6 +1100,9 @@ public sealed class TelemetryChartControl : Control
             var opaqueStrokeColor = Color.FromArgb(0xFF, renderParams.StrokeColor.R, renderParams.StrokeColor.G, renderParams.StrokeColor.B);
             var strokeBrush = new ImmutableSolidColorBrush(opaqueStrokeColor);
             var fillBrush = new ImmutableSolidColorBrush(renderParams.FillColor);
+            var borderBrush = new ImmutableSolidColorBrush(renderParams.BorderColor);
+            var canvasBrush = new ImmutableSolidColorBrush(renderParams.BackgroundColor);
+            var gridPen = new ImmutablePen(new ImmutableSolidColorBrush(renderParams.GridColor), 1.0);
             var effectiveMax = Math.Max(1e-6, renderParams.EffectiveMax);
 
             var plotLeft = 0.5;
@@ -1013,21 +1115,24 @@ public sealed class TelemetryChartControl : Control
             using (context.PushClip(new Rect(0, 0, width, height)))
             {
                 // 0. Opaque Win11 25H2 ChartView canvas background
-                var canvasBrush = !renderParams.IsDarkTheme
-                    ? LightCanvasBrush
-                    : renderParams.IsSparkline
-                        ? DarkSparklineCanvasBrush
-                        : DarkMainCanvasBrush;
                 context.FillRectangle(canvasBrush, new Rect(0, 0, width, height));
+
+                var drawTopScaleLine = renderParams.ShowTopScaleLine && plotHeight >= 16.0;
+                var topScaleY = drawTopScaleLine
+                    ? Math.Floor(plotTop + (plotHeight * 0.20)) + 0.5
+                    : 0.0;
 
                 // 1. Crisp 1px pixel-aligned neutral gray gridlines
                 if (renderParams.ShowGrid)
                 {
-                    var gridPen = renderParams.IsDarkTheme ? DarkGridPen : LightGridPen;
-
                     for (var r = 1; r < renderParams.GridRows; r++)
                     {
                         var y = Math.Floor(plotTop + (plotHeight * r / renderParams.GridRows)) + 0.5;
+                        if (drawTopScaleLine && Math.Abs(y - topScaleY) < 1.5)
+                        {
+                            continue;
+                        }
+
                         context.DrawLine(gridPen, new Point(plotLeft, y), new Point(plotRight, y));
                     }
 
@@ -1048,6 +1153,14 @@ public sealed class TelemetryChartControl : Control
                             context.DrawLine(gridPen, new Point(x, plotTop), new Point(x, plotBottom));
                         }
                     }
+                }
+
+                // 1b. Subtle horizontal dashed scale reference line near the top of auto-scaling throughput charts
+                if (drawTopScaleLine)
+                {
+                    var scaleColor = Color.FromArgb(0x66, renderParams.BorderColor.R, renderParams.BorderColor.G, renderParams.BorderColor.B);
+                    var scalePen = new ImmutablePen(new ImmutableSolidColorBrush(scaleColor), 1.0, SecondaryDashStyle);
+                    context.DrawLine(scalePen, new Point(plotLeft + 1.0, topScaleY), new Point(plotRight - 1.0, topScaleY));
                 }
 
                 // 2. Primary flat translucent area fill + opaque stroke
@@ -1126,8 +1239,8 @@ public sealed class TelemetryChartControl : Control
                     }
                 }
 
-                // 4. Crisp 1px pixel-aligned 100% opaque outer border in StrokeColor
-                var borderPen = new ImmutablePen(strokeBrush, 1.0);
+                // 4. Crisp 1px pixel-aligned neutral gray outer border (#757575)
+                var borderPen = new ImmutablePen(borderBrush, 1.0);
                 context.DrawRectangle(null, borderPen, new Rect(0.5, 0.5, width - 1.0, height - 1.0));
             }
         }

@@ -3,12 +3,12 @@
 
   <!-- ===================== TYPOGRAPHY CLASSES (Win11 25H2) ===================== -->
 
-  <!-- BodyStrongTextBlockStyle: 14px SemiBold for standard data page headers -->
+  <!-- Win11 25H2 CommandBar Page Title: 16px Regular (measured UIA 19px height @ x=66) -->
   <Style Selector="TextBlock.page-title">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="14" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LineHeight" Value="20" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="22" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -157,8 +157,8 @@
   </Style>
 
   <Style Selector="Border.page-commandbar">
-    <Setter Property="Height" Value="52" />
-    <Setter Property="Padding" Value="16,0,8,0" />
+    <Setter Property="Height" Value="51" />
+    <Setter Property="Padding" Value="18,0,8,0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseDividerBrush}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
@@ -170,16 +170,16 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="22,14,16,14" />
+    <Setter Property="Padding" Value="24,14,29,14" />
   </Style>
 
   <Style Selector="Border.settings-expander-header">
-    <Setter Property="MinHeight" Value="67" />
+    <Setter Property="MinHeight" Value="68" />
     <Setter Property="Background" Value="{DynamicResource CseCardBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="22,14,8,14" />
+    <Setter Property="Padding" Value="24,14,14,14" />
   </Style>
 
   <Style Selector="Border.settings-expander-header.expanded">
@@ -187,9 +187,9 @@
   </Style>
 
   <Style Selector="Border.settings-expander-row">
-    <Setter Property="MinHeight" Value="48" />
-    <Setter Property="Padding" Value="63,8,16,8" />
-    <Setter Property="Background" Value="{DynamicResource CseCardSecondaryBrush}" />
+    <Setter Property="MinHeight" Value="49" />
+    <Setter Property="Padding" Value="64,8,16,8" />
+    <Setter Property="Background" Value="{DynamicResource CseCardBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1,0,1,1" />
   </Style>
@@ -233,26 +233,26 @@
   <!-- ===================== FILTER CONTROL (TITLEBAR SEARCH BOX) ===================== -->
 
   <Style Selector="Border.search-shell">
-    <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseSearchBoxFillBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseSearchBoxBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
   <Style Selector="Border.search-shell:pointerover">
-    <Setter Property="Background" Value="{DynamicResource CseControlHoverBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseSearchBoxHoverFillBrush}" />
   </Style>
 
   <Style Selector="Border.search-shell:focus-within">
     <Setter Property="Background" Value="{DynamicResource CseControlInputActiveBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseSearchBoxBorderBrush}" />
   </Style>
 
   <Style Selector="Border.search-shell Border.search-rest-underline">
     <Setter Property="Height" Value="1" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
-    <Setter Property="Background" Value="{DynamicResource CseControlStrokeSecondaryBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseSearchBoxBottomBorderBrush}" />
     <Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="Opacity" Value="1" />
   </Style>
@@ -312,8 +312,8 @@
   <!-- ===================== COMMAND BAR & SUBTLE BUTTONS ===================== -->
 
   <Style Selector="Button.command-btn">
-    <Setter Property="Height" Value="32" />
-    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="MinHeight" Value="36" />
     <Setter Property="Padding" Value="10,0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
@@ -557,14 +557,14 @@
   <Style Selector="ListBox.perf-sidebar">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="4,6,2,6" />
+    <Setter Property="Padding" Value="6,4,4,6" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem">
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Margin" Value="0,1" />
-    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Template">
@@ -583,11 +583,11 @@
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem:pointerover /template/ Border#PART_TileBorder">
-    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CsePerfHoverTileBrush}" />
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem:selected /template/ Border#PART_TileBorder">
-    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CsePerfSelectedTileBrush}" />
   </Style>
 
   <!-- ===================== TREE CHEVRON BUTTON ===================== -->

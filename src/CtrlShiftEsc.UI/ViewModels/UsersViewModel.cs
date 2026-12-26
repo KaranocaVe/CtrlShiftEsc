@@ -342,7 +342,7 @@ public sealed partial class UsersViewModel : ObservableObject
                 : user.Username;
             uRow.CountBadge = $"({(user.ProcessCount > 0 ? user.ProcessCount : userProcs.Count)})";
             uRow.SessionIdText = string.IsNullOrWhiteSpace(user.SessionId) ? MetricFormatter.UnavailableDash : user.SessionId;
-            uRow.StatusText = string.IsNullOrWhiteSpace(user.Status) ? LocalizationService.Instance.GetString("Str.Status.Active", "Active") : user.Status;
+            uRow.StatusText = LocalizeSessionStatus(user.Status);
             uRow.ClientText = string.IsNullOrWhiteSpace(user.TtyOrStation) ? MetricFormatter.UnavailableDash : user.TtyOrStation;
             uRow.IsExpandable = filteredProcs.Count > 0;
             uRow.IsExpanded = isExpanded;
@@ -548,6 +548,26 @@ public sealed partial class UsersViewModel : ObservableObject
         return false;
     }
 
+    private static string LocalizeSessionStatus(string? rawStatus)
+    {
+        if (string.IsNullOrWhiteSpace(rawStatus) || rawStatus.Equals("Active", StringComparison.OrdinalIgnoreCase))
+        {
+            return LocalizationService.Instance.GetString("Str.Status.Active", "Active");
+        }
+
+        if (rawStatus.Equals("Connected", StringComparison.OrdinalIgnoreCase))
+        {
+            return LocalizationService.Instance.GetString("Str.Status.Connected", "Connected");
+        }
+
+        if (rawStatus.Equals("Disconnected", StringComparison.OrdinalIgnoreCase))
+        {
+            return LocalizationService.Instance.GetString("Str.Status.Disconnected", "Disconnected");
+        }
+
+        return rawStatus;
+    }
+
     private static void ApplyMetrics(
         UserTreeRowViewModel row,
         MetricValue<double> cpu,
@@ -561,8 +581,8 @@ public sealed partial class UsersViewModel : ObservableObject
         row.CpuText = cpu.IsAvailable ? MetricFormatter.FormatPercent(cpu.Value, decimals: 1) : MetricFormatter.UnavailableDash;
         int cpuTier = cpu.IsAvailable ? HeatmapHelper.ComputeCpuOrGpuTier(cpu.Value) : 0;
         row.CpuHeatTier = cpuTier;
-        row.CpuHeatBrush = HeatmapHelper.GetBackgroundBrush(cpuTier, palette, isDark);
-        row.CpuForegroundBrush = HeatmapHelper.GetForegroundBrush(cpuTier, palette, isDark, !cpu.IsAvailable);
+        row.CpuHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(cpuTier, palette, isDark, cpu.IsAvailable);
+        row.CpuForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(cpuTier, palette, isDark, !cpu.IsAvailable);
 
         row.MemoryText = mem.IsAvailable
             ? string.Format(CultureInfo.CurrentUICulture, "{0:N1} MB", mem.Value / (1024.0 * 1024.0))
@@ -570,24 +590,24 @@ public sealed partial class UsersViewModel : ObservableObject
         double memPct = mem.IsAvailable ? (mem.Value * 100.0) / totalRam : 0;
         int memTier = mem.IsAvailable ? HeatmapHelper.ComputeMemoryTier(memPct) : 0;
         row.MemoryHeatTier = memTier;
-        row.MemoryHeatBrush = HeatmapHelper.GetBackgroundBrush(memTier, palette, isDark);
-        row.MemoryForegroundBrush = HeatmapHelper.GetForegroundBrush(memTier, palette, isDark, !mem.IsAvailable);
+        row.MemoryHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(memTier, palette, isDark, mem.IsAvailable);
+        row.MemoryForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(memTier, palette, isDark, !mem.IsAvailable);
 
         row.DiskText = disk.IsAvailable
             ? string.Format(CultureInfo.CurrentUICulture, "{0:F1} MB/s", disk.Value / (1024.0 * 1024.0))
             : MetricFormatter.UnavailableDash;
         int diskTier = disk.IsAvailable ? HeatmapHelper.ComputeDiskTier(disk.Value) : 0;
         row.DiskHeatTier = diskTier;
-        row.DiskHeatBrush = HeatmapHelper.GetBackgroundBrush(diskTier, palette, isDark);
-        row.DiskForegroundBrush = HeatmapHelper.GetForegroundBrush(diskTier, palette, isDark, !disk.IsAvailable);
+        row.DiskHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(diskTier, palette, isDark, disk.IsAvailable);
+        row.DiskForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(diskTier, palette, isDark, !disk.IsAvailable);
 
         row.NetworkText = net.IsAvailable
             ? string.Format(CultureInfo.CurrentUICulture, "{0:F1} Mbps", (net.Value * 8.0) / 1_000_000.0)
             : MetricFormatter.UnavailableDash;
         int netTier = net.IsAvailable ? HeatmapHelper.ComputeNetworkTier(net.Value) : 0;
         row.NetworkHeatTier = netTier;
-        row.NetworkHeatBrush = HeatmapHelper.GetBackgroundBrush(netTier, palette, isDark);
-        row.NetworkForegroundBrush = HeatmapHelper.GetForegroundBrush(netTier, palette, isDark, !net.IsAvailable);
+        row.NetworkHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(netTier, palette, isDark, net.IsAvailable);
+        row.NetworkForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(netTier, palette, isDark, !net.IsAvailable);
     }
 
     private void NotifySortProperties()

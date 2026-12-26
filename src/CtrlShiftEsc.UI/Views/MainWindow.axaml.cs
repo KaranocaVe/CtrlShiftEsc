@@ -1,9 +1,11 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Helpers;
@@ -30,6 +32,7 @@ public partial class MainWindow : Window
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
         Activated += OnWindowActivated;
         Deactivated += OnWindowDeactivated;
+        Opened += (_, _) => ApplyBackdropTransparency();
         Closing += OnWindowClosing;
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -42,6 +45,48 @@ public partial class MainWindow : Window
         if (change.Property == WindowStateProperty && _vm is not null)
         {
             _vm.IsMaximized = WindowState == WindowState.Maximized;
+        }
+        else if (change.Property == ActualTransparencyLevelProperty)
+        {
+            ApplyBackdropTransparency();
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Win32Margins
+    {
+        public int Left;
+        public int Right;
+        public int Top;
+        public int Bottom;
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmExtendFrameIntoClientArea(nint hWnd, ref Win32Margins pMarInset);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(nint hWnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+
+    private void ApplyBackdropTransparency()
+    {
+        if (OperatingSystem.IsWindows() &&
+            (ActualTransparencyLevel == WindowTransparencyLevel.Mica ||
+             ActualTransparencyLevel == WindowTransparencyLevel.AcrylicBlur))
+        {
+            Background = Brushes.Transparent;
+            // Extend DWM Mica across the full window including y=0..32 custom titlebar (official Win11 Mica pattern).
+            nint hwnd = TryGetPlatformHandle()?.Handle ?? 0;
+            if (hwnd != 0)
+            {
+                var fullSheet = new Win32Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+                _ = DwmExtendFrameIntoClientArea(hwnd, ref fullSheet);
+                int micaBackdrop = 2; // DWMSBT_MAINWINDOW
+                _ = DwmSetWindowAttribute(hwnd, 38, ref micaBackdrop, sizeof(int));
+            }
+        }
+        else
+        {
+            ClearValue(BackgroundProperty);
         }
     }
 
@@ -61,6 +106,7 @@ public partial class MainWindow : Window
 
             vm.IsMaximized = WindowState == WindowState.Maximized;
             ApplyWindowChrome();
+            ApplyBackdropTransparency();
 
             RestoreWindowBounds(vm.Settings.Current.WindowBounds);
             vm.UpdateResponsiveLayout(Bounds.Width > 0 ? Bounds.Width : Width);
@@ -89,27 +135,25 @@ public partial class MainWindow : Window
     {
         if (OperatingSystem.IsWindows())
         {
-            WindowDecorations = WindowDecorations.Full;
+            // BorderOnly removes Win32's opaque 32px non-client caption fill while preserving native
+            // Win11 rounded corners, shadow, resize borders, and full-sheet DWM Mica from y=0..H.
+            WindowDecorations = WindowDecorations.BorderOnly;
             ExtendClientAreaToDecorationsHint = true;
-            ExtendClientAreaTitleBarHeightHint = 46;
-            WindowDrawnDecorations.SetTitleBarDecorations(
-                this,
-                TitleBarDecorations.MinimizeButton |
-                TitleBarDecorations.MaximizeButton |
-                TitleBarDecorations.CloseButton);
+            ExtendClientAreaTitleBarHeightHint = 0;
+            WindowDrawnDecorations.SetTitleBarDecorations(this, TitleBarDecorations.None);
         }
         else if (_vm?.UseCustomWin11Chrome ?? true)
         {
             WindowDecorations = WindowDecorations.BorderOnly;
             ExtendClientAreaToDecorationsHint = true;
-            ExtendClientAreaTitleBarHeightHint = 46;
+            ExtendClientAreaTitleBarHeightHint = 52;
             WindowDrawnDecorations.SetTitleBarDecorations(this, TitleBarDecorations.None);
         }
         else
         {
             WindowDecorations = WindowDecorations.Full;
             ExtendClientAreaToDecorationsHint = true;
-            ExtendClientAreaTitleBarHeightHint = 46;
+            ExtendClientAreaTitleBarHeightHint = 52;
             WindowDrawnDecorations.SetTitleBarDecorations(
                 this,
                 TitleBarDecorations.MinimizeButton |

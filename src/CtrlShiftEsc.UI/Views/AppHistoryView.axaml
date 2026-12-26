@@ -128,7 +128,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Network}" Classes="col-label" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="4" Classes="col-header" BorderThickness="0" Command="{Binding SortByCommand}" CommandParameter="Disk" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
+        <Button Grid.Column="4" Classes="col-header" BorderThickness="0" Command="{Binding SortByCommand}" CommandParameter="Disk" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,12,3">
           <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByDisk}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
@@ -154,16 +154,42 @@
           <DataTemplate x:DataType="vm:AppHistoryRowViewModel">
             <Grid ColumnDefinitions="*,170,110,110,110"
                   Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=28}">
-              <Border Grid.Column="0" Padding="10,0,8,0">
-                <TextBlock Text="{Binding Name}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           Foreground="{DynamicResource CseTextPrimaryBrush}"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
+              <!-- Column 0: 16x16 App Icon Slot + App Name -->
+              <Border Grid.Column="0"
+                      Padding="10,0,8,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      ClipToBounds="True">
+                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                  <Border Grid.Column="0"
+                          Width="16"
+                          Height="16"
+                          Margin="0,0,8,0"
+                          CornerRadius="3"
+                          Background="{DynamicResource CseControlBrush}"
+                          BorderBrush="{DynamicResource CseControlStrokeBrush}"
+                          BorderThickness="1"
+                          VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource Icon.Processes.Regular}"
+                              Width="10"
+                              Height="10"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Foreground="{DynamicResource CseAccentBrush}" />
+                  </Border>
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding Name}"
+                             Classes="metric"
+                             TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding Name}" />
+                </Grid>
               </Border>
-              <Border Grid.Column="1" Padding="8,0">
+              <!-- Column 1: Publisher -->
+              <Border Grid.Column="1"
+                      Padding="8,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      ClipToBounds="True">
                 <TextBlock Text="{Binding Publisher}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
@@ -172,14 +198,43 @@
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
               </Border>
-              <Border Grid.Column="2" Padding="8,0">
-                <TextBlock Text="{Binding CpuTimeText}" Classes="metric" HorizontalAlignment="Right" />
+              <!-- Column 2: CPU time (Win11 25H2 Tier 1+ Heatmap Cell, 1px Vertical Column Divider, Zero Horizontal Borders) -->
+              <Border Grid.Column="2"
+                      Background="{Binding CpuTimeHeatBrush}"
+                      BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      ClipToBounds="True">
+                <TextBlock Text="{Binding CpuTimeText}"
+                           Classes="metric"
+                           Foreground="{Binding CpuTimeForegroundBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           HorizontalAlignment="Right"
+                           Margin="4,0,8,0" />
               </Border>
-              <Border Grid.Column="3" Padding="8,0">
-                <TextBlock Text="{Binding NetworkText}" Classes="metric" HorizontalAlignment="Right" />
+              <!-- Column 3: Network (Win11 25H2 Tier 1+ Heatmap Cell, 1px Vertical Column Divider, Zero Horizontal Borders) -->
+              <Border Grid.Column="3"
+                      Background="{Binding NetworkHeatBrush}"
+                      BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                      BorderThickness="0,0,1,0"
+                      ClipToBounds="True">
+                <TextBlock Text="{Binding NetworkText}"
+                           Classes="metric"
+                           Foreground="{Binding NetworkForegroundBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           HorizontalAlignment="Right"
+                           Margin="4,0,8,0" />
               </Border>
-              <Border Grid.Column="4" Padding="8,0">
-                <TextBlock Text="{Binding DiskText}" Classes="metric" HorizontalAlignment="Right" />
+              <!-- Column 4: Disk I/O (Win11 25H2 Tier 1+ Heatmap Cell, Zero Horizontal Borders) -->
+              <Border Grid.Column="4"
+                      Background="{Binding DiskIoHeatBrush}"
+                      BorderThickness="0"
+                      ClipToBounds="True">
+                <TextBlock Text="{Binding DiskText}"
+                           Classes="metric"
+                           Foreground="{Binding DiskIoForegroundBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           HorizontalAlignment="Right"
+                           Margin="4,0,12,0" />
               </Border>
             </Grid>
           </DataTemplate>

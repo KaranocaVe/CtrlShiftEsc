@@ -21,6 +21,10 @@ public sealed class MultiCoreGridControl : Control
 {
     private const long AutomationUpdateIntervalTicks = TimeSpan.TicksPerSecond * 5;
 
+    private static readonly Color DefaultBorderColor = Color.Parse("#FF757575");
+    private static readonly Color DefaultLightGridColor = Color.Parse("#FFEBEBEB");
+    private static readonly Color DefaultDarkGridColor = Color.Parse("#FF2C2C2C");
+
     public static readonly StyledProperty<IReadOnlyList<RingSeries>?> SeriesListProperty =
         AvaloniaProperty.Register<MultiCoreGridControl, IReadOnlyList<RingSeries>?>(nameof(SeriesList));
 
@@ -32,6 +36,12 @@ public sealed class MultiCoreGridControl : Control
 
     public static readonly StyledProperty<Color> FillColorProperty =
         AvaloniaProperty.Register<MultiCoreGridControl, Color>(nameof(FillColor), Color.FromArgb(0x4D, 0x38, 0xBF, 0xEF));
+
+    public static readonly StyledProperty<Color> BorderColorProperty =
+        AvaloniaProperty.Register<MultiCoreGridControl, Color>(nameof(BorderColor), DefaultBorderColor);
+
+    public static readonly StyledProperty<Color> GridColorProperty =
+        AvaloniaProperty.Register<MultiCoreGridControl, Color>(nameof(GridColor), DefaultLightGridColor);
 
     public static readonly StyledProperty<bool> ShowKernelTimesProperty =
         AvaloniaProperty.Register<MultiCoreGridControl, bool>(nameof(ShowKernelTimes), false);
@@ -59,6 +69,8 @@ public sealed class MultiCoreGridControl : Control
             KernelSeriesListProperty,
             StrokeColorProperty,
             FillColorProperty,
+            BorderColorProperty,
+            GridColorProperty,
             ShowKernelTimesProperty,
             ShowCoreLabelsProperty,
             ShowGridProperty,
@@ -93,6 +105,18 @@ public sealed class MultiCoreGridControl : Control
     {
         get => GetValue(FillColorProperty);
         set => SetValue(FillColorProperty, value);
+    }
+
+    public Color BorderColor
+    {
+        get => GetValue(BorderColorProperty);
+        set => SetValue(BorderColorProperty, value);
+    }
+
+    public Color GridColor
+    {
+        get => GetValue(GridColorProperty);
+        set => SetValue(GridColorProperty, value);
     }
 
     public bool ShowKernelTimes
@@ -236,11 +260,14 @@ public sealed class MultiCoreGridControl : Control
         var isDark = ActualThemeVariant == ThemeVariant.Dark;
         var maxVal = double.IsFinite(MaxValue) && MaxValue > 0 ? MaxValue : 100.0;
         var spacing = Math.Clamp(CellSpacing, 0.0, 24.0);
+        var effectiveGridColor = ResolveGridColor(isDark);
 
         var renderParams = new MultiCoreRenderParams(
             bounds,
             StrokeColor,
             FillColor,
+            BorderColor,
+            effectiveGridColor,
             ShowKernelTimes,
             ShowCoreLabels,
             ShowGrid,
@@ -250,6 +277,21 @@ public sealed class MultiCoreGridControl : Control
             isDark);
 
         context.Custom(new MultiCoreDrawOperation(resources, seriesList, KernelSeriesList, renderParams));
+    }
+
+    private Color ResolveGridColor(bool isDark)
+    {
+        if (IsSet(GridColorProperty))
+        {
+            return GridColor;
+        }
+
+        if (this.TryFindResource("CseChartGridColor", ActualThemeVariant, out var res) && res is Color tokenColor)
+        {
+            return tokenColor;
+        }
+
+        return isDark ? DefaultDarkGridColor : DefaultLightGridColor;
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
@@ -373,6 +415,8 @@ public sealed class MultiCoreGridControl : Control
         Rect Bounds,
         Color StrokeColor,
         Color FillColor,
+        Color BorderColor,
+        Color GridColor,
         bool ShowKernelTimes,
         bool ShowCoreLabels,
         bool ShowGrid,
@@ -454,15 +498,11 @@ public sealed class MultiCoreGridControl : Control
     {
         private static readonly SKColor LightCanvasSkColor = SKColors.White;
         private static readonly SKColor DarkCanvasSkColor = new(0x19, 0x19, 0x19, 0xFF);
-        private static readonly SKColor LightGridSkColor = new(0xEB, 0xEB, 0xEB, 0xFF);
-        private static readonly SKColor DarkGridSkColor = new(0x2C, 0x2C, 0x2C, 0xFF);
         private static readonly SKColor LightLabelSkColor = new(0x70, 0x70, 0x70, 0xFF);
         private static readonly SKColor DarkLabelSkColor = new(0x8F, 0x8F, 0x8F, 0xFF);
 
         private static readonly IImmutableBrush LightCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FFFFFFFF"));
         private static readonly IImmutableBrush DarkCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FF191919"));
-        private static readonly ImmutablePen LightGridPen = new(new ImmutableSolidColorBrush(Color.Parse("#FFEBEBEB")), 1.0);
-        private static readonly ImmutablePen DarkGridPen = new(new ImmutableSolidColorBrush(Color.Parse("#FF2C2C2C")), 1.0);
 
         private static readonly string[] DefaultCoreLabels = CreateDefaultCoreLabels(256);
         private static readonly string[] CachedPercentLabels = CreatePercentLabels();
@@ -589,10 +629,12 @@ public sealed class MultiCoreGridControl : Control
 
                 var strokeSk = new SKColor(renderParams.StrokeColor.R, renderParams.StrokeColor.G, renderParams.StrokeColor.B, 0xFF);
                 var fillSk = new SKColor(renderParams.FillColor.R, renderParams.FillColor.G, renderParams.FillColor.B, renderParams.FillColor.A);
+                var borderSk = new SKColor(renderParams.BorderColor.R, renderParams.BorderColor.G, renderParams.BorderColor.B, renderParams.BorderColor.A);
+                var gridSk = new SKColor(renderParams.GridColor.R, renderParams.GridColor.G, renderParams.GridColor.B, renderParams.GridColor.A);
                 var effectiveMax = (float)Math.Max(1e-6, renderParams.MaxValue);
 
                 resources.BackgroundPaint.Color = renderParams.IsDarkTheme ? DarkCanvasSkColor : LightCanvasSkColor;
-                resources.GridPaint.Color = renderParams.IsDarkTheme ? DarkGridSkColor : LightGridSkColor;
+                resources.GridPaint.Color = gridSk;
                 resources.GridPaint.StrokeWidth = onePx;
                 resources.FillPaint.Color = fillSk;
                 resources.StrokePaint.Color = strokeSk;
@@ -725,9 +767,9 @@ public sealed class MultiCoreGridControl : Control
                         }
                     }
 
-                    // Crisp 100% opaque 1px snapped border in StrokeColor (thickened on hover)
+                    // Crisp 1px pixel-snapped neutral gray border (#757575; thickened on hover)
                     var isHovered = i == renderParams.HoveredCoreIndex;
-                    resources.BorderPaint.Color = strokeSk;
+                    resources.BorderPaint.Color = borderSk;
                     resources.BorderPaint.StrokeWidth = isHovered ? onePx * 2f : onePx;
                     canvas.DrawRect(left, top, tileW, tileH, resources.BorderPaint);
 
@@ -827,12 +869,13 @@ public sealed class MultiCoreGridControl : Control
             var opaqueStroke = Color.FromArgb(0xFF, renderParams.StrokeColor.R, renderParams.StrokeColor.G, renderParams.StrokeColor.B);
             var strokeBrush = new ImmutableSolidColorBrush(opaqueStroke);
             var fillBrush = new ImmutableSolidColorBrush(renderParams.FillColor);
+            var borderBrush = new ImmutableSolidColorBrush(renderParams.BorderColor);
             var canvasBrush = renderParams.IsDarkTheme ? DarkCanvasBrush : LightCanvasBrush;
-            var gridPen = renderParams.IsDarkTheme ? DarkGridPen : LightGridPen;
+            var gridPen = new ImmutablePen(new ImmutableSolidColorBrush(renderParams.GridColor), 1.0);
             var linePen = new ImmutablePen(strokeBrush, count > 32 ? 1.0 : 1.25);
             var kernelPen = new ImmutablePen(strokeBrush, 1.0);
-            var borderPen = new ImmutablePen(strokeBrush, 1.0);
-            var hoverBorderPen = new ImmutablePen(strokeBrush, 2.0);
+            var borderPen = new ImmutablePen(borderBrush, 1.0);
+            var hoverBorderPen = new ImmutablePen(borderBrush, 2.0);
             var effectiveMax = Math.Max(1e-6, renderParams.MaxValue);
             var drawInteriorGrid = renderParams.ShowGrid && cellW >= 44.0 && cellH >= 32.0;
 

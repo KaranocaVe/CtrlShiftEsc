@@ -12,23 +12,25 @@ namespace CtrlShiftEsc.UI.Controls;
 
 /// <summary>
 /// Windows 11 25H2 Task Manager 4-segment Memory Composition bar (<c>In use</c>, <c>Modified</c>,
-/// <c>Standby</c>, <c>Free</c>; <c>BarchartMemoryHolder height="52rp"</c>) with exact opaque canvas,
-/// crisp 1px opaque Memory Blue frame and vertical segment dividers, hover highlight, and localized tooltips.
+/// <c>Standby</c>, <c>Free</c>; measured 46px height) with soft In-use area fill (<c>#0F1D34</c> Dark /
+/// <c>#C9E1FF</c> Light), clean page canvas for Modified/Standby/Free separated by crisp 1px opaque
+/// Memory accent dividers, hover highlight, and localized tooltips.
 /// </summary>
 public sealed class MemoryCompositionBar : Control
 {
+    private const double DefaultBarHeight = 46.0;
+
     private static readonly Color LightMemoryAccentColor = Color.Parse("#FF095BDE");
     private static readonly Color DarkMemoryAccentColor = Color.Parse("#FF5C9EFA");
-    private static readonly Color LightSegmentBaseColor = Color.Parse("#FF4C9AFF");
-    private static readonly Color LightSegment0HoverColor = Color.Parse("#FF338BFF");
+
+    private static readonly IImmutableBrush LightInUseBrush = new ImmutableSolidColorBrush(Color.Parse("#FFC9E1FF"));
+    private static readonly IImmutableBrush DarkInUseBrush = new ImmutableSolidColorBrush(Color.Parse("#FF0F1D34"));
 
     private static readonly IImmutableBrush LightCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FFFFFFFF"));
     private static readonly IImmutableBrush DarkCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FF191919"));
 
-    private static readonly byte[] LightSegmentAlphas = [0xFF, 0x59, 0x26, 0x00];
-    private static readonly byte[] LightHoverAlphas = [0xFF, 0x7A, 0x40, 0x14];
-    private static readonly byte[] DarkSegmentAlphas = [0x73, 0x40, 0x1F, 0x00];
-    private static readonly byte[] DarkHoverAlphas = [0x96, 0x5E, 0x38, 0x14];
+    private static readonly IImmutableBrush LightSegmentHoverTintBrush = new ImmutableSolidColorBrush(Color.Parse("#14095BDE"));
+    private static readonly IImmutableBrush DarkSegmentHoverTintBrush = new ImmutableSolidColorBrush(Color.Parse("#225C9EFA"));
 
     public static readonly StyledProperty<ulong> InUseBytesProperty =
         AvaloniaProperty.Register<MemoryCompositionBar, ulong>(nameof(InUseBytes));
@@ -48,6 +50,12 @@ public sealed class MemoryCompositionBar : Control
     public static readonly StyledProperty<Color> AccentColorProperty =
         AvaloniaProperty.Register<MemoryCompositionBar, Color>(nameof(AccentColor), LightMemoryAccentColor);
 
+    public static readonly StyledProperty<IBrush?> InUseFillProperty =
+        AvaloniaProperty.Register<MemoryCompositionBar, IBrush?>(nameof(InUseFill));
+
+    public static readonly StyledProperty<IBrush?> CanvasFillProperty =
+        AvaloniaProperty.Register<MemoryCompositionBar, IBrush?>(nameof(CanvasFill));
+
     private int _hoveredSegment = -1;
 
     static MemoryCompositionBar()
@@ -58,12 +66,14 @@ public sealed class MemoryCompositionBar : Control
             StandbyBytesProperty,
             FreeBytesProperty,
             TotalBytesProperty,
-            AccentColorProperty);
+            AccentColorProperty,
+            InUseFillProperty,
+            CanvasFillProperty);
     }
 
     public MemoryCompositionBar()
     {
-        MinHeight = 52;
+        MinHeight = DefaultBarHeight;
         ClipToBounds = true;
     }
 
@@ -103,12 +113,24 @@ public sealed class MemoryCompositionBar : Control
         set => SetValue(AccentColorProperty, value);
     }
 
+    public IBrush? InUseFill
+    {
+        get => GetValue(InUseFillProperty);
+        set => SetValue(InUseFillProperty, value);
+    }
+
+    public IBrush? CanvasFill
+    {
+        get => GetValue(CanvasFillProperty);
+        set => SetValue(CanvasFillProperty, value);
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         var width = double.IsFinite(availableSize.Width) ? availableSize.Width : 240.0;
         var height = double.IsFinite(availableSize.Height) && availableSize.Height > 0
-            ? Math.Max(MinHeight, Math.Min(availableSize.Height, 52.0))
-            : 52.0;
+            ? Math.Max(MinHeight, Math.Min(availableSize.Height, DefaultBarHeight))
+            : DefaultBarHeight;
         return new Size(width, height);
     }
 
@@ -186,15 +208,12 @@ public sealed class MemoryCompositionBar : Control
         var accentBrush = new ImmutableSolidColorBrush(opaqueAccent);
         var dividerPen = new ImmutablePen(accentBrush, 1.0);
 
-        // Win11 25H2: Light uses #4C9AFF segment base (TASKMANAGER p=22) with #095BDE frame;
-        // Dark uses #5C9EFA segment base with #5C9EFA frame. Custom accent colors fall back cleanly.
-        var useWin11LightFill = !isDark && opaqueAccent == LightMemoryAccentColor;
-        var fillBase = useWin11LightFill ? LightSegmentBaseColor : opaqueAccent;
-        var alphas = isDark ? DarkSegmentAlphas : LightSegmentAlphas;
-        var hoverAlphas = isDark ? DarkHoverAlphas : LightHoverAlphas;
+        var canvasBrush = CanvasFill ?? (isDark ? DarkCanvasBrush : LightCanvasBrush);
+        var inUseBrush = InUseFill ?? (isDark ? DarkInUseBrush : LightInUseBrush);
+        var hoverTintBrush = isDark ? DarkSegmentHoverTintBrush : LightSegmentHoverTintBrush;
 
-        // Opaque canvas background (#FFFFFFFF Light / #FF191919 Dark)
-        context.FillRectangle(isDark ? DarkCanvasBrush : LightCanvasBrush, new Rect(0.0, 0.0, width, height));
+        // Opaque page canvas background (#FFFFFFFF Light / #FF191919 Dark)
+        context.FillRectangle(canvasBrush, new Rect(0.0, 0.0, width, height));
 
         var innerLeft = 1.0;
         var innerTop = 1.0;
@@ -214,20 +233,22 @@ public sealed class MemoryCompositionBar : Control
             }
 
             var isHovered = i == _hoveredSegment;
-            var alpha = isHovered ? hoverAlphas[i] : alphas[i];
             var rect = new Rect(cursorX, innerTop, segW, innerHeight);
 
-            if (alpha > 0)
+            // Segment 0 (In use): soft Win11 25H2 Memory area fill (#FF0F1D34 Dark / #FFC9E1FF Light)
+            // Segments 1-3 (Modified, Standby, Free): clean page canvas separated only by 1px accent dividers
+            if (i == 0)
             {
-                var fillColor = isHovered && i == 0 && useWin11LightFill
-                    ? LightSegment0HoverColor
-                    : Color.FromArgb(alpha, fillBase.R, fillBase.G, fillBase.B);
-                var fillBrush = new ImmutableSolidColorBrush(fillColor);
-                context.FillRectangle(fillBrush, rect);
+                context.FillRectangle(inUseBrush, rect);
+            }
+
+            if (isHovered)
+            {
+                context.FillRectangle(hoverTintBrush, rect);
             }
 
             // Crisp 1px vertical left divider in 100% opaque AccentColor for Modified, Standby, Free
-            if (i > 0 && cursorX > innerLeft + 0.5)
+            if (i > 0 && cursorX > innerLeft + 0.5 && cursorX < innerLeft + innerWidth - 0.5)
             {
                 var snapX = Math.Floor(cursorX) + 0.5;
                 context.DrawLine(dividerPen, new Point(snapX, innerTop), new Point(snapX, innerTop + innerHeight));

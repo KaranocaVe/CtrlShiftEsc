@@ -5,7 +5,7 @@
   <!-- ===================== 应用框架与标题栏 ===================== -->
   <sys:String x:Key="Str.App.Title">任务管理器</sys:String>
   <sys:String x:Key="Str.App.Brand">CtrlShiftEsc</sys:String>
-  <sys:String x:Key="Str.App.SearchPlaceholder">输入名称、发布者或 PID 以搜索</sys:String>
+  <sys:String x:Key="Str.App.SearchPlaceholder">键入要搜索的名称、发布者或 PID</sys:String>
   <sys:String x:Key="Str.App.SearchUnavailable">此页面不支持搜索</sys:String>
   <sys:String x:Key="Str.App.NoMatchingItems">未找到匹配项</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">清除搜索</sys:String>
@@ -241,6 +241,8 @@
   <sys:String x:Key="Str.Perf.SharedGpuMemory">共享 GPU 内存</sys:String>
   <sys:String x:Key="Str.Perf.UnifiedGpuMemory">统一 GPU 内存</sys:String>
   <sys:String x:Key="Str.Perf.GpuMemory">GPU 内存</sys:String>
+  <sys:String x:Key="Str.Perf.Temperature">温度</sys:String>
+  <sys:String x:Key="Str.Perf.LoadAverage">平均负载</sys:String>
   <sys:String x:Key="Str.Perf.GpuTemperature">GPU 温度</sys:String>
   <sys:String x:Key="Str.Perf.Power">功耗</sys:String>
   <sys:String x:Key="Str.Perf.Clock">频率</sys:String>
@@ -275,8 +277,11 @@
   <!-- ===================== 设置页面 ===================== -->
   <sys:String x:Key="Str.Settings.General">常规</sys:String>
   <sys:String x:Key="Str.Settings.WindowManagement">窗口管理</sys:String>
+  <sys:String x:Key="Str.Settings.WindowManagementDesc">指定默认任务管理器窗口行为</sys:String>
   <sys:String x:Key="Str.Settings.Appearance">外观</sys:String>
   <sys:String x:Key="Str.Settings.OtherOptions">其他选项</sys:String>
+  <sys:String x:Key="Str.Settings.OtherOptionsDesc">显示完整账户名，显示所有进程的历史记录，确认对话框设置</sys:String>
+  <sys:String x:Key="Str.Settings.DisplayAndPlatform">显示与平台</sys:String>
   <sys:String x:Key="Str.Settings.DiagnosticsData">诊断与数据</sys:String>
   <sys:String x:Key="Str.Settings.About">关于</sys:String>
 
@@ -285,7 +290,7 @@
   <sys:String x:Key="Str.Settings.UpdateSpeed">实时更新速度</sys:String>
   <sys:String x:Key="Str.Settings.UpdateSpeedDesc">控制遥测图表与进程指标的刷新频率。</sys:String>
 
-  <sys:String x:Key="Str.Settings.AlwaysOnTop">前端显示</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTop">置于顶层</sys:String>
   <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">保持 CtrlShiftEsc 窗口始终置顶于其他窗口之上。</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUse">使用时最小化</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">切换到其他应用窗口时自动最小化 CtrlShiftEsc。</sys:String>

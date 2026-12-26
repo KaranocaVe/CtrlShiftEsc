@@ -203,7 +203,7 @@
       </Grid>
     </Border>
 
-    <!-- ===================== FLAT SERVICE ROWS (24 DIP DEFAULT) ===================== -->
+    <!-- ===================== FLAT SERVICE ROWS (22 DIP COMPACT) ===================== -->
     <Grid Grid.Row="2">
       <ListBox Classes="cse-table"
                ItemsSource="{Binding Rows}"
@@ -229,14 +229,23 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:ServiceRowViewModel">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=24}"
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ChildRowHeight, FallbackValue=22}"
+                  MinHeight="22"
                   ToolTip.Tip="{Binding ReadOnlyTooltip}">
-              <!-- Name -->
+              <!-- Name + 12x12 Win11 Gear Icon -->
               <Border Grid.Column="0"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).NameColWidth, FallbackValue=164}"
-                      Padding="10,0,6,0">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Grid.Column="0"
+                      Padding="10,0,6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <PathIcon Grid.Column="0"
+                            Data="{DynamicResource Icon.Settings.Regular}"
+                            Width="12" Height="12"
+                            Foreground="{DynamicResource CseTextSecondaryBrush}"
+                            VerticalAlignment="Center"
+                            Margin="0,0,6,0" />
+                  <TextBlock Grid.Column="1"
                              Text="{Binding Name}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="12"
@@ -245,11 +254,12 @@
                              VerticalAlignment="Center"
                              TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding Name}" />
-                  <PathIcon Grid.Column="1"
+                  <PathIcon Grid.Column="2"
                             Data="{DynamicResource Icon.Shield.Regular}"
                             Width="12" Height="12"
                             Margin="6,0,0,0"
                             Foreground="{DynamicResource CseTextTertiaryBrush}"
+                            VerticalAlignment="Center"
                             IsVisible="{Binding IsReadOnly}"
                             ToolTip.Tip="{Binding ReadOnlyTooltip}" />
                 </Grid>
@@ -257,11 +267,16 @@
               <!-- PID -->
               <Border Grid.Column="1"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).PidColWidth, FallbackValue=66}"
-                      Padding="4,0,6,0">
+                      Padding="4,0,6,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding PidText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Description -->
-              <Border Grid.Column="2" Padding="8,0">
+              <Border Grid.Column="2"
+                      Padding="8,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding Description}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
@@ -274,7 +289,9 @@
               <!-- Status (clean plain 12px Regular text, NO dot) -->
               <Border Grid.Column="3"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).StatusColWidth, FallbackValue=104}"
-                      Padding="8,0">
+                      Padding="8,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding StatusText}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"

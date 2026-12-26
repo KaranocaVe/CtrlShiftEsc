@@ -36,26 +36,26 @@ public static class HeatmapHelper
         new ImmutableSolidColorBrush(Color.Parse("#B8FC682A")),
     ];
 
-    // Win11 25H2 System Accent 6-tier Light ramp (SystemAccentColorLight2 @ 0x1F/0x54/0xA8/0xFF + Light1 @ 0xE0)
+    // Win11 25H2 System Accent 6-tier Light ramp (measured directly from live Win11 25H2 Taskmgr.exe)
     private static readonly IBrush[] AccentLight =
     [
         TransparentBrush,
-        new ImmutableSolidColorBrush(Color.Parse("#1F4CC2FF")),
-        new ImmutableSolidColorBrush(Color.Parse("#544CC2FF")),
-        new ImmutableSolidColorBrush(Color.Parse("#A84CC2FF")),
-        new ImmutableSolidColorBrush(Color.Parse("#FF4CC2FF")),
-        new ImmutableSolidColorBrush(Color.Parse("#E00078D4")),
+        new ImmutableSolidColorBrush(Color.Parse("#FFD6F1FF")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF9CDDFF")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF62C7FF")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF28B2FF")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF0078D4")),
     ];
 
-    // Win11 25H2 System Accent 6-tier Dark ramp (SystemAccentColorDark2 @ 0x2B/0x73/0xBA/0xFF + Dark1 @ 0xFF)
+    // Win11 25H2 System Accent 6-tier Dark ramp (measured directly from live Win11 25H2 Taskmgr.exe)
     private static readonly IBrush[] AccentDark =
     [
         TransparentBrush,
-        new ImmutableSolidColorBrush(Color.Parse("#2B003E92")),
-        new ImmutableSolidColorBrush(Color.Parse("#73003E92")),
-        new ImmutableSolidColorBrush(Color.Parse("#BA003E92")),
-        new ImmutableSolidColorBrush(Color.Parse("#FF003E92")),
-        new ImmutableSolidColorBrush(Color.Parse("#FF005FB8")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF11243E")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF08336E")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF074596")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF0058BE")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF006EE6")),
     ];
 
     private static readonly IBrush LightHeatmapText = new ImmutableSolidColorBrush(Color.Parse("#FF1A1A1A"));
@@ -170,6 +170,59 @@ public static class HeatmapHelper
         return 5;
     }
 
+    public static int ComputeCpuTimeTier(TimeSpan cpuTime)
+    {
+        double minutes = cpuTime.TotalMinutes;
+        if (!double.IsFinite(minutes) || minutes < 1.0)
+        {
+            return 0;
+        }
+
+        if (minutes < 10.0)
+        {
+            return 1;
+        }
+
+        if (minutes < 60.0)
+        {
+            return 2;
+        }
+
+        if (minutes < 360.0)
+        {
+            return 3;
+        }
+
+        return 4;
+    }
+
+    public static int ComputeCumulativeBytesTier(ulong bytes)
+    {
+        const double mb = 1024.0 * 1024.0;
+        double megabytes = bytes / mb;
+        if (megabytes < 10.0)
+        {
+            return 0;
+        }
+
+        if (megabytes < 100.0)
+        {
+            return 1;
+        }
+
+        if (megabytes < 1024.0)
+        {
+            return 2;
+        }
+
+        if (megabytes < 10240.0)
+        {
+            return 3;
+        }
+
+        return 4;
+    }
+
     public static IBrush GetBackgroundBrush(int tier, HeatmapPaletteOption palette, bool isDark)
     {
         int clamped = Math.Clamp(tier, 0, MaxTier);
@@ -181,6 +234,17 @@ public static class HeatmapHelper
             (HeatmapPaletteOption.SystemAccent, true) => AccentDark[clamped],
             _ => TransparentBrush,
         };
+    }
+
+    /// <summary>
+    /// Returns the Win11 25H2 data-cell heatmap background brush. In Windows 11 Task Manager,
+    /// ALL metric data rows (Processes, Users, App History) start at Tier 1 (#D6F1FF Light / #11243E Dark)
+    /// even when the value is 0% or 0 MB/s; only group headers remain unshaded (Tier 0).
+    /// </summary>
+    public static IBrush GetDataCellBackgroundBrush(int tier, HeatmapPaletteOption palette, bool isDark, bool isAvailable = true)
+    {
+        int effectiveStop = isAvailable ? Math.Min(MaxTier, Math.Max(0, tier) + 1) : 1;
+        return GetBackgroundBrush(effectiveStop, palette, isDark);
     }
 
     public static IBrush GetForegroundBrush(int tier, HeatmapPaletteOption palette, bool isDark, bool isUnavailable = false)
@@ -207,5 +271,11 @@ public static class HeatmapHelper
         }
 
         return LightHeatmapText;
+    }
+
+    public static IBrush GetDataCellForegroundBrush(int tier, HeatmapPaletteOption palette, bool isDark, bool isUnavailable = false)
+    {
+        int effectiveStop = isUnavailable ? 1 : Math.Min(MaxTier, Math.Max(0, tier) + 1);
+        return GetForegroundBrush(effectiveStop, palette, isDark, isUnavailable);
     }
 }

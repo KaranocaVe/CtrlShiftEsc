@@ -1,4 +1,7 @@
 using System.Collections.ObjectModel;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CtrlShiftEsc.UI.Helpers;
@@ -24,6 +27,17 @@ public sealed partial class AppHistoryRowViewModel : ObservableObject
     [ObservableProperty] private string _lastSeenText = string.Empty;
     [ObservableProperty] private bool _isGuiApp;
 
+    [ObservableProperty] private int _cpuTimeHeatTier;
+    [ObservableProperty] private int _networkHeatTier;
+    [ObservableProperty] private int _diskIoHeatTier;
+
+    [ObservableProperty] private IBrush _cpuTimeHeatBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _cpuTimeForegroundBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _networkHeatBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _networkForegroundBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _diskIoHeatBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _diskIoForegroundBrush = Brushes.Transparent;
+
     public double SortCpuSeconds { get; set; }
     public long SortNetworkBytes { get; set; }
     public long SortDiskBytes { get; set; }
@@ -39,6 +53,8 @@ public sealed partial class AppHistoryViewModel : ObservableObject
     {
         _host = host;
         _showAllProcesses = host.Settings.Current.ShowHistoryForAllProcesses;
+        _host.Settings.SettingsChanged += OnSettingsChanged;
+        SubscribeToThemeChanges();
         Refresh();
     }
 
@@ -90,6 +106,24 @@ public sealed partial class AppHistoryViewModel : ObservableObject
         Refresh();
     }
 
+    public void RefreshVisualTheme()
+    {
+        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(RefreshVisualTheme);
+            return;
+        }
+
+        HeatmapPaletteOption palette = _host.Settings.Current.HeatmapPalette;
+        bool isDark = _host.IsDarkTheme;
+        foreach (AppHistoryRowViewModel row in _cache.Values)
+        {
+            ApplyHeatmapBrushes(row, palette, isDark);
+        }
+    }
+
+    public void RefreshVisualThemeOrLocalization() => Refresh();
+
     public void Refresh()
     {
         var loc = LocalizationService.Instance;
@@ -99,6 +133,8 @@ public sealed partial class AppHistoryViewModel : ObservableObject
 
         IReadOnlyList<AppHistoryRecord> records = _host.AppHistory.GetSnapshot(ShowAllProcesses);
         bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
+        HeatmapPaletteOption palette = _host.Settings.Current.HeatmapPalette;
+        bool isDark = _host.IsDarkTheme;
 
         var list = new List<AppHistoryRowViewModel>(records.Count);
         foreach (AppHistoryRecord rec in records)
@@ -127,6 +163,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject
             row.SortCpuSeconds = rec.CpuTimeSeconds;
             row.SortNetworkBytes = rec.NetworkBytes;
             row.SortDiskBytes = rec.DiskBytes;
+            ApplyHeatmapBrushes(row, palette, isDark);
             list.Add(row);
         }
 
@@ -217,6 +254,57 @@ public sealed partial class AppHistoryViewModel : ObservableObject
         _cache.Clear();
         Refresh();
         _host.ShowNotification("info", loc.GetString("Str.Nav.AppHistory", "App history"), "Cleared local application usage history.");
+    }
+
+    private void SubscribeToThemeChanges()
+    {
+        if (Application.Current is not { } app)
+        {
+            return;
+        }
+
+        var weakSelf = new WeakReference<AppHistoryViewModel>(this);
+        EventHandler? handler = null;
+        handler = (_, _) =>
+        {
+            if (weakSelf.TryGetTarget(out AppHistoryViewModel? target))
+            {
+                target.RefreshVisualTheme();
+            }
+            else if (handler is not null)
+            {
+                app.ActualThemeVariantChanged -= handler;
+            }
+        };
+        app.ActualThemeVariantChanged += handler;
+    }
+
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        RefreshVisualTheme();
+    }
+
+    private static void ApplyHeatmapBrushes(AppHistoryRowViewModel row, HeatmapPaletteOption palette, bool isDark)
+    {
+        double safeCpuSec = double.IsFinite(row.SortCpuSeconds) && row.SortCpuSeconds > 0
+            ? Math.Min(row.SortCpuSeconds, TimeSpan.MaxValue.TotalSeconds - 1)
+            : 0;
+        int cpuTier = HeatmapHelper.ComputeCpuTimeTier(TimeSpan.FromSeconds(safeCpuSec));
+        row.CpuTimeHeatTier = cpuTier;
+        row.CpuTimeHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(cpuTier, palette, isDark);
+        row.CpuTimeForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(cpuTier, palette, isDark);
+
+        ulong safeNetBytes = row.SortNetworkBytes > 0 ? (ulong)row.SortNetworkBytes : 0UL;
+        int netTier = HeatmapHelper.ComputeCumulativeBytesTier(safeNetBytes);
+        row.NetworkHeatTier = netTier;
+        row.NetworkHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(netTier, palette, isDark);
+        row.NetworkForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(netTier, palette, isDark);
+
+        ulong safeDiskBytes = row.SortDiskBytes > 0 ? (ulong)row.SortDiskBytes : 0UL;
+        int diskTier = HeatmapHelper.ComputeCumulativeBytesTier(safeDiskBytes);
+        row.DiskIoHeatTier = diskTier;
+        row.DiskIoHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(diskTier, palette, isDark);
+        row.DiskIoForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(diskTier, palette, isDark);
     }
 
     private void NotifySortProperties()

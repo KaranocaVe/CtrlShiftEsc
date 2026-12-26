@@ -20,11 +20,11 @@
     },
     {
       "key": "Icon.Performance.Regular",
-      "file": "assets/Pulse/SVG/ic_fluent_pulse_20_regular.svg"
+      "file": "assets/Pulse Square/SVG/ic_fluent_pulse_square_20_regular.svg"
     },
     {
       "key": "Icon.Performance.Filled",
-      "file": "assets/Pulse/SVG/ic_fluent_pulse_20_filled.svg"
+      "file": "assets/Pulse Square/SVG/ic_fluent_pulse_square_20_filled.svg"
     },
     {
       "key": "Icon.AppHistory.Regular",
@@ -36,11 +36,11 @@
     },
     {
       "key": "Icon.Startup.Regular",
-      "file": "assets/Top Speed/SVG/ic_fluent_top_speed_20_regular.svg"
+      "file": "assets/Gauge/SVG/ic_fluent_gauge_20_regular.svg"
     },
     {
       "key": "Icon.Startup.Filled",
-      "file": "assets/Top Speed/SVG/ic_fluent_top_speed_20_filled.svg"
+      "file": "assets/Gauge/SVG/ic_fluent_gauge_20_filled.svg"
     },
     {
       "key": "Icon.Users.Regular",
@@ -100,19 +100,19 @@
     },
     {
       "key": "Icon.EndTask.Regular",
-      "file": "assets/Dismiss Circle/SVG/ic_fluent_dismiss_circle_20_regular.svg"
+      "file": "assets/Prohibited/SVG/ic_fluent_prohibited_20_regular.svg"
     },
     {
       "key": "Icon.EndTask.Filled",
-      "file": "assets/Dismiss Circle/SVG/ic_fluent_dismiss_circle_20_filled.svg"
+      "file": "assets/Prohibited/SVG/ic_fluent_prohibited_20_filled.svg"
     },
     {
       "key": "Icon.Leaf.Regular",
-      "file": "assets/Leaf One/SVG/ic_fluent_leaf_one_20_regular.svg"
+      "file": "assets/Leaf Two/SVG/ic_fluent_leaf_two_20_regular.svg"
     },
     {
       "key": "Icon.Leaf.Filled",
-      "file": "assets/Leaf One/SVG/ic_fluent_leaf_one_20_filled.svg"
+      "file": "assets/Leaf Two/SVG/ic_fluent_leaf_two_20_filled.svg"
     },
     {
       "key": "Icon.Pause.Regular",
@@ -308,11 +308,11 @@
     },
     {
       "key": "Icon.RunNewTask.Regular",
-      "file": "assets/Add Square/SVG/ic_fluent_add_square_20_regular.svg"
+      "file": "assets/Apps Add In/SVG/ic_fluent_apps_add_in_20_regular.svg"
     },
     {
       "key": "Icon.RunNewTask.Filled",
-      "file": "assets/Add Square/SVG/ic_fluent_add_square_20_filled.svg"
+      "file": "assets/Apps Add In/SVG/ic_fluent_apps_add_in_20_filled.svg"
     },
     {
       "key": "Icon.Palette.Regular",
@@ -340,11 +340,11 @@
     },
     {
       "key": "Icon.OpenExternal.Regular",
-      "file": "assets/Open/SVG/ic_fluent_open_20_regular.svg"
+      "file": "assets/Apps Settings/SVG/ic_fluent_apps_settings_20_regular.svg"
     },
     {
       "key": "Icon.OpenExternal.Filled",
-      "file": "assets/Open/SVG/ic_fluent_open_20_filled.svg"
+      "file": "assets/Apps Settings/SVG/ic_fluent_apps_settings_20_filled.svg"
     },
     {
       "key": "Icon.SignOut.Regular",
@@ -356,11 +356,11 @@
     },
     {
       "key": "Icon.Disconnect.Regular",
-      "file": "assets/Plug Disconnected/SVG/ic_fluent_plug_disconnected_20_regular.svg"
+      "file": "assets/Person Prohibited/SVG/ic_fluent_person_prohibited_20_regular.svg"
     },
     {
       "key": "Icon.Disconnect.Filled",
-      "file": "assets/Plug Disconnected/SVG/ic_fluent_plug_disconnected_20_filled.svg"
+      "file": "assets/Person Prohibited/SVG/ic_fluent_person_prohibited_20_filled.svg"
     },
     {
       "key": "Icon.RestartTask.Regular",
@@ -380,11 +380,11 @@
     },
     {
       "key": "Icon.Document.Regular",
-      "file": "assets/Document/SVG/ic_fluent_document_20_regular.svg"
+      "file": "assets/Slide Text/SVG/ic_fluent_slide_text_20_regular.svg"
     },
     {
       "key": "Icon.Document.Filled",
-      "file": "assets/Document/SVG/ic_fluent_document_20_filled.svg"
+      "file": "assets/Slide Text/SVG/ic_fluent_slide_text_20_filled.svg"
     },
     {
       "key": "Icon.CheckmarkTick.Regular",

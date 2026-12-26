@@ -4,7 +4,7 @@
              x:Class="CtrlShiftEsc.UI.Views.StartupAppsView"
              x:DataType="vm:StartupAppsViewModel">
 
-  <Grid RowDefinitions="Auto,34,*">
+  <Grid RowDefinitions="Auto,28,34,*">
 
     <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
     <Border Grid.Row="0" Classes="page-commandbar">
@@ -31,7 +31,7 @@
                   IsEnabled="{Binding CanEnableSelected}"
                   ToolTip.Tip="{Binding SelectedToggleTooltip}">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <PathIcon Data="{DynamicResource Icon.Checkmark.Regular}" Width="15" Height="15" />
+              <PathIcon Data="{DynamicResource Icon.CheckmarkTick.Regular}" Width="14" Height="14" />
               <TextBlock Text="{DynamicResource Str.Cmd.Enable}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -43,6 +43,16 @@
             <StackPanel Orientation="Horizontal" Spacing="8">
               <PathIcon Data="{DynamicResource Icon.EndTask.Regular}" Width="15" Height="15" />
               <TextBlock Text="{DynamicResource Str.Cmd.Disable}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Classes="command-btn"
+                  Command="{Binding ShowPropertiesCommand}"
+                  IsEnabled="{Binding HasSelection}"
+                  ToolTip.Tip="{DynamicResource Str.Cmd.Properties}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{DynamicResource Icon.Document.Regular}" Width="15" Height="15" />
+              <TextBlock Text="{DynamicResource Str.Cmd.Properties}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
 
@@ -64,8 +74,23 @@
       </Grid>
     </Border>
 
+    <!-- ===================== LAST BIOS / BOOT TIME STRIP (32 DIP) ===================== -->
+    <Border Grid.Row="1"
+            Height="32"
+            Padding="0,6,16,2"
+            Background="Transparent">
+      <TextBlock Text="{Binding LastBiosTimeText}"
+                 FontFamily="{DynamicResource CseUiFontFamily}"
+                 FontSize="12"
+                 FontWeight="Normal"
+                 FontFeatures="+tnum"
+                 Foreground="{DynamicResource CseTextPrimaryBrush}"
+                 HorizontalAlignment="Right"
+                 VerticalAlignment="Center" />
+    </Border>
+
     <!-- ===================== COLUMN HEADERS (34 DIP) ===================== -->
-    <Border Grid.Row="1" Classes="table-header-bar">
+    <Border Grid.Row="2" Classes="table-header-bar">
       <Grid ColumnDefinitions="*,164,96,120,164">
         <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="10,2,6,3">
           <Grid RowDefinitions="9,*">
@@ -116,7 +141,7 @@
     </Border>
 
     <!-- ===================== ROWS (28 DIP DEFAULT) ===================== -->
-    <Grid Grid.Row="2">
+    <Grid Grid.Row="3">
       <ListBox Classes="cse-table"
                ItemsSource="{Binding Rows}"
                SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
@@ -130,6 +155,7 @@
             <MenuItem Header="{DynamicResource Str.Cmd.Enable}" Command="{Binding EnableSelectedCommand}" IsEnabled="{Binding CanEnableSelected}" />
             <MenuItem Header="{DynamicResource Str.Cmd.Disable}" Command="{Binding DisableSelectedCommand}" IsEnabled="{Binding CanDisableSelected}" />
             <Separator />
+            <MenuItem Header="{DynamicResource Str.Cmd.Properties}" Command="{Binding ShowPropertiesCommand}" IsEnabled="{Binding HasSelection}" />
             <MenuItem Header="{DynamicResource Str.Cmd.OpenFileLocation}" Command="{Binding OpenFileLocationCommand}" IsEnabled="{Binding HasSelection}" />
             <MenuItem Header="{DynamicResource Str.Cmd.SearchOnline}" Command="{Binding SearchOnlineCommand}" IsEnabled="{Binding HasSelection}" />
           </ContextMenu>
@@ -141,7 +167,10 @@
                   Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=28}"
                   ToolTip.Tip="{Binding CommandText}">
               <!-- Name + 16x16 Native AppIcon -->
-              <Border Grid.Column="0" Padding="10,0,8,0">
+              <Border Grid.Column="0"
+                      Padding="10,0,8,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <Grid ColumnDefinitions="16,*" ColumnSpacing="8">
                   <Panel Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
                     <Image Source="{Binding AppIcon}"
@@ -165,7 +194,10 @@
                 </Grid>
               </Border>
               <!-- Publisher -->
-              <Border Grid.Column="1" Padding="8,0">
+              <Border Grid.Column="1"
+                      Padding="8,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding Publisher}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
@@ -175,7 +207,10 @@
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Status (clean plain 12px Regular text, NO dot) -->
-              <Border Grid.Column="2" Padding="8,0">
+              <Border Grid.Column="2"
+                      Padding="8,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding StatusText}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
@@ -185,7 +220,10 @@
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Startup impact -->
-              <Border Grid.Column="3" Padding="8,0">
+              <Border Grid.Column="3"
+                      Padding="8,0"
+                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding ImpactText}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"

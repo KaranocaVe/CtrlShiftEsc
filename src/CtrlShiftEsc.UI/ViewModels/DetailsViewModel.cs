@@ -451,8 +451,8 @@ public sealed partial class DetailsViewModel : ObservableObject
             row.PidText = proc.Pid.ToString(CultureInfo.CurrentUICulture);
             row.StatusText = PlatformFormatter.FormatProcessStatus(proc.Status);
             row.UserName = string.IsNullOrWhiteSpace(proc.User) ? MetricFormatter.UnavailableDash : proc.User;
-            row.CpuText = proc.CpuPct.IsAvailable
-                ? string.Format(CultureInfo.CurrentUICulture, "{0:F1}%", proc.CpuPct.Value)
+            row.CpuText = proc.CpuPct.IsAvailable && double.IsFinite(proc.CpuPct.Value)
+                ? Math.Clamp((int)Math.Round(proc.CpuPct.Value), 0, 100).ToString("D2", CultureInfo.InvariantCulture)
                 : MetricFormatter.UnavailableDash;
             row.MemoryText = proc.MemoryWorkingBytes.IsAvailable
                 ? string.Format(CultureInfo.CurrentUICulture, "{0:N0} K", proc.MemoryWorkingBytes.Value / 1024UL)

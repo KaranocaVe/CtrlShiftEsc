@@ -241,6 +241,8 @@
   <sys:String x:Key="Str.Perf.SharedGpuMemory">Shared GPU memory</sys:String>
   <sys:String x:Key="Str.Perf.UnifiedGpuMemory">Unified GPU memory</sys:String>
   <sys:String x:Key="Str.Perf.GpuMemory">GPU Memory</sys:String>
+  <sys:String x:Key="Str.Perf.Temperature">Temperature</sys:String>
+  <sys:String x:Key="Str.Perf.LoadAverage">Load average</sys:String>
   <sys:String x:Key="Str.Perf.GpuTemperature">GPU Temperature</sys:String>
   <sys:String x:Key="Str.Perf.Power">Power</sys:String>
   <sys:String x:Key="Str.Perf.Clock">Clock</sys:String>
@@ -275,8 +277,11 @@
   <!-- ===================== SETTINGS PAGE ===================== -->
   <sys:String x:Key="Str.Settings.General">General</sys:String>
   <sys:String x:Key="Str.Settings.WindowManagement">Window management</sys:String>
+  <sys:String x:Key="Str.Settings.WindowManagementDesc">Specify default Task Manager window behavior</sys:String>
   <sys:String x:Key="Str.Settings.Appearance">Appearance</sys:String>
   <sys:String x:Key="Str.Settings.OtherOptions">Other options</sys:String>
+  <sys:String x:Key="Str.Settings.OtherOptionsDesc">Show full account name, show history for all processes, confirmation dialogs</sys:String>
+  <sys:String x:Key="Str.Settings.DisplayAndPlatform">Display &amp; platform</sys:String>
   <sys:String x:Key="Str.Settings.DiagnosticsData">Diagnostics &amp; data</sys:String>
   <sys:String x:Key="Str.Settings.About">About</sys:String>
 

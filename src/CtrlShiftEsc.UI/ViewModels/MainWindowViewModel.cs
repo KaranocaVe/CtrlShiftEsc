@@ -17,7 +17,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public const double OpenPaneLength = 240;
     public const double CompactPaneLength = 48;
     public const double CompactModeThresholdWidth = 540;
-    public const double ExpandedModeThresholdWidth = 800;
+    public const double ExpandedModeThresholdWidth = 640;
 
     private readonly ICoreClient _coreClient;
     private readonly SettingsService _settings;
@@ -38,6 +38,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private bool _wasExplicitlyPaused;
     private bool _firstSnapshotFired;
     private bool _startupLoadedOnce;
+    private bool _useOverlayDrawer;
     private bool _disposed;
 
     public MainWindowViewModel(
@@ -120,8 +121,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public bool UseCustomWin11Chrome =>
         !OperatingSystem.IsWindows() &&
         _settings.Current.WindowChromeStyle == WindowChromeStyleOption.Windows11;
+    public bool ShowWin11CaptionButtons => UseCustomWin11Chrome || OperatingSystem.IsWindows();
     public bool ShowMacTrafficLightSpacer => OperatingSystem.IsMacOS() && !UseCustomWin11Chrome;
-    public bool ShowWindowsNativeCaptionSpacer => OperatingSystem.IsWindows();
+    public bool ShowWindowsNativeCaptionSpacer => false;
     public bool IsElevated { get; }
 
     public ObservableCollection<NavItemViewModel> NavItems { get; }
@@ -181,7 +183,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NavPaneWidth))]
-    private bool _isNavPaneExpanded = true;
+    private bool _isNavPaneExpanded;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NavPaneWidth))]
@@ -326,17 +328,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         if (windowWidth < CompactModeThresholdWidth)
         {
             IsNavMinimalMode = true;
+            _useOverlayDrawer = true;
             IsNavPaneExpanded = false;
         }
         else if (windowWidth < ExpandedModeThresholdWidth)
         {
             IsNavMinimalMode = false;
+            _useOverlayDrawer = true;
             IsNavPaneExpanded = false;
             IsOverlayDrawerOpen = false;
         }
         else
         {
             IsNavMinimalMode = false;
+            _useOverlayDrawer = false;
             IsOverlayDrawerOpen = false;
             IsNavPaneExpanded = _settings.Current.NavPaneExpanded;
         }
@@ -372,7 +377,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     [RelayCommand]
     private void ToggleNavPane()
     {
-        if (IsNavMinimalMode)
+        if (IsNavMinimalMode || _useOverlayDrawer)
         {
             IsOverlayDrawerOpen = !IsOverlayDrawerOpen;
             return;
@@ -535,6 +540,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         AppSettings s = _settings.Current;
         AlwaysOnTop = s.AlwaysOnTop;
         CurrentUpdateSpeed = s.UpdateSpeed;
+        if (!IsNavMinimalMode && !_useOverlayDrawer)
+        {
+            IsNavPaneExpanded = s.NavPaneExpanded;
+        }
         UpdateDensityHeights();
         UpdatePauseState();
         PerformanceVm.UpdateTimeWindowLabel();
@@ -555,6 +564,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         {
             _lastWindowChromeStyle = s.WindowChromeStyle;
             OnPropertyChanged(nameof(UseCustomWin11Chrome));
+            OnPropertyChanged(nameof(ShowWin11CaptionButtons));
             OnPropertyChanged(nameof(ShowMacTrafficLightSpacer));
             WindowChromeChanged?.Invoke();
         }

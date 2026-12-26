@@ -15,7 +15,7 @@
   <sys:Double x:Key="CseFontSizeCaption">12</sys:Double>
   <sys:Double x:Key="CseFontSizeTable">12</sys:Double>
   <sys:Double x:Key="CseFontSizeBody">14</sys:Double>
-  <sys:Double x:Key="CseFontSizePageTitle">14</sys:Double>
+  <sys:Double x:Key="CseFontSizePageTitle">16</sys:Double>
   <sys:Double x:Key="CseFontSizeHeaderSummary">16</sys:Double>
   <sys:Double x:Key="CseFontSizeGroupHeader">16</sys:Double>
   <sys:Double x:Key="CseFontSizePerfSubtitle">16</sys:Double>
@@ -28,8 +28,8 @@
   <CornerRadius x:Key="CseCornerRadiusMd">8</CornerRadius>
   <CornerRadius x:Key="CseCornerRadiusContentLayer">8,0,0,0</CornerRadius>
 
-  <sys:Double x:Key="CseTitleBarHeight">46</sys:Double>
-  <sys:Double x:Key="CseCommandBarHeight">52</sys:Double>
+  <sys:Double x:Key="CseTitleBarHeight">52</sys:Double>
+  <sys:Double x:Key="CseCommandBarHeight">51</sys:Double>
   <sys:Double x:Key="CseNavPaneCompactWidth">48</sys:Double>
   <sys:Double x:Key="CseNavPaneExpandedWidth">240</sys:Double>
   <sys:Double x:Key="CseRowHeightDefault">28</sys:Double>
@@ -48,8 +48,8 @@
       <Color x:Key="CseBackdropColor">#FFF3F3F3</Color>
       <Color x:Key="CseLayerColor">#FFFFFFFF</Color>
       <Color x:Key="CseSidebarChartBackgroundColor">#FFFFFFFF</Color>
-      <Color x:Key="CseCardColor">#B3FFFFFF</Color>
-      <Color x:Key="CseCardSecondaryColor">#80F6F6F6</Color>
+      <Color x:Key="CseCardColor">#E6FFFFFF</Color>
+      <Color x:Key="CseCardSecondaryColor">#E6FFFFFF</Color>
       <Color x:Key="CseControlColor">#B3FFFFFF</Color>
       <Color x:Key="CseControlHoverColor">#80F9F9F9</Color>
       <Color x:Key="CseControlPressedColor">#4DF9F9F9</Color>
@@ -88,6 +88,15 @@
       <SolidColorBrush x:Key="CseSelectionOverlayBrush" Color="{StaticResource CseSelectionOverlayColor}" />
       <SolidColorBrush x:Key="CseDialogSurfaceBackgroundBrush" Color="#FFFFFFFF" />
       <SolidColorBrush x:Key="CseDialogFooterBackgroundBrush" Color="#FFF3F3F3" />
+      <SolidColorBrush x:Key="CseSearchBoxFillBrush" Color="#FFFCFAFA" />
+      <SolidColorBrush x:Key="CseSearchBoxHoverFillBrush" Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="CseSearchBoxBorderBrush" Color="#14000000" />
+      <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#29000000" />
+      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FFF6F6F6" />
+      <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FFF9F9F9" />
+      <SolidColorBrush x:Key="CseChartBorderBrush" Color="#FF757575" />
+      <SolidColorBrush x:Key="CseHeatmapColDividerBrush" Color="#FFB3D7E9" />
+      <SolidColorBrush x:Key="CseSubtleRowDividerBrush" Color="#FFEFEFEF" />
 
       <!-- WinUI 3 Control Elevation Borders & Strokes -->
       <LinearGradientBrush x:Key="CseControlElevationBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
@@ -144,7 +153,7 @@
       <Color x:Key="CseTitleTextForegroundColor">#FF000000</Color>
       <Color x:Key="CseChartTextColor">#FF707070</Color>
       <Color x:Key="CseColumnHeaderTextColor">#FF4C607A</Color>
-      <Color x:Key="CseGroupHeaderTextColor">#FF1F59C3</Color>
+      <Color x:Key="CseGroupHeaderTextColor">#FF1A1A1A</Color>
       <Color x:Key="CseLinkTextColor">#FF003E92</Color>
 
       <SolidColorBrush x:Key="CseTextPrimaryBrush" Color="{StaticResource CseTextPrimaryColor}" />
@@ -158,15 +167,15 @@
       <SolidColorBrush x:Key="CseLinkTextBrush" Color="{StaticResource CseLinkTextColor}" />
 
       <!-- Accent & Status -->
-      <Color x:Key="CseAccentColor">#FF005FB8</Color>
+      <Color x:Key="CseAccentColor">#FF0067C0</Color>
       <Color x:Key="CseTextOnAccentColor">#FFFFFFFF</Color>
       <Color x:Key="CseSuccessColor">#FF0F7B0F</Color>
       <Color x:Key="CseCautionColor">#FF9D5D00</Color>
       <Color x:Key="CseCriticalColor">#FFC42B1C</Color>
 
       <SolidColorBrush x:Key="CseAccentBrush" Color="{StaticResource CseAccentColor}" />
-      <SolidColorBrush x:Key="CseAccentHoverBrush" Color="#E6005FB8" />
-      <SolidColorBrush x:Key="CseAccentPressedBrush" Color="#CC005FB8" />
+      <SolidColorBrush x:Key="CseAccentHoverBrush" Color="#E60067C0" />
+      <SolidColorBrush x:Key="CseAccentPressedBrush" Color="#CC0067C0" />
       <SolidColorBrush x:Key="CseTextOnAccentBrush" Color="{StaticResource CseTextOnAccentColor}" />
       <SolidColorBrush x:Key="CseSuccessBrush" Color="{StaticResource CseSuccessColor}" />
       <SolidColorBrush x:Key="CseCautionBrush" Color="{StaticResource CseCautionColor}" />
@@ -182,7 +191,7 @@
 
       <Color x:Key="CseChartMemoryColor">#FF095BDE</Color>
       <Color x:Key="CseChartMemoryFillColor">#4D4C9AFF</Color>
-      <Color x:Key="CseBarchartInuseBackgroundColor">#FF4C9AFF</Color>
+      <Color x:Key="CseBarchartInuseBackgroundColor">#FFC9E1FF</Color>
       <Color x:Key="CseBarchartAvailableBackgroundColor">#FFFFFFFF</Color>
       <SolidColorBrush x:Key="CseChartMemoryBrush" Color="{StaticResource CseChartMemoryColor}" />
       <SolidColorBrush x:Key="CseChartMemoryFillBrush" Color="{StaticResource CseChartMemoryFillColor}" />
@@ -225,13 +234,13 @@
       <SolidColorBrush x:Key="CseHeatmapTier5Brush" Color="{StaticResource CseHeatmapTier5Color}" />
       <SolidColorBrush x:Key="CseHeatmapTier4ForegroundBrush" Color="#FF1A1A1A" />
 
-      <!-- System Accent 6-Tier Heatmap Tokens (Light, Win11 25H2 default) -->
+      <!-- System Accent 6-Tier Heatmap Tokens (Light, Win11 25H2 measured RGBs) -->
       <SolidColorBrush x:Key="CseHeatmapAccentTier0Brush" Color="#00000000" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier1Brush" Color="#1F4CC2FF" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier2Brush" Color="#544CC2FF" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier3Brush" Color="#A84CC2FF" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier4Brush" Color="#FF4CC2FF" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier5Brush" Color="#E00078D4" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier1Brush" Color="#FFD6F1FF" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier2Brush" Color="#FF9CDDFF" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier3Brush" Color="#FF62C7FF" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier4Brush" Color="#FF28B2FF" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier5Brush" Color="#FF0078D4" />
     </ResourceDictionary>
 
     <!-- ===================== DARK THEME (Win11 25H2 Build 26200) ===================== -->
@@ -240,8 +249,8 @@
       <Color x:Key="CseBackdropColor">#FF202020</Color>
       <Color x:Key="CseLayerColor">#FF191919</Color>
       <Color x:Key="CseSidebarChartBackgroundColor">#FF292929</Color>
-      <Color x:Key="CseCardColor">#0DFFFFFF</Color>
-      <Color x:Key="CseCardSecondaryColor">#07FFFFFF</Color>
+      <Color x:Key="CseCardColor">#12FFFFFF</Color>
+      <Color x:Key="CseCardSecondaryColor">#12FFFFFF</Color>
       <Color x:Key="CseControlColor">#0FFFFFFF</Color>
       <Color x:Key="CseControlHoverColor">#15FFFFFF</Color>
       <Color x:Key="CseControlPressedColor">#08FFFFFF</Color>
@@ -280,6 +289,15 @@
       <SolidColorBrush x:Key="CseSelectionOverlayBrush" Color="{StaticResource CseSelectionOverlayColor}" />
       <SolidColorBrush x:Key="CseDialogSurfaceBackgroundBrush" Color="#FF2B2B2B" />
       <SolidColorBrush x:Key="CseDialogFooterBackgroundBrush" Color="#FF202020" />
+      <SolidColorBrush x:Key="CseSearchBoxFillBrush" Color="#0FFFFFFF" />
+      <SolidColorBrush x:Key="CseSearchBoxHoverFillBrush" Color="#15FFFFFF" />
+      <SolidColorBrush x:Key="CseSearchBoxBorderBrush" Color="#12FFFFFF" />
+      <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#26FFFFFF" />
+      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FF272727" />
+      <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FF242424" />
+      <SolidColorBrush x:Key="CseChartBorderBrush" Color="#FF757575" />
+      <SolidColorBrush x:Key="CseHeatmapColDividerBrush" Color="#FF233C5F" />
+      <SolidColorBrush x:Key="CseSubtleRowDividerBrush" Color="#FF282828" />
 
       <!-- WinUI 3 Control Elevation Borders & Strokes (Top specular highlight in Dark mode) -->
       <LinearGradientBrush x:Key="CseControlElevationBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
@@ -374,7 +392,7 @@
 
       <Color x:Key="CseChartMemoryColor">#FF5C9EFA</Color>
       <Color x:Key="CseChartMemoryFillColor">#6600225C</Color>
-      <Color x:Key="CseBarchartInuseBackgroundColor">#4C768DF1</Color>
+      <Color x:Key="CseBarchartInuseBackgroundColor">#FF0F1D34</Color>
       <Color x:Key="CseBarchartAvailableBackgroundColor">#FF191919</Color>
       <SolidColorBrush x:Key="CseChartMemoryBrush" Color="{StaticResource CseChartMemoryColor}" />
       <SolidColorBrush x:Key="CseChartMemoryFillBrush" Color="{StaticResource CseChartMemoryFillColor}" />
@@ -417,13 +435,13 @@
       <SolidColorBrush x:Key="CseHeatmapTier5Brush" Color="{StaticResource CseHeatmapTier5Color}" />
       <SolidColorBrush x:Key="CseHeatmapTier4ForegroundBrush" Color="#FFFFFFFF" />
 
-      <!-- System Accent 6-Tier Heatmap Tokens (Dark, Win11 25H2 default) -->
+      <!-- System Accent 6-Tier Heatmap Tokens (Dark, Win11 25H2 measured RGBs) -->
       <SolidColorBrush x:Key="CseHeatmapAccentTier0Brush" Color="#00000000" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier1Brush" Color="#2B003E92" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier2Brush" Color="#73003E92" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier3Brush" Color="#BA003E92" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier4Brush" Color="#FF003E92" />
-      <SolidColorBrush x:Key="CseHeatmapAccentTier5Brush" Color="#FF005FB8" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier1Brush" Color="#FF11243E" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier2Brush" Color="#FF08336E" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier3Brush" Color="#FF074596" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier4Brush" Color="#FF0058BE" />
+      <SolidColorBrush x:Key="CseHeatmapAccentTier5Brush" Color="#FF006EE6" />
     </ResourceDictionary>
 
   </ResourceDictionary.ThemeDictionaries>
