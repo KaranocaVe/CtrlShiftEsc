@@ -149,6 +149,7 @@ pub struct MacOsProvider {
     hv_support: Option<bool>,
     is_vm: bool,
     cpu_model: String,
+    #[cfg(target_arch = "aarch64")]
     os_version: String,
     static_host_info: HostInfo,
     prev_proc_counters: HashMap<ProcessIdentity, PrevProcCounters>,
@@ -202,6 +203,7 @@ impl MacOsProvider {
                     .filter(|s| !s.is_empty())
                     .unwrap_or_else(|| "Apple Silicon".to_string())
             });
+        #[cfg(target_arch = "aarch64")]
         let os_version = System::os_version().unwrap_or_else(|_| "macOS".to_string());
 
         let mut static_host_info =
@@ -221,6 +223,7 @@ impl MacOsProvider {
             hv_support,
             is_vm,
             cpu_model,
+            #[cfg(target_arch = "aarch64")]
             os_version,
             static_host_info,
             prev_proc_counters: HashMap::new(),
