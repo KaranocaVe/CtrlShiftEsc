@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Headless;
 using CtrlShiftEsc.UI;
+using Xunit;
 
 [assembly: AvaloniaTestApplication(typeof(CtrlShiftEsc.UI.Tests.TestAppBuilder))]
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
 
 namespace CtrlShiftEsc.UI.Tests;
 
