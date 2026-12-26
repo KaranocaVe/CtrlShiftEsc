@@ -1142,7 +1142,7 @@ impl PlatformProvider for MacOsProvider {
             process_priority: true,
             process_affinity: false,
             process_suspend_resume: true,
-            process_efficiency_mode: true,
+            process_efficiency_mode: false,
             startup_apps: true,
             user_sessions: true,
             services_backend: ServicesBackendKind::MacOsLaunchd,
@@ -1306,14 +1306,13 @@ impl PlatformProvider for MacOsProvider {
             ProcessAction::Kill => send_signal(pid_i32, libc::SIGKILL),
             ProcessAction::TerminateTree => {
                 self.base.refresh_processes();
-                let mut descendants = collect_descendants_bottom_up(&self.base.system, target.pid);
-                descendants.push(target.pid);
+                let descendants = collect_descendants_bottom_up(&self.base.system, target.pid);
                 for pid in descendants {
                     if let Ok(p) = i32::try_from(pid) {
                         let _ = send_signal(p, libc::SIGTERM);
                     }
                 }
-                Ok(())
+                send_signal(pid_i32, libc::SIGTERM)
             }
             ProcessAction::Suspend => send_signal(pid_i32, libc::SIGSTOP),
             ProcessAction::Resume => send_signal(pid_i32, libc::SIGCONT),
@@ -1326,25 +1325,24 @@ impl PlatformProvider for MacOsProvider {
                 }
                 Ok(())
             }
-            ProcessAction::SetEfficiencyMode(enable) => {
-                let prio = if enable { libc::PRIO_DARWIN_BG } else { 0 };
-                // SAFETY: PRIO_DARWIN_PROCESS + PRIO_DARWIN_BG is Apple's documented QoS background API.
-                let rc = unsafe { libc::setpriority(libc::PRIO_DARWIN_PROCESS, target.pid, prio) };
-                if rc != 0 {
-                    return Err(map_errno(std::io::Error::last_os_error(), target.pid));
-                }
-                Ok(())
-            }
+            ProcessAction::SetEfficiencyMode(_) => Err(CoreError::NotSupported(
+                "macOS XNU restricts PRIO_DARWIN_PROCESS background throttling to the calling process (PID 0)".to_string(),
+            )),
             ProcessAction::SetAffinity(_) => Err(CoreError::NotSupported(
                 "macOS XNU does not expose hard CPU core affinity pinning".to_string(),
             )),
         }
     }
 
-    fn control_service(&mut self, name: &str, action: ServiceAction) -> Result<(), CoreError> {
-        let uid = unsafe { libc::geteuid() };
+    fn control_service(
+        &mut self,
+        name: &str,
+        scope: Option<&str>,
+        action: ServiceAction,
+    ) -> Result<(), CoreError> {
         let services = collect_launchd_services();
-        if let Some(svc) = services.iter().find(|s| s.name == name)
+        let matched = services.iter().find(|s| s.name == name);
+        if let Some(svc) = matched
             && svc.is_read_only
         {
             return Err(CoreError::PermissionDenied(format!(
@@ -1352,7 +1350,16 @@ impl PlatformProvider for MacOsProvider {
             )));
         }
 
-        let target = format!("gui/{uid}/{name}");
+        let effective_domain = scope
+            .or_else(|| matched.map(|s| s.domain.as_str()))
+            .unwrap_or("user");
+        let target = if effective_domain.eq_ignore_ascii_case("system") {
+            format!("system/{name}")
+        } else {
+            let uid = resolve_console_gui_uid();
+            format!("gui/{uid}/{name}")
+        };
+
         let output = match action {
             ServiceAction::Start => Command::new("/bin/launchctl")
                 .args(["kickstart", &target])
@@ -1375,7 +1382,7 @@ impl PlatformProvider for MacOsProvider {
     }
 
     fn control_startup_app(&mut self, id: &str, action: StartupAction) -> Result<(), CoreError> {
-        let uid = unsafe { libc::geteuid() };
+        let uid = resolve_console_gui_uid();
         let subcmd = match action {
             StartupAction::Enable => "enable",
             StartupAction::Disable => "disable",
@@ -1920,7 +1927,65 @@ fn extract_outermost_app_bundle(exe_path: &str) -> Option<String> {
     None
 }
 
+fn resolve_console_gui_uid() -> u32 {
+    // SAFETY: geteuid is always safe to call.
+    let euid = unsafe { libc::geteuid() };
+    if euid != 0 {
+        return euid;
+    }
+    if let Ok(sudo_uid) = std::env::var("SUDO_UID")
+        && let Ok(parsed) = sudo_uid.trim().parse::<u32>()
+        && parsed != 0
+    {
+        return parsed;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let Ok(meta) = fs::metadata("/dev/console") {
+            let uid = meta.uid();
+            if uid != 0 {
+                return uid;
+            }
+        }
+    }
+    euid
+}
+
+fn read_launchd_disabled_overrides() -> HashMap<String, bool> {
+    let mut map = HashMap::new();
+    let uid = resolve_console_gui_uid();
+    let domain = format!("gui/{uid}");
+    let Ok(output) = Command::new("/bin/launchctl")
+        .args(["print-disabled", &domain])
+        .output()
+    else {
+        return map;
+    };
+    if !output.status.success() {
+        return map;
+    }
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let trimmed = line.trim();
+        let Some((lhs, rhs)) = trimmed.split_once("=>") else {
+            continue;
+        };
+        let label = lhs.trim().trim_matches('"');
+        if label.is_empty() {
+            continue;
+        }
+        let val = rhs.trim();
+        if val.starts_with("disabled") || val.starts_with("true") {
+            map.insert(label.to_string(), true);
+        } else if val.starts_with("enabled") || val.starts_with("false") {
+            map.insert(label.to_string(), false);
+        }
+    }
+    map
+}
+
 fn collect_startup_apps(is_elevated: bool) -> Vec<StartupAppInfo> {
+    let disabled_overrides = read_launchd_disabled_overrides();
     let mut dirs: Vec<(PathBuf, &str, bool)> = Vec::new();
     if let Ok(home) = std::env::var("HOME") {
         dirs.push((
@@ -1945,7 +2010,9 @@ fn collect_startup_apps(is_elevated: bool) -> Vec<StartupAppInfo> {
             if path.extension().and_then(|s| s.to_str()) != Some("plist") {
                 continue;
             }
-            if let Some(info) = parse_launch_agent_plist(&path, source, can_toggle) {
+            if let Some(info) =
+                parse_launch_agent_plist(&path, source, can_toggle, &disabled_overrides)
+            {
                 apps.push(info);
             }
         }
@@ -1955,7 +2022,12 @@ fn collect_startup_apps(is_elevated: bool) -> Vec<StartupAppInfo> {
     apps
 }
 
-fn parse_launch_agent_plist(path: &Path, source: &str, can_toggle: bool) -> Option<StartupAppInfo> {
+fn parse_launch_agent_plist(
+    path: &Path,
+    source: &str,
+    can_toggle: bool,
+    disabled_overrides: &HashMap<String, bool>,
+) -> Option<StartupAppInfo> {
     let val = plist::Value::from_file(path).ok()?;
     let dict = val.as_dictionary()?;
     let label = dict
@@ -1982,7 +2054,7 @@ fn parse_launch_agent_plist(path: &Path, source: &str, can_toggle: bool) -> Opti
         path.to_string_lossy().into_owned()
     };
 
-    let disabled = dict
+    let plist_disabled = dict
         .get("Disabled")
         .and_then(plist::Value::as_boolean)
         .unwrap_or(false);
@@ -1990,6 +2062,10 @@ fn parse_launch_agent_plist(path: &Path, source: &str, can_toggle: bool) -> Opti
         .get("RunAtLoad")
         .and_then(plist::Value::as_boolean)
         .unwrap_or(true);
+    let enabled = match disabled_overrides.get(&label) {
+        Some(&override_disabled) => !override_disabled,
+        None => !plist_disabled && run_at_load,
+    };
 
     let publisher = extract_reverse_dns_publisher(&label);
     let display_name = label.rsplit('.').next().unwrap_or(&label).to_string();
@@ -2000,7 +2076,7 @@ fn parse_launch_agent_plist(path: &Path, source: &str, can_toggle: bool) -> Opti
         publisher,
         command,
         source: source.to_string(),
-        enabled: !disabled && run_at_load,
+        enabled,
         can_toggle,
         impact: MetricValue::unsupported(),
     })

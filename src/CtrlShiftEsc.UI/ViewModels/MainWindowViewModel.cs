@@ -33,6 +33,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private SystemSnapshot? _latestSnapshot;
     private AppThemeOption _lastSettingsTheme;
     private string _lastSettingsLanguage;
+    private string _lastAppliedLanguage;
+    private AppThemeOption _lastAppliedTheme;
+    private UpdateSpeedOption _lastUpdateSpeed;
     private WindowChromeStyleOption _lastWindowChromeStyle;
     private bool _hasBufferedFrozenSnapshot;
     private bool _wasExplicitlyPaused;
@@ -56,8 +59,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         _lastSettingsTheme = settings.Current.Theme;
         _lastSettingsLanguage = settings.Current.Language;
         _lastWindowChromeStyle = settings.Current.WindowChromeStyle;
+        _lastUpdateSpeed = settings.Current.UpdateSpeed;
         ActiveThemeOverride = themeOverride;
         ActiveLanguageOverride = !string.IsNullOrWhiteSpace(languageOverride) ? languageOverride.Trim() : null;
+        _lastAppliedTheme = ActiveThemeOverride ?? settings.Current.Theme;
+        _lastAppliedLanguage = ActiveLanguageOverride ?? settings.Current.Language;
 
         IsElevated = _capabilities.PrivilegeLevel == PrivilegeLevel.Elevated;
         IsMacOs = OperatingSystem.IsMacOS();
@@ -146,6 +152,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public event Func<string, Task>? ClipboardCopyHandler;
     public event Action<AppThemeOption>? ThemeChangeRequested;
     public event Action? WindowChromeChanged;
+    public event Action? MinimizeOnUseRequested;
+    public event Action? ResetWindowBoundsRequested;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsProcessesSelected))]
@@ -454,12 +462,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     public void NavigateToDetails(uint pid)
     {
+        if (!string.IsNullOrEmpty(SearchQuery))
+        {
+            SearchQuery = string.Empty;
+        }
+
         SelectedPage = NavPage.Details;
         DetailsVm.SelectProcessByPid(pid);
     }
 
     public void NavigateToServicesForPid(uint pid)
     {
+        if (!string.IsNullOrEmpty(SearchQuery))
+        {
+            SearchQuery = string.Empty;
+        }
+
         SelectedPage = NavPage.Services;
         ServicesVm.FilterByPid(pid);
     }
@@ -536,18 +554,114 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         }
     }
 
+    public void ClearThemeOverride() => ActiveThemeOverride = null;
+
+    public void ClearLanguageOverride() => ActiveLanguageOverride = null;
+
+    public void NotifyAppHistoryCleared() => AppHistoryVm.ClearAndRefresh();
+
+    public void NotifyMinimizeOnUse() => MinimizeOnUseRequested?.Invoke();
+
+    public void NotifyRestoreDefaults()
+    {
+        ActiveThemeOverride = null;
+        ActiveLanguageOverride = null;
+        ProcessesVm.ResetViewState();
+        PerformanceVm.ResetViewState();
+        DetailsVm.ResetViewState();
+        ServicesVm.ResetViewState();
+        ResetWindowBoundsRequested?.Invoke();
+        NotifySettingsApplied();
+    }
+
+    public async Task ExportDiagnosticsAsync()
+    {
+        var loc = LocalizationService.Instance;
+        string title = loc.GetString("Str.Settings.ExportDiagnostics", "Export diagnostics");
+        try
+        {
+            string dir = SettingsService.GetDefaultDataDirectory();
+            Directory.CreateDirectory(dir);
+            string fileName = $"ctrlshiftesc-diagnostics-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.json";
+            string outPath = Path.Combine(dir, fileName);
+
+            var payload = new
+            {
+                exportedAtUtc = DateTimeOffset.UtcNow,
+                version = SettingsVm.VersionText,
+                abiVersion = SettingsVm.AbiVersionText,
+                dotnetRuntime = Environment.Version.ToString(),
+                osDescription = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
+                capabilities = _capabilities,
+                settings = new
+                {
+                    _settings.Current.DefaultStartPage,
+                    _settings.Current.UpdateSpeed,
+                    _settings.Current.Theme,
+                    _settings.Current.Language,
+                    _settings.Current.Density,
+                    _settings.Current.HeatmapPalette,
+                    _settings.Current.WindowChromeStyle,
+                    _settings.Current.ShowFullAccountName,
+                    _settings.Current.ShowHistoryForAllProcesses,
+                    _settings.Current.MinimizeOnUse,
+                    _settings.Current.HideWhenMinimized,
+                },
+                latestSnapshotSummary = _latestSnapshot is { } snap
+                    ? new
+                    {
+                        snap.Host.Platform,
+                        snap.Host.Arch,
+                        snap.Host.OsName,
+                        snap.Host.OsVersion,
+                        snap.Host.CpuModel,
+                        processCount = snap.Processes.Count,
+                        diskCount = snap.Disks.Count,
+                        networkCount = snap.Networks.Count,
+                        gpuCount = snap.Gpus.Count,
+                        startupAppCount = snap.StartupApps.Count,
+                        serviceCount = snap.Services.Count,
+                        userCount = snap.Users.Count,
+                    }
+                    : null,
+            };
+
+            string json = System.Text.Json.JsonSerializer.Serialize(
+                payload,
+                new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            await File.WriteAllTextAsync(outPath, json);
+            ShellLauncher.OpenFileLocation(outPath);
+            ShowNotification("success", title, $"Saved diagnostics bundle: {outPath}");
+        }
+        catch (Exception ex)
+        {
+            ShowNotification("error", title, ex.Message);
+        }
+    }
+
     public void NotifySettingsApplied()
     {
         AppSettings s = _settings.Current;
+        bool resumingFromPause = _lastUpdateSpeed == UpdateSpeedOption.Paused && s.UpdateSpeed != UpdateSpeedOption.Paused;
+        _lastUpdateSpeed = s.UpdateSpeed;
+
         AlwaysOnTop = s.AlwaysOnTop;
         CurrentUpdateSpeed = s.UpdateSpeed;
+        if (resumingFromPause)
+        {
+            PerformanceVm.PushPauseGap();
+        }
+
         if (!IsNavMinimalMode && !_useOverlayDrawer)
         {
             IsNavPaneExpanded = s.NavPaneExpanded;
         }
+
         UpdateDensityHeights();
         UpdatePauseState();
         PerformanceVm.UpdateTimeWindowLabel();
+        ProcessesVm.SyncSettingsFromHost();
+        PerformanceVm.SyncSettingsFromHost();
 
         if (s.Theme != _lastSettingsTheme)
         {
@@ -570,11 +684,23 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
             WindowChromeChanged?.Invoke();
         }
 
-        LocalizationService.Instance.SetLanguage(ActiveLanguageOverride ?? s.Language);
-        ThemeChangeRequested?.Invoke(ActiveThemeOverride ?? s.Theme);
+        string effectiveLang = ActiveLanguageOverride ?? s.Language;
+        if (!string.Equals(effectiveLang, _lastAppliedLanguage, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastAppliedLanguage = effectiveLang;
+            LocalizationService.Instance.SetLanguage(effectiveLang);
+        }
+
+        AppThemeOption effectiveTheme = ActiveThemeOverride ?? s.Theme;
+        if (effectiveTheme != _lastAppliedTheme)
+        {
+            _lastAppliedTheme = effectiveTheme;
+            ThemeChangeRequested?.Invoke(effectiveTheme);
+        }
 
         ProcessesVm.RefreshVisualThemeOrLocalization();
         UsersVm.RefreshVisualThemeOrLocalization();
+        DetailsVm.RefreshLocalization();
         PerformanceVm.UpdateThemeColors();
         AppHistoryVm.ShowAllProcesses = s.ShowHistoryForAllProcesses;
         SettingsVm.LoadFromSettings();
@@ -761,7 +887,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     private void AccumulateAppHistory(SystemSnapshot snapshot)
     {
-        double elapsedSec = snapshot.ElapsedMs > 0 ? Math.Min(30.0, snapshot.ElapsedMs / 1000.0) : 1.0;
+        // Never fabricate usage on the initial baseline tick or across sleep/pause discontinuities.
+        if (snapshot.ElapsedMs == 0 || snapshot.GapDetected)
+        {
+            return;
+        }
+
+        double elapsedSec = Math.Min(30.0, snapshot.ElapsedMs / 1000.0);
 
         var activeKeys = new HashSet<(uint, ulong)>(snapshot.Processes.Count);
         foreach (ProcessInfo proc in snapshot.Processes)
@@ -874,7 +1006,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         bool compact = _settings.Current.Density == RowDensityOption.Compact;
         RowHeight = compact ? 22 : 28;
         ChildRowHeight = compact ? 20 : 22;
-        DetailsRowHeight = compact ? 20 : 24;
+        DetailsRowHeight = compact ? 17 : 19;
     }
 
     private void OnNativeIconsUpdated()
@@ -884,10 +1016,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
             return;
         }
 
-        ProcessesVm.RefreshVisualThemeOrLocalization();
-        DetailsVm.RefreshLocalization();
-        StartupAppsVm.RefreshLocalization();
-        UsersVm.RefreshVisualThemeOrLocalization();
+        ProcessesVm.RefreshIcons();
+        DetailsVm.RefreshIcons();
+        StartupAppsVm.RefreshIcons();
+        UsersVm.RefreshIcons();
         AppHistoryVm.RefreshIcons();
     }
 
@@ -937,6 +1069,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         _disposed = true;
         LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
         NativeIconProvider.IconsUpdated -= OnNativeIconsUpdated;
+        AppHistoryVm.Dispose();
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
         _pollingCts?.Cancel();

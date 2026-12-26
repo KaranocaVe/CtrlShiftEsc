@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.ViewModels;
@@ -122,6 +123,14 @@ public partial class PerformanceView : UserControl
         if (Math.Abs(DetailViewportHost.MinHeight - targetMinHeight) > 0.25)
         {
             DetailViewportHost.MinHeight = targetMinHeight;
+        }
+    }
+
+    private void OnSidebarDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (_subscribedVm is { IsSummaryView: true } vm)
+        {
+            vm.IsSummaryView = false;
         }
     }
 

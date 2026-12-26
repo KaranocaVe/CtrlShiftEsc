@@ -74,6 +74,8 @@ public sealed partial class ServicesViewModel : ObservableObject
     [ObservableProperty] private bool _sortDescending;
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private bool _isEmptyState;
+    [ObservableProperty] private bool _hasPidFilter;
+    [ObservableProperty] private string _activePidFilterText = string.Empty;
 
     [ObservableProperty] private double _nameColWidth = 168;
     [ObservableProperty] private double _pidColWidth = 56;
@@ -123,8 +125,10 @@ public sealed partial class ServicesViewModel : ObservableObject
     public void SetSearchQuery(string query)
     {
         string normalized = query.Trim();
+        bool clearedPid = _filterPid.HasValue;
         _filterPid = null;
-        if (string.Equals(_searchQuery, normalized, StringComparison.Ordinal))
+        UpdatePidFilterState();
+        if (!clearedPid && string.Equals(_searchQuery, normalized, StringComparison.Ordinal))
         {
             return;
         }
@@ -137,7 +141,36 @@ public sealed partial class ServicesViewModel : ObservableObject
     {
         _filterPid = pid;
         SelectedScope = "all";
+        UpdatePidFilterState();
         RebuildRows();
+    }
+
+    [RelayCommand]
+    private void ClearPidFilter()
+    {
+        if (_filterPid.HasValue)
+        {
+            _filterPid = null;
+            UpdatePidFilterState();
+            RebuildRows();
+        }
+    }
+
+    public void ResetViewState()
+    {
+        NameColWidth = 168;
+        PidColWidth = 56;
+        StatusColWidth = 96;
+        GroupColWidth = 168;
+        _filterPid = null;
+        UpdatePidFilterState();
+        RebuildRows();
+    }
+
+    private void UpdatePidFilterState()
+    {
+        HasPidFilter = _filterPid.HasValue;
+        ActivePidFilterText = _filterPid.HasValue ? $"PID: {_filterPid.Value}" : string.Empty;
     }
 
     public void UpdateSnapshot(SystemSnapshot snapshot)
@@ -195,6 +228,7 @@ public sealed partial class ServicesViewModel : ObservableObject
     private void SetScope(string scope)
     {
         _filterPid = null;
+        UpdatePidFilterState();
         SelectedScope = scope;
         RebuildRows();
     }
@@ -235,6 +269,7 @@ public sealed partial class ServicesViewModel : ObservableObject
             try
             {
                 Process.Start(new ProcessStartInfo("services.msc") { UseShellExecute = true });
+                _host.NotifyMinimizeOnUse();
             }
             catch (Exception ex)
             {
@@ -409,27 +444,8 @@ public sealed partial class ServicesViewModel : ObservableObject
         OnPropertyChanged(nameof(CanGoToDetails));
     }
 
-    private void ReconcileCollection(List<ServiceRowViewModel> desired)
-    {
-        int common = Math.Min(Rows.Count, desired.Count);
-        for (int i = 0; i < common; i++)
-        {
-            if (!ReferenceEquals(Rows[i], desired[i]))
-            {
-                Rows[i] = desired[i];
-            }
-        }
-
-        for (int i = common; i < desired.Count; i++)
-        {
-            Rows.Add(desired[i]);
-        }
-
-        while (Rows.Count > desired.Count)
-        {
-            Rows.RemoveAt(Rows.Count - 1);
-        }
-    }
+    private void ReconcileCollection(List<ServiceRowViewModel> desired) =>
+        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
 
     private static bool MatchesScope(ServiceInfo svc, string scope)
     {

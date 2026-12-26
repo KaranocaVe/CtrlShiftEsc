@@ -142,7 +142,12 @@ pub trait PlatformProvider: Send {
         action: ProcessAction,
     ) -> Result<(), CoreError>;
 
-    fn control_service(&mut self, name: &str, action: ServiceAction) -> Result<(), CoreError>;
+    fn control_service(
+        &mut self,
+        name: &str,
+        scope: Option<&str>,
+        action: ServiceAction,
+    ) -> Result<(), CoreError>;
 
     fn control_startup_app(&mut self, id: &str, action: StartupAction) -> Result<(), CoreError>;
 }
@@ -471,13 +476,20 @@ impl<P: PlatformProvider> CoreEngine<P> {
         self.provider.control_process(target, action)
     }
 
-    pub fn control_service(&mut self, name: &str, action: ServiceAction) -> Result<(), CoreError> {
+    pub fn control_service(
+        &mut self,
+        name: &str,
+        scope: Option<&str>,
+        action: ServiceAction,
+    ) -> Result<(), CoreError> {
         if name.trim().is_empty() {
             return Err(CoreError::InvalidArgument(
                 "service name must not be empty".to_string(),
             ));
         }
-        self.provider.control_service(name, action)
+        let normalized_scope = scope.map(str::trim).filter(|s| !s.is_empty());
+        self.provider
+            .control_service(name, normalized_scope, action)
     }
 
     pub fn control_startup_app(
@@ -566,6 +578,7 @@ mod tests {
         fn control_service(
             &mut self,
             _name: &str,
+            _scope: Option<&str>,
             _action: ServiceAction,
         ) -> Result<(), CoreError> {
             Ok(())

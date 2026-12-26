@@ -7,11 +7,11 @@
 
   <UserControl.Styles>
     <Style Selector="ListBox.cse-table ListBoxItem">
-      <Setter Property="MinHeight" Value="19" />
+      <Setter Property="MinHeight" Value="17" />
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,27,*">
+  <Grid RowDefinitions="Auto,*">
 
     <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
     <Border Grid.Row="0" Classes="page-commandbar">
@@ -72,10 +72,15 @@
       </Grid>
     </Border>
 
-    <!-- ===================== BORDERLESS COLUMN HEADER BAR (27 DIP) ===================== -->
-    <Border Grid.Row="1"
-            Background="{DynamicResource CseHeaderBackgroundBrush}"
-            BorderThickness="0">
+    <!-- ===================== HORIZONTALLY SCROLLABLE DETAILS TABLE ===================== -->
+    <Panel Grid.Row="1">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Disabled">
+        <Grid RowDefinitions="27,*" MinWidth="920">
+          <!-- ===================== BORDERLESS COLUMN HEADER BAR (27 DIP) ===================== -->
+          <Border Grid.Row="0"
+                  Background="{DynamicResource CseHeaderBackgroundBrush}"
+                  BorderThickness="0">
       <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
         <!-- Name -->
         <Button Grid.Column="0"
@@ -287,8 +292,8 @@
       </Grid>
     </Border>
 
-    <!-- ===================== FLAT VIRTUALIZED PID ROWS (20 DIP COMPACT) ===================== -->
-    <Grid Grid.Row="2">
+    <!-- ===================== FLAT VIRTUALIZED PID ROWS (DENSITY-AWARE) ===================== -->
+    <Grid Grid.Row="1">
       <ListBox Classes="cse-table"
                ItemsSource="{Binding Rows}"
                SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
@@ -299,7 +304,7 @@
         </ListBox.ItemsPanel>
 
         <ListBox.ContextMenu>
-          <ContextMenu>
+          <ContextMenu Opening="OnContextMenuOpening">
             <MenuItem Header="{DynamicResource Str.Cmd.EndTask}" Command="{Binding EndTaskCommand}" IsEnabled="{Binding HasSelection}" />
             <MenuItem Header="{DynamicResource Str.Cmd.EndProcessTree}" Command="{Binding EndProcessTreeCommand}" IsEnabled="{Binding HasSelection}" />
             <Separator />
@@ -328,8 +333,7 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:DetailRowViewModel">
             <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
-                  Height="19"
-                  MinHeight="19">
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=19}">
               <!-- Name + 14x14 Native AppIcon -->
               <Border Grid.Column="0"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).NameColWidth, FallbackValue=175}"
@@ -462,12 +466,15 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+    </Grid>
+        </Grid>
+      </ScrollViewer>
 
       <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
                  Classes="caption"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
                  IsVisible="{Binding IsEmptyState}" />
-    </Grid>
+    </Panel>
   </Grid>
 </UserControl>

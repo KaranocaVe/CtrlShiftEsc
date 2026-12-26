@@ -22,7 +22,9 @@ namespace CtrlShiftEsc.UI.Helpers;
 public static class NativeIconProvider
 {
     private const int MaxCacheEntries = 512;
-    private static readonly ConcurrentDictionary<string, Bitmap?> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private const int MaxNegativeCacheEntries = 2048;
+    private static readonly ConcurrentDictionary<string, Bitmap> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, byte> NegativeCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, byte> InFlight = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentQueue<string> PendingNotifications = new();
     private static readonly BlockingCollection<string> WindowsWorkQueue = new(boundedCapacity: 512);
@@ -54,6 +56,11 @@ public static class NativeIconProvider
         if (Cache.TryGetValue(normalized, out Bitmap? cached))
         {
             return cached;
+        }
+
+        if (NegativeCache.ContainsKey(normalized))
+        {
+            return null;
         }
 
         if (Cache.Count >= MaxCacheEntries)
@@ -122,15 +129,28 @@ public static class NativeIconProvider
 
         if (OperatingSystem.IsWindows())
         {
-            int exeIdx = trimmed.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
-            if (exeIdx > 0)
-            {
-                trimmed = trimmed[..(exeIdx + 4)];
-            }
-
             if (trimmed.Contains('%'))
             {
                 trimmed = Environment.ExpandEnvironmentVariables(trimmed);
+            }
+
+            int search = 0;
+            while (search < trimmed.Length)
+            {
+                int exeIdx = trimmed.IndexOf(".exe", search, StringComparison.OrdinalIgnoreCase);
+                if (exeIdx <= 0)
+                {
+                    break;
+                }
+
+                int after = exeIdx + 4;
+                if (after == trimmed.Length || char.IsWhiteSpace(trimmed[after]) || trimmed[after] == '"')
+                {
+                    trimmed = trimmed[..after];
+                    break;
+                }
+
+                search = after;
             }
         }
 
@@ -161,13 +181,19 @@ public static class NativeIconProvider
         }
         finally
         {
-            Cache.TryAdd(path, bitmap);
-            InFlight.TryRemove(path, out _);
             if (bitmap is not null)
             {
+                Cache.TryAdd(path, bitmap);
+                NegativeCache.TryRemove(path, out _);
                 PendingNotifications.Enqueue(path);
                 ScheduleBatchNotification();
             }
+            else if (NegativeCache.Count < MaxNegativeCacheEntries)
+            {
+                NegativeCache.TryAdd(path, 0);
+            }
+
+            InFlight.TryRemove(path, out _);
         }
     }
 
@@ -572,17 +598,48 @@ public static class NativeIconProvider
 
         try
         {
+            XDocument doc;
             byte[] header = new byte[6];
+            bool isBinaryPlist = false;
             using (FileStream fs = File.OpenRead(plistPath))
             {
-                if (fs.Read(header, 0, header.Length) == 6 &&
-                    header[0] == (byte)'b' && header[1] == (byte)'p' && header[2] == (byte)'l')
+                isBinaryPlist = fs.Read(header, 0, header.Length) == 6 &&
+                                header[0] == (byte)'b' && header[1] == (byte)'p' && header[2] == (byte)'l';
+            }
+
+            if (isBinaryPlist)
+            {
+                using var proc = new System.Diagnostics.Process
+                {
+                    StartInfo = new System.Diagnostics.ProcessStartInfo("/usr/bin/plutil")
+                    {
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                    },
+                };
+                proc.StartInfo.ArgumentList.Add("-convert");
+                proc.StartInfo.ArgumentList.Add("xml1");
+                proc.StartInfo.ArgumentList.Add("-o");
+                proc.StartInfo.ArgumentList.Add("-");
+                proc.StartInfo.ArgumentList.Add(plistPath);
+                if (!proc.Start())
                 {
                     return null;
                 }
-            }
 
-            XDocument doc = XDocument.Load(plistPath);
+                string xml = proc.StandardOutput.ReadToEnd();
+                if (!proc.WaitForExit(1500) || proc.ExitCode != 0 || string.IsNullOrWhiteSpace(xml))
+                {
+                    return null;
+                }
+
+                doc = XDocument.Parse(xml);
+            }
+            else
+            {
+                doc = XDocument.Load(plistPath);
+            }
             XElement? dict = doc.Root?.Element("dict");
             if (dict is null)
             {

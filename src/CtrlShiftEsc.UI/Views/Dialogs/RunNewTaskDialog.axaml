@@ -34,7 +34,7 @@
                      LineHeight="20"
                      Foreground="{DynamicResource CseTextSecondaryBrush}" />
 
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
             <TextBlock Grid.Column="0"
                        Text="{DynamicResource Str.Dialog.RunTask.OpenLabel}"
                        VerticalAlignment="Center"
@@ -45,7 +45,12 @@
                       x:Name="CommandInput"
                       IsEditable="True"
                       HorizontalAlignment="Stretch"
-                      PlaceholderText="e.g. open -a Calculator or zsh" />
+                      PropertyChanged="OnCommandInputPropertyChanged" />
+            <Button Grid.Column="2"
+                    x:Name="BrowseButton"
+                    Content="{DynamicResource Str.Dialog.Browse}"
+                    MinHeight="32"
+                    Click="OnBrowseClick" />
           </Grid>
 
           <CheckBox x:Name="RunElevatedCheckBox"

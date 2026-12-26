@@ -1,8 +1,10 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using CtrlShiftEsc.Managed;
@@ -30,12 +32,14 @@ public partial class App : Application
     private SettingsService? _settings;
     private AppHistoryStore? _appHistory;
     private AppLaunchOptions _launchOptions = new();
+    private TrayIcon? _trayIcon;
     private bool _ownsClient;
 
     public static Func<App, (ICoreClient Client, SettingsService Settings, AppHistoryStore History, AppLaunchOptions Options)>? BootstrapFactory { get; set; }
 
     public MainWindow? MainWindowInstance { get; private set; }
     public MainWindowViewModel? MainViewModel { get; private set; }
+    public bool HasTrayIcon => _trayIcon is not null;
     public bool IsAutomationRun =>
         !string.IsNullOrWhiteSpace(_launchOptions.ScreenshotPath) ||
         (_launchOptions.SmokeExitMs is int ms && ms > 0);
@@ -140,6 +144,10 @@ public partial class App : Application
             MainViewModel = vm;
             MainWindowInstance = window;
             desktop.MainWindow = window;
+            if (!IsAutomationRun)
+            {
+                InitializeTrayIcon(desktop, window, vm);
+            }
 
             desktop.ShutdownRequested += (_, _) => DisposeServices();
 
@@ -286,8 +294,133 @@ public partial class App : Application
         });
     }
 
+    private void InitializeTrayIcon(
+        IClassicDesktopStyleApplicationLifetime desktop,
+        MainWindow window,
+        MainWindowViewModel vm)
+    {
+        try
+        {
+            var restoreItem = new NativeMenuItem(LocalizationService.Instance.GetString("Str.App.Title", "Task Manager"));
+            restoreItem.Click += (_, _) => RestoreFromTray(window);
+
+            var alwaysOnTopItem = new NativeMenuItem(LocalizationService.Instance.GetString("Str.Settings.AlwaysOnTop", "Always on top"))
+            {
+                ToggleType = MenuItemToggleType.CheckBox,
+                IsChecked = vm.AlwaysOnTop,
+            };
+            alwaysOnTopItem.Click += (_, _) =>
+            {
+                vm.ToggleAlwaysOnTopCommand.Execute(null);
+                alwaysOnTopItem.IsChecked = vm.AlwaysOnTop;
+            };
+
+            var exitItem = new NativeMenuItem(LocalizationService.Instance.GetString("Str.Window.Close", "Close"));
+            exitItem.Click += (_, _) => desktop.Shutdown();
+
+            var menu = new NativeMenu();
+            menu.Items.Add(restoreItem);
+            menu.Items.Add(alwaysOnTopItem);
+            menu.Items.Add(new NativeMenuItemSeparator());
+            menu.Items.Add(exitItem);
+
+            var trayIcon = new TrayIcon
+            {
+                ToolTipText = LocalizationService.Instance.GetString("Str.App.Title", "Task Manager"),
+                Icon = CreateTrayWindowIcon(),
+                Menu = menu,
+                IsVisible = true,
+            };
+            trayIcon.Clicked += (_, _) => RestoreFromTray(window);
+
+            TrayIcons icons = TrayIcon.GetIcons(this) ?? [];
+            icons.Add(trayIcon);
+            TrayIcon.SetIcons(this, icons);
+            _trayIcon = trayIcon;
+        }
+        catch (Exception)
+        {
+            // Headless or restricted desktop environments without system tray support.
+            _trayIcon = null;
+        }
+    }
+
+    private static void RestoreFromTray(MainWindow window)
+    {
+        if (!window.IsVisible)
+        {
+            window.Show();
+        }
+
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        window.Activate();
+    }
+
+    private static WindowIcon CreateTrayWindowIcon()
+    {
+        // Programmatically render our clean-room 3-band blue waveform badge into a crisp 32x32 BGRA icon.
+        const int w = 32;
+        const int h = 32;
+        var wb = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using (ILockedFramebuffer fb = wb.Lock())
+        {
+            byte[] pixels = new byte[w * h * 4];
+            for (int y = 4; y < 28; y++)
+            {
+                for (int x = 1; x < 31; x++)
+                {
+                    // Waveform heights along x: two crisp peaks at x=8 and x=22.
+                    double midWave = 14.0 - 6.0 * Math.Exp(-Math.Pow((x - 8.5) / 2.2, 2)) - 6.0 * Math.Exp(-Math.Pow((x - 21.5) / 2.2, 2));
+                    double lowWave = midWave + 5.5;
+                    byte r, g, b;
+                    if (y >= lowWave)
+                    {
+                        r = 0x9C; g = 0xDE; b = 0xFF;
+                    }
+                    else if (y >= midWave)
+                    {
+                        r = 0x1D; g = 0x9F; b = 0xE5;
+                    }
+                    else
+                    {
+                        r = 0x06; g = 0x62; b = 0xB4;
+                    }
+
+                    int idx = (y * w + x) * 4;
+                    pixels[idx + 0] = b;
+                    pixels[idx + 1] = g;
+                    pixels[idx + 2] = r;
+                    pixels[idx + 3] = 0xFF;
+                }
+            }
+
+            System.Runtime.InteropServices.Marshal.Copy(pixels, 0, fb.Address, pixels.Length);
+        }
+
+        return new WindowIcon(wb);
+    }
+
     private void DisposeServices()
     {
+        if (_trayIcon is not null)
+        {
+            try
+            {
+                _trayIcon.IsVisible = false;
+                _trayIcon.Dispose();
+            }
+            catch (Exception)
+            {
+                // Ignore tray teardown errors
+            }
+
+            _trayIcon = null;
+        }
+
         MainViewModel?.Dispose();
         MainViewModel = null;
         _appHistory?.Dispose();

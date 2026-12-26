@@ -121,14 +121,12 @@ public sealed partial class UsersViewModel : ObservableObject
     public bool IsSortedByDisk => SortColumn == "Disk";
     public bool IsSortedByNetwork => SortColumn == "Network";
 
-    public bool CanDisconnect =>
-        _host.Capabilities.Platform != PlatformId.MacOs &&
-        SelectedRow is { IsUserSession: true };
+    public bool CanDisconnect => false;
 
     public string DisconnectTooltip =>
-        _host.Capabilities.Platform == PlatformId.MacOs
-            ? "Session disconnect is not supported on macOS."
-            : LocalizationService.Instance.GetString("Str.Cmd.Disconnect", "Disconnect");
+        LocalizationService.Instance.GetString(
+            "Str.Availability.Unsupported.Tooltip",
+            "Session disconnect is not supported in this build.");
 
     public bool CanEndSelectedProcess => SelectedRow is { IsProcessRow: true, RawProcess: not null };
     public bool CanOpenFileLocation => SelectedRow is { IsProcessRow: true, RawProcess.ExePath.Length: > 0 };
@@ -228,15 +226,31 @@ public sealed partial class UsersViewModel : ObservableObject
             return;
         }
 
+        var loc = LocalizationService.Instance;
+        if (PlatformFormatter.IsCriticalProcess(proc) && _host.Settings.Current.ConfirmEndCriticalProcess)
+        {
+            ConfirmDialogResult res = await _host.ShowConfirmDialogAsync(new ConfirmDialogRequest(
+                Title: loc.FormatString("Str.Dialog.EndCritical.Title", proc.DisplayName),
+                Body: loc.FormatString("Str.Dialog.EndCritical.Body", proc.DisplayName, proc.Pid),
+                ConfirmButtonText: loc.GetString("Str.Cmd.EndTask", "End task"),
+                IsDestructive: true,
+                CheckBoxText: loc.GetString("Str.Dialog.EndCritical.ConfirmCheck", "Abandon unsaved data and end process"),
+                RequireCheckBoxToConfirm: true));
+            if (!res.Confirmed)
+            {
+                return;
+            }
+        }
+
         try
         {
             await _host.CoreClient.ExecuteProcessActionAsync(proc.Pid, proc.StartTimeNs, ProcessActionKind.Terminate);
-            _host.ShowNotification("success", LocalizationService.Instance.GetString("Str.Cmd.EndTask", "End task"), $"Sent termination signal to {proc.DisplayName} (PID {proc.Pid}).");
+            _host.ShowNotification("success", loc.GetString("Str.Cmd.EndTask", "End task"), $"Sent termination signal to {proc.DisplayName} (PID {proc.Pid}).");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", LocalizationService.Instance.GetString("Str.Cmd.EndTask", "End task"), ex.Message);
+            _host.ShowNotification("error", loc.GetString("Str.Cmd.EndTask", "End task"), ex.Message);
         }
     }
 
@@ -260,6 +274,10 @@ public sealed partial class UsersViewModel : ObservableObject
         {
             _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.ManageUserAccounts", "Manage user accounts"), msg);
         }
+        else
+        {
+            _host.NotifyMinimizeOnUse();
+        }
     }
 
     [RelayCommand]
@@ -270,6 +288,10 @@ public sealed partial class UsersViewModel : ObservableObject
         if (!ok)
         {
             _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
+        }
+        else
+        {
+            _host.NotifyMinimizeOnUse();
         }
     }
 
@@ -357,7 +379,7 @@ public sealed partial class UsersViewModel : ObservableObject
 
             if (isExpanded)
             {
-                foreach (ProcessInfo proc in filteredProcs.Take(60))
+                foreach (ProcessInfo proc in filteredProcs)
                 {
                     string pKey = $"{userKey}:proc:{proc.Pid}:{proc.StartTimeNs}";
                     UserTreeRowViewModel pRow = GetOrCreate(pKey, isUserSession: false);
@@ -409,24 +431,7 @@ public sealed partial class UsersViewModel : ObservableObject
 
     private void ReconcileCollection(List<UserTreeRowViewModel> desired)
     {
-        int common = Math.Min(Rows.Count, desired.Count);
-        for (int i = 0; i < common; i++)
-        {
-            if (!ReferenceEquals(Rows[i], desired[i]))
-            {
-                Rows[i] = desired[i];
-            }
-        }
-
-        for (int i = common; i < desired.Count; i++)
-        {
-            Rows.Add(desired[i]);
-        }
-
-        while (Rows.Count > desired.Count)
-        {
-            Rows.RemoveAt(Rows.Count - 1);
-        }
+        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
 
         if (_cache.Count > Math.Max(512, desired.Count * 3))
         {
@@ -566,12 +571,27 @@ public sealed partial class UsersViewModel : ObservableObject
             return proc.Uid.Value == user.Uid.Value;
         }
 
+        // On Windows, WTS SessionId disambiguates multi-session users accurately even when usernames have DOMAIN\ prefixes.
+        if (!string.IsNullOrWhiteSpace(proc.SessionId) && !string.IsNullOrWhiteSpace(user.SessionId))
+        {
+            return string.Equals(proc.SessionId.Trim(), user.SessionId.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
         if (!string.IsNullOrWhiteSpace(proc.User) && !string.IsNullOrWhiteSpace(user.Username))
         {
-            return string.Equals(proc.User, user.Username, StringComparison.OrdinalIgnoreCase);
+            string bareProcUser = StripDomainPrefix(proc.User);
+            string bareSessionUser = StripDomainPrefix(user.Username);
+            return string.Equals(bareProcUser, bareSessionUser, StringComparison.OrdinalIgnoreCase);
         }
 
         return false;
+    }
+
+    private static string StripDomainPrefix(string account)
+    {
+        string trimmed = account.Trim();
+        int sep = trimmed.LastIndexOf('\\');
+        return sep >= 0 && sep + 1 < trimmed.Length ? trimmed[(sep + 1)..] : trimmed;
     }
 
     private static string LocalizeSessionStatus(string? rawStatus)

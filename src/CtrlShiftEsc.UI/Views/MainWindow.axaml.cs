@@ -19,25 +19,32 @@ namespace CtrlShiftEsc.UI.Views;
 public partial class MainWindow : Window
 {
     private MainWindowViewModel? _vm;
+    private PixelPoint _lastNormalPosition;
+    private Size _lastNormalSize = new(1180, 740);
+    private bool _hasNormalBounds;
 
     public MainWindow()
     {
         InitializeComponent();
 
-        // Default to authentic Windows 11 chrome on non-Windows before DataContext attaches.
-        ApplyWindowChrome();
-
         DataContextChanged += OnDataContextChanged;
         SizeChanged += OnWindowSizeChanged;
+        PositionChanged += OnWindowPositionChanged;
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
         Activated += OnWindowActivated;
         Deactivated += OnWindowDeactivated;
-        Opened += (_, _) => ApplyBackdropTransparency();
+        Opened += (_, _) =>
+        {
+            ApplyBackdropTransparency();
+            ApplyPendingMaximizedState();
+        };
         Closing += OnWindowClosing;
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
     }
+
+    private bool _pendingMaximizedRestore;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -45,6 +52,12 @@ public partial class MainWindow : Window
         if (change.Property == WindowStateProperty && _vm is not null)
         {
             _vm.IsMaximized = WindowState == WindowState.Maximized;
+            if (WindowState == WindowState.Minimized &&
+                _vm.Settings.Current.HideWhenMinimized &&
+                Application.Current is App { HasTrayIcon: true, IsAutomationRun: false })
+            {
+                Hide();
+            }
         }
         else if (change.Property == ActualTransparencyLevelProperty)
         {
@@ -109,10 +122,11 @@ public partial class MainWindow : Window
             vm.ClipboardCopyHandler += OnClipboardCopyAsync;
             vm.ThemeChangeRequested += OnThemeChangeRequested;
             vm.WindowChromeChanged += ApplyWindowChrome;
+            vm.MinimizeOnUseRequested += OnMinimizeOnUseRequested;
+            vm.ResetWindowBoundsRequested += OnResetWindowBoundsRequested;
 
             vm.IsMaximized = WindowState == WindowState.Maximized;
             ApplyWindowChrome();
-            ApplyBackdropTransparency();
 
             RestoreWindowBounds(vm.Settings.Current.WindowBounds);
             vm.UpdateResponsiveLayout(Bounds.Width > 0 ? Bounds.Width : Width);
@@ -134,6 +148,8 @@ public partial class MainWindow : Window
         _vm.ClipboardCopyHandler -= OnClipboardCopyAsync;
         _vm.ThemeChangeRequested -= OnThemeChangeRequested;
         _vm.WindowChromeChanged -= ApplyWindowChrome;
+        _vm.MinimizeOnUseRequested -= OnMinimizeOnUseRequested;
+        _vm.ResetWindowBoundsRequested -= OnResetWindowBoundsRequested;
         _vm = null;
     }
 
@@ -182,6 +198,8 @@ public partial class MainWindow : Window
                 TitleBarDecorations.CloseButton |
                 (OperatingSystem.IsMacOS() ? TitleBarDecorations.FullScreenButton : TitleBarDecorations.None));
         }
+
+        ApplyBackdropTransparency();
     }
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e)
@@ -215,6 +233,64 @@ public partial class MainWindow : Window
         {
             Height = bounds.Height;
         }
+
+        _lastNormalSize = new Size(Width, Height);
+
+        // Restore position only if it lands inside an available display working area.
+        if (Screens?.All is { Count: > 0 } allScreens)
+        {
+            var pt = new PixelPoint(bounds.X, bounds.Y);
+            bool onScreen = allScreens.Any(s =>
+                pt.X >= s.WorkingArea.X - 64 &&
+                pt.X <= s.WorkingArea.Right - 120 &&
+                pt.Y >= s.WorkingArea.Y &&
+                pt.Y <= s.WorkingArea.Bottom - 80);
+            if (onScreen)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Position = pt;
+                _lastNormalPosition = pt;
+                _hasNormalBounds = true;
+            }
+        }
+
+        _pendingMaximizedRestore = bounds.Maximized;
+    }
+
+    private void ApplyPendingMaximizedState()
+    {
+        if (_pendingMaximizedRestore && (Application.Current is not App app || !app.IsAutomationRun))
+        {
+            _pendingMaximizedRestore = false;
+            WindowState = WindowState.Maximized;
+        }
+    }
+
+    private void OnResetWindowBoundsRequested()
+    {
+        WindowState = WindowState.Normal;
+        Width = 1180;
+        Height = 740;
+        _lastNormalSize = new Size(1180, 740);
+        _hasNormalBounds = false;
+    }
+
+    private void OnMinimizeOnUseRequested()
+    {
+        if (_vm is not null && _vm.Settings.Current.MinimizeOnUse &&
+            (Application.Current is not App app || !app.IsAutomationRun))
+        {
+            WindowState = WindowState.Minimized;
+        }
+    }
+
+    private void OnWindowPositionChanged(object? sender, PixelPointEventArgs e)
+    {
+        if (WindowState == WindowState.Normal)
+        {
+            _lastNormalPosition = e.Point;
+            _hasNormalBounds = true;
+        }
     }
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
@@ -222,10 +298,24 @@ public partial class MainWindow : Window
         if (_vm is not null && (Application.Current is not App app || !app.IsAutomationRun))
         {
             WindowBoundsSettings b = _vm.Settings.Current.WindowBounds;
-            b.Width = Width;
-            b.Height = Height;
+            if (WindowState == WindowState.Normal)
+            {
+                b.Width = Width;
+                b.Height = Height;
+                b.X = Position.X;
+                b.Y = Position.Y;
+                b.HasCustomBounds = true;
+            }
+            else if (_hasNormalBounds)
+            {
+                b.Width = _lastNormalSize.Width;
+                b.Height = _lastNormalSize.Height;
+                b.X = _lastNormalPosition.X;
+                b.Y = _lastNormalPosition.Y;
+                b.HasCustomBounds = true;
+            }
+
             b.Maximized = WindowState == WindowState.Maximized;
-            b.HasCustomBounds = true;
             try
             {
                 _vm.Settings.Save();
@@ -239,6 +329,11 @@ public partial class MainWindow : Window
 
     private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
     {
+        if (WindowState == WindowState.Normal && e.NewSize.Width >= MinWidth && e.NewSize.Height >= MinHeight)
+        {
+            _lastNormalSize = e.NewSize;
+        }
+
         _vm?.UpdateResponsiveLayout(e.NewSize.Width);
     }
 
@@ -274,12 +369,25 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Only drag when clicking non-interactive chrome regions, not buttons or search input.
-        if (e.Source is Visual sourceVisual &&
-            (sourceVisual.FindAncestorOfType<Button>(includeSelf: true) is not null ||
-             sourceVisual.FindAncestorOfType<TextBox>(includeSelf: true) is not null))
+        // Only drag when clicking non-interactive chrome regions, not buttons or search shell.
+        if (e.Source is Visual sourceVisual)
         {
-            return;
+            if (sourceVisual.FindAncestorOfType<Button>(includeSelf: true) is not null ||
+                sourceVisual.FindAncestorOfType<TextBox>(includeSelf: true) is not null)
+            {
+                return;
+            }
+
+            if (SearchShellBorder is not null &&
+                (ReferenceEquals(sourceVisual, SearchShellBorder) || SearchShellBorder.IsVisualAncestorOf(sourceVisual)))
+            {
+                if (_vm?.IsSearchEnabled == true)
+                {
+                    GlobalSearchBox.Focus();
+                }
+
+                return;
+            }
         }
 
         if (e.ClickCount == 2)
@@ -289,6 +397,21 @@ public partial class MainWindow : Window
         else
         {
             BeginMoveDrag(e);
+        }
+    }
+
+    private void OnClearSearchClick(object? sender, RoutedEventArgs e)
+    {
+        _vm?.ClearSearchCommand.Execute(null);
+        GlobalSearchBox.Focus();
+    }
+
+    private void OnOverlayBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_vm is not null)
+        {
+            _vm.IsOverlayDrawerOpen = false;
+            e.Handled = true;
         }
     }
 
@@ -302,10 +425,11 @@ public partial class MainWindow : Window
         bool isMac = OperatingSystem.IsMacOS();
         KeyModifiers mods = e.KeyModifiers;
         bool primaryMod = isMac ? mods.HasFlag(KeyModifiers.Meta) : mods.HasFlag(KeyModifiers.Control);
-        bool altMod = mods.HasFlag(KeyModifiers.Alt);
+        bool pureAlt = mods.HasFlag(KeyModifiers.Alt) && !mods.HasFlag(KeyModifiers.Control);
 
-        // Pure Ctrl-hold momentary freeze (not chorded with another key)
-        if ((e.Key == Key.LeftCtrl || e.Key == Key.RightCtrl) && mods == KeyModifiers.Control)
+        // Pure Ctrl-hold momentary freeze (Avalonia may report None or Control on the initial LeftCtrl KeyDown).
+        if ((e.Key == Key.LeftCtrl || e.Key == Key.RightCtrl) &&
+            (mods == KeyModifiers.None || mods == KeyModifiers.Control))
         {
             _vm.SetCtrlFreeze(true);
             return;
@@ -318,7 +442,7 @@ public partial class MainWindow : Window
         }
 
         // Focus Search: Alt+F / Cmd+F / Ctrl+F
-        if (e.Key == Key.F && (primaryMod || altMod))
+        if (e.Key == Key.F && (primaryMod || pureAlt))
         {
             if (_vm.IsSearchEnabled)
             {
@@ -364,7 +488,7 @@ public partial class MainWindow : Window
         }
 
         // Run New Task: Alt+N / Cmd+N
-        if (e.Key == Key.N && (altMod || (isMac && primaryMod)))
+        if (e.Key == Key.N && (pureAlt || (isMac && primaryMod)))
         {
             _vm.OpenRunNewTaskDialog();
             e.Handled = true;
@@ -372,7 +496,7 @@ public partial class MainWindow : Window
         }
 
         // Open Settings: Ctrl+, / Cmd+, / Alt+,
-        if (e.Key == Key.OemComma && (primaryMod || altMod))
+        if (e.Key == Key.OemComma && (primaryMod || pureAlt))
         {
             _vm.NavigateToPage(NavPage.Settings);
             e.Handled = true;
@@ -380,7 +504,7 @@ public partial class MainWindow : Window
         }
 
         // Switch Pages 1..7: Alt+1..7 or Cmd+1..7
-        if (altMod || (isMac && primaryMod))
+        if (pureAlt || (isMac && primaryMod))
         {
             NavPage? targetPage = e.Key switch
             {
@@ -427,7 +551,7 @@ public partial class MainWindow : Window
 
         // End Task: Alt+E or Delete (when not typing in search box)
         if (!GlobalSearchBox.IsFocused &&
-            ((e.Key == Key.E && altMod) ||
+            ((e.Key == Key.E && pureAlt) ||
              (e.Key == Key.Delete && mods == KeyModifiers.None) ||
              (isMac && e.Key == Key.Back && primaryMod)))
         {
@@ -486,6 +610,10 @@ public partial class MainWindow : Window
             ok ? "success" : "error",
             LocalizationService.Instance.GetString("Str.Cmd.RunNewTask", "Run new task"),
             msg);
+        if (ok)
+        {
+            OnMinimizeOnUseRequested();
+        }
     }
 
     private async void OnRequestOpenProcessPropertiesDialog(ProcessInfo process)

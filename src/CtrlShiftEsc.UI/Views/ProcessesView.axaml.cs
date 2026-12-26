@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -30,8 +32,30 @@ public partial class ProcessesView : UserControl
         }
     }
 
+    private void OnTierHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        // Group tier headers (Apps / Background processes / Windows processes) are non-selectable visual dividers.
+        e.Handled = true;
+    }
+
+    private void OnContextMenuOpening(object? sender, CancelEventArgs e)
+    {
+        if (DataContext is not ProcessesViewModel vm || !vm.HasSelectedProcess)
+        {
+            e.Cancel = true;
+        }
+    }
+
     private void OnRowDoubleTapped(object? sender, TappedEventArgs e)
     {
+        if (e.Source is Visual src &&
+            (src.FindAncestorOfType<Button>(includeSelf: true) is not null ||
+             src.FindAncestorOfType<ScrollBar>(includeSelf: true) is not null ||
+             src.FindAncestorOfType<ListBoxItem>(includeSelf: true) is null))
+        {
+            return;
+        }
+
         if (DataContext is ProcessesViewModel vm && vm.SelectedRow is { IsExpandable: true } row)
         {
             vm.ToggleRowExpandedCommand.Execute(row);

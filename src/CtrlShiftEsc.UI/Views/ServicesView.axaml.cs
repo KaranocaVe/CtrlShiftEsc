@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -17,6 +18,14 @@ public partial class ServicesView : UserControl
         if (sender is Thumb { Tag: string key } && DataContext is ServicesViewModel vm)
         {
             vm.AdjustColumnWidth(key, e.Vector.X);
+        }
+    }
+
+    private void OnContextMenuOpening(object? sender, CancelEventArgs e)
+    {
+        if (DataContext is not ServicesViewModel vm || !vm.HasSelection)
+        {
+            e.Cancel = true;
         }
     }
 }

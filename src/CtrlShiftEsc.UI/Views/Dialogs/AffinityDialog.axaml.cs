@@ -40,7 +40,9 @@ public partial class AffinityDialog : Window
         }
 
         _syncing = true;
-        bool target = AllProcessorsCheck.IsChecked == true;
+        // Clicking from indeterminate resolves to checked; clicking checked unchecks all.
+        bool target = AllProcessorsCheck.IsChecked != false;
+        AllProcessorsCheck.IsChecked = target;
         foreach (CheckBox cb in _coreBoxes)
         {
             cb.IsChecked = target;
@@ -59,7 +61,11 @@ public partial class AffinityDialog : Window
 
         _syncing = true;
         int checkedCount = _coreBoxes.Count(c => c.IsChecked == true);
-        AllProcessorsCheck.IsChecked = checkedCount == _coreBoxes.Count;
+        AllProcessorsCheck.IsChecked = checkedCount == _coreBoxes.Count
+            ? true
+            : checkedCount == 0
+                ? false
+                : null;
         OkButton.IsEnabled = checkedCount > 0;
         _syncing = false;
     }

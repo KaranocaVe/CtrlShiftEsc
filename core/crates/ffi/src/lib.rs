@@ -379,7 +379,8 @@ pub unsafe extern "C" fn cse_service_action(
         // SAFETY: Caller guarantees `handle` and UTF-8 slices are valid for this call.
         let collector = unsafe { collector_ref(handle)? };
         let name = unsafe { utf8_arg(name_ptr, name_len, "service name", false)? };
-        let _scope = unsafe { utf8_arg(scope_ptr, scope_len, "service scope", true)? };
+        let scope_raw = unsafe { utf8_arg(scope_ptr, scope_len, "service scope", true)? };
+        let scope = (!scope_raw.trim().is_empty()).then_some(scope_raw.trim());
 
         let core_action = match action {
             CseServiceAction::Start => ServiceAction::Start,
@@ -394,7 +395,7 @@ pub unsafe extern "C" fn cse_service_action(
             )
         })?;
         engine
-            .control_service(name, core_action)
+            .control_service(name, scope, core_action)
             .map_err(map_core_error)
     })
 }

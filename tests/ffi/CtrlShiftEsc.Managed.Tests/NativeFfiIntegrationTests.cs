@@ -31,7 +31,7 @@ public sealed class NativeFfiIntegrationTests
             Assert.True(caps.CpuPerCore);
             Assert.True(caps.MemoryCompressed);
             Assert.True(caps.MemoryPressure);
-            Assert.True(caps.ProcessEfficiencyMode);
+            Assert.False(caps.ProcessEfficiencyMode);
             if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
             {
                 Assert.Equal(ArchId.Aarch64, caps.Arch);
@@ -179,6 +179,30 @@ public sealed class NativeFfiIntegrationTests
 
         Assert.Equal(CoreStatusCode.NotSupported, ex.StatusCode);
         Assert.Contains("affinity", ex.NativeError ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task MacOsEfficiencyModeReturnsHonestNotSupported()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        using var client = new NativeCoreClient();
+        var snap = await client.SampleAsync(SamplingMask.Processes, TestContext.Current.CancellationToken);
+        var currentPid = (uint)Environment.ProcessId;
+        var self = Assert.Single(snap.Processes, p => p.Pid == currentPid);
+
+        var ex = await Assert.ThrowsAsync<CoreException>(() =>
+            client.ExecuteProcessActionAsync(
+                self.Pid,
+                self.StartTimeNs,
+                ProcessActionKind.SetEfficiencyMode,
+                arg: 1,
+                TestContext.Current.CancellationToken));
+
+        Assert.Equal(CoreStatusCode.NotSupported, ex.StatusCode);
     }
 
     [Fact]

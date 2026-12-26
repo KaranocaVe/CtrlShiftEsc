@@ -58,8 +58,9 @@ use windows::Win32::System::Performance::{
 };
 use windows::Win32::System::ProcessStatus::{K32GetPerformanceInfo, PERFORMANCE_INFORMATION};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_BINARY, RegCloseKey,
-    RegEnumValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_BINARY,
+    REG_OPTION_NON_VOLATILE, RegCloseKey, RegCreateKeyExW, RegEnumValueW, RegOpenKeyExW,
+    RegQueryValueExW, RegSetValueExW,
 };
 use windows::Win32::System::RemoteDesktop::{
     ProcessIdToSessionId, WTS_CONNECTSTATE_CLASS, WTS_CURRENT_SERVER_HANDLE, WTS_SESSION_INFOW,
@@ -69,10 +70,11 @@ use windows::Win32::System::RemoteDesktop::{
 };
 use windows::Win32::System::Services::{
     CloseServiceHandle, ControlService, ENUM_SERVICE_STATUS_PROCESSW, EnumServicesStatusExW,
-    OpenSCManagerW, OpenServiceW, QUERY_SERVICE_CONFIGW, QueryServiceConfigW, SC_ENUM_PROCESS_INFO,
-    SC_HANDLE, SC_MANAGER_ENUMERATE_SERVICE, SERVICE_CONTROL_STOP, SERVICE_PAUSE_CONTINUE,
-    SERVICE_QUERY_CONFIG, SERVICE_RUNNING, SERVICE_START, SERVICE_STATE_ALL, SERVICE_STATUS,
-    SERVICE_STOP, SERVICE_WIN32, StartServiceW,
+    OpenSCManagerW, OpenServiceW, QUERY_SERVICE_CONFIGW, QueryServiceConfigW, QueryServiceStatus,
+    SC_ENUM_PROCESS_INFO, SC_HANDLE, SC_MANAGER_ENUMERATE_SERVICE, SERVICE_CONTROL_STOP,
+    SERVICE_PAUSE_CONTINUE, SERVICE_PAUSED, SERVICE_QUERY_CONFIG, SERVICE_QUERY_STATUS,
+    SERVICE_RUNNING, SERVICE_START, SERVICE_START_PENDING, SERVICE_STATE_ALL, SERVICE_STATUS,
+    SERVICE_STOP, SERVICE_STOP_PENDING, SERVICE_STOPPED, SERVICE_WIN32, StartServiceW,
 };
 use windows::Win32::System::SystemInformation::{
     GetLogicalProcessorInformationEx, RelationAll, SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
@@ -1222,15 +1224,24 @@ impl WindowsProvider {
                 ),
             };
 
-            let (gpu_pct, gpu_engine) = match pdh.proc_gpu_util.get(&pid_u32) {
-                Some((u, eng)) => (
-                    MetricValue::available(*u),
-                    MetricValue::available(eng.clone()),
-                ),
-                None => (MetricValue::available(0.0), MetricValue::not_applicable()),
+            let (gpu_pct, gpu_engine, gpu_mem) = if self.pdh.is_none() {
+                (
+                    MetricValue::temporarily_unavailable(),
+                    MetricValue::temporarily_unavailable(),
+                    MetricValue::temporarily_unavailable(),
+                )
+            } else {
+                let (u, eng) = match pdh.proc_gpu_util.get(&pid_u32) {
+                    Some((u, eng)) => (
+                        MetricValue::available(*u),
+                        MetricValue::available(eng.clone()),
+                    ),
+                    None => (MetricValue::available(0.0), MetricValue::not_applicable()),
+                };
+                let mem =
+                    MetricValue::available(pdh.proc_gpu_mem.get(&pid_u32).copied().unwrap_or(0));
+                (u, eng, mem)
             };
-            let gpu_mem =
-                MetricValue::available(pdh.proc_gpu_mem.get(&pid_u32).copied().unwrap_or(0));
 
             let working_bytes = if rec.private_working_set_bytes > 0 {
                 rec.private_working_set_bytes
@@ -1349,15 +1360,24 @@ impl WindowsProvider {
                 ),
             };
 
-            let (gpu_pct, gpu_engine) = match pdh.proc_gpu_util.get(&pid_u32) {
-                Some((u, eng)) => (
-                    MetricValue::available(*u),
-                    MetricValue::available(eng.clone()),
-                ),
-                None => (MetricValue::available(0.0), MetricValue::not_applicable()),
+            let (gpu_pct, gpu_engine, gpu_mem) = if self.pdh.is_none() {
+                (
+                    MetricValue::temporarily_unavailable(),
+                    MetricValue::temporarily_unavailable(),
+                    MetricValue::temporarily_unavailable(),
+                )
+            } else {
+                let (u, eng) = match pdh.proc_gpu_util.get(&pid_u32) {
+                    Some((u, eng)) => (
+                        MetricValue::available(*u),
+                        MetricValue::available(eng.clone()),
+                    ),
+                    None => (MetricValue::available(0.0), MetricValue::not_applicable()),
+                };
+                let mem =
+                    MetricValue::available(pdh.proc_gpu_mem.get(&pid_u32).copied().unwrap_or(0));
+                (u, eng, mem)
             };
-            let gpu_mem =
-                MetricValue::available(pdh.proc_gpu_mem.get(&pid_u32).copied().unwrap_or(0));
 
             out.push(ProcessSnapshot {
                 identity,
@@ -1769,12 +1789,11 @@ impl PlatformProvider for WindowsProvider {
             ProcessAction::Kill => terminate_pid_direct(target.pid),
             ProcessAction::TerminateTree => {
                 self.base.refresh_processes();
-                let mut descendants = collect_descendants_bottom_up(&self.base.system, target.pid);
-                descendants.push(target.pid);
+                let descendants = collect_descendants_bottom_up(&self.base.system, target.pid);
                 for pid in descendants {
                     let _ = terminate_pid_direct(pid);
                 }
-                Ok(())
+                terminate_pid_direct(target.pid)
             }
             ProcessAction::Suspend => {
                 let handle = open_process_checked(PROCESS_SUSPEND_RESUME, target.pid)?;
@@ -1864,12 +1883,19 @@ impl PlatformProvider for WindowsProvider {
         }
     }
 
-    fn control_service(&mut self, name: &str, action: ServiceAction) -> Result<(), CoreError> {
+    fn control_service(
+        &mut self,
+        name: &str,
+        _scope: Option<&str>,
+        action: ServiceAction,
+    ) -> Result<(), CoreError> {
         let wide_name = to_wide_null(name);
         let desired = match action {
-            ServiceAction::Start => SERVICE_START,
-            ServiceAction::Stop => SERVICE_STOP,
-            ServiceAction::Restart => SERVICE_START | SERVICE_STOP | SERVICE_PAUSE_CONTINUE,
+            ServiceAction::Start => SERVICE_START | SERVICE_QUERY_STATUS,
+            ServiceAction::Stop => SERVICE_STOP | SERVICE_QUERY_STATUS,
+            ServiceAction::Restart => {
+                SERVICE_START | SERVICE_STOP | SERVICE_PAUSE_CONTINUE | SERVICE_QUERY_STATUS
+            }
         };
         // SAFETY: Win32 SCM open/control calls with properly closed handles.
         unsafe {
@@ -1880,22 +1906,58 @@ impl PlatformProvider for WindowsProvider {
                 CoreError::PermissionDenied(format!("OpenServiceW('{name}') failed: {e}"))
             })?;
 
-            let res = match action {
-                ServiceAction::Start => StartServiceW(svc, None),
+            let res: Result<(), CoreError> = match action {
+                ServiceAction::Start => StartServiceW(svc, None)
+                    .map_err(|e| CoreError::PlatformError(format!("StartServiceW failed: {e}"))),
                 ServiceAction::Stop => {
                     let mut status = SERVICE_STATUS::default();
-                    ControlService(svc, SERVICE_CONTROL_STOP, &raw mut status)
+                    ControlService(svc, SERVICE_CONTROL_STOP, &raw mut status).map_err(|e| {
+                        CoreError::PlatformError(format!("ControlService(STOP) failed: {e}"))
+                    })
                 }
                 ServiceAction::Restart => {
                     let mut status = SERVICE_STATUS::default();
-                    let _ = ControlService(svc, SERVICE_CONTROL_STOP, &raw mut status);
-                    StartServiceW(svc, None)
+                    let need_stop = QueryServiceStatus(svc, &raw mut status)
+                        .map_or(true, |()| status.dwCurrentState != SERVICE_STOPPED);
+                    let stop_res = if need_stop {
+                        ControlService(svc, SERVICE_CONTROL_STOP, &raw mut status).map_err(|e| {
+                            CoreError::PlatformError(format!("ControlService(STOP) failed: {e}"))
+                        })
+                    } else {
+                        Ok(())
+                    };
+                    if let Err(err) = stop_res {
+                        Err(err)
+                    } else {
+                        let deadline =
+                            std::time::Instant::now() + std::time::Duration::from_secs(15);
+                        let mut stopped = !need_stop || status.dwCurrentState == SERVICE_STOPPED;
+                        while !stopped && std::time::Instant::now() < deadline {
+                            std::thread::sleep(std::time::Duration::from_millis(150));
+                            let mut cur = SERVICE_STATUS::default();
+                            if QueryServiceStatus(svc, &raw mut cur).is_ok()
+                                && cur.dwCurrentState == SERVICE_STOPPED
+                            {
+                                stopped = true;
+                                break;
+                            }
+                        }
+                        if !stopped {
+                            Err(CoreError::PlatformError(format!(
+                                "service '{name}' did not stop within 15s before restart"
+                            )))
+                        } else {
+                            StartServiceW(svc, None).map_err(|e| {
+                                CoreError::PlatformError(format!("StartServiceW failed: {e}"))
+                            })
+                        }
+                    }
                 }
             };
 
             let _ = CloseServiceHandle(svc);
             let _ = CloseServiceHandle(scm);
-            res.map_err(|e| CoreError::PlatformError(format!("SCM action failed: {e}")))
+            res
         }
     }
 
@@ -1922,14 +1984,18 @@ impl PlatformProvider for WindowsProvider {
         let subkey = to_wide_null(subkey_str);
         let val_wide = to_wide_null(value_name);
         let mut hkey = HKEY::default();
-        // SAFETY: RegOpenKeyExW opens the StartupApproved key.
+        // SAFETY: RegCreateKeyExW opens or creates the StartupApproved key (fresh profiles may lack it).
         let rc = unsafe {
-            RegOpenKeyExW(
+            RegCreateKeyExW(
                 root,
                 PCWSTR(subkey.as_ptr()),
                 None,
+                PCWSTR::null(),
+                REG_OPTION_NON_VOLATILE,
                 KEY_SET_VALUE,
+                None,
                 &raw mut hkey,
+                None,
             )
         };
         if rc != ERROR_SUCCESS {
@@ -3398,6 +3464,7 @@ fn collect_scm_services() -> Vec<ServiceInfo> {
 
         if bytes_needed > 0 {
             let mut buf = vec![0_u8; bytes_needed as usize];
+            resume_handle = 0;
             if EnumServicesStatusExW(
                 scm,
                 SC_ENUM_PROCESS_INFO,
@@ -3419,11 +3486,22 @@ fn collect_scm_services() -> Vec<ServiceInfo> {
                 for e in entries {
                     let name = pwstr_to_string(e.lpServiceName);
                     let display = pwstr_to_string(e.lpDisplayName);
-                    let running = e.ServiceStatusProcess.dwCurrentState == SERVICE_RUNNING;
+                    let state = e.ServiceStatusProcess.dwCurrentState;
+                    let running = state == SERVICE_RUNNING;
+                    let status_label = if state == SERVICE_RUNNING {
+                        "Running"
+                    } else if state == SERVICE_PAUSED {
+                        "Paused"
+                    } else if state == SERVICE_START_PENDING || state == SERVICE_STOP_PENDING {
+                        "Pending"
+                    } else {
+                        "Stopped"
+                    };
                     let pid = (e.ServiceStatusProcess.dwProcessId > 0)
                         .then_some(e.ServiceStatusProcess.dwProcessId);
                     let (startup_type, group) = query_service_config(scm, &name)
                         .unwrap_or_else(|| ("Unknown".to_string(), None));
+                    let disabled = startup_type.eq_ignore_ascii_case("Disabled");
 
                     by_name.insert(
                         name.clone(),
@@ -3432,17 +3510,13 @@ fn collect_scm_services() -> Vec<ServiceInfo> {
                             display_name: display.clone(),
                             description: Some(display),
                             pid,
-                            status: if running {
-                                "Running".to_string()
-                            } else {
-                                "Stopped".to_string()
-                            },
+                            status: status_label.to_string(),
                             startup_type,
                             domain: "SCM".to_string(),
                             is_read_only: false,
-                            can_start: !running,
+                            can_start: !running && !disabled,
                             can_stop: running,
-                            can_restart: true,
+                            can_restart: running,
                             group,
                         },
                     );

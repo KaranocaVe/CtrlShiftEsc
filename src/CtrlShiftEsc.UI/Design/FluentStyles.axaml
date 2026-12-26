@@ -399,6 +399,15 @@
     <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
   </Style>
 
+  <Style Selector="Button.icon-btn:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <Style Selector="Button.icon-btn:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
   <!-- NavigationView Hamburger Toggle Button (40x36) -->
   <Style Selector="Button.nav-toggle">
     <Setter Property="Width" Value="40" />
@@ -421,6 +430,11 @@
 
   <Style Selector="Button.nav-toggle:pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+  </Style>
+
+  <Style Selector="Button.nav-toggle:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+    <Setter Property="Opacity" Value="0.45" />
   </Style>
 
   <!-- ===================== TABLE COLUMN HEADER BUTTONS ===================== -->
@@ -554,16 +568,25 @@
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border x:Name="PART_Border"
-                Background="{TemplateBinding Background}"
-                BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}">
-          <ContentPresenter x:Name="PART_ContentPresenter"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            Content="{TemplateBinding Content}"
-                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-        </Border>
+        <Panel>
+          <Border x:Name="PART_Border"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}">
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Background="Transparent"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Content="{TemplateBinding Content}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+          <!-- Non-interactive hover/selection overlay drawn ABOVE opaque heatmap cells -->
+          <Border x:Name="PART_SelectionOverlay"
+                  Background="Transparent"
+                  BorderBrush="Transparent"
+                  BorderThickness="0"
+                  IsHitTestVisible="False" />
+        </Panel>
       </ControlTemplate>
     </Setter>
   </Style>
@@ -584,16 +607,21 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
-  <Style Selector="ListBox.cse-table ListBoxItem:pointerover /template/ Border#PART_Border">
-    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+  <Style Selector="ListBox.cse-table ListBoxItem:pointerover /template/ Border#PART_SelectionOverlay">
+    <Setter Property="Background" Value="{DynamicResource CseRowHoverOverlayBrush}" />
   </Style>
 
-  <Style Selector="ListBox.cse-table ListBoxItem:selected /template/ Border#PART_Border">
-    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+  <Style Selector="ListBox.cse-table ListBoxItem:selected /template/ Border#PART_SelectionOverlay">
+    <Setter Property="Background" Value="{DynamicResource CseRowSelectedOverlayBrush}" />
   </Style>
 
-  <Style Selector="ListBox.cse-table ListBoxItem:selected:pointerover /template/ Border#PART_Border">
-    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+  <Style Selector="ListBox.cse-table ListBoxItem:selected:pointerover /template/ Border#PART_SelectionOverlay">
+    <Setter Property="Background" Value="{DynamicResource CseRowSelectedHoverOverlayBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ListBoxItem:focus-visible /template/ Border#PART_SelectionOverlay">
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
   </Style>
 
   <!-- ===================== PERFORMANCE SIDEBAR TILES ===================== -->
@@ -670,6 +698,10 @@
 
   <Style Selector="Button.tree-chevron:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+  </Style>
+
+  <Style Selector="Button.tree-chevron:disabled">
+    <Setter Property="Opacity" Value="0.45" />
   </Style>
 
 </Styles>

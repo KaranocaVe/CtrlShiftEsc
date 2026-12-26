@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
+using CtrlShiftEsc.UI.ViewModels;
 
 namespace CtrlShiftEsc.UI.Views.Dialogs;
 
@@ -21,7 +22,10 @@ public partial class ProcessPropertiesDialog : Window
         _exePath = proc.ExePath;
         Title = $"{proc.DisplayName} — {LocalizationService.Instance.GetString("Str.Cmd.Properties", "Properties")}";
         ProcessTitleText.Text = string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.Name : proc.DisplayName;
-        ProcessSubtitleText.Text = $"{proc.Name} · {proc.GroupKey}";
+        ProcessSubtitleText.Text = !string.IsNullOrWhiteSpace(proc.GroupKey) &&
+                                   !string.Equals(proc.GroupKey, proc.Name, StringComparison.OrdinalIgnoreCase)
+            ? $"{proc.Name} · {proc.GroupKey}"
+            : proc.Name;
 
         PidValue.Text = proc.Pid.ToString(CultureInfo.CurrentUICulture);
         ParentPidValue.Text = proc.ParentPid?.ToString(CultureInfo.CurrentUICulture) ?? MetricFormatter.UnavailableDash;
@@ -50,7 +54,14 @@ public partial class ProcessPropertiesDialog : Window
 
     private void OnOpenLocationClick(object? sender, RoutedEventArgs e)
     {
-        ShellLauncher.OpenFileLocation(_exePath);
+        (bool ok, string msg) = ShellLauncher.OpenFileLocation(_exePath);
+        if (!ok && Owner?.DataContext is MainWindowViewModel mainVm)
+        {
+            mainVm.ShowNotification(
+                "warning",
+                LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"),
+                msg);
+        }
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e)

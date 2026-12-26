@@ -29,7 +29,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,Auto,34,*">
+  <Grid RowDefinitions="Auto,Auto,*">
 
     <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
     <Border Grid.Row="0" Classes="page-commandbar">
@@ -96,8 +96,13 @@
       </StackPanel>
     </Border>
 
-    <!-- ===================== COLUMN HEADERS (34 DIP, EXACT WIN11 4-COLUMN FIXED WIDTHS) ===================== -->
-    <Border Grid.Row="2" Classes="table-header-bar">
+    <!-- ===================== HORIZONTALLY SCROLLABLE APP HISTORY TABLE ===================== -->
+    <Panel Grid.Row="2">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Disabled">
+        <Grid RowDefinitions="34,*" MinWidth="519">
+          <!-- ===================== COLUMN HEADERS (34 DIP, EXACT WIN11 4-COLUMN FIXED WIDTHS) ===================== -->
+          <Border Grid.Row="0" Classes="table-header-bar">
       <Grid ColumnDefinitions="198,107,107,107,*">
         <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="10,0,6,3">
           <Grid RowDefinitions="12,*">
@@ -138,11 +143,12 @@
       </Grid>
     </Border>
 
-    <!-- ===================== ROWS (28 DIP DEFAULT) ===================== -->
-    <Grid Grid.Row="3">
-      <ListBox Classes="cse-table"
-               ItemsSource="{Binding Rows}"
-               SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
+          <!-- ===================== ROWS (28 DIP DEFAULT) ===================== -->
+          <ListBox Grid.Row="1"
+                   Classes="cse-table"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   ItemsSource="{Binding Rows}"
+                   SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
             <VirtualizingStackPanel />
@@ -222,14 +228,17 @@
               </Border>
             </Grid>
           </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </ScrollViewer>
 
       <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
                  Classes="caption"
+                 Margin="0,34,0,0"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
                  IsVisible="{Binding IsEmptyState}" />
-    </Grid>
+    </Panel>
   </Grid>
 </UserControl>

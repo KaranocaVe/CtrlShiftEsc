@@ -386,7 +386,7 @@
   <sys:String x:Key="Str.Dialog.Ok">确定</sys:String>
   <sys:String x:Key="Str.Dialog.Cancel">取消</sys:String>
   <sys:String x:Key="Str.Dialog.Close">关闭</sys:String>
-  <sys:String x:Key="Str.Dialog.Browse">浏览…</sys:String>
+  <sys:String x:Key="Str.Dialog.Browse">浏览...</sys:String>
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">不再询问</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">新建任务</sys:String>

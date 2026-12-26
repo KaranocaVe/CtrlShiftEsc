@@ -1,6 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using CtrlShiftEsc.UI.ViewModels;
 
 namespace CtrlShiftEsc.UI.Views.Dialogs;
@@ -24,7 +24,7 @@ public partial class ConfirmActionDialog : Window
 
         if (request.IsDestructive)
         {
-            HeaderIcon.Foreground = new SolidColorBrush(Color.Parse("#FFC42B1C"));
+            HeaderIcon.Bind(PathIcon.ForegroundProperty, this.GetResourceObservable("CseCriticalBrush"));
         }
 
         if (!string.IsNullOrWhiteSpace(request.CheckBoxText))

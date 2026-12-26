@@ -33,6 +33,7 @@
           <CheckBox Grid.Row="2"
                     x:Name="AllProcessorsCheck"
                     Content="{DynamicResource Str.Dialog.Affinity.AllProcessors}"
+                    IsThreeState="True"
                     IsChecked="True"
                     IsCheckedChanged="OnAllCheckChanged"
                     Margin="0,0,0,8" />

@@ -1,4 +1,7 @@
+using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -25,8 +28,24 @@ public partial class UsersView : UserControl
         }
     }
 
+    private void OnContextMenuOpening(object? sender, CancelEventArgs e)
+    {
+        if (DataContext is not UsersViewModel vm || vm.SelectedRow is null)
+        {
+            e.Cancel = true;
+        }
+    }
+
     private void OnRowDoubleTapped(object? sender, TappedEventArgs e)
     {
+        if (e.Source is Visual src &&
+            (src.FindAncestorOfType<Button>(includeSelf: true) is not null ||
+             src.FindAncestorOfType<ScrollBar>(includeSelf: true) is not null ||
+             src.FindAncestorOfType<ListBoxItem>(includeSelf: true) is null))
+        {
+            return;
+        }
+
         if (DataContext is UsersViewModel vm && vm.SelectedRow is { IsExpandable: true } row)
         {
             vm.ToggleExpandCommand.Execute(row);

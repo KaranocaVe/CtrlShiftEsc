@@ -179,19 +179,16 @@ public sealed class SettingsService
             bool migrated = false;
             if (parsed.SchemaVersion < AppSettings.CurrentSchemaVersion)
             {
-                string backup = Path.Combine(
-                    Path.GetDirectoryName(_settingsPath) ?? ".",
-                    $"settings.v{parsed.SchemaVersion}.bak.json");
-                File.Copy(_settingsPath, backup, overwrite: true);
-
-                if (parsed.SchemaVersion < 2)
+                try
                 {
-                    if (parsed.HeatmapPalette == HeatmapPaletteOption.ClassicAmber)
-                    {
-                        parsed.HeatmapPalette = HeatmapPaletteOption.SystemAccent;
-                    }
-
-                    parsed.NavPaneExpanded = true;
+                    string backup = Path.Combine(
+                        Path.GetDirectoryName(_settingsPath) ?? ".",
+                        $"settings.v{parsed.SchemaVersion}.bak.json");
+                    File.Copy(_settingsPath, backup, overwrite: true);
+                }
+                catch (Exception)
+                {
+                    // Backup is best-effort; never discard loaded user settings if backup copy fails.
                 }
 
                 parsed.SchemaVersion = AppSettings.CurrentSchemaVersion;
@@ -235,7 +232,7 @@ public sealed class SettingsService
             Directory.CreateDirectory(dir);
         }
 
-        string tempPath = _settingsPath + ".tmp";
+        string tempPath = $"{_settingsPath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
         string json = JsonSerializer.Serialize(settings, JsonOptions);
         File.WriteAllText(tempPath, json);
         File.Move(tempPath, _settingsPath, overwrite: true);

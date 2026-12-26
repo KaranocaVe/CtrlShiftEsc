@@ -51,6 +51,12 @@ public interface IUiInteractionHost
     Task<ulong?> ShowAffinityDialogAsync(ProcessInfo process, uint logicalCores);
     Task CopyToClipboardAsync(string text, string? feedbackMessage = null);
     void NotifySettingsApplied();
+    void ClearThemeOverride() { }
+    void ClearLanguageOverride() { }
+    void NotifyRestoreDefaults() { }
+    void NotifyAppHistoryCleared() { }
+    void NotifyMinimizeOnUse() { }
+    Task ExportDiagnosticsAsync() => Task.CompletedTask;
 }
 
 public sealed partial class NavItemViewModel : ObservableObject

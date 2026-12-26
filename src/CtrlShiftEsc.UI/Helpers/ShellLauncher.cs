@@ -157,29 +157,78 @@ public static class ShellLauncher
         }
 
         string trimmed = commandLine.Trim();
+        string unquoted = StripOuterQuotes(trimmed);
         try
         {
             if (OperatingSystem.IsMacOS())
             {
                 if (runElevated)
                 {
-                    string escaped = trimmed.Replace("\\", "\\\\").Replace("\"", "\\\"");
-                    var psi = new ProcessStartInfo("osascript") { UseShellExecute = false };
+                    string shellCmd = unquoted.EndsWith(".app", StringComparison.OrdinalIgnoreCase)
+                        ? (unquoted.Contains('/')
+                            ? $"open \"{unquoted.Replace("\"", "\\\"")}\""
+                            : $"open -a \"{unquoted.Replace("\"", "\\\"")}\"")
+                        : trimmed;
+                    string escaped = shellCmd.Replace("\\", "\\\\").Replace("\"", "\\\"");
+                    var psi = new ProcessStartInfo("osascript")
+                    {
+                        UseShellExecute = false,
+                        RedirectStandardError = true,
+                    };
                     psi.ArgumentList.Add("-e");
                     psi.ArgumentList.Add($"do shell script \"{escaped}\" with administrator privileges");
                     Process.Start(psi);
                     return (true, $"Requested elevated launch: {trimmed}");
                 }
 
-                if (trimmed.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ||
-                    trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-                    trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-                    Directory.Exists(trimmed))
+                if (unquoted.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
                 {
-                    var openPsi = new ProcessStartInfo("open") { UseShellExecute = false };
-                    openPsi.ArgumentList.Add(trimmed);
-                    Process.Start(openPsi);
-                    return (true, $"Opened: {trimmed}");
+                    var openPsi = new ProcessStartInfo("open")
+                    {
+                        UseShellExecute = false,
+                        RedirectStandardError = true,
+                    };
+                    if (!unquoted.Contains('/') && !Directory.Exists(unquoted))
+                    {
+                        openPsi.ArgumentList.Add("-a");
+                    }
+
+                    openPsi.ArgumentList.Add(unquoted);
+                    using Process? proc = Process.Start(openPsi);
+                    if (proc is not null && proc.WaitForExit(3000) && proc.ExitCode != 0)
+                    {
+                        string err = proc.StandardError.ReadToEnd().Trim();
+                        return (false, string.IsNullOrEmpty(err) ? $"Failed to open '{unquoted}'." : err);
+                    }
+
+                    return (true, $"Opened: {unquoted}");
+                }
+
+                if (unquoted.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                    unquoted.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                    Directory.Exists(unquoted) ||
+                    File.Exists(unquoted) && !IsUnixExecutable(unquoted))
+                {
+                    var openPsi = new ProcessStartInfo("open")
+                    {
+                        UseShellExecute = false,
+                        RedirectStandardError = true,
+                    };
+                    openPsi.ArgumentList.Add(unquoted);
+                    using Process? proc = Process.Start(openPsi);
+                    if (proc is not null && proc.WaitForExit(3000) && proc.ExitCode != 0)
+                    {
+                        string err = proc.StandardError.ReadToEnd().Trim();
+                        return (false, string.IsNullOrEmpty(err) ? $"Failed to open '{unquoted}'." : err);
+                    }
+
+                    return (true, $"Opened: {unquoted}");
+                }
+
+                (string cmdToken, _) = SplitCommand(trimmed);
+                if (!CanResolveUnixCommand(cmdToken))
+                {
+                    return (false, $"Command or path not found: {cmdToken}");
                 }
 
                 var shPsi = new ProcessStartInfo("/bin/zsh") { UseShellExecute = false };
@@ -191,7 +240,7 @@ public static class ShellLauncher
 
             if (OperatingSystem.IsWindows())
             {
-                (string file, string args) = SplitCommand(trimmed);
+                (string file, string args) = SplitWindowsCommand(trimmed);
                 var psi = new ProcessStartInfo(file, args) { UseShellExecute = true };
                 if (runElevated)
                 {
@@ -200,6 +249,16 @@ public static class ShellLauncher
 
                 Process.Start(psi);
                 return (true, $"Started task: {trimmed}");
+            }
+
+            if (unquoted.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                unquoted.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                Directory.Exists(unquoted))
+            {
+                var xdgPsi = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+                xdgPsi.ArgumentList.Add(unquoted);
+                Process.Start(xdgPsi);
+                return (true, $"Opened: {unquoted}");
             }
 
             if (runElevated)
@@ -212,6 +271,12 @@ public static class ShellLauncher
                 return (true, $"Requested elevated launch: {trimmed}");
             }
 
+            (string linuxToken, _) = SplitCommand(trimmed);
+            if (!CanResolveUnixCommand(linuxToken))
+            {
+                return (false, $"Command or path not found: {linuxToken}");
+            }
+
             var bashPsi = new ProcessStartInfo("/bin/sh") { UseShellExecute = false };
             bashPsi.ArgumentList.Add("-c");
             bashPsi.ArgumentList.Add($"({trimmed}) >/dev/null 2>&1 &");
@@ -222,6 +287,94 @@ public static class ShellLauncher
         {
             return (false, $"Failed to start '{trimmed}': {ex.Message}");
         }
+    }
+
+    private static string StripOuterQuotes(string value) =>
+        value.Length >= 2 &&
+        ((value.StartsWith('"') && value.EndsWith('"')) || (value.StartsWith('\'') && value.EndsWith('\'')))
+            ? value[1..^1]
+            : value;
+
+    private static bool IsUnixExecutable(string path)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return false;
+            }
+
+            UnixFileMode mode = File.GetUnixFileMode(path);
+            return (mode & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool CanResolveUnixCommand(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        string clean = StripOuterQuotes(token);
+        if (clean.Contains('/'))
+        {
+            return File.Exists(clean) || Directory.Exists(clean);
+        }
+
+        // Allow shell metacharacters/pipelines through directly.
+        if (clean.IndexOfAny(['|', ';', '&', '$', '`', '(']) >= 0)
+        {
+            return true;
+        }
+
+        string? pathEnv = Environment.GetEnvironmentVariable("PATH");
+        if (!string.IsNullOrEmpty(pathEnv))
+        {
+            foreach (string dir in pathEnv.Split(':', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string candidate = Path.Combine(dir, clean);
+                if (File.Exists(candidate))
+                {
+                    return true;
+                }
+            }
+        }
+
+        // Check macOS/Linux standard shells/builtins quickly.
+        return clean is "open" or "cd" or "echo" or "export" or "env";
+    }
+
+    private static (string FileName, string Arguments) SplitWindowsCommand(string input)
+    {
+        if (input.StartsWith('"'))
+        {
+            return SplitCommand(input);
+        }
+
+        if (File.Exists(input) || Directory.Exists(input))
+        {
+            return (input, string.Empty);
+        }
+
+        // Progressively test space-separated prefixes so unquoted paths with spaces (e.g. C:\Program Files\...) work.
+        int searchIdx = 0;
+        while ((searchIdx = input.IndexOf(' ', searchIdx)) > 0)
+        {
+            string candidate = input[..searchIdx];
+            if (File.Exists(candidate) || Directory.Exists(candidate))
+            {
+                return (candidate, input[(searchIdx + 1)..].Trim());
+            }
+
+            searchIdx++;
+        }
+
+        return SplitCommand(input);
     }
 
     private static (string FileName, string Arguments) SplitCommand(string input)

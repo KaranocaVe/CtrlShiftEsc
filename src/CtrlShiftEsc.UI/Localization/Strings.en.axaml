@@ -386,7 +386,7 @@
   <sys:String x:Key="Str.Dialog.Ok">OK</sys:String>
   <sys:String x:Key="Str.Dialog.Cancel">Cancel</sys:String>
   <sys:String x:Key="Str.Dialog.Close">Close</sys:String>
-  <sys:String x:Key="Str.Dialog.Browse">Browse…</sys:String>
+  <sys:String x:Key="Str.Dialog.Browse">Browse...</sys:String>
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">Do not ask me again</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">Create new task</sys:String>

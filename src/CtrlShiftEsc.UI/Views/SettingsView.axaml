@@ -481,14 +481,14 @@
 
           <StackPanel Spacing="4">
             <Border Classes="settings-card">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Grid.Column="0"
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="12">
+                <PathIcon Grid.Row="0" Grid.Column="0"
                           Data="{DynamicResource Icon.Performance.Regular}"
                           Width="18" Height="18"
                           Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                   <TextBlock Text="{DynamicResource Str.Settings.DiagnosticLogging}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
@@ -498,24 +498,20 @@
                              Classes="caption"
                              TextWrapping="Wrap" />
                 </StackPanel>
-                <StackPanel Grid.Column="2"
-                            Orientation="Horizontal"
-                            Spacing="8"
-                            Margin="24,0,0,0"
-                            VerticalAlignment="Center">
-                  <ComboBox MinWidth="104"
-                            Height="32"
-                            MinHeight="32"
-                            ItemsSource="{Binding LogLevelChoices}"
-                            SelectedItem="{Binding SelectedLogLevel, Mode=TwoWay}"
-                            ToolTip.Tip="{DynamicResource Str.Settings.LogLevel}" />
+                <WrapPanel Grid.Row="1" Grid.Column="1"
+                           Orientation="Horizontal"
+                           ItemSpacing="8"
+                           LineSpacing="8">
+                  <Button MinHeight="32"
+                          Content="{DynamicResource Str.Settings.ExportDiagnostics}"
+                          Command="{Binding ExportDiagnosticsCommand}" />
                   <Button MinHeight="32"
                           Content="{DynamicResource Str.Settings.OpenLogsFolder}"
                           Command="{Binding OpenLogsFolderCommand}" />
                   <Button MinHeight="32"
                           Content="{DynamicResource Str.Settings.ClearAppHistory}"
                           Command="{Binding ClearAppHistoryCommand}" />
-                </StackPanel>
+                </WrapPanel>
               </Grid>
             </Border>
           </StackPanel>

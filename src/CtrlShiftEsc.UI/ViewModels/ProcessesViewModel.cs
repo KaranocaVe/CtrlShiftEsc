@@ -202,6 +202,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
     private SystemSnapshot? _lastSnapshot;
     private string _searchQuery = string.Empty;
     private bool _hasUserToggledGpuColumn;
+    private bool _suppressSettingsSync;
 
     public ProcessesViewModel(IUiInteractionHost host)
     {
@@ -241,13 +242,19 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NetworkCellBorderThickness))]
+    [NotifyPropertyChangedFor(nameof(GpuCellBorderThickness))]
     private bool _showGpuColumn;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NetworkCellBorderThickness))]
+    [NotifyPropertyChangedFor(nameof(GpuCellBorderThickness))]
     private bool _showPowerColumn;
 
     public Thickness NetworkCellBorderThickness =>
-        ShowGpuColumn ? new Thickness(0, 0, 1, 0) : new Thickness(0);
+        (ShowGpuColumn || ShowPowerColumn) ? new Thickness(0, 0, 1, 0) : new Thickness(0);
+
+    public Thickness GpuCellBorderThickness =>
+        ShowPowerColumn ? new Thickness(0, 0, 1, 0) : new Thickness(0);
 
     [ObservableProperty]
     private bool _groupByType = true;
@@ -359,29 +366,79 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
     partial void OnGroupByTypeChanged(bool value)
     {
-        _host.Settings.Current.GroupProcessesByType = value;
-        _host.Settings.Save();
+        if (!_suppressSettingsSync)
+        {
+            _host.Settings.Current.GroupProcessesByType = value;
+            _host.Settings.Save();
+        }
+
         RebuildRows();
     }
 
     partial void OnShowMemoryAsPercentChanged(bool value)
     {
-        _host.Settings.Current.ShowMemoryAsPercent = value;
-        _host.Settings.Save();
+        if (!_suppressSettingsSync)
+        {
+            _host.Settings.Current.ShowMemoryAsPercent = value;
+            _host.Settings.Save();
+        }
+
         RebuildRows();
     }
 
     partial void OnShowDiskAsPercentChanged(bool value)
     {
-        _host.Settings.Current.ShowDiskAsPercent = value;
-        _host.Settings.Save();
+        if (!_suppressSettingsSync)
+        {
+            _host.Settings.Current.ShowDiskAsPercent = value;
+            _host.Settings.Save();
+        }
+
         RebuildRows();
     }
 
     partial void OnShowNetworkAsPercentChanged(bool value)
     {
-        _host.Settings.Current.ShowNetworkAsPercent = value;
-        _host.Settings.Save();
+        if (!_suppressSettingsSync)
+        {
+            _host.Settings.Current.ShowNetworkAsPercent = value;
+            _host.Settings.Save();
+        }
+
+        RebuildRows();
+    }
+
+    public void SyncSettingsFromHost()
+    {
+        _suppressSettingsSync = true;
+        try
+        {
+            AppSettings s = _host.Settings.Current;
+            GroupByType = s.GroupProcessesByType;
+            ShowMemoryAsPercent = s.ShowMemoryAsPercent;
+            ShowDiskAsPercent = s.ShowDiskAsPercent;
+            ShowNetworkAsPercent = s.ShowNetworkAsPercent;
+        }
+        finally
+        {
+            _suppressSettingsSync = false;
+        }
+    }
+
+    public void ResetViewState()
+    {
+        _hasUserToggledGpuColumn = false;
+        ShowGpuColumn = false;
+        ShowPowerColumn = false;
+        NameColWidth = 360;
+        StatusColWidth = 120;
+        CpuColWidth = 73;
+        MemoryColWidth = 73;
+        DiskColWidth = 73;
+        NetworkColWidth = 73;
+        GpuColWidth = 73;
+        PowerColWidth = 92;
+        SyncSettingsFromHost();
         RebuildRows();
     }
 
@@ -602,7 +659,9 @@ public sealed partial class ProcessesViewModel : ObservableObject
         }
 
         int succeeded = 0;
+        int failed = 0;
         string? lastError = null;
+        bool isGroup = targets.Count > 1;
         foreach (ProcessInfo proc in targets)
         {
             try
@@ -610,23 +669,37 @@ public sealed partial class ProcessesViewModel : ObservableObject
                 await _host.CoreClient.ExecuteProcessActionAsync(proc.Pid, proc.StartTimeNs, ProcessActionKind.Terminate);
                 succeeded++;
             }
+            catch (CoreException ex) when (isGroup && ex.StatusCode == CoreStatusCode.NotFound)
+            {
+                // Sibling process already exited when another process in the same app group was terminated.
+            }
             catch (Exception ex)
             {
+                failed++;
                 lastError = ex.Message;
             }
         }
 
-        if (lastError is not null)
+        string endTitle = LocalizationService.Instance.GetString("Str.Cmd.EndTask", "End task");
+        if (succeeded > 0)
         {
-            _host.ShowNotification("error", LocalizationService.Instance.GetString("Str.Cmd.EndTask", "End task"), lastError);
-        }
-        else if (succeeded > 0)
-        {
-            _host.ShowNotification(
-                "success",
-                LocalizationService.Instance.GetString("Str.Cmd.EndTask", "End task"),
-                $"Sent termination signal to {row.Name} ({succeeded} process{(succeeded == 1 ? "" : "es")}).");
+            if (failed > 0 && lastError is not null)
+            {
+                _host.ShowNotification("warning", endTitle, $"Ended {succeeded}/{targets.Count} processes for {row.Name} ({failed} failed: {lastError}).");
+            }
+            else
+            {
+                _host.ShowNotification(
+                    "success",
+                    endTitle,
+                    $"Sent termination signal to {row.Name} ({succeeded} process{(succeeded == 1 ? "" : "es")}).");
+            }
+
             await _host.RequestImmediateRefreshAsync();
+        }
+        else if (lastError is not null)
+        {
+            _host.ShowNotification("error", endTitle, lastError);
         }
     }
 
@@ -723,6 +796,10 @@ public sealed partial class ProcessesViewModel : ObservableObject
         if (!ok)
         {
             _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
+        }
+        else
+        {
+            _host.NotifyMinimizeOnUse();
         }
     }
 
@@ -1016,7 +1093,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
         row.Name = displayTitle;
         row.CountBadge = $"({members.Count})";
         row.IsEfficiencyMode = members.All(m => m.EfficiencyMode.IsAvailable && m.EfficiencyMode.Value);
-        row.IsSuspended = members.All(m => m.Status == ProcessStatus.Suspended);
+        row.IsSuspended = members.All(m => m.Status is ProcessStatus.Suspended or ProcessStatus.Stopped);
         row.IsCritical = members.Any(PlatformFormatter.IsCriticalProcess);
         row.StatusText = row.IsSuspended
             ? LocalizationService.Instance.GetString("Str.Status.Suspended", "Suspended")
@@ -1135,7 +1212,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
         row.Name = string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.Name : proc.DisplayName;
         row.CountBadge = string.Empty;
         row.IsEfficiencyMode = proc.EfficiencyMode.IsAvailable && proc.EfficiencyMode.Value;
-        row.IsSuspended = proc.Status == ProcessStatus.Suspended;
+        row.IsSuspended = proc.Status is ProcessStatus.Suspended or ProcessStatus.Stopped;
         row.IsCritical = PlatformFormatter.IsCriticalProcess(proc);
         row.StatusText = row.IsSuspended
             ? LocalizationService.Instance.GetString("Str.Status.Suspended", "Suspended")
@@ -1305,24 +1382,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
     private void ReconcileCollection(List<ProcessRowViewModel> desired)
     {
-        int common = Math.Min(Rows.Count, desired.Count);
-        for (int i = 0; i < common; i++)
-        {
-            if (!ReferenceEquals(Rows[i], desired[i]))
-            {
-                Rows[i] = desired[i];
-            }
-        }
-
-        for (int i = common; i < desired.Count; i++)
-        {
-            Rows.Add(desired[i]);
-        }
-
-        while (Rows.Count > desired.Count)
-        {
-            Rows.RemoveAt(Rows.Count - 1);
-        }
+        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
 
         // Periodically prune stale cache keys
         if (_rowCache.Count > Math.Max(1024, desired.Count * 3))
@@ -1398,7 +1458,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
         return cmp != 0
             ? cmp
-            : StringComparer.CurrentCultureIgnoreCase.Compare(b.Name, a.Name);
+            : StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
     }
 
     private static double GetTotalDisk(ProcessInfo p) =>

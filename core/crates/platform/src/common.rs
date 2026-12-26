@@ -329,7 +329,7 @@ pub fn map_process_status(status: sysinfo::ProcessStatus) -> ProcessStatus {
         | sysinfo::ProcessStatus::UninterruptibleDiskSleep
         | sysinfo::ProcessStatus::Parked => ProcessStatus::Sleeping,
         sysinfo::ProcessStatus::Idle => ProcessStatus::Idle,
-        sysinfo::ProcessStatus::Stop | sysinfo::ProcessStatus::Tracing => ProcessStatus::Stopped,
+        sysinfo::ProcessStatus::Stop | sysinfo::ProcessStatus::Tracing => ProcessStatus::Suspended,
         sysinfo::ProcessStatus::Zombie => ProcessStatus::Zombie,
         sysinfo::ProcessStatus::Dead => ProcessStatus::Dead,
         _ => ProcessStatus::Unknown,
@@ -428,6 +428,22 @@ mod tests {
         assert_eq!(
             classify_interface_type("docker0"),
             NetworkInterfaceType::Virtual
+        );
+    }
+
+    #[test]
+    fn maps_stopped_and_tracing_processes_to_suspended() {
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Stop),
+            ProcessStatus::Suspended
+        );
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Tracing),
+            ProcessStatus::Suspended
+        );
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Run),
+            ProcessStatus::Running
         );
     }
 }

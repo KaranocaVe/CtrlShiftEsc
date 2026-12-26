@@ -194,8 +194,27 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnAlwaysOnTopChanged(bool value) => Persist(s => s.AlwaysOnTop = value);
     partial void OnMinimizeOnUseChanged(bool value) => Persist(s => s.MinimizeOnUse = value);
     partial void OnHideWhenMinimizedChanged(bool value) => Persist(s => s.HideWhenMinimized = value);
-    partial void OnSelectedThemeChanged(SettingChoice<AppThemeOption>? value) => Persist(s => { if (value is not null) s.Theme = value.Value; });
-    partial void OnSelectedLanguageChanged(SettingChoice<string>? value) => Persist(s => { if (value is not null) s.Language = value.Value; });
+    partial void OnSelectedThemeChanged(SettingChoice<AppThemeOption>? value)
+    {
+        if (_suppressSave || value is null)
+        {
+            return;
+        }
+
+        _host.ClearThemeOverride();
+        Persist(s => s.Theme = value.Value);
+    }
+
+    partial void OnSelectedLanguageChanged(SettingChoice<string>? value)
+    {
+        if (_suppressSave || value is null)
+        {
+            return;
+        }
+
+        _host.ClearLanguageOverride();
+        Persist(s => s.Language = value.Value);
+    }
     partial void OnSelectedDensityChanged(SettingChoice<RowDensityOption>? value) => Persist(s => { if (value is not null) s.Density = value.Value; });
     partial void OnSelectedHeatmapChanged(SettingChoice<HeatmapPaletteOption>? value) => Persist(s => { if (value is not null) s.HeatmapPalette = value.Value; });
     partial void OnSelectedWindowChromeChanged(SettingChoice<WindowChromeStyleOption>? value) => Persist(s => { if (value is not null) s.WindowChromeStyle = value.Value; });
@@ -220,7 +239,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Settings.OpenLogsFolder", "Open logs folder"), msg);
         }
+        else
+        {
+            _host.NotifyMinimizeOnUse();
+        }
     }
+
+    [RelayCommand]
+    private Task ExportDiagnosticsAsync() => _host.ExportDiagnosticsAsync();
 
     [RelayCommand]
     private async Task ClearAppHistoryAsync()
@@ -237,6 +263,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         _host.AppHistory.ClearHistory();
+        _host.NotifyAppHistoryCleared();
         _host.ShowNotification("info", loc.GetString("Str.Settings.ClearAppHistory", "Clear App history database"), "Cleared local App history database.");
     }
 
@@ -259,7 +286,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         IsOtherOptionsExpanded = true;
         RefreshLocalizedChoices();
         LoadFromSettings();
-        _host.NotifySettingsApplied();
+        _host.NotifyRestoreDefaults();
         _host.ShowNotification("success", loc.GetString("Str.Settings.RestoreDefaults", "Restore defaults"), "Restored default settings.");
     }
 

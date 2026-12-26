@@ -83,6 +83,10 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextOnAccentBrush}" />
   </Style>
 
+  <Style Selector="Button.accent:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+  </Style>
+
   <Style Selector="Button.accent:disabled /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseControlDisabledBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
@@ -171,6 +175,32 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
   </Style>
 
+  <Style Selector="ComboBox:focus-within /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource CseControlInputActiveBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentBrush}" />
+  </Style>
+
+  <Style Selector="ComboBox:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+    <Setter Property="Opacity" Value="0.55" />
+  </Style>
+
+  <!-- Strip outer border/background from editable ComboBox inner TextBox so it never double-borders -->
+  <Style Selector="ComboBox /template/ TextBox#PART_EditableTextBox">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="ComboBox /template/ TextBox#PART_EditableTextBox /template/ Border">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
   <Style Selector="ComboBox /template/ Border#PopupBorder">
     <Setter Property="Background" Value="{DynamicResource CseFlyoutSurfaceBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
@@ -232,8 +262,17 @@
     <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
   </Style>
 
+  <Style Selector="ComboBoxItem:selected:pointerover /template/ Border#PART_ItemBg">
+    <Setter Property="Background" Value="{DynamicResource CseRowSelectedHoverOverlayBrush}" />
+  </Style>
+
   <Style Selector="ComboBoxItem:selected /template/ Border#PART_SelectionPill">
     <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <Style Selector="ComboBoxItem:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+    <Setter Property="Opacity" Value="0.5" />
   </Style>
 
   <!-- ===================== 4. WINUI 3 CHECKBOX (20x20, CornerRadius=4) ===================== -->
@@ -296,6 +335,15 @@
     <Setter Property="Background" Value="{DynamicResource CseCheckBoxUncheckedHoverFillBrush}" />
   </Style>
 
+  <Style Selector="CheckBox:pressed /template/ Border#PART_CheckBox">
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+  </Style>
+
+  <Style Selector="CheckBox:focus-visible /template/ Border#PART_CheckBox">
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+
   <Style Selector="CheckBox:checked /template/ Border#PART_CheckBox">
     <Setter Property="Background" Value="{DynamicResource CseAccentBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseAccentBrush}" />
@@ -304,6 +352,11 @@
   <Style Selector="CheckBox:checked:pointerover /template/ Border#PART_CheckBox">
     <Setter Property="Background" Value="{DynamicResource CseAccentHoverBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseAccentHoverBrush}" />
+  </Style>
+
+  <Style Selector="CheckBox:checked:pressed /template/ Border#PART_CheckBox">
+    <Setter Property="Background" Value="{DynamicResource CseAccentPressedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentPressedBrush}" />
   </Style>
 
   <Style Selector="CheckBox:checked /template/ PathIcon#PART_CheckGlyph">
@@ -323,9 +376,9 @@
     <Setter Property="Opacity" Value="0.45" />
   </Style>
 
-  <!-- ===================== 5. WINUI 3 TEXTBOX (NON-SEARCH) ===================== -->
+  <!-- ===================== 5. WINUI 3 TEXTBOX (NON-SEARCH, NON-COMBOBOX) ===================== -->
 
-  <Style Selector="TextBox:not(.search-input)">
+  <Style Selector="TextBox:not(.search-input):not(#PART_EditableTextBox)">
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
@@ -335,6 +388,21 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlElevationBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="TextBox:not(.search-input):not(#PART_EditableTextBox):pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource CseControlHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlElevationBorderBrush}" />
+  </Style>
+
+  <Style Selector="TextBox:not(.search-input):not(#PART_EditableTextBox):focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource CseControlInputActiveBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentBrush}" />
+  </Style>
+
+  <Style Selector="TextBox:not(.search-input):not(#PART_EditableTextBox):disabled">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+    <Setter Property="Opacity" Value="0.55" />
   </Style>
 
   <!-- ===================== 6. WINUI 3 FLYOUTS, CONTEXT MENUS & TOOLTIPS ===================== -->
@@ -359,6 +427,10 @@
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="14" />
     <Setter Property="MinWidth" Value="176" />
+  </Style>
+
+  <Style Selector="MenuFlyoutPresenter /template/ Border, ContextMenu /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource CseFlyoutShadow}" />
   </Style>
 
   <Style Selector="MenuItem">
@@ -418,9 +490,9 @@
                   <ControlTemplate>
                     <Border Background="Transparent" Padding="4,0">
                       <Border x:Name="PART_ThumbPill"
-                              Width="2"
-                              CornerRadius="1"
-                              Opacity="0.22"
+                              Width="3"
+                              CornerRadius="1.5"
+                              Opacity="0.34"
                               HorizontalAlignment="Center"
                               Background="{DynamicResource CseScrollBarThumbBrush}" />
                     </Border>
@@ -434,7 +506,7 @@
     </Setter>
   </Style>
 
-  <Style Selector="ScrollBar:vertical:pointerover /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill">
+  <Style Selector="ScrollBar:vertical:pointerover /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill, ScrollBar:vertical /template/ Thumb#PART_Thumb:pressed /template/ Border#PART_ThumbPill">
     <Setter Property="Width" Value="6" />
     <Setter Property="CornerRadius" Value="3" />
     <Setter Property="Opacity" Value="1.0" />
@@ -468,9 +540,9 @@
                   <ControlTemplate>
                     <Border Background="Transparent" Padding="0,4">
                       <Border x:Name="PART_ThumbPill"
-                              Height="2"
-                              CornerRadius="1"
-                              Opacity="0.22"
+                              Height="3"
+                              CornerRadius="1.5"
+                              Opacity="0.34"
                               VerticalAlignment="Center"
                               Background="{DynamicResource CseScrollBarThumbBrush}" />
                     </Border>
@@ -484,7 +556,7 @@
     </Setter>
   </Style>
 
-  <Style Selector="ScrollBar:horizontal:pointerover /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill">
+  <Style Selector="ScrollBar:horizontal:pointerover /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill, ScrollBar:horizontal /template/ Thumb#PART_Thumb:pressed /template/ Border#PART_ThumbPill">
     <Setter Property="Height" Value="6" />
     <Setter Property="CornerRadius" Value="3" />
     <Setter Property="Opacity" Value="1.0" />

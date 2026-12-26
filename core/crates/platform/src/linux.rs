@@ -1103,14 +1103,13 @@ impl PlatformProvider for LinuxProvider {
             ProcessAction::Kill => kill(nix_pid, Signal::SIGKILL).map_err(map_nix_err),
             ProcessAction::TerminateTree => {
                 self.base.refresh_processes();
-                let mut descendants = collect_descendants_bottom_up(&self.base.system, target.pid);
-                descendants.push(target.pid);
+                let descendants = collect_descendants_bottom_up(&self.base.system, target.pid);
                 for pid in descendants {
                     if let Ok(p) = i32::try_from(pid) {
                         let _ = kill(NixPid::from_raw(p), Signal::SIGTERM);
                     }
                 }
-                Ok(())
+                kill(nix_pid, Signal::SIGTERM).map_err(map_nix_err)
             }
             ProcessAction::Suspend => kill(nix_pid, Signal::SIGSTOP).map_err(map_nix_err),
             ProcessAction::Resume => kill(nix_pid, Signal::SIGCONT).map_err(map_nix_err),
@@ -1151,7 +1150,12 @@ impl PlatformProvider for LinuxProvider {
         }
     }
 
-    fn control_service(&mut self, name: &str, action: ServiceAction) -> Result<(), CoreError> {
+    fn control_service(
+        &mut self,
+        name: &str,
+        scope: Option<&str>,
+        action: ServiceAction,
+    ) -> Result<(), CoreError> {
         if !self.has_systemd {
             return Err(CoreError::NotSupported(
                 "systemd is not running on this Linux host/container".to_string(),
@@ -1162,7 +1166,11 @@ impl PlatformProvider for LinuxProvider {
             ServiceAction::Stop => "stop",
             ServiceAction::Restart => "restart",
         };
-        let out = Command::new("systemctl").args([sub, name]).output()?;
+        let mut cmd = Command::new("systemctl");
+        if scope.is_some_and(|s| s.eq_ignore_ascii_case("user")) {
+            cmd.arg("--user");
+        }
+        let out = cmd.args(["--no-ask-password", sub, name]).output()?;
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
             return Err(CoreError::PlatformError(format!(
@@ -1173,6 +1181,16 @@ impl PlatformProvider for LinuxProvider {
     }
 
     fn control_startup_app(&mut self, id: &str, action: StartupAction) -> Result<(), CoreError> {
+        if id.is_empty()
+            || id.contains('/')
+            || id.contains('\\')
+            || id.contains("..")
+            || !id.ends_with(".desktop")
+        {
+            return Err(CoreError::InvalidArgument(format!(
+                "invalid Linux desktop startup entry id '{id}'"
+            )));
+        }
         let user_dir = xdg_autostart_user_dir().ok_or_else(|| {
             CoreError::PlatformError("cannot resolve XDG autostart directory".to_string())
         })?;
@@ -1188,11 +1206,8 @@ impl PlatformProvider for LinuxProvider {
             return Err(CoreError::NotFound(format!("startup entry '{id}'")));
         };
 
-        let hidden_val = match action {
-            StartupAction::Enable => "false",
-            StartupAction::Disable => "true",
-        };
-        let updated = set_desktop_entry_hidden(&content, hidden_val);
+        let enable = matches!(action, StartupAction::Enable);
+        let updated = set_desktop_entry_enabled(&content, enable);
         fs::write(&user_file, updated)?;
         Ok(())
     }
@@ -1850,19 +1865,70 @@ fn parse_desktop_file(content: &str) -> (Option<String>, Option<String>, bool, b
     (name, exec, hidden, gnome_enabled)
 }
 
-fn set_desktop_entry_hidden(content: &str, hidden_val: &str) -> String {
-    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
-    let mut replaced = false;
-    for line in &mut lines {
-        if line.trim_start().starts_with("Hidden=") {
-            *line = format!("Hidden={hidden_val}");
-            replaced = true;
+fn set_desktop_entry_enabled(content: &str, enable: bool) -> String {
+    let hidden_val = if enable { "false" } else { "true" };
+    let gnome_val = if enable { "true" } else { "false" };
+
+    let mut out: Vec<String> = Vec::new();
+    let mut in_entry = false;
+    let mut saw_entry = false;
+    let mut replaced_hidden = false;
+    let mut replaced_gnome = false;
+
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            if in_entry {
+                if !replaced_hidden {
+                    out.push(format!("Hidden={hidden_val}"));
+                    replaced_hidden = true;
+                }
+                if !replaced_gnome {
+                    out.push(format!("X-GNOME-Autostart-enabled={gnome_val}"));
+                    replaced_gnome = true;
+                }
+            }
+            in_entry = trimmed == "[Desktop Entry]";
+            if in_entry {
+                saw_entry = true;
+            }
+            out.push(line.to_string());
+            continue;
+        }
+
+        if in_entry {
+            if let Some((k, _)) = trimmed.split_once('=') {
+                match k.trim() {
+                    "Hidden" => {
+                        out.push(format!("Hidden={hidden_val}"));
+                        replaced_hidden = true;
+                        continue;
+                    }
+                    "X-GNOME-Autostart-enabled" => {
+                        out.push(format!("X-GNOME-Autostart-enabled={gnome_val}"));
+                        replaced_gnome = true;
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        out.push(line.to_string());
+    }
+
+    if !saw_entry {
+        out.push("[Desktop Entry]".to_string());
+    }
+    if in_entry || !saw_entry {
+        if !replaced_hidden {
+            out.push(format!("Hidden={hidden_val}"));
+        }
+        if !replaced_gnome {
+            out.push(format!("X-GNOME-Autostart-enabled={gnome_val}"));
         }
     }
-    if !replaced {
-        lines.push(format!("Hidden={hidden_val}"));
-    }
-    lines.join("\n") + "\n"
+
+    out.join("\n") + "\n"
 }
 
 fn collect_linux_users(processes: &[ProcessSnapshot]) -> Vec<UserSessionInfo> {
@@ -1970,8 +2036,20 @@ fn collect_linux_users(processes: &[ProcessSnapshot]) -> Vec<UserSessionInfo> {
 }
 
 fn collect_systemd_services() -> Vec<ServiceInfo> {
-    let Ok(out) = Command::new("systemctl")
+    let mut services = Vec::new();
+    collect_systemd_scope_services("system", &mut services);
+    collect_systemd_scope_services("user", &mut services);
+    services
+}
+
+fn collect_systemd_scope_services(scope: &str, services: &mut Vec<ServiceInfo>) {
+    let mut cmd = Command::new("systemctl");
+    if scope == "user" {
+        cmd.arg("--user");
+    }
+    let Ok(out) = cmd
         .args([
+            "--no-ask-password",
             "list-units",
             "--type=service",
             "--all",
@@ -1981,23 +2059,23 @@ fn collect_systemd_services() -> Vec<ServiceInfo> {
         ])
         .output()
     else {
-        return Vec::new();
+        return;
     };
     if !out.status.success() {
-        return Vec::new();
+        return;
     }
 
-    let mut services = Vec::new();
     for line in String::from_utf8_lossy(&out.stdout).lines() {
         let mut parts = line.split_whitespace();
         let Some(unit) = parts.next() else {
             continue;
         };
-        let _load = parts.next();
+        let load = parts.next().unwrap_or("loaded");
         let active = parts.next().unwrap_or("unknown");
         let sub = parts.next().unwrap_or("");
         let desc: String = parts.collect::<Vec<_>>().join(" ");
         let running = active == "active" && sub == "running";
+        let masked_or_not_found = load == "masked" || load == "not-found";
 
         services.push(ServiceInfo {
             name: unit.to_string(),
@@ -2010,15 +2088,14 @@ fn collect_systemd_services() -> Vec<ServiceInfo> {
                 format!("{active} ({sub})")
             },
             startup_type: "systemd".to_string(),
-            domain: "system".to_string(),
-            is_read_only: false,
-            can_start: !running,
+            domain: scope.to_string(),
+            is_read_only: masked_or_not_found,
+            can_start: !running && !masked_or_not_found,
             can_stop: running,
-            can_restart: true,
+            can_restart: running && !masked_or_not_found,
             group: None,
         });
     }
-    services
 }
 
 #[cfg(test)]
@@ -2100,16 +2177,26 @@ mod tests {
     }
 
     #[test]
-    fn parses_desktop_entries_and_updates_hidden() {
-        let sample = "[Desktop Entry]\nName=Demo\nExec=/usr/bin/demo\nHidden=false\n";
+    fn parses_desktop_entries_and_updates_enabled_in_desktop_entry_section() {
+        let sample = "[Desktop Entry]\nName=Demo\nExec=/usr/bin/demo\nHidden=false\nX-GNOME-Autostart-enabled=true\n\n[Desktop Action Open]\nName=Open\nHidden=false\n";
         let (name, exec, hidden, gnome_enabled) = parse_desktop_file(sample);
         assert_eq!(name.as_deref(), Some("Demo"));
         assert_eq!(exec.as_deref(), Some("/usr/bin/demo"));
         assert!(!hidden);
         assert!(gnome_enabled);
 
-        let disabled = set_desktop_entry_hidden(sample, "true");
-        let (_, _, hidden_after, _) = parse_desktop_file(&disabled);
+        let disabled = set_desktop_entry_enabled(sample, false);
+        let (_, _, hidden_after, gnome_after) = parse_desktop_file(&disabled);
         assert!(hidden_after);
+        assert!(!gnome_after);
+        assert!(
+            disabled.contains("[Desktop Action Open]\nName=Open\nHidden=false"),
+            "must not corrupt keys in later desktop action sections"
+        );
+
+        let reenabled = set_desktop_entry_enabled(&disabled, true);
+        let (_, _, hidden_re, gnome_re) = parse_desktop_file(&reenabled);
+        assert!(!hidden_re);
+        assert!(gnome_re);
     }
 }

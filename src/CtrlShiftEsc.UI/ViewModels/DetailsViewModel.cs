@@ -86,13 +86,12 @@ public sealed partial class DetailsViewModel : ObservableObject
     [ObservableProperty] private double _pidColWidth = 50;
     [ObservableProperty] private double _statusColWidth = 66;
     [ObservableProperty] private double _userColWidth = 84;
-    [ObservableProperty] private double _cpuColWidth = 40;
+    [ObservableProperty] private double _cpuColWidth = 44;
     [ObservableProperty] private double _memoryColWidth = 82;
     [ObservableProperty] private double _threadsColWidth = 58;
     [ObservableProperty] private double _handlesColWidth = 100;
     [ObservableProperty] private double _priorityColWidth = 86;
     [ObservableProperty] private double _archColWidth = 84;
-    [ObservableProperty] private double _descriptionColWidth = 220;
 
     public bool IsSortedByName => SortColumn == "Name";
     public bool IsSortedByPid => SortColumn == "Pid";
@@ -194,8 +193,21 @@ public sealed partial class DetailsViewModel : ObservableObject
             case "Handles": HandlesColWidth = Math.Clamp(HandlesColWidth + delta, 44, 300); break;
             case "Priority": PriorityColWidth = Math.Clamp(PriorityColWidth + delta, 44, 300); break;
             case "Arch": ArchColWidth = Math.Clamp(ArchColWidth + delta, 44, 300); break;
-            case "Description": DescriptionColWidth = Math.Clamp(DescriptionColWidth + delta, 44, 480); break;
         }
+    }
+
+    public void ResetViewState()
+    {
+        NameColWidth = 154;
+        PidColWidth = 50;
+        StatusColWidth = 66;
+        UserColWidth = 84;
+        CpuColWidth = 44;
+        MemoryColWidth = 82;
+        ThreadsColWidth = 58;
+        HandlesColWidth = 100;
+        PriorityColWidth = 86;
+        ArchColWidth = 84;
     }
 
     [RelayCommand]
@@ -263,11 +275,15 @@ public sealed partial class DetailsViewModel : ObservableObject
         }
 
         var loc = LocalizationService.Instance;
+        int descendants = CountDescendants(proc.Pid);
+        bool requireCheck = SelectedRow.IsCritical && _host.Settings.Current.ConfirmEndCriticalProcess;
         ConfirmDialogResult res = await _host.ShowConfirmDialogAsync(new ConfirmDialogRequest(
             Title: loc.FormatString("Str.Dialog.EndTree.Title", proc.Name),
-            Body: loc.FormatString("Str.Dialog.EndTree.Body", proc.Name, proc.Pid, 0),
+            Body: loc.FormatString("Str.Dialog.EndTree.Body", proc.Name, proc.Pid, descendants),
             ConfirmButtonText: loc.GetString("Str.Cmd.EndProcessTree", "End process tree"),
-            IsDestructive: true));
+            IsDestructive: true,
+            CheckBoxText: requireCheck ? loc.GetString("Str.Dialog.EndCritical.ConfirmCheck", "Abandon unsaved data and end process") : null,
+            RequireCheckBoxToConfirm: requireCheck));
         if (!res.Confirmed)
         {
             return;
@@ -373,7 +389,29 @@ public sealed partial class DetailsViewModel : ObservableObject
         }
 
         bool enable = !SelectedRow.IsEfficiencyMode;
-        string label = LocalizationService.Instance.GetString("Str.Cmd.EfficiencyMode", "Efficiency mode");
+        var loc = LocalizationService.Instance;
+        string label = loc.GetString("Str.Cmd.EfficiencyMode", "Efficiency mode");
+
+        if (enable && _host.Settings.Current.ConfirmEfficiencyMode)
+        {
+            ConfirmDialogResult res = await _host.ShowConfirmDialogAsync(new ConfirmDialogRequest(
+                Title: loc.FormatString("Str.Dialog.Efficiency.Title", proc.Name),
+                Body: loc.FormatString("Str.Dialog.Efficiency.Body", proc.Name),
+                ConfirmButtonText: loc.GetString("Str.Dialog.Ok", "OK"),
+                IsDestructive: false,
+                CheckBoxText: loc.GetString("Str.Dialog.DoNotAskAgain", "Do not ask me again")));
+            if (!res.Confirmed)
+            {
+                return;
+            }
+
+            if (res.CheckBoxChecked)
+            {
+                _host.Settings.Current.ConfirmEfficiencyMode = false;
+                _host.Settings.Save();
+            }
+        }
+
         try
         {
             await _host.CoreClient.SetProcessEfficiencyModeAsync(proc.Pid, proc.StartTimeNs, enable);
@@ -398,6 +436,10 @@ public sealed partial class DetailsViewModel : ObservableObject
         if (!ok)
         {
             _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
+        }
+        else
+        {
+            _host.NotifyMinimizeOnUse();
         }
     }
 
@@ -483,7 +525,7 @@ public sealed partial class DetailsViewModel : ObservableObject
                     : !string.IsNullOrWhiteSpace(row.Description)
                         ? row.Description
                         : null;
-            row.IsSuspended = proc.Status == ProcessStatus.Suspended;
+            row.IsSuspended = proc.Status is ProcessStatus.Suspended or ProcessStatus.Stopped;
             row.IsEfficiencyMode = proc.EfficiencyMode.IsAvailable && proc.EfficiencyMode.Value;
             row.IsCritical = PlatformFormatter.IsCriticalProcess(proc);
             row.AppIcon = NativeIconProvider.TryGetIcon(proc.ExePath);
@@ -506,7 +548,7 @@ public sealed partial class DetailsViewModel : ObservableObject
                 "Memory" => a.SortMemory.CompareTo(b.SortMemory),
                 "Threads" => a.SortThreads.CompareTo(b.SortThreads),
                 "Handles" => a.SortHandles.CompareTo(b.SortHandles),
-                "Priority" => StringComparer.CurrentCultureIgnoreCase.Compare(a.PriorityText, b.PriorityText),
+                "Priority" => RankPriority(a.Raw?.PriorityRaw, snap.Host.Platform).CompareTo(RankPriority(b.Raw?.PriorityRaw, snap.Host.Platform)),
                 "Arch" => StringComparer.CurrentCultureIgnoreCase.Compare(a.ArchText, b.ArchText),
                 "Description" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Description, b.Description),
                 _ => a.SortCpu.CompareTo(b.SortCpu),
@@ -538,27 +580,79 @@ public sealed partial class DetailsViewModel : ObservableObject
         IsEmptyState = Rows.Count == 0;
     }
 
-    private void ReconcileCollection(List<DetailRowViewModel> desired)
+    private int CountDescendants(uint rootPid)
     {
-        int common = Math.Min(Rows.Count, desired.Count);
-        for (int i = 0; i < common; i++)
+        if (_lastSnapshot is null)
         {
-            if (!ReferenceEquals(Rows[i], desired[i]))
+            return 0;
+        }
+
+        var childrenByParent = new Dictionary<uint, List<uint>>();
+        foreach (ProcessInfo p in _lastSnapshot.Processes)
+        {
+            if (p.ParentPid is uint ppid && ppid != p.Pid)
             {
-                Rows[i] = desired[i];
+                if (!childrenByParent.TryGetValue(ppid, out List<uint>? list))
+                {
+                    list = [];
+                    childrenByParent[ppid] = list;
+                }
+
+                list.Add(p.Pid);
             }
         }
 
-        for (int i = common; i < desired.Count; i++)
+        var visited = new HashSet<uint> { rootPid };
+        var queue = new Queue<uint>();
+        queue.Enqueue(rootPid);
+        int count = 0;
+        while (queue.Count > 0)
         {
-            Rows.Add(desired[i]);
+            uint cur = queue.Dequeue();
+            if (childrenByParent.TryGetValue(cur, out List<uint>? kids))
+            {
+                foreach (uint kid in kids)
+                {
+                    if (visited.Add(kid))
+                    {
+                        count++;
+                        queue.Enqueue(kid);
+                    }
+                }
+            }
         }
 
-        while (Rows.Count > desired.Count)
-        {
-            Rows.RemoveAt(Rows.Count - 1);
-        }
+        return count;
     }
+
+    private static int RankPriority(MetricValue<int>? rawPriority, PlatformId platform)
+    {
+        if (rawPriority is not { IsAvailable: true })
+        {
+            return 0;
+        }
+
+        int v = rawPriority.Value.Value;
+        if (platform == PlatformId.Windows)
+        {
+            return v switch
+            {
+                24 => 6, // Realtime
+                13 => 5, // High
+                10 => 4, // AboveNormal
+                8 => 3,  // Normal
+                6 => 2,  // BelowNormal
+                4 => 1,  // Idle
+                _ => v,
+            };
+        }
+
+        // POSIX nice: lower nice number = higher priority (-20 highest .. +19 lowest).
+        return -v;
+    }
+
+    private void ReconcileCollection(List<DetailRowViewModel> desired) =>
+        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
 
     private static string FormatUserName(string? rawUser, PlatformId platform, string? hostname, bool showFullAccountName)
     {

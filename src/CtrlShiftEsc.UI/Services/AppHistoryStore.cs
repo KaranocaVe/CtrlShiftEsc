@@ -22,6 +22,7 @@ public sealed class AppHistoryStore : IDisposable
 {
     private readonly string _connectionString;
     private readonly Lock _gate = new();
+    private readonly Lock _dbLock = new();
     private readonly Dictionary<string, AppHistoryRecord> _cache = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset _trackingSinceUtc;
     private bool _disposed;
@@ -92,6 +93,11 @@ public sealed class AppHistoryStore : IDisposable
 
         lock (_gate)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             DateTimeOffset now = DateTimeOffset.UtcNow;
             if (_cache.TryGetValue(appKey, out AppHistoryRecord? existing))
             {
@@ -125,81 +131,97 @@ public sealed class AppHistoryStore : IDisposable
 
     public void Flush()
     {
-        List<AppHistoryRecord> items;
-        lock (_gate)
+        lock (_dbLock)
         {
-            if (_disposed || _cache.Count == 0)
+            List<AppHistoryRecord> items;
+            lock (_gate)
             {
-                return;
+                if (_disposed || _cache.Count == 0)
+                {
+                    return;
+                }
+
+                items = [.. _cache.Values];
             }
 
-            items = [.. _cache.Values];
+            using var conn = OpenConnection();
+            using SqliteTransaction tx = conn.BeginTransaction();
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                INSERT INTO app_history (app_key, display_name, publisher, is_gui_app, cpu_time_sec, network_bytes, disk_bytes, last_seen_utc, exe_path)
+                VALUES ($key, $name, $pub, $gui, $cpu, $net, $disk, $seen, $exe)
+                ON CONFLICT(app_key) DO UPDATE SET
+                    display_name = excluded.display_name,
+                    publisher = excluded.publisher,
+                    is_gui_app = excluded.is_gui_app,
+                    cpu_time_sec = excluded.cpu_time_sec,
+                    network_bytes = excluded.network_bytes,
+                    disk_bytes = excluded.disk_bytes,
+                    last_seen_utc = excluded.last_seen_utc,
+                    exe_path = CASE WHEN excluded.exe_path <> '' THEN excluded.exe_path ELSE app_history.exe_path END;
+                """;
+
+            SqliteParameter pKey = cmd.Parameters.Add("$key", SqliteType.Text);
+            SqliteParameter pName = cmd.Parameters.Add("$name", SqliteType.Text);
+            SqliteParameter pPub = cmd.Parameters.Add("$pub", SqliteType.Text);
+            SqliteParameter pGui = cmd.Parameters.Add("$gui", SqliteType.Integer);
+            SqliteParameter pCpu = cmd.Parameters.Add("$cpu", SqliteType.Real);
+            SqliteParameter pNet = cmd.Parameters.Add("$net", SqliteType.Integer);
+            SqliteParameter pDisk = cmd.Parameters.Add("$disk", SqliteType.Integer);
+            SqliteParameter pSeen = cmd.Parameters.Add("$seen", SqliteType.Text);
+            SqliteParameter pExe = cmd.Parameters.Add("$exe", SqliteType.Text);
+
+            foreach (AppHistoryRecord item in items)
+            {
+                pKey.Value = item.AppKey;
+                pName.Value = item.DisplayName;
+                pPub.Value = item.Publisher;
+                pGui.Value = item.IsGuiApp ? 1 : 0;
+                pCpu.Value = item.CpuTimeSeconds;
+                pNet.Value = item.NetworkBytes;
+                pDisk.Value = item.DiskBytes;
+                pSeen.Value = item.LastSeenUtc.ToString("O");
+                pExe.Value = item.ExePath ?? string.Empty;
+                cmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
         }
-
-        using var conn = new SqliteConnection(_connectionString);
-        conn.Open();
-        using SqliteTransaction tx = conn.BeginTransaction();
-        using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = """
-            INSERT INTO app_history (app_key, display_name, publisher, is_gui_app, cpu_time_sec, network_bytes, disk_bytes, last_seen_utc, exe_path)
-            VALUES ($key, $name, $pub, $gui, $cpu, $net, $disk, $seen, $exe)
-            ON CONFLICT(app_key) DO UPDATE SET
-                display_name = excluded.display_name,
-                publisher = excluded.publisher,
-                is_gui_app = excluded.is_gui_app,
-                cpu_time_sec = excluded.cpu_time_sec,
-                network_bytes = excluded.network_bytes,
-                disk_bytes = excluded.disk_bytes,
-                last_seen_utc = excluded.last_seen_utc,
-                exe_path = CASE WHEN excluded.exe_path <> '' THEN excluded.exe_path ELSE app_history.exe_path END;
-            """;
-
-        SqliteParameter pKey = cmd.Parameters.Add("$key", SqliteType.Text);
-        SqliteParameter pName = cmd.Parameters.Add("$name", SqliteType.Text);
-        SqliteParameter pPub = cmd.Parameters.Add("$pub", SqliteType.Text);
-        SqliteParameter pGui = cmd.Parameters.Add("$gui", SqliteType.Integer);
-        SqliteParameter pCpu = cmd.Parameters.Add("$cpu", SqliteType.Real);
-        SqliteParameter pNet = cmd.Parameters.Add("$net", SqliteType.Integer);
-        SqliteParameter pDisk = cmd.Parameters.Add("$disk", SqliteType.Integer);
-        SqliteParameter pSeen = cmd.Parameters.Add("$seen", SqliteType.Text);
-        SqliteParameter pExe = cmd.Parameters.Add("$exe", SqliteType.Text);
-
-        foreach (AppHistoryRecord item in items)
-        {
-            pKey.Value = item.AppKey;
-            pName.Value = item.DisplayName;
-            pPub.Value = item.Publisher;
-            pGui.Value = item.IsGuiApp ? 1 : 0;
-            pCpu.Value = item.CpuTimeSeconds;
-            pNet.Value = item.NetworkBytes;
-            pDisk.Value = item.DiskBytes;
-            pSeen.Value = item.LastSeenUtc.ToString("O");
-            pExe.Value = item.ExePath ?? string.Empty;
-            cmd.ExecuteNonQuery();
-        }
-
-        tx.Commit();
     }
 
     public void ClearHistory()
     {
-        lock (_gate)
+        lock (_dbLock)
         {
-            _cache.Clear();
-            _trackingSinceUtc = DateTimeOffset.UtcNow;
-        }
+            DateTimeOffset since;
+            lock (_gate)
+            {
+                _cache.Clear();
+                _trackingSinceUtc = DateTimeOffset.UtcNow;
+                since = _trackingSinceUtc;
+            }
 
-        using var conn = new SqliteConnection(_connectionString);
+            using var conn = OpenConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                DELETE FROM app_history;
+                INSERT INTO metadata (key, value) VALUES ('tracking_since_utc', $since)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                """;
+            cmd.Parameters.AddWithValue("$since", since.ToString("O"));
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    private SqliteConnection OpenConnection()
+    {
+        var conn = new SqliteConnection(_connectionString);
         conn.Open();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            DELETE FROM app_history;
-            INSERT INTO metadata (key, value) VALUES ('tracking_since_utc', $since)
-            ON CONFLICT(key) DO UPDATE SET value = excluded.value;
-            """;
-        cmd.Parameters.AddWithValue("$since", _trackingSinceUtc.ToString("O"));
-        cmd.ExecuteNonQuery();
+        using var pragma = conn.CreateCommand();
+        pragma.CommandText = "PRAGMA busy_timeout = 5000;";
+        pragma.ExecuteNonQuery();
+        return conn;
     }
 
     private void InitializeSchema()
@@ -284,20 +306,29 @@ public sealed class AppHistoryStore : IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
+        lock (_dbLock)
         {
-            return;
-        }
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+            }
 
-        try
-        {
-            Flush();
-        }
-        catch (Exception)
-        {
-            // Best-effort flush on process teardown.
-        }
+            try
+            {
+                Flush();
+            }
+            catch (Exception)
+            {
+                // Best-effort flush on process teardown.
+            }
 
-        _disposed = true;
+            lock (_gate)
+            {
+                _disposed = true;
+            }
+        }
     }
 }

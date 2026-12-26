@@ -65,11 +65,13 @@ public sealed partial class AppHistoryRowViewModel : ObservableObject
     public long SortDiskBytes { get; set; }
 }
 
-public sealed partial class AppHistoryViewModel : ObservableObject
+public sealed partial class AppHistoryViewModel : ObservableObject, IDisposable
 {
     private readonly IUiInteractionHost _host;
     private readonly Dictionary<string, AppHistoryRowViewModel> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private EventHandler? _themeChangedHandler;
     private string _searchQuery = string.Empty;
+    private bool _disposed;
 
     public AppHistoryViewModel(IUiInteractionHost host)
     {
@@ -230,27 +232,14 @@ public sealed partial class AppHistoryViewModel : ObservableObject
         IsEmptyState = Rows.Count == 0;
     }
 
-    private void ReconcileCollection(List<AppHistoryRowViewModel> desired)
+    public void ClearAndRefresh()
     {
-        int common = Math.Min(Rows.Count, desired.Count);
-        for (int i = 0; i < common; i++)
-        {
-            if (!ReferenceEquals(Rows[i], desired[i]))
-            {
-                Rows[i] = desired[i];
-            }
-        }
-
-        for (int i = common; i < desired.Count; i++)
-        {
-            Rows.Add(desired[i]);
-        }
-
-        while (Rows.Count > desired.Count)
-        {
-            Rows.RemoveAt(Rows.Count - 1);
-        }
+        _cache.Clear();
+        Refresh();
     }
+
+    private void ReconcileCollection(List<AppHistoryRowViewModel> desired) =>
+        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
 
     [RelayCommand]
     private void RunNewTask() => _host.OpenRunNewTaskDialog();
@@ -302,20 +291,24 @@ public sealed partial class AppHistoryViewModel : ObservableObject
             return;
         }
 
-        var weakSelf = new WeakReference<AppHistoryViewModel>(this);
-        EventHandler? handler = null;
-        handler = (_, _) =>
+        _themeChangedHandler = (_, _) => RefreshVisualTheme();
+        app.ActualThemeVariantChanged += _themeChangedHandler;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
         {
-            if (weakSelf.TryGetTarget(out AppHistoryViewModel? target))
-            {
-                target.RefreshVisualTheme();
-            }
-            else if (handler is not null)
-            {
-                app.ActualThemeVariantChanged -= handler;
-            }
-        };
-        app.ActualThemeVariantChanged += handler;
+            return;
+        }
+
+        _disposed = true;
+        _host.Settings.SettingsChanged -= OnSettingsChanged;
+        if (_themeChangedHandler is not null && Application.Current is { } app)
+        {
+            app.ActualThemeVariantChanged -= _themeChangedHandler;
+            _themeChangedHandler = null;
+        }
     }
 
     private void OnSettingsChanged(object? sender, AppSettings settings)

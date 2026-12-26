@@ -567,11 +567,15 @@ public sealed class MultiCoreGridControl : Control
         public bool Equals(ICustomDrawOperation? other) =>
             other is MultiCoreDrawOperation op &&
             ReferenceEquals(resources, op._resourcesRef) &&
+            ReferenceEquals(seriesList, op._seriesListRef) &&
+            ReferenceEquals(kernelSeriesList, op._kernelListRef) &&
             _coreCount == op._coreCount &&
             _firstTick == op._firstTick &&
             renderParams == op._paramsRef;
 
         private SkiaGridResources _resourcesRef => resources;
+        private IReadOnlyList<RingSeries> _seriesListRef => seriesList;
+        private IReadOnlyList<RingSeries>? _kernelListRef => kernelSeriesList;
         private MultiCoreRenderParams _paramsRef => renderParams;
 
         public void Render(ImmediateDrawingContext context)

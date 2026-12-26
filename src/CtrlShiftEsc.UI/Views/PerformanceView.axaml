@@ -21,6 +21,17 @@
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
                     Spacing="4">
+          <!-- Visible Exit Summary View button whenever Graph Summary View is active -->
+          <Button Classes="command-btn active"
+                  IsVisible="{Binding IsSummaryView}"
+                  Command="{Binding ExitSummaryViewCommand}"
+                  ToolTip.Tip="{DynamicResource Str.Cmd.GraphSummaryView}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="12" Height="12" />
+              <TextBlock Text="{DynamicResource Str.Cmd.GraphSummaryView}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
           <!-- Primary: Run new task (PerformancePage.xaml) -->
           <Button Classes="command-btn"
                   Command="{Binding OpenRunNewTaskCommand}"
@@ -97,7 +108,8 @@
                Classes="perf-sidebar"
                Padding="3,6,0,0"
                ItemsSource="{Binding Tiles}"
-               SelectedItem="{Binding SelectedTile, Mode=TwoWay}">
+               SelectedItem="{Binding SelectedTile, Mode=TwoWay}"
+               DoubleTapped="OnSidebarDoubleTapped">
         <ListBox.ContextMenu>
           <ContextMenu>
             <MenuItem Header="{DynamicResource Str.Cmd.GraphSummaryView}"
@@ -279,6 +291,7 @@
                                                 BorderColor="#FF757575"
                                                 GridColor="{DynamicResource CseChartGridColor}"
                                                 MaxValue="100"
+                                                SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
                                                 UnitSuffix="%"
                                                 SeriesTitle="{DynamicResource Str.Perf.Cpu}" />
 
@@ -446,6 +459,7 @@
                                               BorderColor="#FF757575"
                                               GridColor="{DynamicResource CseChartGridColor}"
                                               MaxValue="100"
+                                              SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
                                               UnitSuffix="%"
                                               SeriesTitle="{DynamicResource Str.Perf.Memory}" />
 
@@ -571,6 +585,7 @@
                                               BorderColor="#FF757575"
                                               GridColor="{DynamicResource CseChartGridColor}"
                                               MaxValue="100"
+                                              SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
                                               UnitSuffix="%"
                                               SeriesTitle="{DynamicResource Str.Perf.ActiveTime}" />
               <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,8">
@@ -596,6 +611,7 @@
                                               MaxValue="0.1"
                                               AutoScale="True"
                                               ShowTopScaleLine="True"
+                                              SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
                                               UnitSuffix="{Binding DiskTransferRateUnitSuffix}"
                                               SeriesTitle="{DynamicResource Str.Perf.DiskTransferRate}" />
               <Grid Grid.Row="6" ColumnDefinitions="*,Auto" Margin="0,2,0,12">
@@ -730,6 +746,7 @@
                                               MaxValue="100"
                                               AutoScale="True"
                                               ShowTopScaleLine="False"
+                                              SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
                                               UnitSuffix=" Kbps"
                                               SeriesTitle="{DynamicResource Str.Perf.Network}" />
 
@@ -859,6 +876,7 @@
                                                   BorderColor="#FF757575"
                                                   GridColor="{DynamicResource CseChartGridColor}"
                                                   MaxValue="100"
+                                                  SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
                                                   UnitSuffix="%"
                                                   SeriesTitle="{DynamicResource Str.Perf.Gpu}" />
 
@@ -951,6 +969,7 @@
                                                 BorderColor="#FF757575"
                                                 GridColor="{DynamicResource CseChartGridColor}"
                                                 MaxValue="100"
+                                                SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
                                                 UnitSuffix="%"
                                                 SeriesTitle="{Binding GpuMemoryChartTitle}" />
                 <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">

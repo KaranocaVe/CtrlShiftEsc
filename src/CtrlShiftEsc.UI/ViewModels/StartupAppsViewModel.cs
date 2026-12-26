@@ -204,6 +204,10 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         {
             _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
         }
+        else
+        {
+            _host.NotifyMinimizeOnUse();
+        }
     }
 
     [RelayCommand]
@@ -292,7 +296,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject
             {
                 "Publisher" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Publisher, b.Publisher),
                 "Status" => a.Enabled.CompareTo(b.Enabled),
-                "Impact" => StringComparer.CurrentCultureIgnoreCase.Compare(a.ImpactText, b.ImpactText),
+                "Impact" => RankImpact(a.Raw?.Impact).CompareTo(RankImpact(b.Raw?.Impact)),
                 "Source" => StringComparer.CurrentCultureIgnoreCase.Compare(a.SourceText, b.SourceText),
                 _ => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name),
             };
@@ -395,29 +399,27 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         return loc.FormatString("Str.Startup.LastBiosTime", fallbackDuration);
     }
 
-    private void ReconcileCollection(List<StartupAppRowViewModel> desired)
+    internal static int RankImpact(MetricValue<string>? impact)
     {
-        int common = Math.Min(Rows.Count, desired.Count);
-        for (int i = 0; i < common; i++)
+        if (impact is not { IsAvailable: true } || string.IsNullOrWhiteSpace(impact.Value.Value))
         {
-            if (!ReferenceEquals(Rows[i], desired[i]))
-            {
-                Rows[i] = desired[i];
-            }
+            return 0;
         }
 
-        for (int i = common; i < desired.Count; i++)
+        return impact.Value.Value.Trim().ToLowerInvariant() switch
         {
-            Rows.Add(desired[i]);
-        }
-
-        while (Rows.Count > desired.Count)
-        {
-            Rows.RemoveAt(Rows.Count - 1);
-        }
+            "high" => 4,
+            "medium" => 3,
+            "low" => 2,
+            "none" => 1,
+            _ => 0,
+        };
     }
 
-    private static string ExtractPathFromCommand(string cmd)
+    private void ReconcileCollection(List<StartupAppRowViewModel> desired) =>
+        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+
+    internal static string ExtractPathFromCommand(string cmd)
     {
         if (string.IsNullOrWhiteSpace(cmd))
         {
@@ -437,15 +439,61 @@ public sealed partial class StartupAppsViewModel : ObservableObject
             }
         }
 
-        if (OperatingSystem.IsWindows())
+        string expanded = OperatingSystem.IsWindows() && trimmed.Contains('%')
+            ? Environment.ExpandEnvironmentVariables(trimmed)
+            : trimmed;
+
+        // Match .exe boundary (handles unquoted Windows paths with spaces while ignoring ".exe.dir").
+        int search = 0;
+        while (search < expanded.Length)
         {
-            int exeIdx = trimmed.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
-            if (exeIdx > 0)
+            int exeIdx = expanded.IndexOf(".exe", search, StringComparison.OrdinalIgnoreCase);
+            if (exeIdx <= 0)
             {
-                string exePath = trimmed[..(exeIdx + 4)];
-                return exePath.Contains('%')
-                    ? Environment.ExpandEnvironmentVariables(exePath)
-                    : exePath;
+                break;
+            }
+
+            int after = exeIdx + 4;
+            if (after == expanded.Length || char.IsWhiteSpace(expanded[after]) || expanded[after] == '"')
+            {
+                return expanded[..after];
+            }
+
+            search = after;
+        }
+
+        if (File.Exists(trimmed) || Directory.Exists(trimmed))
+        {
+            return trimmed;
+        }
+
+        // Progressively match longest existing path prefix on macOS/Linux (handles spaces like "/Applications/Google Chrome.app/...").
+        int idx = trimmed.Length;
+        while ((idx = trimmed.LastIndexOf(' ', idx - 1)) > 0)
+        {
+            string candidate = trimmed[..idx];
+            if (File.Exists(candidate) || Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        // Fallback for macOS .app bundle paths with spaces even when not present on the local disk.
+        int appBundleIdx = trimmed.IndexOf(".app/", StringComparison.OrdinalIgnoreCase);
+        if (appBundleIdx > 0)
+        {
+            int afterBundle = appBundleIdx + 5;
+            int spaceAfterBundle = trimmed.IndexOf(' ', afterBundle);
+            return spaceAfterBundle > 0 ? trimmed[..spaceAfterBundle] : trimmed;
+        }
+
+        int appSuffixIdx = trimmed.IndexOf(".app", StringComparison.OrdinalIgnoreCase);
+        if (appSuffixIdx > 0)
+        {
+            int afterApp = appSuffixIdx + 4;
+            if (afterApp == trimmed.Length || char.IsWhiteSpace(trimmed[afterApp]))
+            {
+                return trimmed[..afterApp];
             }
         }
 

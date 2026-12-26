@@ -5,7 +5,7 @@
              x:Class="CtrlShiftEsc.UI.Views.UsersView"
              x:DataType="vm:UsersViewModel">
 
-  <Grid RowDefinitions="Auto,48,*">
+  <Grid RowDefinitions="Auto,*">
 
     <!-- ===================== WIN11 25H2 PAGE COMMAND BAR (51 DIP) ===================== -->
     <Border Grid.Row="0" Classes="page-commandbar">
@@ -72,8 +72,13 @@
       </Grid>
     </Border>
 
-    <!-- ===================== TWO-LINE SUMMARY HEADER BAR (48 DIP) ===================== -->
-    <Border Grid.Row="1" Classes="table-header-bar">
+    <!-- ===================== HORIZONTALLY SCROLLABLE USER TREE TABLE ===================== -->
+    <Panel Grid.Row="1">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Disabled">
+        <Grid RowDefinitions="48,*" MinWidth="642">
+          <!-- ===================== TWO-LINE SUMMARY HEADER BAR (48 DIP) ===================== -->
+          <Border Grid.Row="0" Classes="table-header-bar">
       <Grid ColumnDefinitions="215,120,73,88,73,73,*">
         <!-- User (215 DIP) -->
         <Button Grid.Column="0"
@@ -286,21 +291,22 @@
       </Grid>
     </Border>
 
-    <!-- ===================== VIRTUALIZED USER TREE TABLE ===================== -->
-    <Grid Grid.Row="2">
-      <ListBox Classes="cse-table"
-               ItemsSource="{Binding Rows}"
-               SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
-               DoubleTapped="OnRowDoubleTapped"
-               KeyDown="OnListKeyDown">
-        <ListBox.ItemsPanel>
-          <ItemsPanelTemplate>
-            <VirtualizingStackPanel />
-          </ItemsPanelTemplate>
-        </ListBox.ItemsPanel>
+          <!-- ===================== VIRTUALIZED USER TREE TABLE ===================== -->
+          <ListBox Grid.Row="1"
+                   Classes="cse-table"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   ItemsSource="{Binding Rows}"
+                   SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                   DoubleTapped="OnRowDoubleTapped"
+                   KeyDown="OnListKeyDown">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
 
-        <ListBox.ContextMenu>
-          <ContextMenu>
+            <ListBox.ContextMenu>
+              <ContextMenu Opening="OnContextMenuOpening">
             <MenuItem Header="{DynamicResource Str.Cmd.EndTask}"
                       Command="{Binding EndSelectedProcessCommand}"
                       IsEnabled="{Binding CanEndSelectedProcess}" />
@@ -459,14 +465,17 @@
               </Border>
             </Grid>
           </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </ScrollViewer>
 
       <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
                  Classes="caption"
+                 Margin="0,48,0,0"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
                  IsVisible="{Binding IsEmptyState}" />
-    </Grid>
+    </Panel>
   </Grid>
 </UserControl>

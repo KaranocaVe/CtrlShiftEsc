@@ -100,6 +100,9 @@ public sealed class TelemetryChartControl : Control
     public static readonly StyledProperty<string> SeriesTitleProperty =
         AvaloniaProperty.Register<TelemetryChartControl, string>(nameof(SeriesTitle), string.Empty);
 
+    public static readonly StyledProperty<double> SampleIntervalSecondsProperty =
+        AvaloniaProperty.Register<TelemetryChartControl, double>(nameof(SampleIntervalSeconds), 1.0);
+
     public static readonly DirectProperty<TelemetryChartControl, double> EffectiveMaxValueProperty =
         AvaloniaProperty.RegisterDirect<TelemetryChartControl, double>(
             nameof(EffectiveMaxValue),
@@ -130,7 +133,8 @@ public sealed class TelemetryChartControl : Control
             ShowGridProperty,
             IsSparklineProperty,
             UnitSuffixProperty,
-            ShowHoverCrosshairProperty);
+            ShowHoverCrosshairProperty,
+            SampleIntervalSecondsProperty);
     }
 
     public TelemetryChartControl()
@@ -244,6 +248,12 @@ public sealed class TelemetryChartControl : Control
     {
         get => GetValue(SeriesTitleProperty);
         set => SetValue(SeriesTitleProperty, value);
+    }
+
+    public double SampleIntervalSeconds
+    {
+        get => GetValue(SampleIntervalSecondsProperty);
+        set => SetValue(SampleIntervalSecondsProperty, value);
     }
 
     /// <summary>
@@ -404,6 +414,7 @@ public sealed class TelemetryChartControl : Control
             !IsSparkline && ShowHoverCrosshair && _isPointerOver,
             _hoverPoint,
             UnitSuffix ?? string.Empty,
+            double.IsFinite(SampleIntervalSeconds) && SampleIntervalSeconds > 0 ? SampleIntervalSeconds : 1.0,
             isDark);
 
         context.Custom(new ChartDrawOperation(resources, PrimarySeries, SecondarySeries, renderParams));
@@ -535,6 +546,7 @@ public sealed class TelemetryChartControl : Control
         bool ShowCrosshair,
         Point HoverPoint,
         string UnitSuffix,
+        double SampleIntervalSeconds,
         bool IsDarkTheme);
 
     private sealed class SkiaChartResources : IDisposable
@@ -642,11 +654,15 @@ public sealed class TelemetryChartControl : Control
         public bool Equals(ICustomDrawOperation? other) =>
             other is ChartDrawOperation op &&
             ReferenceEquals(resources, op._resourcesRef) &&
+            ReferenceEquals(primarySeries, op._primaryRef) &&
+            ReferenceEquals(secondarySeries, op._secondaryRef) &&
             _primaryTick == op._primaryTick &&
             _secondaryTick == op._secondaryTick &&
             renderParams == op._paramsRef;
 
         private SkiaChartResources _resourcesRef => resources;
+        private RingSeries? _primaryRef => primarySeries;
+        private RingSeries? _secondaryRef => secondarySeries;
         private ChartRenderParams _paramsRef => renderParams;
 
         public void Render(ImmediateDrawingContext context)
@@ -926,7 +942,8 @@ public sealed class TelemetryChartControl : Control
 
             // Pill badge text
             var samplesAgo = intervals - slot;
-            var timeLabel = samplesAgo == 0 ? "0s" : $"-{samplesAgo}s";
+            var secondsAgo = samplesAgo * renderParams.SampleIntervalSeconds;
+            var timeLabel = FormatTimeAgo(secondsAgo);
             var valStr = FormatBadgeValue(value, renderParams.UnitSuffix);
 
             string badgeText;
@@ -984,11 +1001,60 @@ public sealed class TelemetryChartControl : Control
             canvas.DrawText(badgeText, pillX + padX, baselineY, resources.BadgeFont, resources.BadgeTextPaint);
         }
 
+        private static string FormatTimeAgo(double secondsAgo)
+        {
+            if (secondsAgo <= 0.05)
+            {
+                return "0s";
+            }
+
+            if (secondsAgo >= 60.0)
+            {
+                int mins = (int)(secondsAgo / 60.0);
+                int remSecs = (int)Math.Round(secondsAgo % 60.0);
+                if (remSecs == 60)
+                {
+                    mins++;
+                    remSecs = 0;
+                }
+
+                return remSecs > 0 ? $"-{mins}m {remSecs}s" : $"-{mins}m";
+            }
+
+            return Math.Abs(secondsAgo - Math.Round(secondsAgo)) < 0.05
+                ? $"-{Math.Round(secondsAgo):F0}s"
+                : $"-{secondsAgo:F1}s";
+        }
+
         private static string FormatBadgeValue(float value, string unitSuffix)
         {
+            var culture = CultureInfo.CurrentUICulture;
+            string trimmedUnit = unitSuffix.Trim();
+            if (trimmedUnit.Equals("Kbps", StringComparison.OrdinalIgnoreCase))
+            {
+                if (value >= 1_000_000f)
+                {
+                    return string.Format(culture, "{0:0.##} Gbps", value / 1_000_000f);
+                }
+
+                if (value >= 1_000f)
+                {
+                    return string.Format(culture, "{0:0.#} Mbps", value / 1_000f);
+                }
+
+                return value < 0.05f ? "0 Kbps" : string.Format(culture, "{0:0.#} Kbps", value);
+            }
+
+            if ((trimmedUnit.Equals("MB/s", StringComparison.OrdinalIgnoreCase) || trimmedUnit == "MB/秒") &&
+                value > 0f && value < 1f)
+            {
+                string perSec = trimmedUnit.EndsWith("/秒", StringComparison.Ordinal) ? "/秒" : "/s";
+                return string.Format(culture, "{0:0.#} KB{1}", value * 1024f, perSec);
+            }
+
             var formatted = value >= 100f
-                ? value.ToString("F0", CultureInfo.CurrentUICulture)
-                : value.ToString("F1", CultureInfo.CurrentUICulture);
+                ? value.ToString("F0", culture)
+                : value.ToString("F1", culture);
             return string.IsNullOrEmpty(unitSuffix) ? formatted : $"{formatted}{unitSuffix}";
         }
 

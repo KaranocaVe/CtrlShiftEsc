@@ -75,15 +75,15 @@
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="{DynamicResource Str.Cmd.ResourceValues}">
-                  <MenuItem Header="Memory (%)"
+                  <MenuItem Header="{DynamicResource Str.Col.Memory}"
                             ToggleType="CheckBox"
                             IsChecked="{Binding ShowMemoryAsPercent, Mode=OneWay}"
                             Command="{Binding ToggleMemoryPercentCommand}" />
-                  <MenuItem Header="Disk (%)"
+                  <MenuItem Header="{DynamicResource Str.Col.Disk}"
                             ToggleType="CheckBox"
                             IsChecked="{Binding ShowDiskAsPercent, Mode=OneWay}"
                             Command="{Binding ToggleDiskPercentCommand}" />
-                  <MenuItem Header="Network (%)"
+                  <MenuItem Header="{DynamicResource Str.Col.Network}"
                             ToggleType="CheckBox"
                             IsChecked="{Binding ShowNetworkAsPercent, Mode=OneWay}"
                             Command="{Binding ToggleNetworkPercentCommand}" />
@@ -107,10 +107,10 @@
     </Border>
 
     <!-- ===================== FIXED-WIDTH WIN11 25H2 TABLE (HORIZONTAL SCROLL WHEN NARROW) ===================== -->
-    <ScrollViewer Grid.Row="1"
-                  HorizontalScrollBarVisibility="Auto"
-                  VerticalScrollBarVisibility="Disabled">
-      <Grid RowDefinitions="48,*">
+    <Panel Grid.Row="1">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Disabled">
+        <Grid RowDefinitions="48,*">
 
         <!-- ===================== TWO-LINE SUMMARY HEADER BAR (48 DIP) ===================== -->
         <Border Grid.Row="0" Classes="table-header-bar">
@@ -476,7 +476,7 @@
             </ListBox.ItemsPanel>
 
             <ListBox.ContextMenu>
-              <ContextMenu>
+              <ContextMenu Opening="OnContextMenuOpening">
                 <MenuItem Header="{DynamicResource Str.Cmd.EndTask}"
                           Command="{Binding EndTaskCommand}"
                           IsEnabled="{Binding CanEndSelectedTask}" />
@@ -511,9 +511,10 @@
               <DataTemplate x:DataType="vm:ProcessRowViewModel">
                 <Panel Height="{Binding EffectiveRowHeight}">
 
-                  <!-- Tier Group Header (Apps / Background processes / Windows processes): 38 DIP with unbroken subtle column dividers -->
+                  <!-- Tier Group Header (Apps / Background processes / Windows processes): 38 DIP, non-selectable -->
                   <Panel IsVisible="{Binding IsTierHeader}"
-                         Background="{DynamicResource CseLayerBrush}">
+                         Background="{DynamicResource CseLayerBrush}"
+                         PointerPressed="OnTierHeaderPointerPressed">
                     <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
                           IsHitTestVisible="False">
                       <Border Grid.Column="0"
@@ -539,12 +540,12 @@
                       <Border Grid.Column="5"
                               Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkColWidth}"
                               BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                              BorderThickness="0,0,1,0" />
+                              BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkCellBorderThickness}" />
                       <Border Grid.Column="6"
                               Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuColWidth}"
                               IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowGpuColumn}"
                               BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                              BorderThickness="0,0,1,0" />
+                              BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuCellBorderThickness}" />
                     </Grid>
                     <Border Padding="14,0,12,0"
                             Background="Transparent">
@@ -711,12 +712,13 @@
                                  Margin="4,0,5,0" />
                     </Border>
 
-                    <!-- Column 6: GPU (73 DIP, rightmost heatmap column => NO right border) -->
+                    <!-- Column 6: GPU (73 DIP; right divider ONLY when Power column is also visible) -->
                     <Border Grid.Column="6"
                             Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuColWidth}"
                             IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowGpuColumn}"
                             Background="{Binding GpuHeatBrush}"
-                            BorderThickness="0"
+                            BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                            BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuCellBorderThickness}"
                             ClipToBounds="True"
                             ToolTip.Tip="{Binding GpuTooltip}">
                       <TextBlock Text="{Binding GpuText}"
@@ -743,24 +745,26 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-
-          <!-- Empty Search State -->
-          <StackPanel IsVisible="{Binding IsEmptySearchResult}"
-                      HorizontalAlignment="Center"
-                      VerticalAlignment="Center"
-                      Spacing="10">
-            <PathIcon Data="{DynamicResource Icon.Search.Regular}"
-                      Width="28" Height="28"
-                      Foreground="{DynamicResource CseTextTertiaryBrush}" />
-            <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
-                       Classes="section-title"
-                       HorizontalAlignment="Center" />
-            <Button Content="{DynamicResource Str.App.ClearSearch}"
-                    HorizontalAlignment="Center"
-                    Click="OnClearSearchClick" />
-          </StackPanel>
         </Grid>
       </Grid>
-    </ScrollViewer>
+      </ScrollViewer>
+
+      <!-- Empty Search State (centered in visible viewport regardless of horizontal scroll) -->
+      <StackPanel IsVisible="{Binding IsEmptySearchResult}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Margin="0,48,0,0"
+                  Spacing="10">
+        <PathIcon Data="{DynamicResource Icon.Search.Regular}"
+                  Width="28" Height="28"
+                  Foreground="{DynamicResource CseTextTertiaryBrush}" />
+        <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
+                   Classes="section-title"
+                   HorizontalAlignment="Center" />
+        <Button Content="{DynamicResource Str.App.ClearSearch}"
+                HorizontalAlignment="Center"
+                Click="OnClearSearchClick" />
+      </StackPanel>
+    </Panel>
   </Grid>
 </UserControl>

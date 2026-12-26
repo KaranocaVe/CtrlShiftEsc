@@ -115,6 +115,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
     private readonly List<RingSeries> _coreKernelSeries = [];
 
     private SystemSnapshot? _lastSnapshot;
+    private bool _suppressSettingsSync;
 
     public PerformanceViewModel(IUiInteractionHost host)
     {
@@ -187,6 +188,9 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
     [ObservableProperty]
     private string _timeWindowLabel = "60 seconds";
+
+    [ObservableProperty]
+    private double _sampleIntervalSeconds = 1.0;
 
     // Chart theme colors (Win11 25H2 ChartView / DarkMode::ChartView)
     [ObservableProperty] private Color _cpuStrokeColor;
@@ -368,22 +372,57 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
     partial void OnShowLogicalProcessorsChanged(bool value)
     {
-        _host.Settings.Current.CpuShowLogicalProcessors = value;
-        _host.Settings.Save();
+        if (!_suppressSettingsSync)
+        {
+            _host.Settings.Current.CpuShowLogicalProcessors = value;
+            _host.Settings.Save();
+        }
+
         ChartsUpdated?.Invoke(this, EventArgs.Empty);
     }
 
     partial void OnShowKernelTimesChanged(bool value)
     {
-        _host.Settings.Current.CpuShowKernelTimes = value;
-        _host.Settings.Save();
+        if (!_suppressSettingsSync)
+        {
+            _host.Settings.Current.CpuShowKernelTimes = value;
+            _host.Settings.Save();
+        }
+
         ChartsUpdated?.Invoke(this, EventArgs.Empty);
     }
 
     partial void OnHideSidebarGraphsChanged(bool value)
     {
-        _host.Settings.Current.HidePerformanceSidebarGraphs = value;
-        _host.Settings.Save();
+        if (!_suppressSettingsSync)
+        {
+            _host.Settings.Current.HidePerformanceSidebarGraphs = value;
+            _host.Settings.Save();
+        }
+    }
+
+    public void SyncSettingsFromHost()
+    {
+        _suppressSettingsSync = true;
+        try
+        {
+            AppSettings s = _host.Settings.Current;
+            ShowLogicalProcessors = s.CpuShowLogicalProcessors;
+            ShowKernelTimes = s.CpuShowKernelTimes;
+            HideSidebarGraphs = s.HidePerformanceSidebarGraphs;
+        }
+        finally
+        {
+            _suppressSettingsSync = false;
+        }
+    }
+
+    public void ResetViewState()
+    {
+        IsSummaryView = false;
+        SyncSettingsFromHost();
+        UpdateTimeWindowLabel();
+        ChartsUpdated?.Invoke(this, EventArgs.Empty);
     }
 
     public void UpdateThemeColors()
@@ -416,11 +455,18 @@ public sealed partial class PerformanceViewModel : ObservableObject
     public void UpdateTimeWindowLabel()
     {
         var loc = LocalizationService.Instance;
-        TimeWindowLabel = _host.Settings.Current.UpdateSpeed switch
+        UpdateSpeedOption speed = _host.Settings.Current.UpdateSpeed;
+        TimeWindowLabel = speed switch
         {
             UpdateSpeedOption.High => loc.GetString("Str.Perf.TimeWindow30s", "30 seconds"),
             UpdateSpeedOption.Low => loc.GetString("Str.Perf.TimeWindow4m", "4 minutes"),
             _ => loc.GetString("Str.Perf.TimeWindow60s", "60 seconds"),
+        };
+        SampleIntervalSeconds = speed switch
+        {
+            UpdateSpeedOption.High => 0.5,
+            UpdateSpeedOption.Low => 4.0,
+            _ => 1.0,
         };
         DiskTransferRateUnitSuffix = IsChineseUi() ? " MB/秒" : " MB/s";
     }
@@ -511,9 +557,9 @@ public sealed partial class PerformanceViewModel : ObservableObject
                 _diskSeries[key] = ds;
             }
 
-            ds.Active.Push(disk.ActiveTimePct.IsAvailable ? (float)Math.Clamp(disk.ActiveTimePct.Value, 0, 100) : 0f);
-            ds.Read.Push(disk.ReadBytesPerSec.IsAvailable ? (float)(disk.ReadBytesPerSec.Value / (1024.0 * 1024.0)) : 0f);
-            ds.Write.Push(disk.WriteBytesPerSec.IsAvailable ? (float)(disk.WriteBytesPerSec.Value / (1024.0 * 1024.0)) : 0f);
+            ds.Active.Push(disk.ActiveTimePct.IsAvailable ? (float)Math.Clamp(disk.ActiveTimePct.Value, 0, 100) : float.NaN);
+            ds.Read.Push(disk.ReadBytesPerSec.IsAvailable ? (float)(disk.ReadBytesPerSec.Value / (1024.0 * 1024.0)) : float.NaN);
+            ds.Write.Push(disk.WriteBytesPerSec.IsAvailable ? (float)(disk.WriteBytesPerSec.Value / (1024.0 * 1024.0)) : float.NaN);
         }
 
         // 4. Push Network ring buffers (skip pure loopback unless only interface)
@@ -529,10 +575,8 @@ public sealed partial class PerformanceViewModel : ObservableObject
                 _netSeries[key] = ns;
             }
 
-            double rxKbps = nic.RxBytesPerSec.IsAvailable ? (nic.RxBytesPerSec.Value * 8.0) / 1_000.0 : 0.0;
-            double txKbps = nic.TxBytesPerSec.IsAvailable ? (nic.TxBytesPerSec.Value * 8.0) / 1_000.0 : 0.0;
-            ns.Rx.Push((float)Math.Max(0, rxKbps));
-            ns.Tx.Push((float)Math.Max(0, txKbps));
+            ns.Rx.Push(nic.RxBytesPerSec.IsAvailable ? (float)Math.Max(0, (nic.RxBytesPerSec.Value * 8.0) / 1_000.0) : float.NaN);
+            ns.Tx.Push(nic.TxBytesPerSec.IsAvailable ? (float)Math.Max(0, (nic.TxBytesPerSec.Value * 8.0) / 1_000.0) : float.NaN);
         }
 
         // 5. Push GPU ring buffers
@@ -615,7 +659,14 @@ public sealed partial class PerformanceViewModel : ObservableObject
                 LocalizationService.Instance.GetString("Str.Cmd.OpenResourceMonitor", "Open Resource Monitor"),
                 result.Message);
         }
+        else
+        {
+            _host.NotifyMinimizeOnUse();
+        }
     }
+
+    [RelayCommand]
+    private void ExitSummaryView() => IsSummaryView = false;
 
     [RelayCommand]
     private void SetGraphOverall() => ShowLogicalProcessors = false;
@@ -1170,8 +1221,12 @@ public sealed partial class PerformanceViewModel : ObservableObject
         string hardwareName = string.IsNullOrWhiteSpace(nic.Description) ? nic.Name : nic.Description;
         NetTitle = FormatNetworkDisplayTitle(nic);
         NetAdapterSubtitle = hardwareName;
-        NetSendText = FormatNetworkKbpsOrHigher(nic.TxBytesPerSec.IsAvailable ? nic.TxBytesPerSec.Value * 8.0 : 0.0);
-        NetReceiveText = FormatNetworkKbpsOrHigher(nic.RxBytesPerSec.IsAvailable ? nic.RxBytesPerSec.Value * 8.0 : 0.0);
+        NetSendText = nic.TxBytesPerSec.IsAvailable
+            ? FormatNetworkKbpsOrHigher(nic.TxBytesPerSec.Value * 8.0)
+            : MetricFormatter.UnavailableDash;
+        NetReceiveText = nic.RxBytesPerSec.IsAvailable
+            ? FormatNetworkKbpsOrHigher(nic.RxBytesPerSec.Value * 8.0)
+            : MetricFormatter.UnavailableDash;
         NetTotalRxText = MetricFormatter.FormatBytes(nic.RxTotalBytes);
         NetTotalTxText = MetricFormatter.FormatBytes(nic.TxTotalBytes);
         NetAdapterNameText = !string.IsNullOrWhiteSpace(nic.Name) ? nic.Name : hardwareName;
