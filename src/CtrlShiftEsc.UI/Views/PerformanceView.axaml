@@ -119,12 +119,12 @@
         </ListBox.ContextMenu>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PerformanceTileViewModel">
-            <Border Padding="8,6,9,6" MinHeight="54">
+            <Border Padding="8,8,8,8" MinHeight="61">
               <Grid ColumnDefinitions="Auto,*">
                 <!-- Live 60x42 Sparkline Chart (or DotIcon when Hide graphs enabled) -->
-                <Panel Grid.Column="0" VerticalAlignment="Center">
+                <Panel Grid.Column="0" VerticalAlignment="Top" Margin="0,2,0,0">
                   <controls:TelemetryChartControl Width="60" Height="42"
-                                                  Margin="2,2,10,2"
+                                                  Margin="0,0,10,0"
                                                   IsSparkline="True"
                                                   ShowGrid="False"
                                                   ShowHoverCrosshair="False"
@@ -141,14 +141,14 @@
 
                   <Border Width="10" Height="10"
                           CornerRadius="5"
-                          Margin="2,0,10,0"
+                          Margin="0,0,10,0"
                           VerticalAlignment="Center"
                           Background="{Binding StrokeBrush}"
                           IsVisible="{Binding $parent[UserControl].((vm:PerformanceViewModel)DataContext).HideSidebarGraphs}" />
                 </Panel>
 
-                <!-- Tile Title (16px Regular) & Subtitles (12px Regular CseChartTextBrush +tnum) -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                <!-- Tile Title (16px Regular, 20px line height) & Subtitles (12px Regular CseTextSecondaryBrush +tnum) -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="1">
                   <TextBlock Text="{Binding Title}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="16"
@@ -162,7 +162,7 @@
                              FontWeight="Normal"
                              LineHeight="16"
                              FontFeatures="+tnum"
-                             Foreground="{DynamicResource CseChartTextBrush}"
+                             Foreground="{DynamicResource CseTextSecondaryBrush}"
                              Padding="1,0,0,0"
                              TextTrimming="CharacterEllipsis" />
                   <TextBlock Text="{Binding SubtitleLine2}"
@@ -171,7 +171,7 @@
                              FontWeight="Normal"
                              LineHeight="16"
                              FontFeatures="+tnum"
-                             Foreground="{DynamicResource CseChartTextBrush}"
+                             Foreground="{DynamicResource CseTextSecondaryBrush}"
                              Padding="1,0,0,0"
                              TextTrimming="CharacterEllipsis"
                              IsVisible="{Binding SubtitleLine2, Converter={x:Static helpers:UiConverters.StringNotEmpty}}" />
@@ -280,7 +280,7 @@
                                                 GridColor="{DynamicResource CseChartGridColor}"
                                                 MaxValue="100"
                                                 UnitSuffix="%"
-                                                SeriesTitle="CPU" />
+                                                SeriesTitle="{DynamicResource Str.Perf.Cpu}" />
 
                 <controls:MultiCoreGridControl x:Name="CpuMultiCoreGrid"
                                                IsVisible="{Binding ShowLogicalProcessors}"
@@ -447,17 +447,17 @@
                                               GridColor="{DynamicResource CseChartGridColor}"
                                               MaxValue="100"
                                               UnitSuffix="%"
-                                              SeriesTitle="Memory" />
+                                              SeriesTitle="{DynamicResource Str.Perf.Memory}" />
 
               <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,10">
                 <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
                 <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
               </Grid>
 
-              <!-- 4-Segment Memory Composition Bar (46 DIP height, hover tooltips only, NO inline legend row) -->
+              <!-- 4-Segment Memory Composition Bar (50 DIP height, hover tooltips only, NO inline legend row) -->
               <TextBlock Grid.Row="4" Text="{DynamicResource Str.Perf.MemoryComposition}" Classes="chart-axis" />
               <controls:MemoryCompositionBar Grid.Row="5"
-                                             Height="46"
+                                             Height="50"
                                              Margin="0,5,0,14"
                                              InUseBytes="{Binding MemoryInUseBytes}"
                                              ModifiedBytes="{Binding MemoryModifiedBytes}"
@@ -527,7 +527,10 @@
                   </StackPanel>
                   <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MemoryFormFactorText}" Classes="metric" ToolTip.Tip="{Binding MemoryFormFactorTooltip}" />
 
-                  <TextBlock Grid.Row="3" Grid.Column="0" Text="Memory pressure:" Classes="kpi-label" VerticalAlignment="Center" />
+                  <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Str.Perf.MemoryPressure}" Classes="kpi-label" />
+                    <TextBlock Text=":" Classes="kpi-label" />
+                  </StackPanel>
                   <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding MemoryPressureText}" Classes="metric" />
                 </Grid>
               </Grid>
@@ -570,7 +573,7 @@
                                               GridColor="{DynamicResource CseChartGridColor}"
                                               MaxValue="100"
                                               UnitSuffix="%"
-                                              SeriesTitle="Disk active time" />
+                                              SeriesTitle="{DynamicResource Str.Perf.ActiveTime}" />
               <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,8">
                 <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
                 <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
@@ -583,6 +586,7 @@
               <controls:TelemetryChartControl x:Name="DiskTransferChart"
                                               Grid.Row="5"
                                               Height="76"
+                                              GridRows="5"
                                               PrimarySeries="{Binding ActiveDiskReadSeries}"
                                               SecondarySeries="{Binding ActiveDiskWriteSeries}"
                                               SecondaryStyle="DashedLine"
@@ -593,8 +597,8 @@
                                               MaxValue="10"
                                               AutoScale="True"
                                               ShowTopScaleLine="True"
-                                              UnitSuffix=" MB/s"
-                                              SeriesTitle="Disk transfer rate" />
+                                              UnitSuffix="{Binding DiskTransferRateUnitSuffix}"
+                                              SeriesTitle="{DynamicResource Str.Perf.DiskTransferRate}" />
               <Grid Grid.Row="6" ColumnDefinitions="*,Auto" Margin="0,2,0,12">
                 <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
                 <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
@@ -674,10 +678,16 @@
                   </StackPanel>
                   <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DiskTypeText}" Classes="metric" />
 
-                  <TextBlock Grid.Row="4" Grid.Column="0" Text="File system:" Classes="kpi-label" VerticalAlignment="Center" />
+                  <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Str.Perf.FileSystem}" Classes="kpi-label" />
+                    <TextBlock Text=":" Classes="kpi-label" />
+                  </StackPanel>
                   <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DiskFileSystemText}" Classes="metric" />
 
-                  <TextBlock Grid.Row="5" Grid.Column="0" Text="Mount:" Classes="kpi-label" VerticalAlignment="Center" />
+                  <StackPanel Grid.Row="5" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Str.Perf.Mount}" Classes="kpi-label" />
+                    <TextBlock Text=":" Classes="kpi-label" />
+                  </StackPanel>
                   <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding DiskMountPointsText}" Classes="metric" TextTrimming="CharacterEllipsis" />
                 </Grid>
               </Grid>
@@ -722,7 +732,7 @@
                                               AutoScale="True"
                                               ShowTopScaleLine="False"
                                               UnitSuffix=" Kbps"
-                                              SeriesTitle="Network" />
+                                              SeriesTitle="{DynamicResource Str.Perf.Network}" />
 
               <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,12">
                 <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
@@ -851,7 +861,7 @@
                                                   GridColor="{DynamicResource CseChartGridColor}"
                                                   MaxValue="100"
                                                   UnitSuffix="%"
-                                                  SeriesTitle="GPU" />
+                                                  SeriesTitle="{DynamicResource Str.Perf.Gpu}" />
 
                   <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,2,0,10">
                     <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
@@ -878,7 +888,7 @@
                                                       PrimarySeries="{Binding ActiveGpu3dSeries}"
                                                       StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
                                                       BorderColor="#FF757575" GridColor="{DynamicResource CseChartGridColor}"
-                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="3D" />
+                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.Engine3D}" />
                     </Grid>
                     <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,*">
                       <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
@@ -891,7 +901,7 @@
                                                       PrimarySeries="{Binding ActiveGpuCopySeries}"
                                                       StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
                                                       BorderColor="#FF757575" GridColor="{DynamicResource CseChartGridColor}"
-                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="Copy" />
+                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineCopy}" />
                     </Grid>
                     <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,*">
                       <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
@@ -904,7 +914,7 @@
                                                       PrimarySeries="{Binding ActiveGpuDecodeSeries}"
                                                       StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
                                                       BorderColor="#FF757575" GridColor="{DynamicResource CseChartGridColor}"
-                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="Video Decode" />
+                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineVideoDecode}" />
                     </Grid>
                     <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*">
                       <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
@@ -917,7 +927,7 @@
                                                       PrimarySeries="{Binding ActiveGpuEncodeSeries}"
                                                       StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
                                                       BorderColor="#FF757575" GridColor="{DynamicResource CseChartGridColor}"
-                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="Video Encode" />
+                                                      MaxValue="100" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineVideoEncode}" />
                     </Grid>
                   </Grid>
 
@@ -943,7 +953,7 @@
                                                 GridColor="{DynamicResource CseChartGridColor}"
                                                 MaxValue="100"
                                                 UnitSuffix="%"
-                                                SeriesTitle="GPU Memory" />
+                                                SeriesTitle="{Binding GpuMemoryChartTitle}" />
                 <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
                   <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
                   <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />

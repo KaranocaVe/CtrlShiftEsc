@@ -49,7 +49,11 @@
             </StackPanel>
           </Button>
 
-          <Border Width="1" Height="18" Background="{DynamicResource CseDividerBrush}" Margin="2,0" />
+          <Border Width="1"
+                  Height="22"
+                  Margin="6,0"
+                  Background="{DynamicResource CseDividerBrush}"
+                  VerticalAlignment="Center" />
 
           <Button Classes="icon-btn"
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
@@ -89,9 +93,9 @@
       </StackPanel>
     </Border>
 
-    <!-- ===================== COLUMN HEADERS (34 DIP) ===================== -->
+    <!-- ===================== COLUMN HEADERS (34 DIP, EXACT WIN11 4-COLUMN FIXED WIDTHS) ===================== -->
     <Border Grid.Row="2" Classes="table-header-bar">
-      <Grid ColumnDefinitions="*,170,110,110,110">
+      <Grid ColumnDefinitions="198,107,107,107,*">
         <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="10,2,6,3">
           <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByName}">
@@ -101,16 +105,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Name}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Publisher" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
-          <Grid RowDefinitions="9,*">
-            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByPublisher}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
-            </Panel>
-            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Publisher}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-          </Grid>
-        </Button>
-        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="CpuTime" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
+        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="CpuTime" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
           <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByCpuTime}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
@@ -119,7 +114,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.CpuTime}" Classes="col-label" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Network" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
+        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Network" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
           <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByNetwork}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
@@ -128,7 +123,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Network}" Classes="col-label" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="4" Classes="col-header" BorderThickness="0" Command="{Binding SortByCommand}" CommandParameter="Disk" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,12,3">
+        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Disk" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
           <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByDisk}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
@@ -152,9 +147,10 @@
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:AppHistoryRowViewModel">
-            <Grid ColumnDefinitions="*,170,110,110,110"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=28}">
-              <!-- Column 0: 16x16 App Icon Slot + App Name -->
+            <Grid ColumnDefinitions="198,107,107,107,*"
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=28}"
+                  ToolTip.Tip="{Binding RowTooltip}">
+              <!-- Column 0: 18x18 App Tile Icon + App Name (198 DIP) -->
               <Border Grid.Column="0"
                       Padding="10,0,8,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
@@ -162,44 +158,27 @@
                       ClipToBounds="True">
                 <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
                   <Border Grid.Column="0"
-                          Width="16"
-                          Height="16"
+                          Width="18"
+                          Height="18"
                           Margin="0,0,8,0"
-                          CornerRadius="3"
-                          Background="{DynamicResource CseControlBrush}"
-                          BorderBrush="{DynamicResource CseControlStrokeBrush}"
-                          BorderThickness="1"
+                          CornerRadius="2"
+                          Background="{DynamicResource CseColumnDividerBrush}"
                           VerticalAlignment="Center">
                     <PathIcon Data="{DynamicResource Icon.Processes.Regular}"
-                              Width="10"
-                              Height="10"
+                              Width="12"
+                              Height="12"
                               HorizontalAlignment="Center"
                               VerticalAlignment="Center"
-                              Foreground="{DynamicResource CseAccentBrush}" />
+                              Foreground="{DynamicResource CseTextSecondaryBrush}" />
                   </Border>
                   <TextBlock Grid.Column="1"
                              Text="{Binding Name}"
                              Classes="metric"
-                             TextTrimming="CharacterEllipsis"
-                             ToolTip.Tip="{Binding Name}" />
+                             TextTrimming="CharacterEllipsis" />
                 </Grid>
               </Border>
-              <!-- Column 1: Publisher -->
+              <!-- Column 1: CPU time (107 DIP, 1px Vertical Heatmap Divider, Zero Horizontal Borders) -->
               <Border Grid.Column="1"
-                      Padding="8,0"
-                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
-                <TextBlock Text="{Binding Publisher}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           Foreground="{DynamicResource CseTextSecondaryBrush}"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
-              </Border>
-              <!-- Column 2: CPU time (Win11 25H2 Tier 1+ Heatmap Cell, 1px Vertical Column Divider, Zero Horizontal Borders) -->
-              <Border Grid.Column="2"
                       Background="{Binding CpuTimeHeatBrush}"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0"
@@ -211,8 +190,8 @@
                            HorizontalAlignment="Right"
                            Margin="4,0,8,0" />
               </Border>
-              <!-- Column 3: Network (Win11 25H2 Tier 1+ Heatmap Cell, 1px Vertical Column Divider, Zero Horizontal Borders) -->
-              <Border Grid.Column="3"
+              <!-- Column 2: Network (107 DIP, 1px Vertical Heatmap Divider, Zero Horizontal Borders) -->
+              <Border Grid.Column="2"
                       Background="{Binding NetworkHeatBrush}"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0"
@@ -224,8 +203,8 @@
                            HorizontalAlignment="Right"
                            Margin="4,0,8,0" />
               </Border>
-              <!-- Column 4: Disk I/O (Win11 25H2 Tier 1+ Heatmap Cell, Zero Horizontal Borders) -->
-              <Border Grid.Column="4"
+              <!-- Column 3: Disk I/O (107 DIP, Rightmost Heatmap Column => Zero Right Border) -->
+              <Border Grid.Column="3"
                       Background="{Binding DiskIoHeatBrush}"
                       BorderThickness="0"
                       ClipToBounds="True">
@@ -234,7 +213,7 @@
                            Foreground="{Binding DiskIoForegroundBrush}"
                            TextTrimming="CharacterEllipsis"
                            HorizontalAlignment="Right"
-                           Margin="4,0,12,0" />
+                           Margin="4,0,8,0" />
               </Border>
             </Grid>
           </DataTemplate>

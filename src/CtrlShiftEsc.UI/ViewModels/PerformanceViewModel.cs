@@ -258,6 +258,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string _diskTitle = "Disk 0";
     [ObservableProperty] private string _diskModelSubtitle = string.Empty;
     [ObservableProperty] private string _diskTransferRateMaxLabel = "10 MB/s";
+    [ObservableProperty] private string _diskTransferRateUnitSuffix = " MB/s";
     [ObservableProperty] private string _diskActiveTimeText = "—";
     [ObservableProperty] private string _diskAvgResponseText = "—";
     [ObservableProperty] private string? _diskAvgResponseTooltip;
@@ -402,6 +403,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
             UpdateSpeedOption.Low => loc.GetString("Str.Perf.TimeWindow4m", "4 minutes"),
             _ => loc.GetString("Str.Perf.TimeWindow60s", "60 seconds"),
         };
+        DiskTransferRateUnitSuffix = IsChineseUi() ? " MB/秒" : " MB/s";
     }
 
     public void RefreshLocalization()
@@ -766,19 +768,21 @@ public sealed partial class PerformanceViewModel : ObservableObject
             memTile.SubtitleLine2 = string.Empty;
         }
 
+        bool isZh = IsChineseUi();
         for (int i = 0; i < snap.Disks.Count; i++)
         {
             DiskInfo d = snap.Disks[i];
             if (_tilesById.TryGetValue($"disk:{d.Id}", out var tile))
             {
-                string mountTag = d.MountPoints.Count > 0 ? $" ({d.MountPoints[0]})" : string.Empty;
+                string mountTag = FormatDiskMountTag(d.MountPoints);
                 tile.Title = $"{loc.GetString("Str.Perf.Disk", "Disk")} {i}{mountTag}";
                 tile.SubtitleLine1 = PlatformFormatter.FormatDiskType(d.DiskType);
                 tile.SubtitleLine2 = d.ActiveTimePct.IsAvailable
                     ? string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", d.ActiveTimePct.Value)
-                    : MetricFormatter.FormatRateBytesPerSec(
+                    : FormatDiskRateValue(
                         (d.ReadBytesPerSec.IsAvailable ? d.ReadBytesPerSec.Value : 0) +
-                        (d.WriteBytesPerSec.IsAvailable ? d.WriteBytesPerSec.Value : 0));
+                        (d.WriteBytesPerSec.IsAvailable ? d.WriteBytesPerSec.Value : 0),
+                        isZh);
             }
         }
 
@@ -787,10 +791,10 @@ public sealed partial class PerformanceViewModel : ObservableObject
             if (_tilesById.TryGetValue($"net:{nic.Name}", out var tile))
             {
                 tile.Title = FormatNetworkDisplayTitle(nic);
-                string send = MetricFormatter.FormatBitsPerSec(nic.TxBytesPerSec.IsAvailable ? nic.TxBytesPerSec.Value * 8.0 : 0);
-                string recv = MetricFormatter.FormatBitsPerSec(nic.RxBytesPerSec.IsAvailable ? nic.RxBytesPerSec.Value * 8.0 : 0);
-                tile.SubtitleLine1 = $"S: {send}";
-                tile.SubtitleLine2 = $"R: {recv}";
+                double txBps = nic.TxBytesPerSec.IsAvailable ? nic.TxBytesPerSec.Value * 8.0 : 0.0;
+                double rxBps = nic.RxBytesPerSec.IsAvailable ? nic.RxBytesPerSec.Value * 8.0 : 0.0;
+                tile.SubtitleLine1 = PlatformFormatter.FormatNetworkType(nic.InterfaceType);
+                tile.SubtitleLine2 = FormatNetworkTileRates(txBps, rxBps, loc, isZh);
             }
         }
 
@@ -970,7 +974,9 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
         if (mem.SlotsUsed.IsAvailable && mem.SlotsTotal.IsAvailable)
         {
-            MemorySlotsText = $"{mem.SlotsUsed.Value} of {mem.SlotsTotal.Value}";
+            MemorySlotsText = IsChineseUi()
+                ? $"{mem.SlotsUsed.Value} / {mem.SlotsTotal.Value}"
+                : $"{mem.SlotsUsed.Value} of {mem.SlotsTotal.Value}";
             MemorySlotsTooltip = null;
         }
         else
@@ -1035,15 +1041,16 @@ public sealed partial class PerformanceViewModel : ObservableObject
             return;
         }
 
-        string mountSuffix = disk.MountPoints.Count > 0 ? $" ({disk.MountPoints[0]})" : string.Empty;
+        bool isZh = IsChineseUi();
+        string mountSuffix = FormatDiskMountTag(disk.MountPoints);
         DiskTitle = $"{loc.GetString("Str.Perf.Disk", "Disk")} {idx}{mountSuffix}";
         DiskModelSubtitle = string.IsNullOrWhiteSpace(disk.Model) ? disk.Name : disk.Model;
         DiskActiveTimeText = disk.ActiveTimePct.IsAvailable
             ? string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", disk.ActiveTimePct.Value)
             : MetricFormatter.UnavailableDash;
-        (DiskAvgResponseText, DiskAvgResponseTooltip) = PlatformFormatter.FormatMetricLatencyMs(disk.AvgLatencyMs);
-        (DiskReadSpeedText, _) = PlatformFormatter.FormatMetricRateBytes(disk.ReadBytesPerSec);
-        (DiskWriteSpeedText, _) = PlatformFormatter.FormatMetricRateBytes(disk.WriteBytesPerSec);
+        (DiskAvgResponseText, DiskAvgResponseTooltip) = FormatDiskLatencyMs(disk.AvgLatencyMs, isZh);
+        (DiskReadSpeedText, _) = FormatDiskRateBytes(disk.ReadBytesPerSec, isZh);
+        (DiskWriteSpeedText, _) = FormatDiskRateBytes(disk.WriteBytesPerSec, isZh);
         DiskReadIopsText = disk.ReadIops.IsAvailable
             ? string.Format(CultureInfo.CurrentUICulture, "{0:N0} IOPS", disk.ReadIops.Value)
             : MetricFormatter.UnavailableDash;
@@ -1059,6 +1066,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
             : loc.GetString("Str.Status.No", "No");
         DiskMountPointsText = disk.MountPoints.Count > 0 ? string.Join(", ", disk.MountPoints) : MetricFormatter.UnavailableDash;
 
+        DiskTransferRateUnitSuffix = isZh ? " MB/秒" : " MB/s";
         if (_diskSeries.TryGetValue(tileId, out var ds))
         {
             ActiveDiskActiveSeries = ds.Active;
@@ -1067,9 +1075,10 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
             double peakMb = Math.Max(ds.Read.MaxValue(), ds.Write.MaxValue());
             double ceilingMb = TelemetryChartControl.ComputeAutoScaleCeiling(peakMb, 10.0);
+            string perSec = isZh ? "/秒" : "/s";
             DiskTransferRateMaxLabel = ceilingMb >= 1024.0
-                ? string.Format(CultureInfo.CurrentUICulture, "{0:0.#} GB/s", ceilingMb / 1024.0)
-                : string.Format(CultureInfo.CurrentUICulture, "{0:0.#} MB/s", ceilingMb);
+                ? string.Format(CultureInfo.CurrentUICulture, "{0:0.#} GB{1}", ceilingMb / 1024.0, perSec)
+                : string.Format(CultureInfo.CurrentUICulture, "{0:0.#} MB{1}", ceilingMb, perSec);
         }
     }
 
@@ -1270,6 +1279,132 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
         OnPropertyChanged(nameof(CoreSeriesList));
         OnPropertyChanged(nameof(CoreKernelSeriesList));
+    }
+
+    private static bool IsChineseUi() =>
+        LocalizationService.Instance.ResolvedLanguageCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+
+    private static string FormatDiskMountTag(IReadOnlyList<string> mountPoints)
+    {
+        if (mountPoints.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        string primary = mountPoints[0].Trim();
+        if (string.IsNullOrEmpty(primary))
+        {
+            return string.Empty;
+        }
+
+        // Strip trailing backslash on Windows drive letters (e.g., "C:\" -> "C:") while preserving POSIX "/".
+        if (primary.Length > 1 && primary.EndsWith('\\'))
+        {
+            primary = primary.TrimEnd('\\');
+        }
+        else if (primary.Length >= 3 && char.IsLetter(primary[0]) && primary[1] == ':' && primary.EndsWith('/'))
+        {
+            primary = primary.TrimEnd('/');
+        }
+
+        return string.IsNullOrEmpty(primary) ? string.Empty : $" ({primary})";
+    }
+
+    private static (string Text, string? Tooltip) FormatDiskLatencyMs(MetricValue<double> metric, bool isZh)
+    {
+        if (!metric.IsAvailable || !double.IsFinite(metric.Value) || metric.Value < 0)
+        {
+            return (MetricFormatter.UnavailableDash, MetricFormatter.FormatAvailabilityTooltip(metric.Availability));
+        }
+
+        string unit = isZh ? "毫秒" : "ms";
+        return (string.Format(CultureInfo.CurrentUICulture, "{0:F1} {1}", metric.Value, unit), null);
+    }
+
+    private static (string Text, string? Tooltip) FormatDiskRateBytes(MetricValue<double> metric, bool isZh)
+    {
+        if (!metric.IsAvailable || !double.IsFinite(metric.Value) || metric.Value < 0)
+        {
+            return (MetricFormatter.UnavailableDash, MetricFormatter.FormatAvailabilityTooltip(metric.Availability));
+        }
+
+        return (FormatDiskRateValue(metric.Value, isZh), null);
+    }
+
+    private static string FormatDiskRateValue(double bytesPerSec, bool isZh)
+    {
+        const double kiB = 1024.0;
+        const double miB = 1024.0 * 1024.0;
+        const double giB = 1024.0 * 1024.0 * 1024.0;
+
+        string perSec = isZh ? "/秒" : "/s";
+        if (!double.IsFinite(bytesPerSec) || bytesPerSec < 51.2)
+        {
+            return $"0 KB{perSec}";
+        }
+
+        var culture = CultureInfo.CurrentUICulture;
+        if (bytesPerSec < miB)
+        {
+            double kb = bytesPerSec / kiB;
+            return kb >= 100.0
+                ? string.Format(culture, "{0:F0} KB{1}", kb, perSec)
+                : string.Format(culture, "{0:F1} KB{1}", kb, perSec);
+        }
+
+        if (bytesPerSec < giB)
+        {
+            return string.Format(culture, "{0:F1} MB{1}", bytesPerSec / miB, perSec);
+        }
+
+        return string.Format(culture, "{0:F2} GB{1}", bytesPerSec / giB, perSec);
+    }
+
+    private static string FormatNetworkTileRates(double txBitsPerSec, double rxBitsPerSec, LocalizationService loc, bool isZh)
+    {
+        double safeTx = double.IsFinite(txBitsPerSec) && txBitsPerSec > 0 ? txBitsPerSec : 0.0;
+        double safeRx = double.IsFinite(rxBitsPerSec) && rxBitsPerSec > 0 ? rxBitsPerSec : 0.0;
+        double peak = Math.Max(safeTx, safeRx);
+
+        double divisor;
+        string unit;
+        if (peak >= 1_000_000_000.0)
+        {
+            divisor = 1_000_000_000.0;
+            unit = "Gbps";
+        }
+        else if (peak >= 1_000_000.0)
+        {
+            divisor = 1_000_000.0;
+            unit = "Mbps";
+        }
+        else
+        {
+            divisor = 1_000.0;
+            unit = "Kbps";
+        }
+
+        string rawSend = loc.GetString("Str.Perf.Send", isZh ? "发送" : "S");
+        string rawRecv = loc.GetString("Str.Perf.Receive", isZh ? "接收" : "R");
+        string sendLabel = string.Equals(rawSend, "Send", StringComparison.OrdinalIgnoreCase) ? "S" : rawSend;
+        string recvLabel = string.Equals(rawRecv, "Receive", StringComparison.OrdinalIgnoreCase) ? "R" : rawRecv;
+
+        string txText = FormatCompactTileRateNumber(safeTx / divisor);
+        string rxText = FormatCompactTileRateNumber(safeRx / divisor);
+        return $"{sendLabel}: {txText} {recvLabel}: {rxText} {unit}";
+    }
+
+    private static string FormatCompactTileRateNumber(double value)
+    {
+        if (!double.IsFinite(value) || value < 0.05)
+        {
+            return "0";
+        }
+
+        var culture = CultureInfo.CurrentUICulture;
+        return value >= 100.0
+            ? string.Format(culture, "{0:F0}", value)
+            : string.Format(culture, "{0:0.#}", value);
     }
 
     private static string FormatCoreLabel(CpuCoreInfo core) => core.Tier switch

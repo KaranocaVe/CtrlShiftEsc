@@ -12,13 +12,13 @@ namespace CtrlShiftEsc.UI.Controls;
 
 /// <summary>
 /// Windows 11 25H2 Task Manager 4-segment Memory Composition bar (<c>In use</c>, <c>Modified</c>,
-/// <c>Standby</c>, <c>Free</c>; measured 46px height) with soft In-use area fill (<c>#0F1D34</c> Dark /
+/// <c>Standby</c>, <c>Free</c>; measured 50px height) with soft In-use area fill (<c>#0F1D34</c> Dark /
 /// <c>#C9E1FF</c> Light), clean page canvas for Modified/Standby/Free separated by crisp 1px opaque
 /// Memory accent dividers, hover highlight, and localized tooltips.
 /// </summary>
 public sealed class MemoryCompositionBar : Control
 {
-    private const double DefaultBarHeight = 46.0;
+    private const double DefaultBarHeight = 50.0;
 
     private static readonly Color LightMemoryAccentColor = Color.Parse("#FF095BDE");
     private static readonly Color DarkMemoryAccentColor = Color.Parse("#FF5C9EFA");
@@ -239,7 +239,12 @@ public sealed class MemoryCompositionBar : Control
             // Segments 1-3 (Modified, Standby, Free): clean page canvas separated only by 1px accent dividers
             if (i == 0)
             {
-                context.FillRectangle(inUseBrush, rect);
+                var hasFollowing = widths[1] > 0.0 || widths[2] > 0.0 || widths[3] > 0.0;
+                var inUseRight = hasFollowing
+                    ? Math.Clamp(Math.Floor(cursorX + segW), innerLeft, innerLeft + innerWidth)
+                    : innerLeft + innerWidth;
+                var inUseRect = new Rect(innerLeft, innerTop, Math.Max(0.0, inUseRight - innerLeft), innerHeight);
+                context.FillRectangle(inUseBrush, inUseRect);
             }
 
             if (isHovered)

@@ -299,12 +299,6 @@ public sealed partial class UsersViewModel : ObservableObject
         double childRowHeight = compact ? 20 : 22;
         ulong totalRam = Math.Max(1UL, snap.Memory.TotalBytes);
 
-        // Auto-expand first user session on first load for immediate richness
-        if (_expandedUserKeys.Count == 0 && snap.Users.Count > 0)
-        {
-            _expandedUserKeys.Add($"user:{snap.Users[0].SessionId}:{snap.Users[0].Username}");
-        }
-
         string? prevKey = SelectedRow?.RowKey;
         var desired = new List<UserTreeRowViewModel>(snap.Users.Count * 4);
 
@@ -578,7 +572,7 @@ public sealed partial class UsersViewModel : ObservableObject
         HeatmapPaletteOption palette,
         bool isDark)
     {
-        row.CpuText = cpu.IsAvailable ? MetricFormatter.FormatPercent(cpu.Value, decimals: 1) : MetricFormatter.UnavailableDash;
+        row.CpuText = cpu.IsAvailable ? FormatZeroAwarePercent(cpu.Value) : MetricFormatter.UnavailableDash;
         int cpuTier = cpu.IsAvailable ? HeatmapHelper.ComputeCpuOrGpuTier(cpu.Value) : 0;
         row.CpuHeatTier = cpuTier;
         row.CpuHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(cpuTier, palette, isDark, cpu.IsAvailable);
@@ -593,21 +587,66 @@ public sealed partial class UsersViewModel : ObservableObject
         row.MemoryHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(memTier, palette, isDark, mem.IsAvailable);
         row.MemoryForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(memTier, palette, isDark, !mem.IsAvailable);
 
-        row.DiskText = disk.IsAvailable
-            ? string.Format(CultureInfo.CurrentUICulture, "{0:F1} MB/s", disk.Value / (1024.0 * 1024.0))
-            : MetricFormatter.UnavailableDash;
+        row.DiskText = disk.IsAvailable ? FormatDiskMbPerSec(disk.Value) : MetricFormatter.UnavailableDash;
         int diskTier = disk.IsAvailable ? HeatmapHelper.ComputeDiskTier(disk.Value) : 0;
         row.DiskHeatTier = diskTier;
         row.DiskHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(diskTier, palette, isDark, disk.IsAvailable);
         row.DiskForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(diskTier, palette, isDark, !disk.IsAvailable);
 
-        row.NetworkText = net.IsAvailable
-            ? string.Format(CultureInfo.CurrentUICulture, "{0:F1} Mbps", (net.Value * 8.0) / 1_000_000.0)
-            : MetricFormatter.UnavailableDash;
+        row.NetworkText = net.IsAvailable ? FormatNetMbps(net.Value) : MetricFormatter.UnavailableDash;
         int netTier = net.IsAvailable ? HeatmapHelper.ComputeNetworkTier(net.Value) : 0;
         row.NetworkHeatTier = netTier;
         row.NetworkHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(netTier, palette, isDark, net.IsAvailable);
         row.NetworkForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(netTier, palette, isDark, !net.IsAvailable);
+    }
+
+    private static string FormatZeroAwarePercent(double percent)
+    {
+        if (!double.IsFinite(percent))
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
+        if (percent < 0.05)
+        {
+            return "0%";
+        }
+
+        return string.Format(CultureInfo.CurrentUICulture, "{0:F1}%", percent);
+    }
+
+    private static string FormatDiskMbPerSec(double bytesPerSec)
+    {
+        if (!double.IsFinite(bytesPerSec) || bytesPerSec < 0)
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
+        bool isZh = LocalizationService.Instance.ResolvedLanguageCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        string unit = isZh ? "MB/秒" : "MB/s";
+        double mbPerSec = bytesPerSec / (1024.0 * 1024.0);
+        if (mbPerSec < 0.05)
+        {
+            return $"0 {unit}";
+        }
+
+        return string.Format(CultureInfo.CurrentUICulture, "{0:F1} {1}", mbPerSec, unit);
+    }
+
+    private static string FormatNetMbps(double bytesPerSec)
+    {
+        if (!double.IsFinite(bytesPerSec) || bytesPerSec < 0)
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
+        double mbps = (bytesPerSec * 8.0) / 1_000_000.0;
+        if (mbps < 0.05)
+        {
+            return "0 Mbps";
+        }
+
+        return string.Format(CultureInfo.CurrentUICulture, "{0:F1} Mbps", mbps);
     }
 
     private void NotifySortProperties()

@@ -206,6 +206,9 @@
   <sys:String x:Key="Str.Perf.Buffers">Buffers</sys:String>
   <sys:String x:Key="Str.Perf.KernelSlab">Kernel slab</sys:String>
   <sys:String x:Key="Str.Perf.MemorySpeed">Speed</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryPressure">Memory pressure</sys:String>
+  <sys:String x:Key="Str.Perf.FileSystem">File system</sys:String>
+  <sys:String x:Key="Str.Perf.Mount">Mount</sys:String>
   <sys:String x:Key="Str.Perf.SlotsUsed">Slots used</sys:String>
   <sys:String x:Key="Str.Perf.FormFactor">Form factor</sys:String>
   <sys:String x:Key="Str.Perf.HardwareReserved">Hardware reserved</sys:String>

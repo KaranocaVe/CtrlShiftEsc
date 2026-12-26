@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
+### Changed
+- **200% Native Component-Level Forensic Parity with Windows 11 25H2 (`Taskmgr.exe` Build `26200.10253`):**
+  - **Navigation Rail Icons:** Kept all 8 navigation icons as crisp thin Regular outlines even when selected (`NavItemViewModel.ActiveIcon`), eliminating heavy solid filled-blob selection states, and replaced the `Processes` nav icon with a clean-room MIT 3-cell L-shaped rounded grid matching Win11 25H2 (`scripts/sync-fluent-icons.py` + `FluentIcons.axaml`).
+  - **Title Bar, Search Box & Command Bar:** Aligned SearchBox magnifying glass spacing (`Margin="12,0,12,0"`), refined `46×32` caption glyphs to `0.95px` layout-rounded hairlines (`#D8000000` Light / `#FFFFFFFF` Dark), promoted CommandBar buttons to `14px Regular`, eliminated double-faded Light-mode disabled buttons (single-pass `#9A9A9A` Light / `#6E6E6E` Dark), and restored authentic `1×22` CommandBar vertical dividers (`Processes`, `Startup apps`, `Users`, `Details`, `Services`) plus concise `重启` (`zh-CN`).
+  - **Exact `SysListView32` Fixed Resizable Column Geometry Across All 6 Tables:** Replaced `*`-stretched first columns with Win11 UIA-measured left-aligned pixel column widths + trailing empty canvas (`Processes`: `360/120/73/73/73/73` with optional GPU/Power columns & `0%`/`0 MB/秒`/`0 Mbps` zero formatting; `App history`: `198/107/107/107` with `0 MB` zeros; `Startup apps`: `215/150/100/100` + `上次 BIOS 所用时间`; `Users`: `215/120/73/73/73/73` collapsed by default with user avatar badge; `Details` & `Services`: compact `26 DIP` headers, `19 DIP` rows, left-aligned `PID`, zero data-row vertical gridlines, and `Details` default A→Z Name sort).
+  - **Performance Sidebar, 10×20 Chart Grid & Complete `zh-CN` Localization:** Upgraded sidebar tile titles to `16px Regular` top-aligned beside `60×42` sparklines, stripped trailing `\` on Windows drive names (`Disk 0 (C:)`), localized network tile rates (`发送: 0 接收: 0 Kbps`) & disk latency/speed (`毫秒` / `KB/秒` / `MB/秒`) & `Memory pressure` / `File system` / `Mount` labels, set main chart grids to exact Win11 `10×20` (`4×10` multi-core), and aligned `MemoryCompositionBar` to `50 DIP`.
+  - **Settings Controls:** Matched exact `32 DIP` visual `ComboBox` height (`MinWidth="136"`), softened dark/light Mica card fills (`#0DFFFFFF`/`#CCFFFFFF`) and `18×18` `CheckBox` strokes, aligned `Other options` icon to `Icon.Details.Regular`, and matched `zh-CN` speed labels (`高`/`常规`/`低`/`已暂停`).
+
 ## [0.4.0] - 2026-12-26
 
 ### Added

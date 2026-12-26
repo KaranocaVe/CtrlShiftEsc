@@ -80,8 +80,9 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="140"
-                          MinHeight="36"
+                          MinWidth="136"
+                          Height="32"
+                          MinHeight="32"
                           Margin="24,0,0,0"
                           VerticalAlignment="Center"
                           ItemsSource="{Binding ThemeChoices}"
@@ -122,8 +123,9 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="140"
-                          MinHeight="36"
+                          MinWidth="136"
+                          Height="32"
+                          MinHeight="32"
                           Margin="24,0,0,0"
                           VerticalAlignment="Center"
                           ItemsSource="{Binding StartPageChoices}"
@@ -157,8 +159,9 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="140"
-                          MinHeight="36"
+                          MinWidth="136"
+                          Height="32"
+                          MinHeight="32"
                           Margin="24,0,0,0"
                           VerticalAlignment="Center"
                           ItemsSource="{Binding UpdateSpeedChoices}"
@@ -249,7 +252,7 @@
                         Classes.expanded="{Binding IsOtherOptionsExpanded}">
                   <Grid ColumnDefinitions="Auto,*,Auto">
                     <PathIcon Grid.Column="0"
-                              Data="{DynamicResource Icon.Options.Regular}"
+                              Data="{DynamicResource Icon.Details.Regular}"
                               Width="20" Height="20"
                               Margin="0,0,21,0"
                               VerticalAlignment="Center"
@@ -345,8 +348,9 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="140"
-                          MinHeight="36"
+                          MinWidth="136"
+                          Height="32"
+                          MinHeight="32"
                           Margin="24,0,0,0"
                           VerticalAlignment="Center"
                           ItemsSource="{Binding LanguageChoices}"
@@ -380,8 +384,9 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="140"
-                          MinHeight="36"
+                          MinWidth="136"
+                          Height="32"
+                          MinHeight="32"
                           Margin="24,0,0,0"
                           VerticalAlignment="Center"
                           ItemsSource="{Binding DensityChoices}"
@@ -415,8 +420,9 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="140"
-                          MinHeight="36"
+                          MinWidth="136"
+                          Height="32"
+                          MinHeight="32"
                           Margin="24,0,0,0"
                           VerticalAlignment="Center"
                           ItemsSource="{Binding HeatmapChoices}"
@@ -451,8 +457,9 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="140"
-                          MinHeight="36"
+                          MinWidth="136"
+                          Height="32"
+                          MinHeight="32"
                           Margin="24,0,0,0"
                           VerticalAlignment="Center"
                           ItemsSource="{Binding WindowChromeChoices}"
@@ -497,6 +504,7 @@
                             Margin="24,0,0,0"
                             VerticalAlignment="Center">
                   <ComboBox MinWidth="104"
+                            Height="32"
                             MinHeight="32"
                             ItemsSource="{Binding LogLevelChoices}"
                             SelectedItem="{Binding SelectedLogLevel, Mode=TwoWay}"

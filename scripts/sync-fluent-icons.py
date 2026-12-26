@@ -70,6 +70,19 @@ ICONS = [
     ("ArrowSync", "Arrow Sync", "arrow_sync"),
 ]
 
+# Clean-room MIT overrides for Task Manager glyphs that differ from upstream Fluent System Icons.
+CUSTOM_OVERRIDES: dict[str, str] = {
+    # Win11 25H2 Processes nav icon: crisp 3-cell L-shaped rounded window grid (1px stroke on 20x20 grid).
+    "Processes": (
+        "M 4.4,3.1 H 15.6 C 16.32,3.1 16.9,3.68 16.9,4.4 V 9.6 C 16.9,10.32 16.32,10.9 15.6,10.9 "
+        "H 10.9 V 15.6 C 10.9,16.32 10.32,16.9 9.6,16.9 H 4.4 C 3.68,16.9 3.1,16.32 3.1,15.6 "
+        "V 4.4 C 3.1,3.68 3.68,3.1 4.4,3.1 Z "
+        "M 9.55,3.95 H 4.4 C 4.15,3.95 3.95,4.15 3.95,4.4 V 9.55 H 9.55 V 3.95 Z "
+        "M 15.6,3.95 H 10.45 V 10.05 H 15.6 C 15.85,10.05 16.05,9.85 16.05,9.6 V 4.4 C 16.05,4.15 15.85,3.95 15.6,3.95 Z "
+        "M 10.05,10.45 H 3.95 V 15.6 C 3.95,15.85 4.15,16.05 4.4,16.05 H 9.6 C 9.85,16.05 10.05,15.85 10.05,15.6 V 10.45 Z"
+    ),
+}
+
 PATH_RE = re.compile(r'<path[^>]*\sd="([^"]+)"')
 
 
@@ -110,6 +123,15 @@ def main() -> int:
     fetched = 0
     for key, folder, snake in ICONS:
         for style, suffix in (("regular", "Regular"), ("filled", "Filled")):
+            if key in CUSTOM_OVERRIDES:
+                d = CUSTOM_OVERRIDES[key]
+                lines.append(f'  <StreamGeometry x:Key="Icon.{key}.{suffix}">{d}</StreamGeometry>')
+                manifest["icons"].append({
+                    "key": f"Icon.{key}.{suffix}",
+                    "file": f"custom-mit/{key.lower()}",
+                })
+                fetched += 1
+                continue
             d = fetch_svg_path(folder, snake, style)
             if d:
                 lines.append(f'  <StreamGeometry x:Key="Icon.{key}.{suffix}">{d}</StreamGeometry>')

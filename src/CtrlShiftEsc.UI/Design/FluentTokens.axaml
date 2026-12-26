@@ -48,8 +48,8 @@
       <Color x:Key="CseBackdropColor">#FFF3F3F3</Color>
       <Color x:Key="CseLayerColor">#FFFFFFFF</Color>
       <Color x:Key="CseSidebarChartBackgroundColor">#FFFFFFFF</Color>
-      <Color x:Key="CseCardColor">#E6FFFFFF</Color>
-      <Color x:Key="CseCardSecondaryColor">#E6FFFFFF</Color>
+      <Color x:Key="CseCardColor">#CCFFFFFF</Color>
+      <Color x:Key="CseCardSecondaryColor">#CCFFFFFF</Color>
       <Color x:Key="CseControlColor">#B3FFFFFF</Color>
       <Color x:Key="CseControlHoverColor">#80F9F9F9</Color>
       <Color x:Key="CseControlPressedColor">#4DF9F9F9</Color>
@@ -123,7 +123,7 @@
 
       <SolidColorBrush x:Key="CseControlStrokeBrush" Color="{StaticResource CseControlStrokeColor}" />
       <SolidColorBrush x:Key="CseControlStrokeSecondaryBrush" Color="{StaticResource CseControlStrokeSecondaryColor}" />
-      <SolidColorBrush x:Key="CseControlStrongStrokeBrush" Color="#9C000000" />
+      <SolidColorBrush x:Key="CseControlStrongStrokeBrush" Color="#72000000" />
       <SolidColorBrush x:Key="CseCheckBoxUncheckedFillBrush" Color="#06000000" />
       <SolidColorBrush x:Key="CseCheckBoxUncheckedHoverFillBrush" Color="#0F000000" />
       <SolidColorBrush x:Key="CseCardStrokeBrush" Color="{StaticResource CseCardStrokeColor}" />
@@ -149,7 +149,7 @@
       <Color x:Key="CseTextPrimaryColor">#E4000000</Color>
       <Color x:Key="CseTextSecondaryColor">#9E000000</Color>
       <Color x:Key="CseTextTertiaryColor">#72000000</Color>
-      <Color x:Key="CseTextDisabledColor">#5C000000</Color>
+      <Color x:Key="CseTextDisabledColor">#FF9A9A9A</Color>
       <Color x:Key="CseTitleTextForegroundColor">#FF000000</Color>
       <Color x:Key="CseChartTextColor">#FF707070</Color>
       <Color x:Key="CseColumnHeaderTextColor">#FF4C607A</Color>
@@ -249,8 +249,8 @@
       <Color x:Key="CseBackdropColor">#FF202020</Color>
       <Color x:Key="CseLayerColor">#FF191919</Color>
       <Color x:Key="CseSidebarChartBackgroundColor">#FF292929</Color>
-      <Color x:Key="CseCardColor">#12FFFFFF</Color>
-      <Color x:Key="CseCardSecondaryColor">#12FFFFFF</Color>
+      <Color x:Key="CseCardColor">#0DFFFFFF</Color>
+      <Color x:Key="CseCardSecondaryColor">#0DFFFFFF</Color>
       <Color x:Key="CseControlColor">#0FFFFFFF</Color>
       <Color x:Key="CseControlHoverColor">#15FFFFFF</Color>
       <Color x:Key="CseControlPressedColor">#08FFFFFF</Color>
@@ -324,7 +324,7 @@
 
       <SolidColorBrush x:Key="CseControlStrokeBrush" Color="{StaticResource CseControlStrokeColor}" />
       <SolidColorBrush x:Key="CseControlStrokeSecondaryBrush" Color="{StaticResource CseControlStrokeSecondaryColor}" />
-      <SolidColorBrush x:Key="CseControlStrongStrokeBrush" Color="#9AFFFFFF" />
+      <SolidColorBrush x:Key="CseControlStrongStrokeBrush" Color="#78FFFFFF" />
       <SolidColorBrush x:Key="CseCheckBoxUncheckedFillBrush" Color="#08FFFFFF" />
       <SolidColorBrush x:Key="CseCheckBoxUncheckedHoverFillBrush" Color="#12FFFFFF" />
       <SolidColorBrush x:Key="CseCardStrokeBrush" Color="{StaticResource CseCardStrokeColor}" />
@@ -350,7 +350,7 @@
       <Color x:Key="CseTextPrimaryColor">#FFFFFFFF</Color>
       <Color x:Key="CseTextSecondaryColor">#C5FFFFFF</Color>
       <Color x:Key="CseTextTertiaryColor">#87FFFFFF</Color>
-      <Color x:Key="CseTextDisabledColor">#5DFFFFFF</Color>
+      <Color x:Key="CseTextDisabledColor">#FF6E6E6E</Color>
       <Color x:Key="CseTitleTextForegroundColor">#FFFFFFFF</Color>
       <Color x:Key="CseChartTextColor">#FFCDCDCD</Color>
       <Color x:Key="CseColumnHeaderTextColor">#FFFFFFFF</Color>

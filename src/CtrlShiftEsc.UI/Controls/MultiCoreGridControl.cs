@@ -673,18 +673,19 @@ public sealed class MultiCoreGridControl : Control
                     // 0. Opaque Win11 25H2 ChartView cell canvas background
                     canvas.DrawRect(cellRect, resources.BackgroundPaint);
 
-                    // Subtle 4x4 interior grid when tiles have sufficient size
+                    // Subtle 4x10 interior grid when tiles have sufficient size
                     if (drawInteriorGrid)
                     {
-                        const int gridDivs = 4;
-                        for (var r = 1; r < gridDivs; r++)
+                        const int hDivs = 4;
+                        const int vDivs = 10;
+                        for (var r = 1; r < hDivs; r++)
                         {
-                            var y = Snap(top + (tileH * r / gridDivs), scale, invScale, halfPx);
+                            var y = Snap(top + (tileH * r / hDivs), scale, invScale, halfPx);
                             canvas.DrawLine(left, y, right, y, resources.GridPaint);
                         }
 
                         var intervals = Math.Max(1, capacity - 1);
-                        var stepSamples = Math.Max(1, intervals / gridDivs);
+                        var stepSamples = Math.Max(1, intervals / vDivs);
                         var phase = (int)(tickIndex % (ulong)stepSamples);
                         for (var s = phase; s < intervals; s += stepSamples)
                         {
@@ -902,18 +903,19 @@ public sealed class MultiCoreGridControl : Control
                     // 0. Opaque Win11 25H2 ChartView cell canvas background
                     context.FillRectangle(canvasBrush, new Rect(cellLeft, cellTop, cellW, cellH));
 
-                    // 1. Neutral gray interior gridlines
+                    // 1. Neutral gray interior gridlines (4x10 divisions per core cell)
                     if (drawInteriorGrid)
                     {
-                        const int gridDivs = 4;
-                        for (var r = 1; r < gridDivs; r++)
+                        const int hDivs = 4;
+                        const int vDivs = 10;
+                        for (var r = 1; r < hDivs; r++)
                         {
-                            var y = Math.Floor(plotTop + (tileH * r / gridDivs)) + 0.5;
+                            var y = Math.Floor(plotTop + (tileH * r / hDivs)) + 0.5;
                             context.DrawLine(gridPen, new Point(plotLeft, y), new Point(plotRight, y));
                         }
 
                         var intervals = Math.Max(1, cap - 1);
-                        var stepSamples = Math.Max(1, intervals / gridDivs);
+                        var stepSamples = Math.Max(1, intervals / vDivs);
                         var phase = (int)(tickIndex % (ulong)stepSamples);
                         for (var s = phase; s < intervals; s += stepSamples)
                         {

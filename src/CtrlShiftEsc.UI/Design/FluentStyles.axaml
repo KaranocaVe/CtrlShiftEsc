@@ -170,7 +170,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="24,14,29,14" />
+    <Setter Property="Padding" Value="24,14,16,14" />
   </Style>
 
   <Style Selector="Border.settings-expander-header">
@@ -320,7 +320,7 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="14" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -340,7 +340,7 @@
   </Style>
 
   <Style Selector="Button.command-btn:disabled">
-    <Setter Property="Opacity" Value="0.42" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
   </Style>
 
   <Style Selector="Button.command-btn:disabled /template/ ContentPresenter">

@@ -80,7 +80,7 @@ public sealed class TelemetryChartControl : Control
         AvaloniaProperty.Register<TelemetryChartControl, bool>(nameof(ShowTopScaleLine), false);
 
     public static readonly StyledProperty<int> GridColumnsProperty =
-        AvaloniaProperty.Register<TelemetryChartControl, int>(nameof(GridColumns), 10);
+        AvaloniaProperty.Register<TelemetryChartControl, int>(nameof(GridColumns), 20);
 
     public static readonly StyledProperty<int> GridRowsProperty =
         AvaloniaProperty.Register<TelemetryChartControl, int>(nameof(GridRows), 10);
@@ -382,6 +382,11 @@ public sealed class TelemetryChartControl : Control
         var effectiveBackground = ResolveBackgroundColor(isDark);
         var effectiveGridColor = ResolveGridColor(isDark);
 
+        var effectiveColumns = Math.Max(1, GridColumns);
+        var effectiveRows = !IsSet(GridRowsProperty) && bounds.Height < 100.0
+            ? 5
+            : Math.Max(1, GridRows);
+
         var renderParams = new ChartRenderParams(
             bounds,
             StrokeColor,
@@ -392,8 +397,8 @@ public sealed class TelemetryChartControl : Control
             SecondaryStyle,
             effectiveMax,
             ShowTopScaleLine && AutoScale && !IsSparkline,
-            Math.Max(1, GridColumns),
-            Math.Max(1, GridRows),
+            effectiveColumns,
+            effectiveRows,
             ShowGrid && !IsSparkline,
             IsSparkline,
             !IsSparkline && ShowHoverCrosshair && _isPointerOver,

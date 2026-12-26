@@ -4,9 +4,22 @@
   <!-- =========================================================================
        WINUI 3 (WINDOWS 11 25H2) HIGH-FIDELITY CONTROL STYLES & TEMPLATES
        Applies authentic WinUI 3 elevation bevel borders, typography, flyouts,
-       3x16 ComboBoxItem accent pills, 20x20 CheckBoxes, thin overlay ScrollBars,
-       two-tone ContentDialogs, and exact 46x46 Win11 caption chrome buttons.
+       3x16 ComboBoxItem accent pills, 18x18 CheckBoxes, thin overlay ScrollBars,
+       two-tone ContentDialogs, and exact 46x32 Win11 caption chrome buttons.
        ========================================================================= -->
+
+  <Styles.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="CseCaptionButtonForegroundBrush" Color="#D8000000" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="CseCaptionButtonForegroundBrush" Color="#FFFFFFFF" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Styles.Resources>
 
   <!-- Global Font Family Inheritance -->
   <Style Selector="Window">
@@ -90,7 +103,8 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseCaptionButtonForegroundBrush}" />
+    <Setter Property="UseLayoutRounding" Value="True" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Focusable" Value="False" />
@@ -135,7 +149,7 @@
 
   <Style Selector="ComboBox">
     <Setter Property="MinHeight" Value="32" />
-    <Setter Property="Padding" Value="11,5,30,6" />
+    <Setter Property="Padding" Value="11,4,28,5" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="14" />
@@ -222,7 +236,7 @@
     <Setter Property="IsVisible" Value="True" />
   </Style>
 
-  <!-- ===================== 4. WINUI 3 CHECKBOX (20x20, CornerRadius=4) ===================== -->
+  <!-- ===================== 4. WINUI 3 CHECKBOX (18x18, CornerRadius=3.5) ===================== -->
 
   <Style Selector="CheckBox">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
@@ -230,7 +244,7 @@
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="MinHeight" Value="32" />
-    <Setter Property="Padding" Value="8,0,0,0" />
+    <Setter Property="Padding" Value="10,0,0,0" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Template">
@@ -238,24 +252,25 @@
         <Grid ColumnDefinitions="Auto,*" Background="Transparent">
           <Border x:Name="PART_CheckBox"
                   Grid.Column="0"
-                  Width="20"
-                  Height="20"
-                  CornerRadius="4"
+                  Width="18"
+                  Height="18"
+                  CornerRadius="3.5"
                   BorderThickness="1"
+                  UseLayoutRounding="True"
                   VerticalAlignment="Center"
                   Background="{DynamicResource CseCheckBoxUncheckedFillBrush}"
                   BorderBrush="{DynamicResource CseControlStrongStrokeBrush}">
             <Panel>
               <PathIcon x:Name="PART_CheckGlyph"
                         Data="{DynamicResource Icon.CheckmarkTick.Regular}"
-                        Width="12"
-                        Height="12"
+                        Width="11"
+                        Height="11"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Foreground="{DynamicResource CseTextOnAccentBrush}"
                         IsVisible="False" />
               <Border x:Name="PART_IndeterminateGlyph"
-                      Width="10"
+                      Width="9"
                       Height="2"
                       CornerRadius="1"
                       HorizontalAlignment="Center"

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
+             xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
              x:Class="CtrlShiftEsc.UI.Views.StartupAppsView"
              x:DataType="vm:StartupAppsViewModel">
 
@@ -24,7 +25,7 @@
             </StackPanel>
           </Button>
 
-          <Border Width="1" Height="18" Background="{DynamicResource CseDividerBrush}" Margin="2,0" />
+          <Border Width="1" Height="22" Margin="6,0" Background="{DynamicResource CseDividerBrush}" VerticalAlignment="Center" />
 
           <Button Classes="command-btn"
                   Command="{Binding EnableSelectedCommand}"
@@ -91,7 +92,7 @@
 
     <!-- ===================== COLUMN HEADERS (34 DIP) ===================== -->
     <Border Grid.Row="2" Classes="table-header-bar">
-      <Grid ColumnDefinitions="*,164,96,120,164">
+      <Grid ColumnDefinitions="215,150,100,100,*">
         <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="10,2,6,3">
           <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByName}">
@@ -128,19 +129,10 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.StartupImpact}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="4" Classes="col-header" BorderThickness="0" Command="{Binding SortByCommand}" CommandParameter="Source" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
-          <Grid RowDefinitions="9,*">
-            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedBySource}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
-            </Panel>
-            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.StartupType}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-          </Grid>
-        </Button>
       </Grid>
     </Border>
 
-    <!-- ===================== ROWS (28 DIP DEFAULT) ===================== -->
+    <!-- ===================== ROWS (28 DIP) ===================== -->
     <Grid Grid.Row="3">
       <ListBox Classes="cse-table"
                ItemsSource="{Binding Rows}"
@@ -163,14 +155,31 @@
 
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:StartupAppRowViewModel">
-            <Grid ColumnDefinitions="*,164,96,120,164"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=28}"
-                  ToolTip.Tip="{Binding CommandText}">
+            <Grid ColumnDefinitions="215,150,100,100,*"
+                  Height="28"
+                  MinHeight="28"
+                  Background="Transparent">
+              <ToolTip.Tip>
+                <StackPanel Spacing="2" MaxWidth="420">
+                  <StackPanel Orientation="Horizontal"
+                              Spacing="4"
+                              IsVisible="{Binding SourceText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
+                    <TextBlock Text="{DynamicResource Str.Col.StartupType}"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text=":" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding SourceText}" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding CommandText}"
+                             TextWrapping="Wrap"
+                             IsVisible="{Binding CommandText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}" />
+                </StackPanel>
+              </ToolTip.Tip>
               <!-- Name + 16x16 Native AppIcon -->
               <Border Grid.Column="0"
                       Padding="10,0,8,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                      BorderThickness="0,0,1,0">
+                      BorderThickness="0,0,1,0"
+                      ClipToBounds="True">
                 <Grid ColumnDefinitions="16,*" ColumnSpacing="8">
                   <Panel Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
                     <Image Source="{Binding AppIcon}"
@@ -197,7 +206,8 @@
               <Border Grid.Column="1"
                       Padding="8,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                      BorderThickness="0,0,1,0">
+                      BorderThickness="0,0,1,0"
+                      ClipToBounds="True">
                 <TextBlock Text="{Binding Publisher}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
@@ -210,7 +220,8 @@
               <Border Grid.Column="2"
                       Padding="8,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                      BorderThickness="0,0,1,0">
+                      BorderThickness="0,0,1,0"
+                      ClipToBounds="True">
                 <TextBlock Text="{Binding StatusText}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
@@ -223,22 +234,13 @@
               <Border Grid.Column="3"
                       Padding="8,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                      BorderThickness="0,0,1,0">
+                      BorderThickness="0,0,1,0"
+                      ClipToBounds="True">
                 <TextBlock Text="{Binding ImpactText}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
                            Foreground="{DynamicResource CseTextPrimaryBrush}"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
-              </Border>
-              <!-- Startup type -->
-              <Border Grid.Column="4" Padding="8,0">
-                <TextBlock Text="{Binding SourceText}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           Foreground="{DynamicResource CseTextSecondaryBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
               </Border>

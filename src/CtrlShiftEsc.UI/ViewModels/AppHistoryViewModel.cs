@@ -19,13 +19,24 @@ public sealed partial class AppHistoryRowViewModel : ObservableObject
 
     public string AppKey { get; }
 
-    [ObservableProperty] private string _name = string.Empty;
-    [ObservableProperty] private string _publisher = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowTooltip))]
+    private string _name = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowTooltip))]
+    private string _publisher = string.Empty;
+
     [ObservableProperty] private string _cpuTimeText = "0:00:00";
-    [ObservableProperty] private string _networkText = "0 B";
-    [ObservableProperty] private string _diskText = "0 B";
+    [ObservableProperty] private string _networkText = "0 MB";
+    [ObservableProperty] private string _diskText = "0 MB";
     [ObservableProperty] private string _lastSeenText = string.Empty;
     [ObservableProperty] private bool _isGuiApp;
+
+    public string RowTooltip =>
+        string.IsNullOrWhiteSpace(Publisher) || Publisher == MetricFormatter.UnavailableDash
+            ? Name
+            : $"{Name} — {Publisher}";
 
     [ObservableProperty] private int _cpuTimeHeatTier;
     [ObservableProperty] private int _networkHeatTier;
@@ -156,8 +167,8 @@ public sealed partial class AppHistoryViewModel : ObservableObject
             row.Name = rec.DisplayName;
             row.Publisher = string.IsNullOrWhiteSpace(rec.Publisher) ? MetricFormatter.UnavailableDash : rec.Publisher;
             row.CpuTimeText = PlatformFormatter.FormatCpuTimeSeconds(rec.CpuTimeSeconds);
-            row.NetworkText = MetricFormatter.FormatBytes(rec.NetworkBytes);
-            row.DiskText = MetricFormatter.FormatBytes(rec.DiskBytes);
+            row.NetworkText = FormatHistoryBytes(rec.NetworkBytes);
+            row.DiskText = FormatHistoryBytes(rec.DiskBytes);
             row.LastSeenText = rec.LastSeenUtc.ToLocalTime().ToString("HH:mm:ss", loc.CurrentCulture);
             row.IsGuiApp = rec.IsGuiApp;
             row.SortCpuSeconds = rec.CpuTimeSeconds;
@@ -305,6 +316,16 @@ public sealed partial class AppHistoryViewModel : ObservableObject
         row.DiskIoHeatTier = diskTier;
         row.DiskIoHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(diskTier, palette, isDark);
         row.DiskIoForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(diskTier, palette, isDark);
+    }
+
+    private static string FormatHistoryBytes(long bytes)
+    {
+        if (bytes <= 0)
+        {
+            return "0 MB";
+        }
+
+        return MetricFormatter.FormatBytes(bytes);
     }
 
     private void NotifySortProperties()

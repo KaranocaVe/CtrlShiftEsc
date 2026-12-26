@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
+using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -200,6 +201,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
     private SystemSnapshot? _lastSnapshot;
     private string _searchQuery = string.Empty;
+    private bool _hasUserToggledGpuColumn;
 
     public ProcessesViewModel(IUiInteractionHost host)
     {
@@ -208,7 +210,8 @@ public sealed partial class ProcessesViewModel : ObservableObject
         _showMemoryAsPercent = host.Settings.Current.ShowMemoryAsPercent;
         _showDiskAsPercent = host.Settings.Current.ShowDiskAsPercent;
         _showNetworkAsPercent = host.Settings.Current.ShowNetworkAsPercent;
-        _showGpuColumn = host.Capabilities.ProcessGpu || host.Capabilities.GpuUtilization;
+        _showGpuColumn = false;
+        _showPowerColumn = false;
     }
 
     public ObservableCollection<ProcessRowViewModel> Rows { get; } = [];
@@ -237,7 +240,14 @@ public sealed partial class ProcessesViewModel : ObservableObject
     private string _totalGpuSummary = "0%";
 
     [ObservableProperty]
-    private bool _showGpuColumn = true;
+    [NotifyPropertyChangedFor(nameof(NetworkCellBorderThickness))]
+    private bool _showGpuColumn;
+
+    [ObservableProperty]
+    private bool _showPowerColumn;
+
+    public Thickness NetworkCellBorderThickness =>
+        ShowGpuColumn ? new Thickness(0, 0, 1, 0) : new Thickness(0);
 
     [ObservableProperty]
     private bool _groupByType = true;
@@ -257,8 +267,13 @@ public sealed partial class ProcessesViewModel : ObservableObject
     [ObservableProperty]
     private bool _sortDescending = true;
 
+    private const double MinNameColumnWidth = 140;
+    private const double MaxNameColumnWidth = 720;
     private const double MinColumnWidth = 56;
     private const double MaxColumnWidth = 260;
+
+    [ObservableProperty]
+    private double _nameColWidth = 360;
 
     [ObservableProperty]
     private double _statusColWidth = 120;
@@ -282,12 +297,17 @@ public sealed partial class ProcessesViewModel : ObservableObject
     private double _powerColWidth = 92;
 
     public double TotalFixedColumnsWidth =>
-        StatusColWidth + CpuColWidth + MemoryColWidth + DiskColWidth + NetworkColWidth + GpuColWidth + PowerColWidth;
+        StatusColWidth + CpuColWidth + MemoryColWidth + DiskColWidth + NetworkColWidth +
+        (ShowGpuColumn ? GpuColWidth : 0) +
+        (ShowPowerColumn ? PowerColWidth : 0);
 
     public void AdjustColumnWidth(string columnKey, double delta)
     {
         switch (columnKey)
         {
+            case "Name":
+                NameColWidth = Math.Clamp(NameColWidth + delta, MinNameColumnWidth, MaxNameColumnWidth);
+                break;
             case "Status":
                 StatusColWidth = Math.Clamp(StatusColWidth + delta, MinColumnWidth, MaxColumnWidth);
                 break;
@@ -400,7 +420,6 @@ public sealed partial class ProcessesViewModel : ObservableObject
     public void UpdateSnapshot(SystemSnapshot snapshot)
     {
         _lastSnapshot = snapshot;
-        ShowGpuColumn = snapshot.Capabilities.ProcessGpu || snapshot.Gpus.Count > 0;
 
         // Update dual-line summary column headers
         TotalCpuSummary = snapshot.Cpu.TotalUsagePct.IsAvailable
@@ -439,6 +458,11 @@ public sealed partial class ProcessesViewModel : ObservableObject
                 anyGpu = true;
                 maxGpu = Math.Max(maxGpu, g.UtilizationPct.Value);
             }
+        }
+
+        if (!_hasUserToggledGpuColumn)
+        {
+            ShowGpuColumn = snapshot.Capabilities.ProcessGpu && anyGpu;
         }
 
         TotalGpuSummary = anyGpu
@@ -530,6 +554,16 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleNetworkPercent() => ShowNetworkAsPercent = !ShowNetworkAsPercent;
+
+    [RelayCommand]
+    private void ToggleGpuColumn()
+    {
+        _hasUserToggledGpuColumn = true;
+        ShowGpuColumn = !ShowGpuColumn;
+    }
+
+    [RelayCommand]
+    private void TogglePowerColumn() => ShowPowerColumn = !ShowPowerColumn;
 
     [RelayCommand]
     private async Task EndTaskAsync(ProcessRowViewModel? target = null)
@@ -1149,7 +1183,17 @@ public sealed partial class ProcessesViewModel : ObservableObject
         bool isDark)
     {
         // CPU
-        (row.CpuText, row.CpuTooltip) = PlatformFormatter.FormatMetricPercent(cpu, 1);
+        if (!cpu.IsAvailable)
+        {
+            row.CpuText = MetricFormatter.UnavailableDash;
+            row.CpuTooltip = MetricFormatter.FormatAvailabilityTooltip(cpu.Availability);
+        }
+        else
+        {
+            row.CpuText = FormatZeroAwarePercent(cpu.Value);
+            row.CpuTooltip = null;
+        }
+
         row.SortCpu = cpu.IsAvailable ? cpu.Value : -1;
         row.CpuHeatTier = cpu.IsAvailable ? HeatmapHelper.ComputeCpuOrGpuTier(cpu.Value) : 0;
         row.CpuHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(row.CpuHeatTier, palette, isDark, cpu.IsAvailable);
@@ -1164,7 +1208,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
         }
         else if (ShowMemoryAsPercent)
         {
-            row.MemoryText = MetricFormatter.FormatPercent(memPct, decimals: 1);
+            row.MemoryText = FormatZeroAwarePercent(memPct);
             row.MemoryTooltip = MetricFormatter.FormatBytes(memory.Value);
         }
         else
@@ -1187,7 +1231,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
         else if (ShowDiskAsPercent)
         {
             double diskPct = Math.Min(100.0, (diskBytesPerSec.Value / (500.0 * 1024 * 1024)) * 100.0);
-            row.DiskText = MetricFormatter.FormatPercent(diskPct, decimals: 1);
+            row.DiskText = FormatZeroAwarePercent(diskPct);
             row.DiskTooltip = MetricFormatter.FormatRateBytesPerSec(diskBytesPerSec.Value);
         }
         else
@@ -1210,7 +1254,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
         else if (ShowNetworkAsPercent)
         {
             double netPct = Math.Min(100.0, ((netBytesPerSec.Value * 8.0) / 1_000_000_000.0) * 100.0);
-            row.NetworkText = MetricFormatter.FormatPercent(netPct, decimals: 1);
+            row.NetworkText = FormatZeroAwarePercent(netPct);
             row.NetworkTooltip = MetricFormatter.FormatBitsPerSec(netBytesPerSec.Value * 8.0);
         }
         else
@@ -1225,7 +1269,16 @@ public sealed partial class ProcessesViewModel : ObservableObject
         row.NetworkForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(row.NetworkHeatTier, palette, isDark, !netBytesPerSec.IsAvailable);
 
         // GPU
-        (row.GpuText, row.GpuTooltip) = PlatformFormatter.FormatMetricPercent(gpu, 1);
+        if (!gpu.IsAvailable)
+        {
+            row.GpuText = MetricFormatter.UnavailableDash;
+            row.GpuTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.Availability);
+        }
+        else
+        {
+            row.GpuText = FormatZeroAwarePercent(gpu.Value);
+            row.GpuTooltip = null;
+        }
         row.SortGpu = gpu.IsAvailable ? gpu.Value : -1;
         row.GpuHeatTier = gpu.IsAvailable ? HeatmapHelper.ComputeCpuOrGpuTier(gpu.Value) : 0;
         row.GpuHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(row.GpuHeatTier, palette, isDark, gpu.IsAvailable);
@@ -1465,6 +1518,21 @@ public sealed partial class ProcessesViewModel : ObservableObject
         return Math.Min(100.0, (totalThroughputBps * 100.0) / totalCapacityBps);
     }
 
+    private static string FormatZeroAwarePercent(double percent)
+    {
+        if (!double.IsFinite(percent))
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
+        if (percent < 0.05)
+        {
+            return "0%";
+        }
+
+        return string.Format(CultureInfo.CurrentUICulture, "{0:F1}%", percent);
+    }
+
     private static string FormatMemoryMb(ulong bytes)
     {
         double mb = bytes / (1024.0 * 1024.0);
@@ -1473,13 +1541,35 @@ public sealed partial class ProcessesViewModel : ObservableObject
 
     private static string FormatDiskMbPerSec(double bytesPerSec)
     {
-        double mbps = bytesPerSec / (1024.0 * 1024.0);
-        return string.Format(CultureInfo.CurrentUICulture, "{0:F1} MB/s", mbps);
+        if (!double.IsFinite(bytesPerSec) || bytesPerSec < 0)
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
+        bool isZh = LocalizationService.Instance.ResolvedLanguageCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        string unit = isZh ? "MB/秒" : "MB/s";
+        double mbPerSec = bytesPerSec / (1024.0 * 1024.0);
+        if (mbPerSec < 0.05)
+        {
+            return $"0 {unit}";
+        }
+
+        return string.Format(CultureInfo.CurrentUICulture, "{0:F1} {1}", mbPerSec, unit);
     }
 
     private static string FormatNetMbps(double bytesPerSec)
     {
+        if (!double.IsFinite(bytesPerSec) || bytesPerSec < 0)
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
         double mbps = (bytesPerSec * 8.0) / 1_000_000.0;
+        if (mbps < 0.05)
+        {
+            return "0 Mbps";
+        }
+
         return string.Format(CultureInfo.CurrentUICulture, "{0:F1} Mbps", mbps);
     }
 

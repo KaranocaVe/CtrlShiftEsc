@@ -77,21 +77,22 @@ public sealed partial class DetailsViewModel : ObservableObject
     private DetailRowViewModel? _selectedRow;
 
     [ObservableProperty] private string _handlesColumnHeader = "File descriptors";
-    [ObservableProperty] private string _sortColumn = "Cpu";
-    [ObservableProperty] private bool _sortDescending = true;
+    [ObservableProperty] private string _sortColumn = "Name";
+    [ObservableProperty] private bool _sortDescending;
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private bool _isEmptyState;
 
-    [ObservableProperty] private double _nameColWidth = 144;
-    [ObservableProperty] private double _pidColWidth = 50;
-    [ObservableProperty] private double _statusColWidth = 62;
-    [ObservableProperty] private double _userColWidth = 74;
-    [ObservableProperty] private double _cpuColWidth = 50;
-    [ObservableProperty] private double _memoryColWidth = 80;
+    [ObservableProperty] private double _nameColWidth = 170;
+    [ObservableProperty] private double _pidColWidth = 56;
+    [ObservableProperty] private double _statusColWidth = 74;
+    [ObservableProperty] private double _userColWidth = 115;
+    [ObservableProperty] private double _cpuColWidth = 46;
+    [ObservableProperty] private double _memoryColWidth = 88;
     [ObservableProperty] private double _threadsColWidth = 56;
-    [ObservableProperty] private double _handlesColWidth = 94;
-    [ObservableProperty] private double _priorityColWidth = 86;
-    [ObservableProperty] private double _archColWidth = 82;
+    [ObservableProperty] private double _handlesColWidth = 64;
+    [ObservableProperty] private double _priorityColWidth = 80;
+    [ObservableProperty] private double _archColWidth = 64;
+    [ObservableProperty] private double _descriptionColWidth = 220;
 
     public bool IsSortedByName => SortColumn == "Name";
     public bool IsSortedByPid => SortColumn == "Pid";
@@ -183,7 +184,7 @@ public sealed partial class DetailsViewModel : ObservableObject
 
         switch (key)
         {
-            case "Name": NameColWidth = Math.Clamp(NameColWidth + delta, 44, 300); break;
+            case "Name": NameColWidth = Math.Clamp(NameColWidth + delta, 44, 480); break;
             case "Pid": PidColWidth = Math.Clamp(PidColWidth + delta, 44, 300); break;
             case "Status": StatusColWidth = Math.Clamp(StatusColWidth + delta, 44, 300); break;
             case "User": UserColWidth = Math.Clamp(UserColWidth + delta, 44, 300); break;
@@ -193,6 +194,7 @@ public sealed partial class DetailsViewModel : ObservableObject
             case "Handles": HandlesColWidth = Math.Clamp(HandlesColWidth + delta, 44, 300); break;
             case "Priority": PriorityColWidth = Math.Clamp(PriorityColWidth + delta, 44, 300); break;
             case "Arch": ArchColWidth = Math.Clamp(ArchColWidth + delta, 44, 300); break;
+            case "Description": DescriptionColWidth = Math.Clamp(DescriptionColWidth + delta, 44, 480); break;
         }
     }
 

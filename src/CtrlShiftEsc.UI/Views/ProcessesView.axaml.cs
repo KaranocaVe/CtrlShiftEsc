@@ -64,19 +64,6 @@ public partial class ProcessesView : UserControl
             return;
         }
 
-        double delta = -e.Vector.X;
-        if (delta > 0 && Bounds.Width > 0)
-        {
-            double maxFixedSum = Math.Max(0, Bounds.Width - 120);
-            double availableGrowth = maxFixedSum - vm.TotalFixedColumnsWidth;
-            if (availableGrowth <= 0)
-            {
-                return;
-            }
-
-            delta = Math.Min(delta, availableGrowth);
-        }
-
-        vm.AdjustColumnWidth(columnKey, delta);
+        vm.AdjustColumnWidth(columnKey, e.Vector.X);
     }
 }

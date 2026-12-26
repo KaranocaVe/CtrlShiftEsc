@@ -78,8 +78,8 @@ public sealed partial class NavItemViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ActiveIcon))]
     private bool _isSelected;
 
-    public StreamGeometry? ActiveIcon =>
-        UiConverters.LookupIcon(IsSelected ? FilledIconKey : RegularIconKey);
+    // Win11 25H2 Taskmgr.exe keeps crisp Regular outlines for all 8 NavigationView icons even when selected.
+    public StreamGeometry? ActiveIcon => UiConverters.LookupIcon(RegularIconKey);
 
     public void RefreshLocalization()
     {

@@ -46,9 +46,9 @@
   <sys:String x:Key="Str.Cmd.Values">数值</sys:String>
   <sys:String x:Key="Str.Cmd.Percents">百分比</sys:String>
   <sys:String x:Key="Str.Cmd.UpdateSpeed">更新速度</sys:String>
-  <sys:String x:Key="Str.Cmd.SpeedHigh">高 (0.5 秒)</sys:String>
-  <sys:String x:Key="Str.Cmd.SpeedNormal">正常 (1.0 秒)</sys:String>
-  <sys:String x:Key="Str.Cmd.SpeedLow">低 (4.0 秒)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedHigh">高</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedNormal">常规</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedLow">低</sys:String>
   <sys:String x:Key="Str.Cmd.SpeedPaused">已暂停</sys:String>
   <sys:String x:Key="Str.Cmd.RefreshNow">立即刷新</sys:String>
   <sys:String x:Key="Str.Cmd.Copy">复制</sys:String>
@@ -67,7 +67,7 @@
   <sys:String x:Key="Str.Cmd.SelectColumns">选择列…</sys:String>
   <sys:String x:Key="Str.Cmd.Start">启动</sys:String>
   <sys:String x:Key="Str.Cmd.Stop">停止</sys:String>
-  <sys:String x:Key="Str.Cmd.Restart">重新启动</sys:String>
+  <sys:String x:Key="Str.Cmd.Restart">重启</sys:String>
   <sys:String x:Key="Str.Cmd.Reload">重新加载</sys:String>
   <sys:String x:Key="Str.Cmd.OpenServices">打开服务</sys:String>
   <sys:String x:Key="Str.Cmd.SwitchTo">切换至</sys:String>
@@ -195,7 +195,7 @@
   <sys:String x:Key="Str.Perf.Modified">已修改</sys:String>
   <sys:String x:Key="Str.Perf.Standby">备用</sys:String>
   <sys:String x:Key="Str.Perf.Free">可用</sys:String>
-  <sys:String x:Key="Str.Perf.Available">可用内存</sys:String>
+  <sys:String x:Key="Str.Perf.Available">可用</sys:String>
   <sys:String x:Key="Str.Perf.Committed">已提交</sys:String>
   <sys:String x:Key="Str.Perf.SwapUsed">已用交换空间</sys:String>
   <sys:String x:Key="Str.Perf.Cached">已缓存</sys:String>
@@ -206,6 +206,9 @@
   <sys:String x:Key="Str.Perf.Buffers">缓冲区</sys:String>
   <sys:String x:Key="Str.Perf.KernelSlab">内核 Slab</sys:String>
   <sys:String x:Key="Str.Perf.MemorySpeed">速度</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryPressure">内存压力</sys:String>
+  <sys:String x:Key="Str.Perf.FileSystem">文件系统</sys:String>
+  <sys:String x:Key="Str.Perf.Mount">挂载点</sys:String>
   <sys:String x:Key="Str.Perf.SlotsUsed">已使用的插槽</sys:String>
   <sys:String x:Key="Str.Perf.FormFactor">外形规格</sys:String>
   <sys:String x:Key="Str.Perf.HardwareReserved">为硬件保留的内存</sys:String>
@@ -261,7 +264,7 @@
   <sys:String x:Key="Str.AppHistory.BannerSystem">自 {0} 以来的资源使用情况</sys:String>
   <sys:String x:Key="Str.AppHistory.TooltipLocal">资源用量在 CtrlShiftEsc 运行期间持续记录到本地 SQLite 数据库中。</sys:String>
 
-  <sys:String x:Key="Str.Startup.LastBiosTime">上次 BIOS 时间: {0}</sys:String>
+  <sys:String x:Key="Str.Startup.LastBiosTime">上次 BIOS 所用时间: {0}</sys:String>
   <sys:String x:Key="Str.Startup.LastBootTime">上次启动时间: {0}</sys:String>
   <sys:String x:Key="Str.Startup.ImpactHigh">高</sys:String>
   <sys:String x:Key="Str.Startup.ImpactMedium">中</sys:String>
