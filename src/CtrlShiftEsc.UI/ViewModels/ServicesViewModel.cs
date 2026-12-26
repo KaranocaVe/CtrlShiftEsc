@@ -79,8 +79,8 @@ public sealed partial class ServicesViewModel : ObservableObject
 
     [ObservableProperty] private double _nameColWidth = 168;
     [ObservableProperty] private double _pidColWidth = 56;
-    [ObservableProperty] private double _statusColWidth = 96;
-    [ObservableProperty] private double _groupColWidth = 168;
+    [ObservableProperty] private double _statusColWidth = 82;
+    [ObservableProperty] private double _groupColWidth = 132;
 
     public bool IsSortedByName => SortColumn == "Name";
     public bool IsSortedByPid => SortColumn == "Pid";
@@ -160,8 +160,8 @@ public sealed partial class ServicesViewModel : ObservableObject
     {
         NameColWidth = 168;
         PidColWidth = 56;
-        StatusColWidth = 96;
-        GroupColWidth = 168;
+        StatusColWidth = 82;
+        GroupColWidth = 132;
         _filterPid = null;
         UpdatePidFilterState();
         RebuildRows();

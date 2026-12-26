@@ -123,7 +123,7 @@
     <Panel Grid.Row="1">
       <ScrollViewer HorizontalScrollBarVisibility="Auto"
                     VerticalScrollBarVisibility="Disabled">
-        <Grid RowDefinitions="27,*" MinWidth="680">
+        <Grid RowDefinitions="27,*" MinWidth="580">
           <!-- ===================== WIN11 BORDERLESS SERVICES HEADER (27 DIP) ===================== -->
           <Border Grid.Row="0"
                   Background="{DynamicResource CseHeaderBackgroundBrush}"

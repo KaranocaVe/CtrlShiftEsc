@@ -3,11 +3,11 @@
 
   <!-- ===================== TYPOGRAPHY CLASSES (Win11 25H2) ===================== -->
 
-  <!-- Win11 25H2 CommandBar Page Title: 18px SemiBold/Medium matching live Taskmgr.exe -->
+  <!-- Win11 25H2 CommandBar Page Title: 18px Regular matching live Taskmgr.exe -->
   <Style Selector="TextBlock.page-title">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="18" />
-    <Setter Property="FontWeight" Value="{DynamicResource CseSectionFontWeight}" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="24" />
     <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />

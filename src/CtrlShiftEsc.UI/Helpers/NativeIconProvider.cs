@@ -348,20 +348,8 @@ public static class NativeIconProvider
     [SupportedOSPlatform("windows")]
     private static Bitmap? ExtractWindowsIcon(string path)
     {
-        // 0. For packaged UWP / SystemApps / WindowsApps executables (SearchHost, LockApp, StartMenu, Store,
-        //    PhoneExperienceHost, TextInputHost, etc.), resolve the AppxManifest.xml VisualElements PNG logo first.
-        if (path.Contains(@"\SystemApps\", StringComparison.OrdinalIgnoreCase) ||
-            path.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase))
-        {
-            Bitmap? appxIcon = TryExtractAppxManifestIcon(path);
-            if (appxIcon is not null)
-            {
-                return appxIcon;
-            }
-        }
-
-        // 1. Try direct PE embedded icon (ExtractIconExW works reliably on explorer.exe, Taskmgr.exe,
-        //    and Win32 binaries without shell handler overhead, returning crisp 32x32 icons).
+        // 1. Try direct PE embedded icon FIRST (ExtractIconExW works reliably on explorer.exe, Taskmgr.exe,
+        //    msedgewebview2.exe, Defender, Terminal, and Win32 binaries, returning crisp 32x32 icons).
         nint hIcon = 0;
         nint hSmallTmp = 0;
         uint extracted = ExtractIconExW(path, 0, out nint hLarge, out hSmallTmp, 1);
@@ -378,6 +366,19 @@ public static class NativeIconProvider
             else if (hSmallTmp != 0)
             {
                 hIcon = hSmallTmp;
+            }
+        }
+
+        // 2. For packaged UWP / SystemApps / WindowsApps executables with no embedded Win32 PE icon,
+        //    resolve ONLY the matching <Application Executable="..."> VisualElements unplated PNG logo.
+        if (hIcon == 0 &&
+            (path.Contains(@"\SystemApps\", StringComparison.OrdinalIgnoreCase) ||
+             path.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase)))
+        {
+            Bitmap? appxIcon = TryExtractAppxManifestIcon(path);
+            if (appxIcon is not null)
+            {
+                return appxIcon;
             }
         }
 
@@ -584,15 +585,19 @@ public static class NativeIconProvider
                 return null;
             }
 
+            string exeName = Path.GetFileName(exePath);
             XDocument doc = XDocument.Load(Path.Combine(pkgRoot, "AppxManifest.xml"));
             string? relLogo = doc.Descendants()
-                .Where(e => e.Name.LocalName == "VisualElements")
-                .Select(e => e.Attribute("Square44x44Logo")?.Value ?? e.Attribute("Square150x150Logo")?.Value)
-                .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))
-                ?? doc.Descendants()
-                    .Where(e => e.Name.LocalName == "Logo")
-                    .Select(e => e.Value)
-                    .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+                .Where(e => e.Name.LocalName == "Application")
+                .Where(e =>
+                {
+                    string? execAttr = e.Attribute("Executable")?.Value;
+                    return !string.IsNullOrWhiteSpace(execAttr) &&
+                           string.Equals(Path.GetFileName(execAttr), exeName, StringComparison.OrdinalIgnoreCase);
+                })
+                .SelectMany(e => e.Descendants().Where(d => d.Name.LocalName == "VisualElements"))
+                .Select(e => e.Attribute("Square44x44Logo")?.Value)
+                .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 
             if (string.IsNullOrWhiteSpace(relLogo))
             {
@@ -613,15 +618,14 @@ public static class NativeIconProvider
             {
                 string[] preferredSuffixes =
                 [
+                    ".targetsize-32_altform-lightunplated",
                     ".targetsize-32_altform-unplated",
-                    ".targetsize-32",
-                    ".targetsize-48_altform-unplated",
-                    ".targetsize-48",
+                    ".targetsize-24_altform-lightunplated",
                     ".targetsize-24_altform-unplated",
-                    ".scale-200",
-                    ".scale-150",
-                    ".scale-100",
-                    string.Empty,
+                    ".targetsize-48_altform-lightunplated",
+                    ".targetsize-48_altform-unplated",
+                    ".targetsize-32",
+                    ".targetsize-48",
                 ];
 
                 foreach (string suffix in preferredSuffixes)
@@ -634,7 +638,9 @@ public static class NativeIconProvider
                     }
                 }
 
-                string? anyMatch = Directory.EnumerateFiles(assetDir, $"{stem}*{ext}").FirstOrDefault();
+                string? anyMatch = Directory.EnumerateFiles(assetDir, $"{stem}*{ext}")
+                    .Where(f => !Path.GetFileName(f).Contains("contrast-", StringComparison.OrdinalIgnoreCase))
+                    .FirstOrDefault(f => Path.GetFileName(f).Contains("unplated", StringComparison.OrdinalIgnoreCase));
                 if (anyMatch is not null)
                 {
                     using FileStream fs = File.OpenRead(anyMatch);

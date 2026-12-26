@@ -74,10 +74,10 @@ use windows::Win32::System::Registry::{
     RegQueryValueExW, RegSetValueExW,
 };
 use windows::Win32::System::RemoteDesktop::{
-    ProcessIdToSessionId, WTS_CONNECTSTATE_CLASS, WTS_CURRENT_SERVER_HANDLE, WTS_SESSION_INFOW,
-    WTSActive, WTSConnectQuery, WTSConnected, WTSDisconnected, WTSDomainName, WTSDown,
-    WTSEnumerateSessionsW, WTSFreeMemory, WTSIdle, WTSInit, WTSListen, WTSQuerySessionInformationW,
-    WTSReset, WTSShadow, WTSUserName,
+    ProcessIdToSessionId, WTS_CONNECTSTATE_CLASS, WTS_CURRENT_SERVER_HANDLE, WTS_PROCESS_INFOW,
+    WTS_SESSION_INFOW, WTSActive, WTSConnectQuery, WTSConnected, WTSDisconnected, WTSDomainName,
+    WTSDown, WTSEnumerateProcessesW, WTSEnumerateSessionsW, WTSFreeMemory, WTSIdle, WTSInit,
+    WTSListen, WTSQuerySessionInformationW, WTSReset, WTSShadow, WTSUserName,
 };
 use windows::Win32::System::Services::{
     CloseServiceHandle, ControlService, ENUM_SERVICE_STATUS_PROCESSW, ENUM_SERVICE_TYPE,
@@ -1280,6 +1280,7 @@ impl WindowsProvider {
             );
         };
 
+        let wts_users = query_wts_process_users(&mut self.sid_name_cache);
         let mut next_counters = HashMap::with_capacity(records.len());
         let mut out = Vec::with_capacity(records.len());
 
@@ -1323,6 +1324,7 @@ impl WindowsProvider {
             } else {
                 query_windows_process_enrichment(
                     pid_u32,
+                    &name,
                     exe_path.is_none(),
                     &mut self.sid_name_cache,
                     &mut self.appx_name_cache,
@@ -1332,7 +1334,10 @@ impl WindowsProvider {
             if exe_path.is_none() {
                 exe_path = enrichment.exe_path;
             }
-            let user = enrichment.user.or(sys_user);
+            let user = enrichment
+                .user
+                .or_else(|| wts_users.get(&pid_u32).cloned())
+                .or(sys_user);
 
             let pe_ver = exe_path
                 .as_deref()
@@ -2462,6 +2467,7 @@ struct WinProcEnrichment {
 
 fn query_windows_process_enrichment(
     pid: u32,
+    image_name: &str,
     need_exe_path: bool,
     sid_cache: &mut HashMap<Vec<u8>, String>,
     appx_cache: &mut HashMap<String, Option<String>>,
@@ -2495,7 +2501,7 @@ fn query_windows_process_enrichment(
     let (user, is_elevated, uac_virtualization) = query_process_token_info(h, sid_cache);
     let arch = query_process_arch(h);
     let priority_base = map_win32_priority_class_to_base(unsafe { GetPriorityClass(h) });
-    let appx_display_name = query_process_appx_display_name(h, appx_cache);
+    let appx_display_name = query_process_appx_display_name(h, image_name, appx_cache);
 
     // SAFETY: closes handle opened above.
     unsafe {
@@ -2816,8 +2822,56 @@ fn lookup_account_sid_name(sid: PSID) -> Option<String> {
     }
 }
 
+fn query_wts_process_users(sid_cache: &mut HashMap<Vec<u8>, String>) -> HashMap<u32, String> {
+    let mut out = HashMap::new();
+    let mut ptr: *mut WTS_PROCESS_INFOW = std::ptr::null_mut();
+    let mut count = 0_u32;
+    if unsafe {
+        WTSEnumerateProcessesW(
+            Some(WTS_CURRENT_SERVER_HANDLE),
+            0,
+            1,
+            &raw mut ptr,
+            &raw mut count,
+        )
+    }
+    .is_err()
+        || ptr.is_null()
+    {
+        return out;
+    }
+
+    let entries = unsafe { std::slice::from_raw_parts(ptr, count as usize) };
+    for entry in entries {
+        let sid = entry.pUserSid;
+        if sid.0.is_null() {
+            continue;
+        }
+        let sid_len = unsafe { GetLengthSid(sid) } as usize;
+        if sid_len == 0 || sid_len > 128 {
+            continue;
+        }
+        let key = unsafe { std::slice::from_raw_parts(sid.0.cast::<u8>(), sid_len) }.to_vec();
+        if let Some(cached) = sid_cache.get(&key) {
+            out.insert(entry.ProcessId, cached.clone());
+        } else if let Some(resolved) = lookup_account_sid_name(sid) {
+            if sid_cache.len() >= 512 {
+                sid_cache.clear();
+            }
+            sid_cache.insert(key, resolved.clone());
+            out.insert(entry.ProcessId, resolved);
+        }
+    }
+
+    unsafe {
+        WTSFreeMemory(ptr.cast());
+    }
+    out
+}
+
 fn query_process_appx_display_name(
     handle: HANDLE,
+    image_name: &str,
     cache: &mut HashMap<String, Option<String>>,
 ) -> Option<String> {
     let mut len = 0_u32;
@@ -2835,19 +2889,20 @@ fn query_process_appx_display_name(
     if pfn.is_empty() {
         return None;
     }
-    if let Some(cached) = cache.get(&pfn) {
+    let cache_key = format!("{pfn}|{}", image_name.to_ascii_lowercase());
+    if let Some(cached) = cache.get(&cache_key) {
         return cached.clone();
     }
 
-    let resolved = resolve_appx_manifest_display_name(&pfn);
+    let resolved = resolve_appx_manifest_display_name(&pfn, image_name);
     if cache.len() >= 512 {
         cache.clear();
     }
-    cache.insert(pfn, resolved.clone());
+    cache.insert(cache_key, resolved.clone());
     resolved
 }
 
-fn resolve_appx_manifest_display_name(pfn: &str) -> Option<String> {
+fn resolve_appx_manifest_display_name(pfn: &str, image_name: &str) -> Option<String> {
     let pfn_w = to_wide_null(pfn);
     let mut path_len = 0_u32;
     let rc = unsafe { GetPackagePathByFullName(PCWSTR(pfn_w.as_ptr()), &raw mut path_len, None) };
@@ -2869,17 +2924,19 @@ fn resolve_appx_manifest_display_name(pfn: &str) -> Option<String> {
     let manifest_path = Path::new(&pkg_dir).join("AppxManifest.xml");
     let xml = std::fs::read_to_string(manifest_path).ok()?;
 
-    // Prefer <uap:VisualElements DisplayName="...">, fallback to <Properties><DisplayName>...</DisplayName>.
-    let raw_name = extract_xml_attr(&xml, "VisualElements", "DisplayName")
-        .or_else(|| extract_xml_tag_text(&xml, "DisplayName"))?;
+    // Match ONLY the <Application Executable="...image_name"> block so framework/CBS sub-processes
+    // (e.g. msedgewebview2.exe, SearchHost.exe) never inherit "DesktopPackageMetadata" or another app's title.
+    let raw_name = extract_appx_app_display_name(&xml, image_name)?;
     let trimmed = raw_name.trim();
-    if trimmed.is_empty() {
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("DesktopPackageMetadata")
+        || trimmed.eq_ignore_ascii_case("PackageMetadata")
+    {
         return None;
     }
-    if trimmed.starts_with("ms-resource:") {
+    let resolved = if trimmed.starts_with("ms-resource:") {
         let indirect = format!("@{{{pfn}?{trimmed}}}");
         load_indirect_string(&indirect).or_else(|| {
-            // Try canonical ms-resource:///Resources/... form if short form fails.
             let suffix = trimmed.trim_start_matches("ms-resource:");
             if !suffix.starts_with("//") {
                 let alt = format!(
@@ -2893,7 +2950,50 @@ fn resolve_appx_manifest_display_name(pfn: &str) -> Option<String> {
         })
     } else {
         Some(trimmed.to_string())
+    };
+    resolved.filter(|s| {
+        let t = s.trim();
+        !t.is_empty()
+            && !t.eq_ignore_ascii_case("DesktopPackageMetadata")
+            && !t.eq_ignore_ascii_case("PackageMetadata")
+    })
+}
+
+fn extract_appx_app_display_name(xml: &str, image_name: &str) -> Option<String> {
+    let target_lower = image_name.to_ascii_lowercase();
+    let mut pos = 0;
+    while let Some(idx) = xml[pos..].find("<Application ") {
+        let app_start = pos + idx;
+        let open_end = xml[app_start..].find('>')? + app_start;
+        let open_tag = &xml[app_start..open_end];
+        let block_end = xml[open_end..]
+            .find("</Application>")
+            .map_or(xml.len(), |i| open_end + i);
+
+        if let Some(exec_val) = extract_attr_value(open_tag, "Executable") {
+            let exec_file = exec_val
+                .rsplit(['\\', '/'])
+                .next()
+                .unwrap_or(&exec_val)
+                .to_ascii_lowercase();
+            if exec_file == target_lower {
+                let block = &xml[open_end..block_end];
+                if let Some(ve_name) = extract_xml_attr(block, "VisualElements", "DisplayName") {
+                    return Some(ve_name);
+                }
+            }
+        }
+        pos = block_end;
     }
+    None
+}
+
+fn extract_attr_value(tag: &str, attr_name: &str) -> Option<String> {
+    let needle = format!("{attr_name}=\"");
+    let a_idx = tag.find(&needle)?;
+    let val_start = a_idx + needle.len();
+    let v_end = tag[val_start..].find('"')?;
+    Some(tag[val_start..val_start + v_end].to_string())
 }
 
 fn extract_xml_attr(xml: &str, element_suffix: &str, attr_name: &str) -> Option<String> {
@@ -2902,24 +3002,12 @@ fn extract_xml_attr(xml: &str, element_suffix: &str, attr_name: &str) -> Option<
         let tag_start = pos + idx;
         let tag_end = xml[tag_start..].find('>')? + tag_start;
         let tag = &xml[tag_start..tag_end];
-        let needle = format!("{attr_name}=\"");
-        if let Some(a_idx) = tag.find(&needle) {
-            let val_start = a_idx + needle.len();
-            if let Some(v_end) = tag[val_start..].find('"') {
-                return Some(tag[val_start..val_start + v_end].to_string());
-            }
+        if let Some(val) = extract_attr_value(tag, attr_name) {
+            return Some(val);
         }
         pos = tag_end + 1;
     }
     None
-}
-
-fn extract_xml_tag_text(xml: &str, tag_name: &str) -> Option<String> {
-    let open = format!("<{tag_name}>");
-    let close = format!("</{tag_name}>");
-    let start = xml.find(&open)? + open.len();
-    let end = xml[start..].find(&close)? + start;
-    Some(xml[start..end].to_string())
 }
 
 fn load_indirect_string(source: &str) -> Option<String> {
@@ -4498,6 +4586,12 @@ fn collect_scm_services() -> Vec<ServiceInfo> {
                     services_returned as usize,
                 );
                 for e in entries {
+                    // Skip non-instanced per-user service templates (SERVICE_USER_SERVICE 0x40 without
+                    // SERVICE_USERSERVICE_INSTANCE 0x100) to match native Win11 Task Manager's Services tab.
+                    let st_bits = e.ServiceStatusProcess.dwServiceType.0;
+                    if (st_bits & 0x40) != 0 && (st_bits & 0x100) == 0 {
+                        continue;
+                    }
                     let name = pwstr_to_string(e.lpServiceName);
                     let display = pwstr_to_string(e.lpDisplayName);
                     let state = e.ServiceStatusProcess.dwCurrentState;
