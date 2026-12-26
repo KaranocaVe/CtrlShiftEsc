@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-26
+
+### Added
+- **Homebrew Tap for macOS (`KaranocaVe/homebrew-tap`):**
+  - Install and upgrade via `brew install --cask karanocave/tap/ctrlshiftesc` (supports both Apple Silicon and Intel Macs with automatic quarantine clearing and `zap` cleanup).
+  - Added `just update-tap` recipe and automated tap sync hook in `.github/workflows/release.yml`.
+- **6 New Languages (8 Languages Total):**
+  - Added full Windows 11 Task Manager localization for **繁體中文 (`zh-TW`)**, **日本語 (`ja-JP`)**, **한국어 (`ko-KR`)**, **Deutsch (`de-DE`)**, **Français (`fr-FR`)**, and **Español (`es-ES`)** alongside `en` and `zh-CN` (395/395 keys each), compiled XAML `ResourceDictionary` classes, expanded OS CJK font fallbacks, and automatic system-locale matching.
+- **Single-File Standalone Windows `.exe`:**
+  - Windows releases (`CtrlShiftEsc-win-x64.exe`, `CtrlShiftEsc-win-arm64.exe`) are now published as single self-contained compressed executables (`PublishSingleFile=true`, `IncludeNativeLibrariesForSelfExtract=true`, `IncludeAllContentForSelfExtract=true`, `EnableCompressionInSingleFile=true`) with `NATIVE_DLL_SEARCH_DIRECTORIES` resolution.
+- **README Scenic Showcases, Animated Curtain Comparison, One-Click Downloads & Star History:**
+  - Added macOS desktop scenes, 30fps animated WebP Light⟷Dark curtain comparisons, permanent `releases/latest/download/` one-click download buttons, and theme-aware Star History charts.
+
+### Changed
+- **Faster Startup & Smaller Binaries:**
+  - Enabled `.NET` `PublishReadyToRun=true`, `PublishTrimmed=true` (`TrimMode=partial`), `SatelliteResourceLanguages=en`, `BuiltInComInteropSupport=false`, source-generated JSON serialization (`AppSettingsJsonContext` & `DiagnosticsJsonContext`), and Rust release `lto = "thin"`, `codegen-units = 1`, `strip = "symbols"`.
+- **Streamlined Release Artifacts & Permanent URLs:**
+  - macOS releases now ship `.dmg` only (`CtrlShiftEsc-osx-arm64.dmg`, `CtrlShiftEsc-osx-x64.dmg`; removed duplicate `.app.tar.gz`).
+  - Standardized release asset filenames across macOS, Windows, and Linux so `releases/latest/download/<asset>` links remain permanently valid.
+
 ## [0.11.0] - 2026-12-26
 
 ### Added

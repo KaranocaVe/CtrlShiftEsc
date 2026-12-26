@@ -10,55 +10,98 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest">下载最新版本</a> ·
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-arm64.dmg"><img src="https://img.shields.io/badge/macOS_Apple_Silicon-一键下载_.dmg-0078D4?style=for-the-badge&logo=apple&logoColor=white" alt="下载 macOS Apple Silicon 版本" /></a>
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-x64.dmg"><img src="https://img.shields.io/badge/macOS_Intel-一键下载_.dmg-555555?style=for-the-badge&logo=apple&logoColor=white" alt="下载 macOS Intel 版本" /></a>
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.exe"><img src="https://img.shields.io/badge/Windows_x64-单文件_.exe-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="下载 Windows x64 单文件版" /></a>
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-amd64.deb"><img src="https://img.shields.io/badge/Linux_x64-一键下载_.deb-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="下载 Linux x64 DEB 包" /></a>
+</p>
+
+<p align="center">
+  <a href="#下载安装">全部下载与 Homebrew</a> ·
   <a href="README.md">English</a> ·
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest">更新日志</a> ·
   <a href="LICENSE">MIT 协议</a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/screenshots/hero-cpu-zh-light.png" alt="在 macOS 上原生运行的 Windows 11 任务管理器，显示 Apple M5 处理器" />
+  <img src="docs/assets/screenshots/scene-macos-hero-zh.png" alt="在 macOS 桌面上原生运行的 Windows 11 任务管理器，显示 Apple M5 处理器" />
 </p>
 
 ---
 
 ## 这是个什么项目？
 
-**CtrlShiftEsc** 本质上是一个整蛊项目：*如果别人在咖啡馆或工位路过你的 MacBook，看见屏幕上开着 Windows 11 任务管理器，右上角却赫然写着 **Apple M5**，会是什么场面？*
+**CtrlShiftEsc** 本质上是一个整蛊项目：*当别人在咖啡馆或工位路过你的 MacBook，看见屏幕上开着 Windows 11 任务管理器，右上角却赫然写着 **Apple M5**，会是什么表情？*
 
 只不过这个玩笑我们稍微认真了一点。
 
-它不是假截图，也不是 Electron 套壳玩具，而是一个真正能干活的跨平台原生任务管理器。所有曲线都是实时跳动的，点“结束任务”真的会干掉进程；在这层 Windows 11 外壳下面，它完全尊重当前系统——在 macOS 上读取真实的 Apple Silicon 核心频率、温度、功耗、统一内存与 `launchd` 服务，在 Linux 上对接真实的 `/proc` 与 `systemd`，在 Windows 上也照样能运行（如果你想把两个任务管理器并排打开，互相监控对方的话）。
+它不是假截图，也不是 Electron 套壳网页，而是一个真正能干活的跨平台原生任务管理器。曲线都是实时跳动的，点“结束任务”真的会终止进程；在这层 Windows 11 外壳下面，它如实呈现当前系统——在 macOS 上读取真实的 Apple Silicon 核心频率、温度、功耗、统一内存与 `launchd` 服务，在 Linux 上对接 `/proc` 与 `systemd`，在 Windows 上也照样能直接打开（甚至可以跟微软原版任务管理器并排互相监控）。
 
-## 更多实机截图
-
-*（均在 macOS 实机 Retina 屏幕直接截取，非模拟假数据。）*
-
-| 深色模式 — `Apple M5 GPU` + `Graphics API: Metal` | 深色模式 — `32.0 GB Unified memory` |
-|---|---|
-| ![GPU 0 Apple M5 Metal 深色](docs/assets/screenshots/performance-gpu-dark.png) | ![统一内存 深色](docs/assets/screenshots/performance-memory-dark.png) |
+## 浅色 ⟷ 深色 卷帘对比
 
 <p align="center">
-  <img src="docs/assets/screenshots/hero-cpu-light.png" alt="CtrlShiftEsc 英文浅色界面显示 Apple M5 处理器" />
+  <img src="docs/assets/screenshots/curtain-light-dark-zh.webp" alt="浅色模式与深色模式在 Apple M5 实时监控界面上的卷帘动态对比" />
   <br />
-  <sub>内置简体中文与 English，应用内随时秒切。</sub>
+  <sub>支持浅色、深色与跟随系统实时热切换（macOS Apple M5 实机 Retina 录制）。</sub>
 </p>
 
-## 它真的能干嘛？
+## 更多场景预览
 
-- **全套熟悉页面：** 进程（应用/后台/系统三层分组、五级热力图、按住 `Ctrl` 瞬时暂停刷新）、性能（CPU 总览与逻辑核心网格、内存、磁盘、网络、GPU）、应用历史记录、启动应用、用户、详细信息与服务。
-- **绝不瞎编数据：** 不同系统底层能力不同，macOS/Linux 没有的指标会诚实显示 `—` 并说明原因，不会拿 `0` 糊弄。
-- **macOS 专属“伪装”图标：** Apple 平台图标使用 **Icon Composer** 重制为原生 macOS Liquid Glass 风格，放在 Dock 里人畜无害，点开直接整活。
-- **轻量、无遥测、开源：** 原生编译、约 50 MB 内存占用、零追踪、纯 MIT 协议开源。
+### macOS 深色桌面 — `Apple M5 GPU (Metal)` 与 `32.0 GB 统一内存`
 
-## 下载体验
+<p align="center">
+  <img src="docs/assets/screenshots/scene-macos-dark.png" alt="macOS 深色桌面下的双窗口展示：Apple M5 GPU Metal 与统一内存" />
+</p>
 
-直接前往 [**GitHub Releases**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest) 获取对应平台安装包：
+### 内置 8 种语言实时切换
 
-| 平台 | 安装包 | 说明 |
-|---|---|---|
-| **macOS**（Apple Silicon & Intel） | `.dmg` / `.app.tar.gz` | 拖入“应用程序”即可。当前未做 Apple 公证，首次打开请右键 → **打开**，或终端执行 `xattr -cr /Applications/CtrlShiftEsc.app`。 |
-| **Linux**（x64 & ARM64） | `.deb` / `-portable.tar.gz` | Debian/Ubuntu 直接 `sudo apt install ./ctrlshiftesc_*.deb`，或解压压缩包运行 `./ctrlshiftesc`。 |
-| **Windows**（x64 & ARM64） | `-portable.zip` | 解压后运行 `CtrlShiftEsc.exe`。 |
+支持 **English**、**简体中文**、**繁體中文**、**日本語**、**한국어**、**Deutsch**、**Français**、**Español**，完整对齐各语种 Windows 11 原版任务管理器术语与本地数字格式。
+
+<p align="center">
+  <img src="docs/assets/screenshots/scene-multilang.png" alt="在 macOS 上同时展示日语与德语界面的 CtrlShiftEsc" />
+</p>
+
+## 特点一览
+
+- **全套 7 个熟悉页面：** 进程（三层分组、应用树折叠、五级热力图、按住 `Ctrl` 瞬时暂停）、性能（CPU / 逻辑核心网格 / 内存 / 磁盘 / 网络 / GPU）、应用历史记录、启动应用、用户、详细信息与服务。
+- **绝不瞎编数据：** 不同系统不支持的指标诚实显示 `—` 并给出原因提示，绝不拿 `0` 糊弄。
+- **macOS 专属 Liquid Glass 伪装图标：** 使用 Apple **Icon Composer** 重制，放在 Dock 里和原生苹果应用毫无违和感，点开直接整活。
+- **快、轻、单文件：** 启用 ReadyToRun 预编译与部分裁剪加速启动，Windows 端直接提供单个独立 `.exe`，零遥测、纯 MIT 开源。
+
+---
+
+## 下载安装
+
+### macOS — Homebrew Tap（推荐）
+
+```bash
+brew install --cask karanocave/tap/ctrlshiftesc
+```
+
+### 一键直链下载（始终指向最新版）
+
+| 平台 | 架构 | 一键下载 | 说明 |
+|---|---|---|---|
+| **macOS** | Apple Silicon (`arm64`) | [**下载 `CtrlShiftEsc-osx-arm64.dmg`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-arm64.dmg) | 仅提供 `.dmg`（未公证，手动安装首次请右键 → 打开，或执行 `xattr -cr`；用 Homebrew 安装自动处理） |
+| **macOS** | Intel (`x86_64`) | [**下载 `CtrlShiftEsc-osx-x64.dmg`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-x64.dmg) | `.dmg` 镜像 |
+| **Windows** | x64 (`x86_64`) | [**下载 `CtrlShiftEsc-win-x64.exe`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.exe) | 单个独立 `.exe`（免安装、无散落 DLL） |
+| **Windows** | ARM64 (`aarch64`) | [**下载 `CtrlShiftEsc-win-arm64.exe`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-arm64.exe) | 单个独立 `.exe` |
+| **Linux** | x64 (`amd64`) | [**`.deb`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-amd64.deb) · [**`.tar.gz`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-linux-x64.tar.gz) | Debian/Ubuntu 安装包或便携压缩包 |
+| **Linux** | ARM64 (`arm64`) | [**`.deb`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-arm64.deb) · [**`.tar.gz`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-linux-arm64.tar.gz) | Debian/Ubuntu 安装包或便携压缩包 |
+
+SHA-256 校验文件：[`SHA256SUMS.txt`](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/SHA256SUMS.txt) · 历史版本：[GitHub Releases](https://github.com/KaranocaVe/CtrlShiftEsc/releases)
+
+---
+
+## Star 趋势
+
+<a href="https://star-history.com/#KaranocaVe/CtrlShiftEsc&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=KaranocaVe/CtrlShiftEsc&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=KaranocaVe/CtrlShiftEsc&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=KaranocaVe/CtrlShiftEsc&type=Date" />
+  </picture>
+</a>
 
 ---
 
@@ -73,9 +116,9 @@ just docker-test  # 在 Linux 容器中运行验证套件
 ```
 
 <details>
-<summary>想看底层实现与工程文档？点这里</summary>
+<summary>想看底层架构与工程文档？点这里</summary>
 
-- 底层由 **Rust** 采集核心 + **Avalonia** 跨平台桌面界面组成。
+- 底层由 **Rust** 采集核心 + **Avalonia** 跨平台桌面界面组成，通过零拷贝 C ABI 二进制 Arena 通信。
 - 工程指南：[AGENTS.md](AGENTS.md) · 参与贡献：[CONTRIBUTING.md](CONTRIBUTING.md)
 - 架构决策：[docs/architecture/decisions/](docs/architecture/decisions/)
 - 跨平台验证与基准数据：[docs/testing/verification-matrix.md](docs/testing/verification-matrix.md) · [docs/testing/benchmarks.md](docs/testing/benchmarks.md)

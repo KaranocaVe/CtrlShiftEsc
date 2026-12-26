@@ -6,59 +6,102 @@
 
 <p align="center">
   <strong>Windows 11 Task Manager for macOS and Linux. Yes, really.</strong><br />
-  <sub>Put an unmistakably real Windows 11 Task Manager on your MacBook and watch people do a double take.</sub>
+  <sub>Open an unmistakably real Windows 11 Task Manager on your MacBook and watch people do a double take.</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest">Download Latest Release</a> ·
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-arm64.dmg"><img src="https://img.shields.io/badge/macOS_Apple_Silicon-Download_.dmg-0078D4?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS Apple Silicon" /></a>
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-x64.dmg"><img src="https://img.shields.io/badge/macOS_Intel-Download_.dmg-555555?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS Intel" /></a>
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.exe"><img src="https://img.shields.io/badge/Windows_x64-Single_.exe-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows x64" /></a>
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-amd64.deb"><img src="https://img.shields.io/badge/Linux_x64-Download_.deb-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Download for Linux x64" /></a>
+</p>
+
+<p align="center">
+  <a href="#download">All Downloads &amp; Homebrew</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest">Release Notes</a> ·
   <a href="LICENSE">MIT License</a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/screenshots/hero-cpu-light.png" alt="Windows 11 Task Manager running natively on macOS displaying an Apple M5 CPU" />
+  <img src="docs/assets/screenshots/scene-macos-hero.png" alt="Windows 11 Task Manager running natively on a macOS desktop monitoring an Apple M5 CPU" />
 </p>
 
 ---
 
 ## Wait… what is this?
 
-**CtrlShiftEsc** started as a simple prank: *what happens when someone glances at your MacBook or Linux desktop and sees Windows 11's Task Manager casually monitoring an Apple Silicon chip?*
+**CtrlShiftEsc** started as a prank: *what happens when someone walks past your MacBook or Linux desk and sees Windows 11's Task Manager casually graphing an Apple Silicon chip?*
 
-We just took the bit a little too far.
+We just committed to the bit a little too hard.
 
-Instead of a fake mockup or a heavy web wrapper, it's an actually fast, native desktop task manager. Every graph moves in real time, every button works, and underneath the Windows 11 disguise it respects your actual operating system — showing real Apple Silicon cores, temperatures, watts, Unified Memory, and `launchd` on macOS, real `/proc` and `systemd` on Linux, and real Win32 services on Windows (in case you want to open Task Manager next to Task Manager for maximum confusion).
+Instead of a fake screenshot or sluggish Electron wrapper, it's a fast, native desktop task manager that actually works. Every curve is live, every action works, and underneath the Windows 11 disguise it tells the truth about your OS — showing real Apple Silicon cores, temperatures, watts, Unified Memory, and `launchd` on macOS, real `/proc` and `systemd` on Linux, and real Win32 services on Windows (in case you want to open Task Manager *next* to Task Manager).
 
-## More Screenshots
-
-*(Real Retina captures taken live on macOS — no fake demo numbers.)*
-
-| Dark Mode — `Apple M5 GPU` running `Metal` | Dark Mode — `32.0 GB Unified memory` |
-|---|---|
-| ![GPU 0 Apple M5 Metal Dark](docs/assets/screenshots/performance-gpu-dark.png) | ![Memory Unified Dark](docs/assets/screenshots/performance-memory-dark.png) |
+## Light ⟷ Dark Curtain Comparison
 
 <p align="center">
-  <img src="docs/assets/screenshots/hero-cpu-zh-light.png" alt="CtrlShiftEsc in Simplified Chinese showing Apple M5 CPU" />
+  <img src="docs/assets/screenshots/curtain-light-dark.webp" alt="Animated curtain comparison between Light Mode and Dark Mode on live Apple M5 telemetry" />
   <br />
-  <sub>Full English & 简体中文 support — switches live without restarting.</sub>
+  <sub>Instant Light, Dark, and System theme switching — live Retina captures on Apple M5.</sub>
 </p>
 
-## What Actually Works
+## More Scenes
 
-- **All 7 familiar pages:** Processes (3-tier grouping, expandable app trees, heatmaps, and `Ctrl`-hold freeze), Performance (CPU, logical processor grid, Memory, Disk, Network, GPU), App history, Startup apps, Users, Details, and Services.
-- **No made-up metrics:** If your OS doesn't expose a particular Windows sensor (like CPU core pinning on macOS), CtrlShiftEsc honestly displays `—` with an explanation instead of faking a zero.
-- **Feels at home in your Dock:** On macOS, the app icon is rebuilt in Apple's **Icon Composer** with Liquid Glass layers so it blends right into your Dock — right up until someone clicks it.
-- **Light, fast, and MIT-licensed:** Native performance, ~50 MB footprint, zero telemetry, zero ads, 100% open source.
+### Dark Mode on macOS — `Graphics API: Metal` & `32.0 GB Unified memory`
+
+<p align="center">
+  <img src="docs/assets/screenshots/scene-macos-dark.png" alt="CtrlShiftEsc Dark Mode windows showing Apple M5 GPU Metal and Unified Memory on macOS" />
+</p>
+
+### 8 Languages Built In
+
+Switches live between **English**, **简体中文**, **繁體中文**, **日本語**, **한국어**, **Deutsch**, **Français**, and **Español** — matching Microsoft's native Windows 11 Task Manager wording and regional number formatting in every locale.
+
+<p align="center">
+  <img src="docs/assets/screenshots/scene-multilang.png" alt="CtrlShiftEsc running in Japanese and German on macOS" />
+</p>
+
+## Highlights
+
+- **All 7 classic pages:** Processes (3-tier grouping, expandable app trees, heatmaps, `Ctrl`-hold pause), Performance (CPU, per-core grid, Memory, Disk, Network, GPU), App history, Startup apps, Users, Details, and Services.
+- **No fabricated numbers:** Missing OS sensors display `—` with a clear tooltip instead of fake zeros.
+- **Blends into your macOS Dock:** Crafted in Apple's **Icon Composer** with Liquid Glass layers (`Assets.car` + squircle `.icns`) — innocent in your Dock until someone clicks it.
+- **Lean, fast, zero bloat:** ReadyToRun AOT startup + partial trimming, single-file `.exe` on Windows, zero telemetry, 100% MIT open source.
+
+---
 
 ## Download
 
-Grab a prebuilt binary from [**GitHub Releases**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest):
+### macOS — Homebrew Tap (Recommended)
 
-| Platform | Package | Notes |
-|---|---|---|
-| **macOS** (Apple Silicon & Intel) | `.dmg` / `.app.tar.gz` | Drag `CtrlShiftEsc.app` to Applications. Unsigned (ad-hoc signed), so on first launch right-click → **Open** or run `xattr -cr /Applications/CtrlShiftEsc.app`. |
-| **Linux** (x64 & ARM64) | `.deb` / `-portable.tar.gz` | Debian/Ubuntu: `sudo apt install ./ctrlshiftesc_*.deb`, or extract the tarball and run `./ctrlshiftesc`. |
-| **Windows** (x64 & ARM64) | `-portable.zip` | Unzip and launch `CtrlShiftEsc.exe`. |
+```bash
+brew install --cask karanocave/tap/ctrlshiftesc
+```
+
+### Direct One-Click Downloads (Always Latest Release)
+
+| Platform | Architecture | One-Click Download | Format |
+|---|---|---|---|
+| **macOS** | Apple Silicon (`arm64`) | [**Download `CtrlShiftEsc-osx-arm64.dmg`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-arm64.dmg) | `.dmg` *(ad-hoc signed; right-click → Open or `xattr -cr` on first run)* |
+| **macOS** | Intel (`x86_64`) | [**Download `CtrlShiftEsc-osx-x64.dmg`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-x64.dmg) | `.dmg` |
+| **Windows** | x64 (`x86_64`) | [**Download `CtrlShiftEsc-win-x64.exe`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.exe) | Single standalone `.exe` *(no install, no loose DLLs)* |
+| **Windows** | ARM64 (`aarch64`) | [**Download `CtrlShiftEsc-win-arm64.exe`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-arm64.exe) | Single standalone `.exe` |
+| **Linux** | x64 (`amd64`) | [**`.deb`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-amd64.deb) · [**`.tar.gz`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-linux-x64.tar.gz) | Debian/Ubuntu package or portable archive |
+| **Linux** | ARM64 (`arm64`) | [**`.deb`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-arm64.deb) · [**`.tar.gz`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-linux-arm64.tar.gz) | Debian/Ubuntu package or portable archive |
+
+SHA-256 checksums: [`SHA256SUMS.txt`](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/SHA256SUMS.txt) · All releases: [GitHub Releases](https://github.com/KaranocaVe/CtrlShiftEsc/releases)
+
+---
+
+## Star History
+
+<a href="https://star-history.com/#KaranocaVe/CtrlShiftEsc&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=KaranocaVe/CtrlShiftEsc&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=KaranocaVe/CtrlShiftEsc&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=KaranocaVe/CtrlShiftEsc&type=Date" />
+  </picture>
+</a>
 
 ---
 
@@ -75,7 +118,7 @@ just docker-test  # Run the Linux container test suite
 <details>
 <summary>Under the hood (for the curious)</summary>
 
-- Built with a **Rust** telemetry core and an **Avalonia** desktop UI communicating over a C ABI binary arena.
+- Powered by a **Rust** telemetry core and an **Avalonia** desktop UI communicating over a flat binary C ABI arena.
 - Engineering guide: [AGENTS.md](AGENTS.md) · Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Architecture decisions: [docs/architecture/decisions/](docs/architecture/decisions/)
 - Platform verification & benchmarks: [docs/testing/verification-matrix.md](docs/testing/verification-matrix.md) · [docs/testing/benchmarks.md](docs/testing/benchmarks.md)
