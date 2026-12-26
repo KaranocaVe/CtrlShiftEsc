@@ -1,6 +1,6 @@
 # ADR-0003: `.NET 10.0 LTS`, `Avalonia 12.2.2`, `Fluent2`, MIT `ProDataGrid`, Custom Skia Charts, and Build-Time Fluent Icons
 
-- **Status:** Accepted
+- **Status:** Accepted *(Section 3 superseded during implementation: custom virtualized Avalonia `ListBox` tables replaced `ProDataGrid` for exact WinUI 3 `SysListView32` pixel parity and zero additional NuGet dependency surface.)*
 - **Date:** 2026-12-25
 - **Related:** [UI Behavior Specification](../../specifications/ui-behavior.md), [ADR-0002](./ADR-0002-ffi-flat-arena-protocol.md)
 

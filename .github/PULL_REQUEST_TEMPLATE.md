@@ -10,11 +10,10 @@ Closes #
 
 ## How It Was Tested
 
-- [ ] Rust formatting & clippy (`cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`)
-- [ ] Rust unit / integration tests (`cargo test --workspace`)
-- [ ] .NET build & tests (`dotnet test`)
+- [ ] Formatting, Clippy, license & vulnerability audit (`just lint`)
+- [ ] Full Rust + FFI + Avalonia Headless build & tests (`just ci`)
 - [ ] macOS ARM64 native runtime verified
-- [ ] Linux Docker / CI verified
+- [ ] Linux Docker / CI verified (`just docker-test`)
 - [ ] Windows native / CI verified
 
 ## Screenshots (GUI changes)
@@ -23,7 +22,7 @@ Closes #
 
 ## Benchmark Results (Performance changes)
 
-<!-- Attach reproducible benchmark comparison numbers when changing hot paths. -->
+<!-- Attach reproducible `just bench` comparison numbers when changing hot paths. -->
 
 ## Known Limitations
 

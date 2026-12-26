@@ -42,8 +42,7 @@ dist/
 *.zip
 *.tar.gz
 
-# Benchmarks & temporary outputs
-benchmarks/results/
+# Temporary profiling & log outputs
 *.profraw
 *.profdata
 *.trace/

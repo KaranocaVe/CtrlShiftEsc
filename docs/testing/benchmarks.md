@@ -17,9 +17,10 @@
 ### Reproducible Command
 
 ```bash
-python3 benchmarks/run_benchmarks.py --output docs/testing/benchmarks.md
-# Or emit structured JSON to stdout (writes no files):
-python3 benchmarks/run_benchmarks.py --format json
+# Run steady-state Rust Core telemetry benchmark via just (default: 50 iterations, 100 ms interval)
+just bench
+# Or customize iterations / emit JSON directly via cse-cli:
+./core/target/aarch64-apple-darwin/release/cse-cli bench --iterations 30 --interval-ms 100 --json
 ```
 
 ## 2. CLI Startup Time Benchmark
@@ -150,5 +151,5 @@ Measured on the same Apple M5 host with live ~815–860 processes:
 
 ### Not Yet Measured (Tracked for Future Releases)
 - **GUI Frame Pacing & Soak Test:** 60/120 fps chart render frame time p99 and 30-minute continuous GUI soak memory curve.
-- **Linux Native & Windows Native Bare-Metal Baselines:** Equivalent `run_benchmarks.py` runs on bare-metal Linux (physical GPU/NVML/systemd) and bare-metal Windows 11 (physical WDDM GPU/PDH/DXGI/SCM).
+- **Linux Native & Windows Native Bare-Metal Baselines:** Equivalent `just bench` (`cse-cli bench`) runs on bare-metal Linux (physical GPU/NVML/systemd) and bare-metal Windows 11 (physical WDDM GPU/PDH/DXGI/SCM).
 - **High-Process-Count Stress (>2,000 processes) & Sleep/Wake Gap Recovery:** Planned for post-v0.1.0 release hardening.

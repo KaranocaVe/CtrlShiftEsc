@@ -209,19 +209,19 @@ public sealed partial class ServicesViewModel : ObservableObject
                 GroupColWidth = Math.Clamp(GroupColWidth + delta, 80, 320);
                 break;
             case "Status":
-            {
-                const double minStatus = 64;
-                const double maxStatus = 220;
-                const double minGroup = 80;
-                const double maxGroup = 320;
-                double actualDelta = Math.Clamp(
-                    delta,
-                    Math.Max(minStatus - StatusColWidth, GroupColWidth - maxGroup),
-                    Math.Min(maxStatus - StatusColWidth, GroupColWidth - minGroup));
-                StatusColWidth += actualDelta;
-                GroupColWidth -= actualDelta;
-                break;
-            }
+                {
+                    const double minStatus = 64;
+                    const double maxStatus = 220;
+                    const double minGroup = 80;
+                    const double maxGroup = 320;
+                    double actualDelta = Math.Clamp(
+                        delta,
+                        Math.Max(minStatus - StatusColWidth, GroupColWidth - maxGroup),
+                        Math.Min(maxStatus - StatusColWidth, GroupColWidth - minGroup));
+                    StatusColWidth += actualDelta;
+                    GroupColWidth -= actualDelta;
+                    break;
+                }
         }
     }
 

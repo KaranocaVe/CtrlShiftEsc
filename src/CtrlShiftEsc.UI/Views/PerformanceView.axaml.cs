@@ -343,7 +343,7 @@ public partial class PerformanceView : UserControl
             if (_sidebarSparklinesDirty)
             {
                 CancelDetailEntrance();
-        _cachedSidebarSparklines.Clear();
+                _cachedSidebarSparklines.Clear();
                 foreach (TelemetryChartControl sparkline in SidebarListBox.GetVisualDescendants().OfType<TelemetryChartControl>())
                 {
                     _cachedSidebarSparklines.Add(sparkline);

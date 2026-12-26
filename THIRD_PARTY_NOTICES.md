@@ -2,59 +2,52 @@
 
 CtrlShiftEsc is licensed under the **MIT License** ([LICENSE](./LICENSE)).
 
-This file documents the third-party open-source software, fonts, icon assets, and clean-room reference notices associated with CtrlShiftEsc. All direct runtime dependencies, bundled assets, and packaging tools are verified compatible with MIT distribution (see [docs/research/license-review.md](./docs/research/license-review.md)).
+This file documents the third-party open-source software, fonts, icon assets, and clean-room reference notices used by CtrlShiftEsc. All direct runtime dependencies, bundled assets, and packaging tools are verified compatible with MIT distribution (enforced in CI via `cargo deny` and recorded in [docs/research/license-review.md](./docs/research/license-review.md)).
 
 ---
 
-## 1. Rust Core Dependencies (`ctrlshiftesc-core`)
+## 1. Rust Core, Platform, FFI & CLI Dependencies (`core/Cargo.toml`)
 
 | Crate | Version | License (SPDX) | Upstream Repository |
 |---|---|---|---|
-| `sysinfo` | `0.40.5` | `MIT` | https://github.com/GuillaumeGomez/sysinfo |
-| `macmon` *(macOS ARM64, `default-features = false`)* | `0.13.0` | `MIT` | https://github.com/vladkens/macmon |
-| `nvml-wrapper` *(Linux, Windows)* | `0.13.0` | `MIT OR Apache-2.0` | https://github.com/Cldfire/nvml-wrapper |
-| `starship-battery` | `0.12.0` | `ISC` | https://github.com/starship/rust-battery |
-| `listeners` | `0.6.1` | `MIT` | https://github.com/GyulyVGC/listeners |
-| `netstat2` *(optional)* | `0.11.2` | `MIT OR Apache-2.0` | https://github.com/ohadravid/netstat2-rs |
-| `smbios-lib` | `0.9.4` | `MIT` | https://github.com/JeffreySing/smbios-lib |
-| `sys-locale` | `0.3.2` | `MIT OR Apache-2.0` | https://github.com/1Password/sys-locale |
+| `bitflags` | `2.9.x` | `MIT OR Apache-2.0` | https://github.com/bitflags/bitflags |
+| `clap` *(CLI)* | `4.5.x` | `MIT OR Apache-2.0` | https://github.com/clap-rs/clap |
 | `serde` | `1.0.x` | `MIT OR Apache-2.0` | https://github.com/serde-rs/serde |
+| `serde_json` *(CLI)* | `1.0.x` | `MIT OR Apache-2.0` | https://github.com/serde-rs/json |
 | `thiserror` | `2.0.x` | `MIT OR Apache-2.0` | https://github.com/dtolnay/thiserror |
-| `raw-cpuid` *(x86 / x86_64)* | `11.6.0` | `MIT` | https://github.com/gz/rust-cpuid |
-| `procfs` *(Linux)* | `0.18.0` | `MIT OR Apache-2.0` | https://github.com/eminence/procfs |
-| `rustix` *(Linux)* | `1.1.7` | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | https://github.com/bytecodealliance/rustix |
-| `nix` *(Linux)* | `0.31.4` | `MIT` | https://github.com/nix-rust/nix |
-| `zbus` *(Linux)* | `6.8.0` | `MIT` | https://github.com/dbus2/zbus |
-| `zbus_systemd` *(Linux)* | `0.26201.0` | `MIT OR Apache-2.0` | https://github.com/lucab/zbus_systemd |
+| `sysinfo` | `0.40.5` | `MIT` | https://github.com/GuillaumeGomez/sysinfo |
+| `macmon` *(macOS ARM64, `default-features = false`)* | `0.13.x` | `MIT` | https://github.com/vladkens/macmon |
+| `nvml-wrapper` *(Linux, Windows)* | `0.13.x` | `MIT OR Apache-2.0` | https://github.com/Cldfire/nvml-wrapper |
 | `libc` *(macOS, Linux)* | `0.2.x` | `MIT OR Apache-2.0` | https://github.com/rust-lang/libc |
-| `mach2` *(macOS)* | `0.8.1` | `BSD-2-Clause OR MIT OR Apache-2.0` | https://github.com/JohnTitor/mach2 |
-| `objc2` *(macOS)* | `0.6.5` | `MIT` | https://github.com/madsmtm/objc2 |
-| `objc2-core-foundation` *(macOS)* | `0.3.2` | `Zlib OR Apache-2.0 OR MIT` | https://github.com/madsmtm/objc2 |
-| `objc2-io-kit` *(macOS)* | `0.3.2` | `Zlib OR Apache-2.0 OR MIT` | https://github.com/madsmtm/objc2 |
-| `sysctl` *(macOS)* | `0.7.1` | `MIT` | https://github.com/johalun/sysctl-rs |
-| `plist` *(macOS)* | `1.11.0` | `MIT` | https://github.com/ebarnard/rust-plist |
-| `windows` *(Windows)* | `0.101.0` | `MIT OR Apache-2.0` | https://github.com/microsoft/windows-rs |
-| `csbindgen` *(build dependency)* | `1.9.8` | `MIT` | https://github.com/Cysharp/csbindgen |
+| `mach2` *(macOS)* | `0.8.x` | `BSD-2-Clause OR MIT OR Apache-2.0` | https://github.com/JohnTitor/mach2 |
+| `objc2-core-foundation` *(macOS)* | `0.3.x` | `Zlib OR Apache-2.0 OR MIT` | https://github.com/madsmtm/objc2 |
+| `objc2-io-kit` *(macOS)* | `0.3.x` | `Zlib OR Apache-2.0 OR MIT` | https://github.com/madsmtm/objc2 |
+| `plist` *(macOS)* | `1.11.x` | `MIT` | https://github.com/ebarnard/rust-plist |
+| `sysctl` *(macOS)* | `0.7.x` | `MIT` | https://github.com/johalun/sysctl-rs |
+| `procfs` *(Linux)* | `0.18.x` | `MIT OR Apache-2.0` | https://github.com/eminence/procfs |
+| `nix` *(Linux)* | `0.31.x` | `MIT` | https://github.com/nix-rust/nix |
+| `windows` *(Windows)* | `0.101.x` | `MIT OR Apache-2.0` | https://github.com/microsoft/windows-rs |
+| `csbindgen` *(FFI build dependency)* | `1.9.x` | `MIT` | https://github.com/Cysharp/csbindgen |
 
 ---
 
-## 2. .NET & Avalonia Packages (`CtrlShiftEsc.UI` & Test Projects)
+## 2. .NET & Avalonia Packages (`Directory.Packages.props`)
 
 | Package | Version | License (SPDX) | Upstream Repository |
 |---|---|---|---|
 | `.NET Runtime` (`net10.0`) | `10.0.16` | `MIT` | https://github.com/dotnet/runtime |
 | `Avalonia` | `12.2.2` | `MIT` | https://github.com/AvaloniaUI/Avalonia |
 | `Avalonia.Desktop` | `12.2.2` | `MIT` | https://github.com/AvaloniaUI/Avalonia |
-| `Avalonia.Skia` *(includes `SkiaSharp 3.119.4`)* | `12.2.2` | `MIT` *(Skia: `BSD-3-Clause`)* | https://github.com/AvaloniaUI/Avalonia |
+| `Avalonia.Skia` *(includes `SkiaSharp`)* | `12.2.2` | `MIT` *(Skia: `BSD-3-Clause`)* | https://github.com/AvaloniaUI/Avalonia |
 | `Avalonia.Themes.Fluent2` | `12.2.2` | `MIT` | https://github.com/AvaloniaUI/Avalonia |
 | `Avalonia.Fonts.Inter` | `12.2.2` | `MIT` *(bundles Inter typeface under `OFL-1.1`)* | https://github.com/AvaloniaUI/Avalonia |
-| `ProDataGrid` | `12.2.0.1` | `MIT` | https://github.com/wieslawsoltes/ProDataGrid |
-| `ProDataGrid.SourceGenerators` | `12.2.0.1` | `MIT` | https://github.com/wieslawsoltes/ProDataGrid |
 | `CommunityToolkit.Mvvm` | `8.4.2` | `MIT` | https://github.com/CommunityToolkit/dotnet |
-| `Velopack` | `1.2.161` | `MIT` | https://github.com/velopack/velopack |
+| `Microsoft.Data.Sqlite` | `10.0.16` | `MIT` | https://github.com/dotnet/efcore |
+| `SQLitePCLRaw.lib.e_sqlite3` | `2.1.14` | `Apache-2.0` *(SQLite: Public Domain)* | https://github.com/ericsink/SQLitePCL.raw |
+| `Microsoft.NET.Test.Sdk` *(test only)* | `18.0.1` | `MIT` | https://github.com/microsoft/vstest |
 | `Avalonia.Headless.XUnit` *(test only)* | `12.2.2` | `MIT` | https://github.com/AvaloniaUI/Avalonia |
 | `xunit.v3` *(test only)* | `3.2.2` | `Apache-2.0` | https://github.com/xunit/xunit |
-| `Verify.Avalonia` *(test only)* | `1.4.1` | `MIT` | https://github.com/VerifyTests/Verify.Avalonia |
+| `xunit.runner.visualstudio` *(test only)* | `3.1.5` | `Apache-2.0` | https://github.com/xunit/xunit |
 
 ---
 
@@ -64,7 +57,7 @@ This file documents the third-party open-source software, fonts, icon assets, an
 
 - **Component:** `microsoft/fluentui-system-icons`
 - **Source:** https://github.com/microsoft/fluentui-system-icons
-- **Usage:** Curated monochrome 20×20 Regular and Filled SVG `<path>` geometries extracted at build time via `scripts/sync-fluent-icons.py` into `src/CtrlShiftEsc.UI/Assets/FluentIcons.axaml`.
+- **Usage:** Curated monochrome 20×20 Regular and Filled SVG `<path>` geometries stored as `StreamGeometry` resources in `src/CtrlShiftEsc.UI/Assets/FluentIcons.axaml` (provenance tracked in `assets/icons/fluent-icons-manifest.json`).
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **License:** MIT License.
 
@@ -85,14 +78,15 @@ This file documents the third-party open-source software, fonts, icon assets, an
 
 ---
 
-## 4. Build & Release Packaging Tooling
+## 4. Build, Task Runner & Release Packaging Tooling
 
-| Tool | Version | License (SPDX) | Upstream Repository |
+| Tool | Role | License (SPDX) | Upstream / Platform |
 |---|---|---|---|
-| `vpk` (`Velopack` CLI) | `1.2.161` | `MIT` | https://github.com/velopack/velopack |
-| `create-dmg` | `v1.3.0` | `MIT` | https://github.com/create-dmg/create-dmg |
-| `nfpm` | `v2.49.2` | `MIT` | https://github.com/goreleaser/nfpm |
-| `appimagetool` | Continuous | `MIT` | https://github.com/AppImage/appimagetool |
+| `just` | Unified cross-platform command runner (`justfile`) | `CC0-1.0` | https://github.com/casey/just |
+| `cargo-deny` | Rust license, crate ban, and advisory policy gate | `MIT OR Apache-2.0` | https://github.com/EmbarkStudios/cargo-deny |
+| `hdiutil` / `codesign` | macOS `.app` signing and `.dmg` packaging | OS built-in | macOS |
+| `dpkg-deb` | Linux `.deb` package creation | OS built-in | Debian / Ubuntu |
+| `Compress-Archive` | Windows portable `.zip` packaging | OS built-in (`pwsh` MIT) | PowerShell 7 |
 
 ---
 
@@ -134,22 +128,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### ISC License (applies to `starship-battery`)
-
-```text
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-```
-
 ### BSD 3-Clause License (applies to `Skia` / referenced `psutil` & `gopsutil` notices)
 
 ```text
@@ -167,7 +145,7 @@ modification, are permitted provided that the following conditions are met:
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
 AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE
 ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
 LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
 CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
@@ -178,7 +156,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### Apache License 2.0 (applies to test-only `xunit.v3` and dual-licensed crates where elected)
+### Apache License 2.0 (applies to `SQLitePCLRaw.lib.e_sqlite3`, test-only `xunit.v3`, and dual-licensed crates where elected)
 
 ```text
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -194,11 +172,9 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### SIL Open Font License 1.1 (`OFL-1.1` — applies to the Inter Typeface)
+### SIL Open Font License 1.1 (`OFL-1.1` — applies to Selawik & Inter Typefaces)
 
 ```text
-Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
-
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://openfontlicense.org
@@ -284,8 +260,10 @@ MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
 OF COPYRIGHT, PATENT, TRADE SECRET, OR OTHER RIGHT. IN NO EVENT SHALL THE
 COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, SPECIAL,
-EXEMPLARY, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE USE
-OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE
-FONT SOFTWARE.
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```

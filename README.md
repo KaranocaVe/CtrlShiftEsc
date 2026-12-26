@@ -9,8 +9,8 @@ A modern, high-performance, open-source, cross-platform desktop task manager ins
 ## Why CtrlShiftEsc?
 
 - **Native-class performance, zero WebView/Electron bloat:** All telemetry collection, delta math, caching, and process controls live in a compiled Rust Core communicating with `.NET 10` over a **single-call 8-byte-aligned flat binary arena C ABI** (`0.30 ms` median C# decode for 815 processes; `~48 MiB` live GUI RSS on macOS Apple Silicon).
-- **Windows 11 Fluent 2 clarity without faking OS concepts:** Reproduces Windows 11 Task Manager's workflows, 3-tier process grouping, 5-tier heatmaps, `Ctrl`-hold momentary freeze, and 60-tick scrolling Skia performance charts — while honestly preserving native OS semantics (`launchd` on macOS, `systemd` on Linux, SCM on Windows, Apple Silicon Unified Memory, explicit `—` availability states instead of fabricated zeros).
-- **100% MIT-compatible stack:** Zero GPL, LGPL, AGPL, or commercial UI dependencies (uses official `Avalonia.Themes.Fluent2`, MIT `ProDataGrid`, MIT `microsoft/fluentui-system-icons`, `sysinfo 0.40`, `macmon 0.13`, `nvml-wrapper`, `procfs`, `nix`, `windows 0.101`).
+- **Windows 11 Fluent 2 fidelity without faking OS concepts:** Reproduces Windows 11 Task Manager's chrome, animations, 3-tier process grouping, 5-tier heatmaps, `Ctrl`-hold momentary freeze, and 60-tick scrolling Skia performance charts — while honestly preserving native OS semantics (`launchd` on macOS, `systemd` on Linux, SCM on Windows, Apple Silicon Unified Memory, explicit `—` availability states instead of fabricated zeros).
+- **100% MIT-compatible stack:** Zero GPL, LGPL, AGPL, or commercial UI dependencies (uses official `Avalonia.Themes.Fluent2`, custom virtualized WinUI 3 tables, `CommunityToolkit.Mvvm`, `Microsoft.Data.Sqlite`, MIT `microsoft/fluentui-system-icons`, `OFL-1.1` `Selawik` & `Inter`, `sysinfo 0.40`, `macmon 0.13`, `nvml-wrapper`, `procfs`, `nix`, `windows 0.101`).
 
 ## Screenshots
 
@@ -78,7 +78,7 @@ See [docs/architecture/decisions/](docs/architecture/decisions/) for formal ADRs
 | **Linux** | ARM64 | Verified in Ubuntu 24.04 Docker & CI | Container & CI verified (non-privileged) | `.tar.gz` + `.deb` |
 | **Linux** | x86-64 | Verified on GitHub Actions CI | CI runner verified | `.tar.gz` + `.deb` |
 | **Windows** | x86-64 | Cross-checked + GitHub Actions CI | CI runner verified (see verification matrix) | Portable `.zip` |
-| **Windows** | ARM64 | GitHub Actions `windows-11-arm` CI | CI runner verified (local VM encrypted; see matrix) | Portable `.zip` |
+| **Windows** | ARM64 | Verified on `windows-11-arm` CI & Win11 VM | Verified live side-by-side vs `Taskmgr.exe` on Windows 11 Pro 25H2 ARM64 (200% DPI) | Portable `.zip` |
 
 Full details: [docs/testing/verification-matrix.md](docs/testing/verification-matrix.md).
 
@@ -92,7 +92,7 @@ Measured on **Apple M5 (10 cores, 32 GiB RAM, macOS 27.3)** with ~815 live proce
 - **Self-contained macOS desktop GUI live steady-state:** `~48.4 MiB` RSS, `0.7%` raw CPU (`0.07%` normalized)
 - **Controlled workload accuracy:** `16/16` invariants passed (`9.92%` observed vs `10.0%` 1-core burn, `0.00%` compressed RAM delta vs `vm_stat`)
 
-Full reproducible harness and measurements: [docs/testing/benchmarks.md](docs/testing/benchmarks.md) & [benchmarks/run_benchmarks.py](benchmarks/run_benchmarks.py).
+Run steady-state benchmarks anytime with `just bench` (`cse-cli bench`). Full measurements: [docs/testing/benchmarks.md](docs/testing/benchmarks.md).
 
 ## Building from Source
 
@@ -100,41 +100,37 @@ Full reproducible harness and measurements: [docs/testing/benchmarks.md](docs/te
 
 - **Rust >= 1.95** (Edition 2024) with `rustfmt` and `clippy`
 - **.NET 10.0 LTS SDK** (`net10.0`)
-- Platform build tools: Xcode Command Line Tools (macOS), Visual Studio Build Tools (Windows), or `build-essential pkg-config libssl-dev libdbus-1-dev libx11-6 libfontconfig1` (Linux)
+- **[`just`](https://github.com/casey/just)** command runner
+- Platform build tools: Xcode Command Line Tools (macOS), Visual Studio Build Tools (Windows), or `just install-linux-deps` on Debian/Ubuntu Linux
 
 ### Quick Start
 
 ```bash
-# 1. Build & test Rust Core, FFI library, and CLI
-cd core
-cargo test --workspace
-cargo build --release -p ctrlshiftesc-ffi -p cse-cli
-./target/release/cse-cli capabilities
-./target/release/cse-cli snapshot --top 10
-cd ..
+# List all recipes
+just
 
-# 2. Stage native library for your RID (e.g. osx-arm64, linux-x64, linux-arm64, win-x64)
-mkdir -p src/CtrlShiftEsc.Managed/runtimes/osx-arm64/native
-cp core/target/release/libctrlshiftesc_core.dylib src/CtrlShiftEsc.Managed/runtimes/osx-arm64/native/
+# Run full lint, formatting, license, and vulnerability checks
+just lint
 
-# 3. Build, test, and run the Avalonia desktop app
-dotnet build CtrlShiftEsc.sln -c Release
-dotnet test CtrlShiftEsc.sln -c Release --no-build
-dotnet run --project src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c Release
-```
+# Build Rust Core, stage native FFI library, build .NET, and run all tests
+just ci
 
-### Linux Docker Verification
+# Launch the Avalonia desktop application natively
+just run
 
-```bash
-bash docker/run-linux-tests.sh
+# Run steady-state telemetry benchmark
+just bench
+
+# Run reproducible non-privileged Linux Docker verification
+just docker-test
 ```
 
 ## Current Limitations
 
-- **macOS signing & notarization:** Packaged `.app`/`.dmg` builds default to ad-hoc signing (`CODESIGN_IDENTITY=-`) unless Developer ID credentials are provided; Gatekeeper notarization is not enabled on unsigned builds.
+- **macOS signing & notarization:** Packaged `.app`/`.dmg` builds default to bottom-up ad-hoc signing (`CODESIGN_IDENTITY=-`) unless Developer ID credentials are provided; Gatekeeper notarization is not enabled on unsigned builds.
 - **macOS CPU affinity:** Intentionally disabled (`Unsupported`) because XNU does not expose deterministic core pinning to userspace.
 - **Per-process network throughput:** Unprivileged OS APIs vary by platform; unavailable metrics display `—` with explicit capability tooltips rather than fake zeros.
-- **Windows desktop visual verification:** Automated builds and headless Skia tests run natively on GitHub Actions (`windows-2025` x64 and `windows-11-arm`); interactive physical-GPU / UAC desktop testing on Windows hardware remains tracked in Issue `#8`.
+- **Remaining physical hardware coverage:** Bare-metal Intel Mac, physical Wayland/X11 Linux GPU/systemd, and bare-metal Windows WDDM physical GPU testing remain tracked in Issue `#8`.
 
 ## License
 

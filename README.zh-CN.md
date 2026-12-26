@@ -9,8 +9,8 @@
 ## 核心特性
 
 - **原生级性能，拒绝 WebView / Electron 臃肿：** 所有系统采集、增量计算、缓存与进程控制均位于 Rust Core，通过**单次调用 8 字节对齐平坦二进制 Arena C ABI** 与 `.NET 10` 通信（815 个进程 C# 零拷贝解码中位数仅 `0.30 ms`，macOS Apple Silicon 实测桌面 GUI 驻留内存约 `48.4 MiB`）。
-- **Windows 11 Fluent 2 体验，同时严格尊重各平台语义：** 完整复刻三层进程分组、五级热力图、按住 `Ctrl` 瞬时冻结列表（后台图表持续采样不中断）与 60 秒滚动 Skia 性能曲线；在 macOS/Linux 上绝不伪造 Windows 概念（真实呈现 `launchd`、`systemd`、Apple Silicon 统一内存，并以 `—` 与原因提示如实标注不可用指标，绝不用 `0` 掩盖）。
-- **100% MIT 兼容开源生态：** 零 GPL / LGPL / AGPL / 商业控件依赖（使用官方 `Avalonia.Themes.Fluent2`、MIT `ProDataGrid`、MIT `microsoft/fluentui-system-icons`、`sysinfo 0.40`、`macmon 0.13`、`nvml-wrapper`、`procfs`、`nix`、`windows 0.101`）。
+- **高保真 Windows 11 Fluent 2 体验，同时严格尊重各平台语义：** 完整复刻窗口视觉、微动效、三层进程分组、五级热力图、按住 `Ctrl` 瞬时冻结列表（后台图表持续采样不中断）与 60 秒滚动 Skia 性能曲线；在 macOS/Linux 上绝不伪造 Windows 概念（真实呈现 `launchd`、`systemd`、Apple Silicon 统一内存，并以 `—` 与原因提示如实标注不可用指标，绝不用 `0` 掩盖）。
+- **100% MIT 兼容开源生态：** 零 GPL / LGPL / AGPL / 商业控件依赖（使用官方 `Avalonia.Themes.Fluent2`、自研虚拟化 WinUI 3 表格、`CommunityToolkit.Mvvm`、`Microsoft.Data.Sqlite`、MIT `microsoft/fluentui-system-icons`、`OFL-1.1` `Selawik`/`Inter`、`sysinfo 0.40`、`macmon 0.13`、`nvml-wrapper`、`procfs`、`nix`、`windows 0.101`）。
 
 ## 界面预览
 
@@ -46,44 +46,36 @@
 - **macOS 打包桌面 GUI 实时运行：** 驻留内存约 `48.4 MiB`，原始 CPU `0.7%`（10 核归一化 `0.07%`）
 - **受控负载数据正确性：** `16/16` 项全部通过（单核满载实测归一化 CPU `9.92%` vs 理论 `10.0%`，压缩内存相对 `vm_stat` 误差 `0.00%`）
 
-详细数据与复现脚本见 [docs/testing/benchmarks.md](docs/testing/benchmarks.md) 与 [benchmarks/run_benchmarks.py](benchmarks/run_benchmarks.py)。
+随时可通过 `just bench`（底层调用 `cse-cli bench`）复测稳态采样耗时，完整基线见 [docs/testing/benchmarks.md](docs/testing/benchmarks.md)。
 
 ## 从源码构建
 
-依赖：**Rust >= 1.95**（Edition 2024）、**.NET 10.0 LTS SDK**（`net10.0`）及对应平台基础编译工具链。
+依赖：**Rust >= 1.95**（Edition 2024）、**.NET 10.0 LTS SDK**（`net10.0`）、[**`just`**](https://github.com/casey/just) 及对应平台基础编译工具链。
 
 ```bash
-# 1. 编译并测试 Rust Core、FFI 与 CLI
-cd core
-cargo test --workspace
-cargo build --release -p ctrlshiftesc-ffi -p cse-cli
-./target/release/cse-cli capabilities
-./target/release/cse-cli snapshot --top 10
-cd ..
+# 查看所有命令
+just
 
-# 2. 将生成的动态库放入对应 RID 目录（如 osx-arm64 / linux-x64 / linux-arm64 / win-x64）
-mkdir -p src/CtrlShiftEsc.Managed/runtimes/osx-arm64/native
-cp core/target/release/libctrlshiftesc_core.dylib src/CtrlShiftEsc.Managed/runtimes/osx-arm64/native/
+# 运行格式、Clippy、许可证与安全审计检查
+just lint
 
-# 3. 编译、测试并启动 Avalonia 桌面应用
-dotnet build CtrlShiftEsc.sln -c Release
-dotnet test CtrlShiftEsc.sln -c Release --no-build
-dotnet run --project src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c Release
-```
+# 完整构建 Rust Core / FFI / .NET 并运行全部测试
+just ci
 
-在非特权 Linux Docker 容器中运行完整测试套件：
+# 原生启动 Avalonia 桌面应用
+just run
 
-```bash
-bash docker/run-linux-tests.sh
+# 在非特权 Linux Docker 容器中运行完整测试与 Xvfb 冒烟验证
+just docker-test
 ```
 
 ## 当前已知限制与验证矩阵
 
 详见 [docs/testing/verification-matrix.md](docs/testing/verification-matrix.md)：
 
-- **macOS 签名与公证：** 未配置 Developer ID 证书时默认采用 ad-hoc 签名，未经 Apple Gatekeeper 公证。
+- **macOS 签名与公证：** 未配置 Developer ID 证书时默认采用自底向上 ad-hoc 签名，未经 Apple Gatekeeper 公证。
 - **macOS CPU 亲和性：** XNU 内核不向用户态暴露硬性核心绑定，界面明确禁用并提示原因。
-- **Windows 桌面实机交互验证：** Windows x64 与 ARM64 通过 GitHub Actions 原生构建与无头测试验证；物理 GPU 与交互式 UAC 验证持续在 Issue `#8` 中跟踪。
+- **其余实机硬件覆盖：** Windows 11 Pro 25H2 ARM64 已完成 200% DPI 实机并排验证；Intel Mac、物理 Linux Wayland/X11 GPU/systemd 及物理机 Windows WDDM GPU 验证持续在 Issue `#8` 中跟踪。
 
 ## 开源许可证
 
