@@ -27,6 +27,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        if (OperatingSystem.IsWindows())
+        {
+            // Enable DirectWrite ClearType subpixel antialiasing so Segoe UI / Microsoft YaHei UI
+            // match native Win11 stem thickness instead of thin Skia grayscale AA.
+            TextOptions.SetTextRenderingMode(this, TextRenderingMode.SubpixelAntialias);
+        }
+
         DataContextChanged += OnDataContextChanged;
         SizeChanged += OnWindowSizeChanged;
         PositionChanged += OnWindowPositionChanged;

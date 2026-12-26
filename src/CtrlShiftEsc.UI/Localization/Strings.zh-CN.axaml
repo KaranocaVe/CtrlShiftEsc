@@ -98,6 +98,7 @@
   <sys:String x:Key="Str.Group.BackgroundProcesses">后台进程</sys:String>
   <sys:String x:Key="Str.Group.WindowsProcesses">Windows 进程</sys:String>
   <sys:String x:Key="Str.Group.SystemProcesses">系统进程</sys:String>
+  <sys:String x:Key="Str.Process.Bit32Suffix"> (32 位)</sys:String>
 
   <!-- ===================== 表格列标题 ===================== -->
   <sys:String x:Key="Str.Col.Name">名称</sys:String>
@@ -381,6 +382,13 @@
   <sys:String x:Key="Str.Priority.Normal">正常</sys:String>
   <sys:String x:Key="Str.Priority.BelowNormal">低于正常</sys:String>
   <sys:String x:Key="Str.Priority.Low">低</sys:String>
+
+  <sys:String x:Key="Str.Perf.VirtualProcessors">虚拟处理器</sys:String>
+  <sys:String x:Key="Str.Perf.VirtualMachine">虚拟机</sys:String>
+  <sys:String x:Key="Str.Col.UacVirtualization">UAC 虚拟化</sys:String>
+  <sys:String x:Key="Str.Uac.NotAllowed">不允许</sys:String>
+  <sys:String x:Key="Str.Startup.ReadOnlyTooltip">需要管理员权限才能更改此启动项。</sys:String>
+  <sys:String x:Key="Str.Services.ReadOnlyTooltip">需要管理员权限才能控制此服务。</sys:String>
 
   <!-- ===================== 对话框文本 ===================== -->
   <sys:String x:Key="Str.Dialog.Ok">确定</sys:String>

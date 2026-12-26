@@ -21,10 +21,11 @@ namespace CtrlShiftEsc.UI.Helpers;
 /// </summary>
 public static class NativeIconProvider
 {
-    private const int MaxCacheEntries = 512;
+    private const int MaxCacheEntries = 1024;
     private const int MaxNegativeCacheEntries = 2048;
+    private static readonly long NegativeCacheTtlTicks = TimeSpan.FromSeconds(60).Ticks;
     private static readonly ConcurrentDictionary<string, Bitmap> Cache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, byte> NegativeCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, long> NegativeCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, byte> InFlight = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentQueue<string> PendingNotifications = new();
     private static readonly BlockingCollection<string> WindowsWorkQueue = new(boundedCapacity: 512);
@@ -58,14 +59,31 @@ public static class NativeIconProvider
             return cached;
         }
 
-        if (NegativeCache.ContainsKey(normalized))
+        if (NegativeCache.TryGetValue(normalized, out long negTicks))
         {
-            return null;
+            if (DateTime.UtcNow.Ticks - negTicks < NegativeCacheTtlTicks)
+            {
+                return null;
+            }
+
+            NegativeCache.TryRemove(normalized, out _);
         }
 
         if (Cache.Count >= MaxCacheEntries)
         {
-            return null;
+            // Evict a batch of older entries rather than permanently freezing icon lookup.
+            int evicted = 0;
+            foreach (string key in Cache.Keys)
+            {
+                if (Cache.TryRemove(key, out _))
+                {
+                    evicted++;
+                    if (evicted >= 128)
+                    {
+                        break;
+                    }
+                }
+            }
         }
 
         if (InFlight.TryAdd(normalized, 0))
@@ -190,7 +208,7 @@ public static class NativeIconProvider
             }
             else if (NegativeCache.Count < MaxNegativeCacheEntries)
             {
-                NegativeCache.TryAdd(path, 0);
+                NegativeCache[path] = DateTime.UtcNow.Ticks;
             }
 
             InFlight.TryRemove(path, out _);
@@ -330,13 +348,20 @@ public static class NativeIconProvider
     [SupportedOSPlatform("windows")]
     private static Bitmap? ExtractWindowsIcon(string path)
     {
-        if (!File.Exists(path))
+        // 0. For packaged UWP / SystemApps / WindowsApps executables (SearchHost, LockApp, StartMenu, Store,
+        //    PhoneExperienceHost, TextInputHost, etc.), resolve the AppxManifest.xml VisualElements PNG logo first.
+        if (path.Contains(@"\SystemApps\", StringComparison.OrdinalIgnoreCase) ||
+            path.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase))
         {
-            return null;
+            Bitmap? appxIcon = TryExtractAppxManifestIcon(path);
+            if (appxIcon is not null)
+            {
+                return appxIcon;
+            }
         }
 
-        // 1. Try direct PE embedded icon first (ExtractIconExW works reliably on explorer.exe, Taskmgr.exe,
-        //    and all Win32 binaries without shell handler overhead, returning crisp 32x32 icons).
+        // 1. Try direct PE embedded icon (ExtractIconExW works reliably on explorer.exe, Taskmgr.exe,
+        //    and Win32 binaries without shell handler overhead, returning crisp 32x32 icons).
         nint hIcon = 0;
         nint hSmallTmp = 0;
         uint extracted = ExtractIconExW(path, 0, out nint hLarge, out hSmallTmp, 1);
@@ -356,7 +381,7 @@ public static class NativeIconProvider
             }
         }
 
-        // 2. Fallback to STA SHGetFileInfoW (handles shell associations & packaged apps).
+        // 2. Fallback to STA SHGetFileInfoW (handles shell associations, .lnk shortcuts & restricted paths).
         if (hIcon == 0)
         {
             var shfi = new ShFileInfoW();
@@ -391,19 +416,20 @@ public static class NativeIconProvider
             hbmColor = info.hbmColor;
             hbmMask = info.hbmMask;
 
-            if (hbmColor == 0)
+            nint sourceBm = hbmColor != 0 ? hbmColor : hbmMask;
+            if (sourceBm == 0)
             {
                 return null;
             }
 
-            if (GetObjectW(hbmColor, Marshal.SizeOf<WinBitmap>(), out WinBitmap bmp) == 0 ||
+            if (GetObjectW(sourceBm, Marshal.SizeOf<WinBitmap>(), out WinBitmap bmp) == 0 ||
                 bmp.bmWidth <= 0 || bmp.bmHeight <= 0 || bmp.bmWidth > 256 || bmp.bmHeight > 256)
             {
                 return null;
             }
 
             int width = bmp.bmWidth;
-            int height = bmp.bmHeight;
+            int height = hbmColor == 0 && bmp.bmHeight == bmp.bmWidth * 2 ? bmp.bmHeight / 2 : bmp.bmHeight;
             var pixels = new byte[width * height * 4];
 
             var bmi = new BitmapInfoHeader
@@ -420,6 +446,31 @@ public static class NativeIconProvider
             if (hdc == 0)
             {
                 return null;
+            }
+
+            if (hbmColor == 0)
+            {
+                // Monochrome icon: bottom half of hbmMask is XOR color, top half is AND transparency mask.
+                var maskPixels = new byte[width * height * 2 * 4];
+                var maskBmi = bmi with { biHeight = -(height * 2) };
+                if (GetDIBits(hdc, hbmMask, 0, (uint)(height * 2), maskPixels, ref maskBmi, DibRgbColors) == 0)
+                {
+                    return null;
+                }
+
+                int halfBytes = width * height * 4;
+                for (int i = 0; i < halfBytes; i += 4)
+                {
+                    bool transparent = maskPixels[i] > 127;
+                    byte xorVal = maskPixels[halfBytes + i];
+                    byte alpha = transparent ? (byte)0 : (byte)255;
+                    pixels[i] = xorVal;
+                    pixels[i + 1] = xorVal;
+                    pixels[i + 2] = xorVal;
+                    pixels[i + 3] = alpha;
+                }
+
+                return CreateAvaloniaBitmapFromBgra(pixels, width, height);
             }
 
             if (GetDIBits(hdc, hbmColor, 0, (uint)height, pixels, ref bmi, DibRgbColors) == 0)
@@ -457,28 +508,7 @@ public static class NativeIconProvider
                 }
             }
 
-            var wb = new WriteableBitmap(
-                new PixelSize(width, height),
-                new Vector(96, 96),
-                PixelFormat.Bgra8888,
-                AlphaFormat.Unpremul);
-            using (ILockedFramebuffer fb = wb.Lock())
-            {
-                int rowBytes = width * 4;
-                if (fb.RowBytes == rowBytes)
-                {
-                    Marshal.Copy(pixels, 0, fb.Address, pixels.Length);
-                }
-                else
-                {
-                    for (int y = 0; y < height; y++)
-                    {
-                        Marshal.Copy(pixels, y * rowBytes, fb.Address + (y * fb.RowBytes), rowBytes);
-                    }
-                }
-            }
-
-            return wb;
+            return CreateAvaloniaBitmapFromBgra(pixels, width, height);
         }
         finally
         {
@@ -502,6 +532,122 @@ public static class NativeIconProvider
                 DestroyIcon(hIcon);
             }
         }
+    }
+
+    private static Bitmap CreateAvaloniaBitmapFromBgra(byte[] pixels, int width, int height)
+    {
+        var wb = new WriteableBitmap(
+            new PixelSize(width, height),
+            new Vector(96, 96),
+            PixelFormat.Bgra8888,
+            AlphaFormat.Unpremul);
+        using (ILockedFramebuffer fb = wb.Lock())
+        {
+            int rowBytes = width * 4;
+            if (fb.RowBytes == rowBytes)
+            {
+                Marshal.Copy(pixels, 0, fb.Address, pixels.Length);
+            }
+            else
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    Marshal.Copy(pixels, y * rowBytes, fb.Address + (y * fb.RowBytes), rowBytes);
+                }
+            }
+        }
+
+        return wb;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static Bitmap? TryExtractAppxManifestIcon(string exePath)
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(exePath);
+            string? pkgRoot = null;
+            for (int depth = 0; depth < 5 && !string.IsNullOrEmpty(dir); depth++)
+            {
+                string manifest = Path.Combine(dir, "AppxManifest.xml");
+                if (File.Exists(manifest))
+                {
+                    pkgRoot = dir;
+                    break;
+                }
+
+                dir = Path.GetDirectoryName(dir);
+            }
+
+            if (pkgRoot is null)
+            {
+                return null;
+            }
+
+            XDocument doc = XDocument.Load(Path.Combine(pkgRoot, "AppxManifest.xml"));
+            string? relLogo = doc.Descendants()
+                .Where(e => e.Name.LocalName == "VisualElements")
+                .Select(e => e.Attribute("Square44x44Logo")?.Value ?? e.Attribute("Square150x150Logo")?.Value)
+                .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))
+                ?? doc.Descendants()
+                    .Where(e => e.Name.LocalName == "Logo")
+                    .Select(e => e.Value)
+                    .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+
+            if (string.IsNullOrWhiteSpace(relLogo))
+            {
+                return null;
+            }
+
+            string normalizedRel = relLogo.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+            string baseAsset = Path.Combine(pkgRoot, normalizedRel);
+            string? assetDir = Path.GetDirectoryName(baseAsset);
+            string stem = Path.GetFileNameWithoutExtension(baseAsset);
+            string ext = Path.GetExtension(baseAsset);
+            if (string.IsNullOrEmpty(ext))
+            {
+                ext = ".png";
+            }
+
+            if (!string.IsNullOrEmpty(assetDir) && Directory.Exists(assetDir))
+            {
+                string[] preferredSuffixes =
+                [
+                    ".targetsize-32_altform-unplated",
+                    ".targetsize-32",
+                    ".targetsize-48_altform-unplated",
+                    ".targetsize-48",
+                    ".targetsize-24_altform-unplated",
+                    ".scale-200",
+                    ".scale-150",
+                    ".scale-100",
+                    string.Empty,
+                ];
+
+                foreach (string suffix in preferredSuffixes)
+                {
+                    string candidate = Path.Combine(assetDir, $"{stem}{suffix}{ext}");
+                    if (File.Exists(candidate))
+                    {
+                        using FileStream fs = File.OpenRead(candidate);
+                        return new Bitmap(fs);
+                    }
+                }
+
+                string? anyMatch = Directory.EnumerateFiles(assetDir, $"{stem}*{ext}").FirstOrDefault();
+                if (anyMatch is not null)
+                {
+                    using FileStream fs = File.OpenRead(anyMatch);
+                    return new Bitmap(fs);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Manifest unreadable or malformed; fall through to standard Win32 icon extraction.
+        }
+
+        return null;
     }
 
     // ==================== MACOS .APP .ICNS PNG CHUNK DECODER ====================

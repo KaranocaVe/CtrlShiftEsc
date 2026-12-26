@@ -98,6 +98,7 @@
   <sys:String x:Key="Str.Group.BackgroundProcesses">Background processes</sys:String>
   <sys:String x:Key="Str.Group.WindowsProcesses">Windows processes</sys:String>
   <sys:String x:Key="Str.Group.SystemProcesses">System processes</sys:String>
+  <sys:String x:Key="Str.Process.Bit32Suffix"> (32 bit)</sys:String>
 
   <!-- ===================== COLUMN HEADERS ===================== -->
   <sys:String x:Key="Str.Col.Name">Name</sys:String>
@@ -381,6 +382,13 @@
   <sys:String x:Key="Str.Priority.Normal">Normal</sys:String>
   <sys:String x:Key="Str.Priority.BelowNormal">Below normal</sys:String>
   <sys:String x:Key="Str.Priority.Low">Low</sys:String>
+
+  <sys:String x:Key="Str.Perf.VirtualProcessors">Virtual processors</sys:String>
+  <sys:String x:Key="Str.Perf.VirtualMachine">Virtual machine</sys:String>
+  <sys:String x:Key="Str.Col.UacVirtualization">UAC virtualization</sys:String>
+  <sys:String x:Key="Str.Uac.NotAllowed">Not allowed</sys:String>
+  <sys:String x:Key="Str.Startup.ReadOnlyTooltip">Administrator privileges are required to change this startup item.</sys:String>
+  <sys:String x:Key="Str.Services.ReadOnlyTooltip">Administrator privileges are required to control this service.</sys:String>
 
   <!-- ===================== DIALOGS ===================== -->
   <sys:String x:Key="Str.Dialog.Ok">OK</sys:String>

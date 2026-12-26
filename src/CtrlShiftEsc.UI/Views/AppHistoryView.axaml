@@ -35,7 +35,7 @@
     <Border Grid.Row="0" Classes="page-commandbar">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <TextBlock Grid.Column="0"
-                   MinWidth="192"
+                   MinWidth="112"
                    Text="{DynamicResource Str.Nav.AppHistory}"
                    Classes="page-title" />
 
@@ -48,12 +48,6 @@
               <TextBlock Text="{DynamicResource Str.Cmd.RunNewTask}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-
-          <Border Width="1"
-                  Height="22"
-                  Margin="6,0"
-                  Background="{DynamicResource CseDividerBrush}"
-                  VerticalAlignment="Center" />
 
           <Button Classes="icon-btn"
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">

@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.ViewModels;
 
 namespace CtrlShiftEsc.UI.Views;
@@ -14,6 +15,7 @@ public partial class UsersView : UserControl
     public UsersView()
     {
         InitializeComponent();
+        TableRightClickHelper.Attach(UsersListBox);
     }
 
     private void OnRunNewTaskClick(object? sender, RoutedEventArgs e)
@@ -30,7 +32,8 @@ public partial class UsersView : UserControl
 
     private void OnContextMenuOpening(object? sender, CancelEventArgs e)
     {
-        if (DataContext is not UsersViewModel vm || vm.SelectedRow is null)
+        if (DataContext is not UsersViewModel vm ||
+            TableRightClickHelper.ShouldCancelContextMenu(UsersListBox, vm.SelectedRow is not null))
         {
             e.Cancel = true;
         }

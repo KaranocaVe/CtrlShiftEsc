@@ -116,12 +116,12 @@
                 x:Name="SearchShellBorder"
                 Classes="search-shell"
                 IsVisible="{Binding IsSearchEnabled}"
-                MaxWidth="394"
+                MaxWidth="360"
                 MinWidth="120"
                 Height="32"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
-                Margin="8,0,46,0">
+                Margin="12,0,12,0">
           <Panel>
             <Grid ColumnDefinitions="Auto,*,Auto">
               <PathIcon Grid.Column="0"
@@ -251,45 +251,49 @@
         </Button>
 
         <!-- Primary 7 Pages (40 DIP vertical pitch: Height=36, Margin=4,2) -->
-        <ItemsControl Grid.Row="1" ItemsSource="{Binding NavItems}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:NavItemViewModel">
-              <Button Classes="nav-item"
-                      Classes.selected="{Binding IsSelected}"
-                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNavPageCommand}"
-                      CommandParameter="{Binding Page}"
-                      ToolTip.Tip="{Binding Title}">
-                <Grid ColumnDefinitions="40,*">
-                  <!-- Crisp 3x16 Accent Active Pill flush-left @ x=4..7 (CornerRadius=1.5) -->
-                  <Border Grid.Column="0"
-                          Width="3" Height="16"
-                          Margin="0"
-                          CornerRadius="1.5"
-                          Background="{DynamicResource CseAccentBrush}"
-                          HorizontalAlignment="Left"
-                          VerticalAlignment="Center"
-                          IsVisible="{Binding IsSelected}" />
+        <ScrollViewer Grid.Row="1"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding NavItems}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:NavItemViewModel">
+                <Button Classes="nav-item"
+                        Classes.selected="{Binding IsSelected}"
+                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNavPageCommand}"
+                        CommandParameter="{Binding Page}"
+                        ToolTip.Tip="{Binding Title}">
+                  <Grid ColumnDefinitions="40,*">
+                    <!-- Crisp 3x16 Accent Active Pill cleanly inset inside rounded selection rect -->
+                    <Border Grid.Column="0"
+                            Width="3" Height="16"
+                            Margin="3,0,0,0"
+                            CornerRadius="1.5"
+                            Background="{DynamicResource CseAccentBrush}"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding IsSelected}" />
 
-                  <!-- Optically-sized Fluent Icon centered in 40px box -->
-                  <PathIcon Grid.Column="0"
-                            Data="{Binding ActiveIcon}"
-                            Width="{Binding IconWidth}"
-                            Height="{Binding IconHeight}"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center" />
+                    <!-- Optically-sized Fluent Icon centered in 40px box -->
+                    <PathIcon Grid.Column="0"
+                              Data="{Binding ActiveIcon}"
+                              Width="{Binding IconWidth}"
+                              Height="{Binding IconHeight}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
 
-                  <!-- Label (14px Regular, Margin="4,-1,8,-1") -->
-                  <TextBlock Grid.Column="1"
-                             Text="{Binding Title}"
-                             VerticalAlignment="Center"
-                             Margin="4,-1,8,-1"
-                             TextTrimming="CharacterEllipsis"
-                             IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNavPaneExpanded}" />
-                </Grid>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+                    <!-- Label (14px Regular, Margin="4,-1,8,-1") -->
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding Title}"
+                               VerticalAlignment="Center"
+                               Margin="4,-1,8,-1"
+                               TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNavPaneExpanded}" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
 
         <!-- Footer: Settings (no separator or elevated badge, Win11 25H2 parity) -->
         <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,7">
@@ -303,7 +307,7 @@
             <Grid ColumnDefinitions="40,*">
               <Border Grid.Column="0"
                       Width="3" Height="16"
-                      Margin="0"
+                      Margin="3,0,0,0"
                       CornerRadius="1.5"
                       Background="{DynamicResource CseAccentBrush}"
                       HorizontalAlignment="Left"
@@ -415,45 +419,48 @@
         </Grid>
       </Panel>
 
-      <!-- Compact / Minimal Overlay Drawer (< 1008 DIP) with light-dismiss backdrop scrim -->
+      <!-- Compact / Minimal Overlay Drawer (< 1008 DIP) with transparent WinUI 3 light-dismiss backdrop -->
       <Panel Grid.Column="0" Grid.ColumnSpan="2"
              IsVisible="{Binding IsOverlayDrawerOpen}">
-        <Border Background="#2E000000"
+        <Border Background="Transparent"
                 PointerPressed="OnOverlayBackdropPointerPressed" />
         <Border Width="240"
                 HorizontalAlignment="Left"
                 Background="{DynamicResource CseFlyoutBackgroundBrush}"
-                BorderBrush="{DynamicResource CseControlStrokeBrush}"
-                BorderThickness="0,1,1,0"
-                CornerRadius="0,8,0,0"
+                BorderBrush="{DynamicResource CseFlyoutBorderBrush}"
+                BorderThickness="0,1,1,1"
+                CornerRadius="0,8,8,0"
                 BoxShadow="{DynamicResource CseFlyoutShadow}">
           <Grid RowDefinitions="Auto,*,Auto">
             <Button Grid.Row="0"
                     Classes="nav-toggle"
                     Margin="4,4,4,2"
                     HorizontalAlignment="Left"
-                    IsVisible="{Binding !IsNavMinimalMode}"
                     Command="{Binding ToggleNavPaneCommand}"
                     ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
               <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
             </Button>
 
-            <ItemsControl Grid.Row="1" ItemsSource="{Binding NavItems}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:NavItemViewModel">
-                  <Button Classes="nav-item"
-                          Classes.selected="{Binding IsSelected}"
-                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNavPageCommand}"
-                          CommandParameter="{Binding Page}">
-                    <Grid ColumnDefinitions="40,*">
-                      <Border Grid.Column="0" Width="3" Height="16" Margin="0" CornerRadius="1.5" Background="{DynamicResource CseAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding IsSelected}" />
-                      <PathIcon Grid.Column="0" Data="{Binding ActiveIcon}" Width="{Binding IconWidth}" Height="{Binding IconHeight}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" Margin="4,-1,8,-1" TextTrimming="CharacterEllipsis" />
-                    </Grid>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ScrollViewer Grid.Row="1"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding NavItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:NavItemViewModel">
+                    <Button Classes="nav-item"
+                            Classes.selected="{Binding IsSelected}"
+                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectNavPageCommand}"
+                            CommandParameter="{Binding Page}">
+                      <Grid ColumnDefinitions="40,*">
+                        <Border Grid.Column="0" Width="3" Height="16" Margin="3,0,0,0" CornerRadius="1.5" Background="{DynamicResource CseAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding IsSelected}" />
+                        <PathIcon Grid.Column="0" Data="{Binding ActiveIcon}" Width="{Binding IconWidth}" Height="{Binding IconHeight}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" Margin="4,-1,8,-1" TextTrimming="CharacterEllipsis" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
 
             <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,7">
               <Button Classes="nav-item"
@@ -462,7 +469,7 @@
                       Command="{Binding SelectNavPageCommand}"
                       CommandParameter="{Binding SettingsNavItem.Page}">
                 <Grid ColumnDefinitions="40,*">
-                  <Border Grid.Column="0" Width="3" Height="16" Margin="0" CornerRadius="1.5" Background="{DynamicResource CseAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding SettingsNavItem.IsSelected}" />
+                  <Border Grid.Column="0" Width="3" Height="16" Margin="3,0,0,0" CornerRadius="1.5" Background="{DynamicResource CseAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding SettingsNavItem.IsSelected}" />
                   <PathIcon Grid.Column="0" Data="{Binding SettingsNavItem.ActiveIcon}" Width="{Binding SettingsNavItem.IconWidth}" Height="{Binding SettingsNavItem.IconHeight}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="{Binding SettingsNavItem.Title}" VerticalAlignment="Center" Margin="4,-1,8,-1" TextTrimming="CharacterEllipsis" />
                 </Grid>

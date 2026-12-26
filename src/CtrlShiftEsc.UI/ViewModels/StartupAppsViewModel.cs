@@ -168,6 +168,19 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         }
 
         string candidatePath = ExtractPathFromCommand(item.Command);
+        // On Windows (and macOS when file exists), match native Task Manager by opening OS File Properties directly.
+        if ((OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()) &&
+            !string.IsNullOrWhiteSpace(candidatePath) &&
+            (File.Exists(candidatePath) || Directory.Exists(candidatePath)))
+        {
+            (bool ok, string _) = ShellLauncher.OpenFileProperties(candidatePath);
+            if (ok)
+            {
+                _host.NotifyMinimizeOnUse();
+                return;
+            }
+        }
+
         ProcessInfo? matchingProcess = _lastSnapshot?.Processes.FirstOrDefault(p =>
             (!string.IsNullOrWhiteSpace(candidatePath) &&
              !string.IsNullOrWhiteSpace(p.ExePath) &&
@@ -286,7 +299,9 @@ public sealed partial class StartupAppsViewModel : ObservableObject
             row.AppIcon = NativeIconProvider.TryGetIcon(ExtractPathFromCommand(item.Command));
             row.ToggleDisabledTooltip = item.CanToggle
                 ? null
-                : loc.GetString("Str.Services.SipProtectedTooltip", "This startup item is system-protected and read-only.");
+                : (OperatingSystem.IsMacOS()
+                    ? loc.GetString("Str.Services.SipProtectedTooltip", "This startup item is system-protected and read-only.")
+                    : loc.GetString("Str.Startup.ReadOnlyTooltip", "Administrator privileges are required to change this startup item."));
             desired.Add(row);
         }
 
@@ -373,12 +388,17 @@ public sealed partial class StartupAppsViewModel : ObservableObject
     {
         if (snapshot.Host.Platform == PlatformId.Windows)
         {
-            double biosSeconds = TryReadWindowsBiosTimeSeconds() ?? 0.0;
-            string unit = loc.ResolvedLanguageCode == LocalizationService.SimplifiedChineseLanguageCode
-                ? "秒"
-                : "seconds";
-            string duration = string.Format(CultureInfo.InvariantCulture, "{0:F1} {1}", biosSeconds, unit);
-            return loc.FormatString("Str.Startup.LastBiosTime", duration);
+            double? biosSeconds = TryReadWindowsBiosTimeSeconds();
+            if (biosSeconds is double secs && secs > 0)
+            {
+                string unit = loc.ResolvedLanguageCode == LocalizationService.SimplifiedChineseLanguageCode
+                    ? "秒"
+                    : "seconds";
+                string duration = string.Format(CultureInfo.InvariantCulture, "{0:F1} {1}", secs, unit);
+                return loc.FormatString("Str.Startup.LastBiosTime", duration);
+            }
+
+            return string.Empty;
         }
 
         if (snapshot.Host.BootTimeUnixSecs is > 0 and <= 253_402_300_799UL)

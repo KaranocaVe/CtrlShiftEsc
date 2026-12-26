@@ -296,6 +296,8 @@ impl SysinfoBase {
                 is_removable: disk.is_removable(),
                 total_bytes: disk.total_space(),
                 available_bytes: disk.available_space(),
+                formatted_bytes: MetricValue::available(disk.total_space()),
+                has_page_file: MetricValue::unsupported(),
                 read_bytes_per_sec: MetricValue::temporarily_unavailable(),
                 write_bytes_per_sec: MetricValue::temporarily_unavailable(),
                 active_time_pct: MetricValue::unsupported(),

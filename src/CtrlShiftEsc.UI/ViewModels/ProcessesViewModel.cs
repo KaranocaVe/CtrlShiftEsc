@@ -221,9 +221,12 @@ public sealed partial class ProcessesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasSelectedProcess))]
     [NotifyPropertyChangedFor(nameof(CanEndSelectedTask))]
     [NotifyPropertyChangedFor(nameof(CanToggleEfficiencyMode))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedEfficiencyMode))]
     [NotifyPropertyChangedFor(nameof(CanOpenFileLocation))]
     [NotifyPropertyChangedFor(nameof(CanGoToDetails))]
     private ProcessRowViewModel? _selectedRow;
+
+    public bool IsSelectedEfficiencyMode => SelectedRow?.IsEfficiencyMode ?? false;
 
     [ObservableProperty]
     private string _totalCpuSummary = "0%";
@@ -1088,7 +1091,19 @@ public sealed partial class ProcessesViewModel : ObservableObject
         row.IconExePath = iconPath;
         row.AppIcon = NativeIconProvider.TryGetIcon(iconPath);
 
-        string displayTitle = members.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.DisplayName))?.DisplayName ?? groupKey;
+        string displayTitle = members.FirstOrDefault(m =>
+                !string.IsNullOrWhiteSpace(m.DisplayName) &&
+                !string.Equals(m.DisplayName, m.Name, StringComparison.OrdinalIgnoreCase))?.DisplayName
+            ?? members.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.DisplayName))?.DisplayName
+            ?? groupKey;
+
+        if (snap.Host.Platform == PlatformId.Windows &&
+            snap.Host.Arch != ArchId.X86 &&
+            members.All(m => m.Arch == ArchId.X86) &&
+            !displayTitle.Contains("(32", StringComparison.OrdinalIgnoreCase))
+        {
+            displayTitle += LocalizationService.Instance.GetString("Str.Process.Bit32Suffix", " (32 bit)");
+        }
 
         row.Name = displayTitle;
         row.CountBadge = $"({members.Count})";
@@ -1209,7 +1224,16 @@ public sealed partial class ProcessesViewModel : ObservableObject
         row.IsExpanded = false;
         row.IconExePath = proc.ExePath;
         row.AppIcon = NativeIconProvider.TryGetIcon(proc.ExePath);
-        row.Name = string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.Name : proc.DisplayName;
+        string procTitle = string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.Name : proc.DisplayName;
+        if (snap.Host.Platform == PlatformId.Windows &&
+            snap.Host.Arch != ArchId.X86 &&
+            proc.Arch == ArchId.X86 &&
+            !procTitle.Contains("(32", StringComparison.OrdinalIgnoreCase))
+        {
+            procTitle += LocalizationService.Instance.GetString("Str.Process.Bit32Suffix", " (32 bit)");
+        }
+
+        row.Name = procTitle;
         row.CountBadge = string.Empty;
         row.IsEfficiencyMode = proc.EfficiencyMode.IsAvailable && proc.EfficiencyMode.Value;
         row.IsSuspended = proc.Status is ProcessStatus.Suspended or ProcessStatus.Stopped;

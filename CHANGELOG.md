@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-26
+
+### Added
+- **Deep Windows 11 & Cross-Platform Telemetry Parity (Backward-Compatible ABI v1.0 Extensions):**
+  - Enabled `SeDebugPrivilege`, `NtQuerySystemInformation(SystemProcessIdInformation = 88)` + DOS device path resolution, `OpenProcessToken` (`TokenUser` + cached `LookupAccountSidW`, `TokenElevation`, `TokenVirtualizationAllowed`/`Enabled`), `GetFileVersionInfoExW(FILE_VER_GET_LOCALISED | FILE_VER_GET_NEUTRAL)` with active UI language preference, `GetPackageFullName` + `AppxManifest.xml` + `SHLoadIndirectString`, `NtSystemThreadInformation` suspended-thread detection (`LockApp.exe` → `Suspended`), and `IsWow64Process2` 32-bit WOW64 detection (`(32 bit)` / `(32 位)` suffix).
+  - Added SMBIOS Type 16/17 memory hardware discovery (`GetSystemFirmwareTable(RSMB)` for slots, speed, form factor), `GetSystemTimes` real CPU user/kernel split, `IOCTL_DISK_GET_LENGTH_INFO` raw disk capacity vs `Formatted` bytes, `SystemPageFileInformation` (`Page file: Yes/No`), dynamic system drive detection, SCM `SERVICE_USER_SERVICE` (`0x40`) + `ERROR_MORE_DATA` multi-chunk enumeration + `QueryServiceConfig2W` description fallback, global-first IPv6 sorting, real `cpu_time_ms` across all OSes, and x86_64 Hyper-V root-partition bare-metal discrimination.
+  - Added `UAC virtualization` column (`Not allowed` / `Disabled` / `Enabled`) and `Memory (active private)` header to **Details**, native OS file properties sheet (`ShellExecuteExW("properties")` on Windows, Finder Get Info on macOS) on **Startup apps** and **Process Properties**, Windows Appx/SystemApps `Square44x44Logo` & 1bpp monochrome icon extraction, and shared `TableRightClickHelper` (right-click selects unselected rows, cancels on blank space/tier headers, and auto-closes popups on page switch).
+
+### Changed
+- **Visual, Chart, Font, and Interaction Fidelity Overhaul:**
+  - Replaced bloated `1.25 DIP` strokes and round-cap `[4,3]` dashes in `TelemetryChartControl` / `MultiCoreGridControl` with crisp DPI-aware ~`1px` hairlines (`MathF.Max(onePx, 0.85f)`), dense fine `[2,2]` butt-cap dashed lines, `90%` top-right throughput scale reference line + clean haloed label (`450 KB/s`), real UI `SKTypeface`, and distinct deeper fill + dashed boundary for CPU Kernel Times.
+  - Promoted `"Segoe UI, Microsoft YaHei UI"` + DirectWrite ClearType (`TextOptions.SetTextRenderingMode(..., SubpixelAntialias)`) on Windows and overrode `ContentControlThemeFontFamily` globally across all OSes; tightened vertical dashed legend bars (`1.5px` / `1.2,1.2`), removed double-stacked semi-transparent nav/command fills, removed unwanted CommandBar vertical dividers across all pages, centered TitleBar search box, inset the `3×16` active nav pill, replaced the dark Overlay Drawer scrim with transparent WinUI 3 light-dismiss, preserved open Overlay Drawer across subtle Compact-mode resizes, and rendered `14×14` gear icons on every **Services** row (moving `Open Services` into `•••` to prevent clipping).
+  - Eliminated misleading telemetry fallbacks: stopped tinting unavailable (`—`) heatmap cells blue, hid Memory Slots when unavailable instead of showing `"None"`, hid fake `"0.0 s"` BIOS time when unavailable, stopped polluting Details `Description` with raw `CommandLine`, formatted integer CPU caches cleanly (`768 KB`, `24 MB`), displayed VM `Virtual processors` & `Virtual machine: Yes`, fixed priority radio checkmarks & Efficiency mode checkmarks in ContextMenus, and expanded `ProcessPropertiesDialog` to `660 DIP` so binary path & command line are unclipped.
+
 ## [0.5.0] - 2026-12-26
 
 ### Changed

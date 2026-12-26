@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.ViewModels;
 
 namespace CtrlShiftEsc.UI.Views;
@@ -14,6 +15,7 @@ public partial class ProcessesView : UserControl
     public ProcessesView()
     {
         InitializeComponent();
+        TableRightClickHelper.Attach(ProcessListBox, item => item is ProcessRowViewModel { IsMetricRow: true });
     }
 
     private void OnRunNewTaskClick(object? sender, RoutedEventArgs e)
@@ -40,7 +42,8 @@ public partial class ProcessesView : UserControl
 
     private void OnContextMenuOpening(object? sender, CancelEventArgs e)
     {
-        if (DataContext is not ProcessesViewModel vm || !vm.HasSelectedProcess)
+        if (DataContext is not ProcessesViewModel vm ||
+            TableRightClickHelper.ShouldCancelContextMenu(ProcessListBox, vm.HasSelectedProcess))
         {
             e.Cancel = true;
         }

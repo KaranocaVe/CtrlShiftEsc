@@ -48,13 +48,15 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
 
-        // On Windows 11, promote native optical-size Segoe UI Variable families and SemiBold section weight;
-        // on macOS, pair bundled Microsoft Selawik with PingFang SC and keep Medium section weight for clean CJK weight parity.
+        // On Windows 11, promote crisp Segoe UI + Microsoft YaHei UI (avoids Skia resolving thin
+        // optical Display masters on Segoe UI Variable) and override Fluent2Theme's Inter fallback.
         if (OperatingSystem.IsWindows())
         {
-            Resources["CseUiFontFamily"] = new FontFamily("Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI");
-            Resources["CseDisplayFontFamily"] = new FontFamily("Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI");
-            Resources["CseSmallFontFamily"] = new FontFamily("Segoe UI Variable Small, Segoe UI, Microsoft YaHei UI");
+            var winUiFont = new FontFamily("Segoe UI, Microsoft YaHei UI");
+            Resources["CseUiFontFamily"] = winUiFont;
+            Resources["CseDisplayFontFamily"] = winUiFont;
+            Resources["CseSmallFontFamily"] = winUiFont;
+            Resources["ContentControlThemeFontFamily"] = winUiFont;
             Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
         }
         else if (OperatingSystem.IsMacOS())
@@ -63,6 +65,16 @@ public partial class App : Application
             Resources["CseUiFontFamily"] = macUiFont;
             Resources["CseDisplayFontFamily"] = macUiFont;
             Resources["CseSmallFontFamily"] = macUiFont;
+            Resources["ContentControlThemeFontFamily"] = macUiFont;
+            Resources["CseSectionFontWeight"] = FontWeight.Medium;
+        }
+        else
+        {
+            var linuxUiFont = new FontFamily("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, Noto Sans CJK SC, DejaVu Sans");
+            Resources["CseUiFontFamily"] = linuxUiFont;
+            Resources["CseDisplayFontFamily"] = linuxUiFont;
+            Resources["CseSmallFontFamily"] = linuxUiFont;
+            Resources["ContentControlThemeFontFamily"] = linuxUiFont;
             Resources["CseSectionFontWeight"] = FontWeight.Medium;
         }
     }

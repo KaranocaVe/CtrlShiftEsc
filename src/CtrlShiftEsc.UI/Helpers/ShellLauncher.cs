@@ -9,6 +9,90 @@ namespace CtrlShiftEsc.UI.Helpers;
 /// </summary>
 public static class ShellLauncher
 {
+    public static (bool Ok, string Message) OpenFileProperties(string? filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return (false, "File path is not available.");
+        }
+
+        if (!File.Exists(filePath) && !Directory.Exists(filePath))
+        {
+            return (false, $"Path does not exist: {filePath}");
+        }
+
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var info = new ShellExecuteInfoW
+                {
+                    cbSize = Marshal.SizeOf<ShellExecuteInfoW>(),
+                    fMask = SeeMaskInvokeIdList,
+                    lpVerb = "properties",
+                    lpFile = filePath,
+                    nShow = SwShow,
+                };
+                if (ShellExecuteExW(ref info))
+                {
+                    return (true, $"Opened file properties: {filePath}");
+                }
+
+                return (false, $"ShellExecuteExW(properties) failed (Win32 error {Marshal.GetLastWin32Error()}).");
+            }
+
+            if (OperatingSystem.IsMacOS())
+            {
+                string escaped = filePath.Replace("\\", "\\\\").Replace("\"", "\\\"");
+                var psi = new ProcessStartInfo("osascript") { UseShellExecute = false };
+                psi.ArgumentList.Add("-e");
+                psi.ArgumentList.Add($"tell application \"Finder\" to open information window of (POSIX file \"{escaped}\" as alias)");
+                psi.ArgumentList.Add("-e");
+                psi.ArgumentList.Add("tell application \"Finder\" to activate");
+                Process.Start(psi);
+                return (true, $"Opened Get Info: {filePath}");
+            }
+
+            return OpenFileLocation(filePath);
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Failed to open file properties: {ex.Message}");
+        }
+    }
+
+    private const uint SeeMaskInvokeIdList = 0x0000000C;
+    private const int SwShow = 5;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ShellExecuteInfoW
+    {
+        public int cbSize;
+        public uint fMask;
+        public nint hwnd;
+        [MarshalAs(UnmanagedType.LPWStr)]
+        public string? lpVerb;
+        [MarshalAs(UnmanagedType.LPWStr)]
+        public string? lpFile;
+        [MarshalAs(UnmanagedType.LPWStr)]
+        public string? lpParameters;
+        [MarshalAs(UnmanagedType.LPWStr)]
+        public string? lpDirectory;
+        public int nShow;
+        public nint hInstApp;
+        public nint lpIDList;
+        [MarshalAs(UnmanagedType.LPWStr)]
+        public string? lpClass;
+        public nint hkeyClass;
+        public uint dwHotKey;
+        public nint hIcon;
+        public nint hProcess;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShellExecuteExW(ref ShellExecuteInfoW lpExecInfo);
+
     public static (bool Ok, string Message) OpenFileLocation(string? filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath))

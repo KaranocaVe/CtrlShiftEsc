@@ -6,16 +6,17 @@ use std::ptr;
 use std::slice;
 
 use ctrlshiftesc_domain::{
-    CpuCoreSnapshot, DiskSnapshot, GpuSnapshot, MetricAvailability, NetworkSnapshot,
-    PlatformCapabilities, ProcessSnapshot, SamplingMask, ServiceInfo, StartupAppInfo,
-    SystemSnapshot, UserSessionInfo,
+    CpuCoreSnapshot, DiskSnapshot, GpuSnapshot, NetworkSnapshot, PlatformCapabilities,
+    ProcessSnapshot, SamplingMask, ServiceInfo, StartupAppInfo, SystemSnapshot, UserSessionInfo,
 };
 
 use crate::abi::{
-    CSE_ABI_VERSION, CSE_DISK_FLAG_IS_REMOVABLE, CSE_DISK_FLAG_IS_SYSTEM,
-    CSE_GPU_FLAG_IS_SLEEPING_D3, CSE_GPU_FLAG_IS_UNIFIED_MEMORY, CSE_PROC_FLAG_EFFICIENCY_MODE,
-    CSE_PROC_FLAG_HAS_PARENT_PID, CSE_PROC_FLAG_HAS_UID, CSE_PROC_FLAG_IS_ELEVATED,
-    CSE_SNAPSHOT_MAGIC, CSE_STARTUP_FLAG_CAN_TOGGLE, CSE_STARTUP_FLAG_ENABLED, CSE_STR_NONE_OFFSET,
+    CSE_ABI_VERSION, CSE_DISK_FLAG_HAS_PAGE_FILE, CSE_DISK_FLAG_HAS_PAGE_FILE_AVAIL,
+    CSE_DISK_FLAG_IS_REMOVABLE, CSE_DISK_FLAG_IS_SYSTEM, CSE_GPU_FLAG_IS_SLEEPING_D3,
+    CSE_GPU_FLAG_IS_UNIFIED_MEMORY, CSE_PROC_FLAG_EFFICIENCY_MODE, CSE_PROC_FLAG_HAS_PARENT_PID,
+    CSE_PROC_FLAG_HAS_UID, CSE_PROC_FLAG_IS_ELEVATED, CSE_PROC_FLAG_UAC_VIRT_AVAIL,
+    CSE_PROC_FLAG_UAC_VIRT_MASK, CSE_PROC_FLAG_UAC_VIRT_SHIFT, CSE_SNAPSHOT_MAGIC,
+    CSE_STARTUP_FLAG_CAN_TOGGLE, CSE_STARTUP_FLAG_ENABLED, CSE_STR_NONE_OFFSET,
     CSE_SVC_FLAG_CAN_RESTART, CSE_SVC_FLAG_CAN_START, CSE_SVC_FLAG_CAN_STOP, CSE_SVC_FLAG_HAS_PID,
     CSE_SVC_FLAG_IS_READ_ONLY, CSE_USER_FLAG_HAS_UID, CseCpuCoreRow, CseDiskRow, CseGpuRow,
     CseNetworkRow, CsePlatformCapabilities, CseProcessRow, CseServiceRow, CseSliceDesc,
@@ -447,6 +448,17 @@ fn build_disk_row<'a>(
     if disk.is_removable {
         flags |= CSE_DISK_FLAG_IS_REMOVABLE;
     }
+    if disk.has_page_file.is_available() {
+        flags |= CSE_DISK_FLAG_HAS_PAGE_FILE_AVAIL;
+        if disk.has_page_file.value {
+            flags |= CSE_DISK_FLAG_HAS_PAGE_FILE;
+        }
+    }
+    let formatted_mib = if disk.formatted_bytes.is_available() && disk.formatted_bytes.value > 0 {
+        ((disk.formatted_bytes.value / (1024 * 1024)).max(1)).min(u64::from(u32::MAX)) as u32
+    } else {
+        0
+    };
 
     Ok(CseDiskRow {
         total_bytes: disk.total_bytes,
@@ -472,10 +484,7 @@ fn build_disk_row<'a>(
         write_iops_avail: disk.write_iops.availability as u8,
         avg_latency_ms_avail: disk.avg_latency_ms.availability as u8,
         queue_depth_avail: disk.queue_depth.availability as u8,
-        _pad0: 0,
-        _pad1: 0,
-        _pad2: 0,
-        _pad3: 0,
+        formatted_mib,
     })
 }
 
@@ -596,13 +605,17 @@ fn build_process_row<'a>(
     if proc_snap.is_elevated.value {
         flags |= CSE_PROC_FLAG_IS_ELEVATED;
     }
+    if proc_snap.uac_virtualization.is_available() {
+        flags |= CSE_PROC_FLAG_UAC_VIRT_AVAIL;
+        flags |= (u32::from(proc_snap.uac_virtualization.value) << CSE_PROC_FLAG_UAC_VIRT_SHIFT)
+            & CSE_PROC_FLAG_UAC_VIRT_MASK;
+    }
 
     Ok(CseProcessRow {
         start_time_ns: proc_snap.identity.start_time_ns,
         cpu_pct: proc_snap.cpu_pct.value,
         cpu_raw_pct: proc_snap.cpu_raw_pct.value,
-        // Cumulative process CPU time is not yet populated by core ProcessSnapshot.
-        cpu_time_ms: 0,
+        cpu_time_ms: proc_snap.cpu_time_ms.value,
         memory_working_bytes: proc_snap.memory_working_bytes.value,
         memory_rss_bytes: proc_snap.memory_rss_bytes.value,
         memory_virtual_bytes: proc_snap.memory_virtual_bytes.value,
@@ -634,7 +647,7 @@ fn build_process_row<'a>(
         arch: proc_snap.arch as u8,
         cpu_pct_avail: proc_snap.cpu_pct.availability as u8,
         cpu_raw_pct_avail: proc_snap.cpu_raw_pct.availability as u8,
-        cpu_time_ms_avail: MetricAvailability::TemporarilyUnavailable as u8,
+        cpu_time_ms_avail: proc_snap.cpu_time_ms.availability as u8,
         memory_working_bytes_avail: proc_snap.memory_working_bytes.availability as u8,
         memory_rss_bytes_avail: proc_snap.memory_rss_bytes.availability as u8,
         memory_virtual_bytes_avail: proc_snap.memory_virtual_bytes.availability as u8,

@@ -563,17 +563,37 @@ public sealed class TelemetryChartControl : Control
         public readonly SKPaint BorderPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
         public readonly SKPaint PrimaryStrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
         public readonly SKPaint PrimaryFillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
-        public readonly SKPaint SecondaryStrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
+        public readonly SKPaint SecondaryStrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeJoin = SKStrokeJoin.Miter, StrokeCap = SKStrokeCap.Butt };
         public readonly SKPaint SecondaryFillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
         public readonly SKPaint CrosshairPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
         public readonly SKPaint DotPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
-        public readonly SKPaint DotHaloPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 1.5f };
+        public readonly SKPaint DotHaloPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 1f };
         public readonly SKPaint BadgeBgPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
         public readonly SKPaint BadgeBorderPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 1f };
         public readonly SKPaint BadgeTextPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
 
-        public readonly SKPathEffect DashEffect = SKPathEffect.CreateDash([4f, 3f], 0f);
-        public readonly SKFont BadgeFont = new(SKTypeface.Default, 11f) { Subpixel = true };
+        public readonly SKPathEffect DashEffect = SKPathEffect.CreateDash([2f, 2f], 0f);
+        public readonly SKFont BadgeFont = new(ResolveUiTypeface(), 11f) { Subpixel = true };
+
+        private static SKTypeface ResolveUiTypeface()
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return SKTypeface.FromFamilyName("Microsoft YaHei UI")
+                    ?? SKTypeface.FromFamilyName("Segoe UI")
+                    ?? SKTypeface.Default;
+            }
+
+            if (OperatingSystem.IsMacOS())
+            {
+                return SKTypeface.FromFamilyName("PingFang SC")
+                    ?? SKTypeface.FromFamilyName("Helvetica Neue")
+                    ?? SKTypeface.Default;
+            }
+
+            return SKTypeface.FromFamilyName("Noto Sans CJK SC")
+                ?? SKTypeface.Default;
+        }
 
         public float[] PrimaryScratch = new float[RingSeries.DefaultCapacity];
         public float[] SecondaryScratch = new float[RingSeries.DefaultCapacity];
@@ -637,7 +657,7 @@ public sealed class TelemetryChartControl : Control
         RingSeries? secondarySeries,
         ChartRenderParams renderParams) : ICustomDrawOperation
     {
-        private static readonly ImmutableDashStyle SecondaryDashStyle = new([4.0, 3.0], 0.0);
+        private static readonly ImmutableDashStyle SecondaryDashStyle = new([2.0, 2.0], 0.0);
 
         private readonly ulong _primaryTick = primarySeries?.TickIndex ?? 0;
         private readonly ulong _secondaryTick = secondarySeries?.TickIndex ?? 0;
@@ -746,7 +766,7 @@ public sealed class TelemetryChartControl : Control
 
                 var drawTopScaleLine = renderParams.ShowTopScaleLine && plotHeight >= 16f;
                 var topScaleY = drawTopScaleLine
-                    ? Snap(plotTop + (plotHeight * 0.20f), scale, invScale, halfPx)
+                    ? Snap(plotTop + (plotHeight * 0.10f), scale, invScale, halfPx)
                     : 0f;
 
                 // 1. Crisp 1px pixel-aligned neutral gray gridlines (scrolling vertical phase tied to TickIndex)
@@ -787,14 +807,19 @@ public sealed class TelemetryChartControl : Control
                     }
                 }
 
-                // 1b. Subtle horizontal dashed scale reference line near the top of auto-scaling throughput charts
+                // 1b. Subtle horizontal scale reference line near top of auto-scaling throughput charts (90% line matching Win11)
                 if (drawTopScaleLine)
                 {
-                    resources.ScaleLinePaint.PathEffect = resources.DashEffect;
-                    resources.ScaleLinePaint.Color = new SKColor(borderSk.Red, borderSk.Green, borderSk.Blue, 0x66);
+                    resources.ScaleLinePaint.PathEffect = null;
+                    resources.ScaleLinePaint.Color = new SKColor(borderSk.Red, borderSk.Green, borderSk.Blue, 0x55);
                     resources.ScaleLinePaint.StrokeWidth = onePx;
                     canvas.DrawLine(plotLeft + onePx, topScaleY, plotRight - onePx, topScaleY, resources.ScaleLinePaint);
                 }
+
+                // Crisp Win11 ~1px hairline curves (avoids 2.5px bloat at 200% DPI).
+                var seriesStrokeWidth = renderParams.IsSparkline
+                    ? MathF.Max(onePx, 0.75f)
+                    : MathF.Max(onePx, 0.85f);
 
                 // 2. Primary flat translucent area fill + crisp opaque stroke (gap-aware for float.NaN)
                 if (primaryCount > 0)
@@ -816,11 +841,11 @@ public sealed class TelemetryChartControl : Control
                     canvas.DrawPath(resources.PrimaryFillPath, resources.PrimaryFillPaint);
 
                     resources.PrimaryStrokePaint.Color = strokeSk;
-                    resources.PrimaryStrokePaint.StrokeWidth = renderParams.IsSparkline ? 1.0f : 1.25f;
+                    resources.PrimaryStrokePaint.StrokeWidth = seriesStrokeWidth;
                     canvas.DrawPath(resources.PrimaryLinePath, resources.PrimaryStrokePaint);
                 }
 
-                // 3. Secondary series (CPU kernel flat translucent overlay OR Disk Write / Network Send dashed line)
+                // 3. Secondary series (CPU kernel deeper fill + fine dashed boundary OR Disk Write / Network Send dense dashed line)
                 if (secondaryCount > 0 && renderParams.SecondaryStyle != ChartSecondaryStyle.None)
                 {
                     var isFilledOverlay = renderParams.SecondaryStyle == ChartSecondaryStyle.FilledOverlay;
@@ -839,21 +864,48 @@ public sealed class TelemetryChartControl : Control
 
                     if (isFilledOverlay)
                     {
-                        resources.SecondaryFillPaint.Color = fillSk;
+                        resources.SecondaryFillPaint.Color = fillSk.WithAlpha((byte)Math.Min(0x90, fillSk.Alpha + 0x26));
                         canvas.DrawPath(resources.SecondaryFillPath, resources.SecondaryFillPaint);
 
-                        resources.SecondaryStrokePaint.PathEffect = null;
+                        resources.SecondaryStrokePaint.PathEffect = resources.DashEffect;
                         resources.SecondaryStrokePaint.Color = strokeSk;
-                        resources.SecondaryStrokePaint.StrokeWidth = 1.0f;
+                        resources.SecondaryStrokePaint.StrokeWidth = seriesStrokeWidth;
                         canvas.DrawPath(resources.SecondaryLinePath, resources.SecondaryStrokePaint);
                     }
                     else
                     {
                         resources.SecondaryStrokePaint.PathEffect = resources.DashEffect;
                         resources.SecondaryStrokePaint.Color = strokeSk;
-                        resources.SecondaryStrokePaint.StrokeWidth = renderParams.IsSparkline ? 1.0f : 1.25f;
+                        resources.SecondaryStrokePaint.StrokeWidth = seriesStrokeWidth;
                         canvas.DrawPath(resources.SecondaryLinePath, resources.SecondaryStrokePaint);
                     }
+                }
+
+                // 3b. Top-right scale reference label drawn cleanly above series with subtle canvas halo
+                if (drawTopScaleLine && plotWidth > 120f && plotHeight >= 48f)
+                {
+                    var refValue = effectiveMax * 0.9;
+                    var refLabel = FormatScaleReferenceValue(refValue, renderParams.UnitSuffix);
+                    var labelWidth = resources.BadgeFont.MeasureText(refLabel);
+                    var fm = resources.BadgeFont.Metrics;
+                    var labelX = plotRight - labelWidth - 5f;
+                    var labelBaseline = topScaleY - fm.Ascent + 2f;
+
+                    resources.BadgeBgPaint.Color = bgSk.WithAlpha(0xD8);
+                    canvas.DrawRect(
+                        new SKRect(labelX - 3f, topScaleY + onePx, plotRight - 2f, labelBaseline + fm.Descent + 1f),
+                        resources.BadgeBgPaint);
+
+                    resources.BadgeTextPaint.Color = renderParams.IsDarkTheme
+                        ? new SKColor(0xB8, 0xB8, 0xB8, 0xFF)
+                        : new SKColor(0x5C, 0x5C, 0x5C, 0xFF);
+                    canvas.DrawText(
+                        refLabel,
+                        labelX,
+                        labelBaseline,
+                        SKTextAlign.Left,
+                        resources.BadgeFont,
+                        resources.BadgeTextPaint);
                 }
 
                 // 4. Outer crisp 1px pixel-aligned neutral gray border (#757575 in Win11 25H2 Light & Dark)
@@ -937,8 +989,8 @@ public sealed class TelemetryChartControl : Control
             // Highlight dot
             resources.DotPaint.Color = strokeSk;
             resources.DotHaloPaint.Color = renderParams.IsDarkTheme ? new SKColor(0x19, 0x19, 0x19, 0xEE) : SKColors.White;
-            canvas.DrawCircle(sampleX, sampleY, 3.5f, resources.DotPaint);
-            canvas.DrawCircle(sampleX, sampleY, 3.5f, resources.DotHaloPaint);
+            canvas.DrawCircle(sampleX, sampleY, 2.75f, resources.DotPaint);
+            canvas.DrawCircle(sampleX, sampleY, 2.75f, resources.DotHaloPaint);
 
             // Pill badge text
             var samplesAgo = intervals - slot;
@@ -1024,6 +1076,45 @@ public sealed class TelemetryChartControl : Control
             return Math.Abs(secondsAgo - Math.Round(secondsAgo)) < 0.05
                 ? $"-{Math.Round(secondsAgo):F0}s"
                 : $"-{secondsAgo:F1}s";
+        }
+
+        private static string FormatScaleReferenceValue(double value, string unitSuffix)
+        {
+            var culture = CultureInfo.CurrentUICulture;
+            string trimmedUnit = unitSuffix.Trim();
+            if (trimmedUnit.Equals("MB/s", StringComparison.OrdinalIgnoreCase) ||
+                trimmedUnit.Equals("MB/秒", StringComparison.OrdinalIgnoreCase))
+            {
+                string perSec = trimmedUnit.EndsWith("/秒", StringComparison.Ordinal) ? "/秒" : "/s";
+                if (value >= 1024.0)
+                {
+                    return string.Format(culture, "{0:0.#} GB{1}", value / 1024.0, perSec);
+                }
+
+                if (value >= 1.0)
+                {
+                    return string.Format(culture, "{0:0.#} MB{1}", value, perSec);
+                }
+
+                return string.Format(culture, "{0:0} KB{1}", Math.Round(value * 1000.0), perSec);
+            }
+
+            if (trimmedUnit.Equals("Kbps", StringComparison.OrdinalIgnoreCase))
+            {
+                if (value >= 1_000_000.0)
+                {
+                    return string.Format(culture, "{0:0.#} Gbps", value / 1_000_000.0);
+                }
+
+                if (value >= 1_000.0)
+                {
+                    return string.Format(culture, "{0:0.#} Mbps", value / 1_000.0);
+                }
+
+                return string.Format(culture, "{0:0} Kbps", Math.Round(value));
+            }
+
+            return FormatBadgeValue((float)value, unitSuffix);
         }
 
         private static string FormatBadgeValue(float value, string unitSuffix)

@@ -439,10 +439,30 @@ public sealed class MultiCoreGridControl : Control
         public readonly SKPaint StrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
         public readonly SKPaint FillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
         public readonly SKPaint KernelFillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
-        public readonly SKPaint KernelStrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 1.0f };
+        public readonly SKPaint KernelStrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 0.85f, StrokeCap = SKStrokeCap.Butt };
         public readonly SKPaint LabelPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
+        public readonly SKPathEffect KernelDashEffect = SKPathEffect.CreateDash([2f, 2f], 0f);
 
-        public readonly SKFont LabelFont = new(SKTypeface.Default, 10f) { Subpixel = true };
+        public readonly SKFont LabelFont = new(ResolveGridTypeface(), 10f) { Subpixel = true };
+
+        private static SKTypeface ResolveGridTypeface()
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return SKTypeface.FromFamilyName("Microsoft YaHei UI")
+                    ?? SKTypeface.FromFamilyName("Segoe UI")
+                    ?? SKTypeface.Default;
+            }
+
+            if (OperatingSystem.IsMacOS())
+            {
+                return SKTypeface.FromFamilyName("PingFang SC")
+                    ?? SKTypeface.FromFamilyName("Helvetica Neue")
+                    ?? SKTypeface.Default;
+            }
+
+            return SKTypeface.Default;
+        }
 
         public float[] SampleScratch = new float[RingSeries.DefaultCapacity];
         public float[] KernelScratch = new float[RingSeries.DefaultCapacity];
@@ -483,7 +503,9 @@ public sealed class MultiCoreGridControl : Control
                 StrokePaint.Dispose();
                 FillPaint.Dispose();
                 KernelFillPaint.Dispose();
+                KernelStrokePaint.PathEffect = null;
                 KernelStrokePaint.Dispose();
+                KernelDashEffect.Dispose();
                 LabelPaint.Dispose();
                 LabelFont.Dispose();
             }
@@ -640,12 +662,14 @@ public sealed class MultiCoreGridControl : Control
                 resources.BackgroundPaint.Color = renderParams.IsDarkTheme ? DarkCanvasSkColor : LightCanvasSkColor;
                 resources.GridPaint.Color = gridSk;
                 resources.GridPaint.StrokeWidth = onePx;
+                var seriesStroke = MathF.Max(onePx, count > 32 ? 0.65f : 0.85f);
                 resources.FillPaint.Color = fillSk;
                 resources.StrokePaint.Color = strokeSk;
-                resources.StrokePaint.StrokeWidth = count > 32 ? 1.0f : 1.25f;
-                resources.KernelFillPaint.Color = fillSk;
+                resources.StrokePaint.StrokeWidth = seriesStroke;
+                resources.KernelFillPaint.Color = fillSk.WithAlpha((byte)Math.Min(0x90, fillSk.Alpha + 0x26));
                 resources.KernelStrokePaint.Color = strokeSk;
-                resources.KernelStrokePaint.StrokeWidth = 1.0f;
+                resources.KernelStrokePaint.PathEffect = resources.KernelDashEffect;
+                resources.KernelStrokePaint.StrokeWidth = seriesStroke;
                 resources.LabelPaint.Color = renderParams.IsDarkTheme ? DarkLabelSkColor : LightLabelSkColor;
 
                 var drawInteriorGrid = renderParams.ShowGrid && cellW >= 44f && cellH >= 32f;

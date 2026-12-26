@@ -15,7 +15,7 @@
     <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
     <Border Grid.Row="0" Classes="page-commandbar">
       <Grid ColumnDefinitions="Auto,*,Auto">
-        <StackPanel Grid.Column="0" MinWidth="192" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <StackPanel Grid.Column="0" MinWidth="96" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource Str.Nav.Services}"
                      Classes="page-title" />
           <Button Classes="command-btn active"
@@ -36,19 +36,17 @@
           <Button Classes="command-btn"
                   Command="{Binding RunNewTaskCommand}"
                   ToolTip.Tip="{DynamicResource Str.Cmd.RunNewTask}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="7">
               <PathIcon Data="{DynamicResource Icon.RunNewTask.Regular}" Width="15" Height="15" />
               <TextBlock Text="{DynamicResource Str.Cmd.RunNewTask}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
 
-          <Border Width="1" Height="22" Margin="6,0" Background="{DynamicResource CseDividerBrush}" VerticalAlignment="Center" />
-
           <Button Classes="command-btn"
                   Command="{Binding StartServiceCommand}"
                   IsEnabled="{Binding CanStartSelected}"
                   ToolTip.Tip="{Binding SelectedActionTooltip}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="7">
               <PathIcon Data="{DynamicResource Icon.Play.Regular}" Width="14" Height="14" />
               <TextBlock Text="{DynamicResource Str.Cmd.Start}" VerticalAlignment="Center" />
             </StackPanel>
@@ -58,7 +56,7 @@
                   Command="{Binding StopServiceCommand}"
                   IsEnabled="{Binding CanStopSelected}"
                   ToolTip.Tip="{Binding SelectedActionTooltip}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="7">
               <PathIcon Data="{DynamicResource Icon.Stop.Regular}" Width="14" Height="14" />
               <TextBlock Text="{DynamicResource Str.Cmd.Stop}" VerticalAlignment="Center" />
             </StackPanel>
@@ -68,20 +66,9 @@
                   Command="{Binding RestartServiceCommand}"
                   IsEnabled="{Binding CanRestartSelected}"
                   ToolTip.Tip="{Binding SelectedActionTooltip}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="7">
               <PathIcon Data="{DynamicResource Icon.RestartTask.Regular}" Width="15" Height="15" />
               <TextBlock Text="{DynamicResource Str.Cmd.Restart}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-
-          <Border Width="1" Height="22" Margin="6,0" Background="{DynamicResource CseDividerBrush}" VerticalAlignment="Center" />
-
-          <Button Classes="command-btn"
-                  Command="{Binding OpenServicesAppCommand}"
-                  ToolTip.Tip="{DynamicResource Str.Cmd.OpenServices}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <PathIcon Data="{DynamicResource Icon.OpenServices.Regular}" Width="15" Height="15" />
-              <TextBlock Text="{DynamicResource Str.Cmd.OpenServices}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
 
@@ -90,6 +77,13 @@
             <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="{DynamicResource Str.Cmd.OpenServices}"
+                          Command="{Binding OpenServicesAppCommand}">
+                  <MenuItem.Icon>
+                    <PathIcon Data="{DynamicResource Icon.OpenServices.Regular}" Width="14" Height="14" />
+                  </MenuItem.Icon>
+                </MenuItem>
+                <Separator />
                 <MenuItem Header="{DynamicResource Str.Cmd.GoToDetails}"
                           Command="{Binding GoToDetailsCommand}"
                           IsEnabled="{Binding CanGoToDetails}" />
@@ -227,12 +221,15 @@
             <TextBlock Grid.Row="1" Text="{Binding GroupColumnHeader}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
+        <Thumb Grid.Column="4" Classes="col-resizer" Tag="Group" DragDelta="OnColumnResizeDelta" ZIndex="2" />
       </Grid>
     </Border>
 
     <!-- ===================== FLAT SERVICE ROWS (DENSITY-AWARE) ===================== -->
     <Grid Grid.Row="1">
-      <ListBox Classes="cse-table"
+      <ListBox x:Name="ServicesListBox"
+               Classes="cse-table"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                ItemsSource="{Binding Rows}"
                SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
         <ListBox.ItemsPanel>
@@ -247,6 +244,7 @@
             <MenuItem Header="{DynamicResource Str.Cmd.Stop}" Command="{Binding StopServiceCommand}" IsEnabled="{Binding CanStopSelected}" />
             <MenuItem Header="{DynamicResource Str.Cmd.Restart}" Command="{Binding RestartServiceCommand}" IsEnabled="{Binding CanRestartSelected}" />
             <Separator />
+            <MenuItem Header="{DynamicResource Str.Cmd.OpenServices}" Command="{Binding OpenServicesAppCommand}" />
             <MenuItem Header="{DynamicResource Str.Cmd.GoToDetails}" Command="{Binding GoToDetailsCommand}" IsEnabled="{Binding CanGoToDetails}" />
             <MenuItem Header="{DynamicResource Str.Cmd.SearchOnline}" Command="{Binding SearchOnlineCommand}" IsEnabled="{Binding HasSelection}" />
             <MenuItem Header="{DynamicResource Str.Cmd.Copy}" Command="{Binding CopyNameCommand}" IsEnabled="{Binding HasSelection}" />
@@ -256,21 +254,29 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:ServiceRowViewModel">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=19}"
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=22}"
                   ToolTip.Tip="{Binding ReadOnlyTooltip}">
-              <!-- Name (plain razor-crisp Win11 25H2 text, no row icon) -->
+              <!-- Name + Win11 14x14 interlocking gear icon -->
               <Border Grid.Column="0"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).NameColWidth, FallbackValue=168}"
-                      Padding="16,0,6,0"
+                      Padding="10,0,6,0"
                       ClipToBounds="True">
-                <TextBlock Text="{Binding Name}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"
-                           ToolTip.Tip="{Binding Name}" />
+                <Grid ColumnDefinitions="14,*" ColumnSpacing="6">
+                  <Image Grid.Column="0"
+                         Source="{DynamicResource CseServiceGearIcon}"
+                         Width="14" Height="14"
+                         Stretch="Uniform"
+                         VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding Name}"
+                             FontFamily="{DynamicResource CseUiFontFamily}"
+                             FontSize="12"
+                             FontWeight="Normal"
+                             Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding Name}" />
+                </Grid>
               </Border>
               <!-- PID -->
               <Border Grid.Column="1"
@@ -305,10 +311,10 @@
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Group (Win11 svchost group / macOS Domain / Linux Scope) -->
+              <!-- Group (Win11 svchost group / macOS Domain / Linux Scope) with overlay-scrollbar right clearance -->
               <Border Grid.Column="4"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).GroupColWidth, FallbackValue=168}"
-                      Padding="8,0"
+                      Padding="8,0,16,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding GroupText}"
                            FontFamily="{DynamicResource CseUiFontFamily}"

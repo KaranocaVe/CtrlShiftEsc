@@ -24,6 +24,8 @@ pub const CSE_STR_NONE_OFFSET: u32 = 0xFFFF_FFFF;
 // Disk row flag bits.
 pub const CSE_DISK_FLAG_IS_SYSTEM: u32 = 0x0001;
 pub const CSE_DISK_FLAG_IS_REMOVABLE: u32 = 0x0002;
+pub const CSE_DISK_FLAG_HAS_PAGE_FILE_AVAIL: u32 = 0x0004;
+pub const CSE_DISK_FLAG_HAS_PAGE_FILE: u32 = 0x0008;
 
 // GPU row flag bits.
 pub const CSE_GPU_FLAG_IS_UNIFIED_MEMORY: u32 = 0x0001;
@@ -34,6 +36,9 @@ pub const CSE_PROC_FLAG_HAS_PARENT_PID: u32 = 0x0001;
 pub const CSE_PROC_FLAG_HAS_UID: u32 = 0x0002;
 pub const CSE_PROC_FLAG_EFFICIENCY_MODE: u32 = 0x0004;
 pub const CSE_PROC_FLAG_IS_ELEVATED: u32 = 0x0008;
+pub const CSE_PROC_FLAG_UAC_VIRT_AVAIL: u32 = 0x0010;
+pub const CSE_PROC_FLAG_UAC_VIRT_SHIFT: u32 = 5;
+pub const CSE_PROC_FLAG_UAC_VIRT_MASK: u32 = 0x0060;
 
 // Startup app row flag bits.
 pub const CSE_STARTUP_FLAG_ENABLED: u32 = 0x0001;
@@ -379,10 +384,8 @@ pub struct CseDiskRow {
     pub write_iops_avail: u8,
     pub avg_latency_ms_avail: u8,
     pub queue_depth_avail: u8,
-    pub _pad0: u8,
-    pub _pad1: u8,
-    pub _pad2: u8,
-    pub _pad3: u8,
+    /// Formatted partition capacity in MiB (`0` when unset/unavailable; preserves 128-byte ABI v1.0 layout).
+    pub formatted_mib: u32,
 }
 
 /// Per-network-adapter telemetry row.

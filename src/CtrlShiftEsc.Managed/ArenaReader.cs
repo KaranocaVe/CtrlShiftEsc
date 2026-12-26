@@ -161,7 +161,13 @@ public static unsafe class ArenaReader
                 ReadIops: Metric(row.read_iops, row.read_iops_avail),
                 WriteIops: Metric(row.write_iops, row.write_iops_avail),
                 AvgLatencyMs: Metric(row.avg_latency_ms, row.avg_latency_ms_avail),
-                QueueDepth: Metric(row.queue_depth, row.queue_depth_avail));
+                QueueDepth: Metric(row.queue_depth, row.queue_depth_avail),
+                FormattedBytes: row.formatted_mib > 0
+                    ? MetricValue<ulong>.Available((ulong)row.formatted_mib * 1024UL * 1024UL)
+                    : MetricValue<ulong>.Unavailable(MetricAvailability.Unsupported),
+                HasPageFile: (row.flags & NativeMethods.CSE_DISK_FLAG_HAS_PAGE_FILE_AVAIL) != 0
+                    ? MetricValue<bool>.Available((row.flags & NativeMethods.CSE_DISK_FLAG_HAS_PAGE_FILE) != 0)
+                    : MetricValue<bool>.Unavailable(MetricAvailability.Unsupported));
         }
 
         var netRows = view.Networks;
@@ -261,7 +267,10 @@ public static unsafe class ArenaReader
                 PriorityRaw: Metric(row.priority_raw, row.priority_raw_avail),
                 EfficiencyMode: Metric((row.flags & NativeMethods.CSE_PROC_FLAG_EFFICIENCY_MODE) != 0, row.efficiency_mode_avail),
                 IsElevated: Metric((row.flags & NativeMethods.CSE_PROC_FLAG_IS_ELEVATED) != 0, row.is_elevated_avail),
-                EnergyWatts: Metric(row.energy_watts, row.energy_watts_avail));
+                EnergyWatts: Metric(row.energy_watts, row.energy_watts_avail),
+                UacVirtualization: (row.flags & NativeMethods.CSE_PROC_FLAG_UAC_VIRT_AVAIL) != 0
+                    ? MetricValue<byte>.Available((byte)((row.flags & NativeMethods.CSE_PROC_FLAG_UAC_VIRT_MASK) >> (int)NativeMethods.CSE_PROC_FLAG_UAC_VIRT_SHIFT))
+                    : MetricValue<byte>.Unavailable(MetricAvailability.Unsupported));
         }
 
         var startupRows = view.StartupApps;

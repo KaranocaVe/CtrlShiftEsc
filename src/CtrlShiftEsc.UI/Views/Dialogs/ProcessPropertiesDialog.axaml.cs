@@ -49,7 +49,22 @@ public partial class ProcessPropertiesDialog : Window
 
         ExePathValue.Text = string.IsNullOrWhiteSpace(proc.ExePath) ? MetricFormatter.UnavailableDash : proc.ExePath;
         CmdLineValue.Text = string.IsNullOrWhiteSpace(proc.CommandLine) ? MetricFormatter.UnavailableDash : proc.CommandLine;
-        OpenLocationBtn.IsEnabled = !string.IsNullOrWhiteSpace(_exePath);
+        bool hasPath = !string.IsNullOrWhiteSpace(_exePath);
+        OpenLocationBtn.IsEnabled = hasPath;
+        FilePropertiesBtn.IsVisible = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+        FilePropertiesBtn.IsEnabled = hasPath;
+    }
+
+    private void OnFilePropertiesClick(object? sender, RoutedEventArgs e)
+    {
+        (bool ok, string msg) = ShellLauncher.OpenFileProperties(_exePath);
+        if (!ok && Owner?.DataContext is MainWindowViewModel mainVm)
+        {
+            mainVm.ShowNotification(
+                "warning",
+                LocalizationService.Instance.GetString("Str.Cmd.Properties", "Properties"),
+                msg);
+        }
     }
 
     private void OnOpenLocationClick(object? sender, RoutedEventArgs e)

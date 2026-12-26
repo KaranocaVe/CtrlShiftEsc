@@ -503,6 +503,12 @@ impl LinuxProvider {
                 is_removable: removable,
                 total_bytes,
                 available_bytes: avail,
+                formatted_bytes: if total_bytes > 0 {
+                    MetricValue::available(total_bytes)
+                } else {
+                    MetricValue::unsupported()
+                },
+                has_page_file: MetricValue::not_applicable(),
                 read_bytes_per_sec: read_bps,
                 write_bytes_per_sec: write_bps,
                 active_time_pct: active_pct,
@@ -874,6 +880,7 @@ impl LinuxProvider {
                 status: map_process_status(proc_info.status()),
                 cpu_pct: MetricValue::available(norm_cpu),
                 cpu_raw_pct: MetricValue::available(raw_cpu),
+                cpu_time_ms: MetricValue::available(proc_info.accumulated_cpu_time()),
                 memory_working_bytes: MetricValue::available(rss),
                 memory_rss_bytes: MetricValue::available(rss),
                 memory_virtual_bytes: MetricValue::available(proc_info.virtual_memory()),
@@ -895,6 +902,7 @@ impl LinuxProvider {
                 is_elevated: uid.map_or_else(MetricValue::temporarily_unavailable, |u| {
                     MetricValue::available(u == 0)
                 }),
+                uac_virtualization: MetricValue::not_applicable(),
                 arch: ArchId::current(),
                 publisher: None,
                 energy_watts: MetricValue::unsupported(),

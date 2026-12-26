@@ -566,14 +566,17 @@ impl MacOsProvider {
             speed_mts: MetricValue::unsupported(),
             slots_used: MetricValue::unsupported(),
             slots_total: MetricValue::unsupported(),
-            form_factor: MetricValue::available("Unified Memory".to_string()),
+            form_factor: if cfg!(target_arch = "aarch64") {
+                MetricValue::available("Unified Memory".to_string())
+            } else {
+                MetricValue::unsupported()
+            },
             cgroup_limit_bytes: MetricValue::not_applicable(),
         };
 
         // Exact Mach VM statistics breakdown (Active, Wired, Compressed, Cached Files, Purgeable, Free).
         if let Some(vm) = read_mach_vm_stats() {
             let ps = vm.page_size;
-            let active = u64::from(vm.stats.active_count).saturating_mul(ps);
             let wired = u64::from(vm.stats.wire_count).saturating_mul(ps);
             let compressed = u64::from(vm.stats.compressor_page_count).saturating_mul(ps);
             let purgeable = u64::from(vm.stats.purgeable_count).saturating_mul(ps);
@@ -595,7 +598,7 @@ impl MacOsProvider {
             mem.used_bytes = used;
             mem.available_bytes = total_bytes.saturating_sub(used);
             mem.free_bytes = free;
-            mem.active_bytes = MetricValue::available(active);
+            mem.active_bytes = MetricValue::available(app_mem);
             mem.wired_bytes = MetricValue::available(wired);
             mem.compressed_bytes = MetricValue::available(compressed);
             mem.cached_bytes = MetricValue::available(cached);
@@ -748,6 +751,12 @@ impl MacOsProvider {
                 is_removable: drv.disk_type == DiskType::Removable,
                 total_bytes,
                 available_bytes,
+                formatted_bytes: if total_bytes > 0 {
+                    MetricValue::available(total_bytes)
+                } else {
+                    MetricValue::unsupported()
+                },
+                has_page_file: MetricValue::not_applicable(),
                 read_bytes_per_sec: read_bps,
                 write_bytes_per_sec: write_bps,
                 active_time_pct: active_pct,
@@ -1037,6 +1046,7 @@ impl MacOsProvider {
                 status: map_process_status(proc_info.status()),
                 cpu_pct: MetricValue::available(norm_cpu),
                 cpu_raw_pct: MetricValue::available(raw_cpu),
+                cpu_time_ms: MetricValue::available(proc_info.accumulated_cpu_time()),
                 memory_working_bytes: working_bytes,
                 memory_rss_bytes: MetricValue::available(rss_bytes),
                 memory_virtual_bytes: MetricValue::available(proc_info.virtual_memory()),
@@ -1050,8 +1060,9 @@ impl MacOsProvider {
                 thread_count,
                 handle_or_fd_count,
                 priority_raw,
-                efficiency_mode: MetricValue::temporarily_unavailable(),
+                efficiency_mode: MetricValue::unsupported(),
                 is_elevated,
+                uac_virtualization: MetricValue::not_applicable(),
                 arch: ArchId::current(),
                 publisher: None,
                 energy_watts,

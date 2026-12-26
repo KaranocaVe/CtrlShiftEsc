@@ -227,7 +227,7 @@
       <Color x:Key="CseTextTertiaryColor">#72000000</Color>
       <Color x:Key="CseTextDisabledColor">#FF9A9A9A</Color>
       <Color x:Key="CseTitleTextForegroundColor">#FF000000</Color>
-      <Color x:Key="CseChartTextColor">#FF707070</Color>
+      <Color x:Key="CseChartTextColor">#FF5C5C5C</Color>
       <Color x:Key="CseColumnHeaderTextColor">#FF5C5C5C</Color>
       <Color x:Key="CseGroupHeaderTextColor">#FF1A1A1A</Color>
       <Color x:Key="CseLinkTextColor">#FF003E92</Color>
@@ -258,16 +258,16 @@
       <SolidColorBrush x:Key="CseCautionBrush" Color="{StaticResource CseCautionColor}" />
       <SolidColorBrush x:Key="CseCriticalBrush" Color="{StaticResource CseCriticalColor}" />
 
-      <!-- Win11 25H2 Performance Chart Palette (aero.msstyles ChartView, Light) -->
-      <Color x:Key="CseChartCpuColor">#FF006F91</Color>
-      <Color x:Key="CseChartCpuFillColor">#4D38BFEF</Color>
-      <Color x:Key="CseChartCpuKernelFillColor">#4D38BFEF</Color>
+      <!-- Win11 25H2 Performance Chart Palette (measured side-by-side against live Win11 25H2 Taskmgr.exe, Light) -->
+      <Color x:Key="CseChartCpuColor">#FF117DBB</Color>
+      <Color x:Key="CseChartCpuFillColor">#3838BFEF</Color>
+      <Color x:Key="CseChartCpuKernelFillColor">#5E117DBB</Color>
       <SolidColorBrush x:Key="CseChartCpuBrush" Color="{StaticResource CseChartCpuColor}" />
       <SolidColorBrush x:Key="CseChartCpuFillBrush" Color="{StaticResource CseChartCpuFillColor}" />
       <SolidColorBrush x:Key="CseChartCpuKernelFillBrush" Color="{StaticResource CseChartCpuKernelFillColor}" />
 
       <Color x:Key="CseChartMemoryColor">#FF095BDE</Color>
-      <Color x:Key="CseChartMemoryFillColor">#4D4C9AFF</Color>
+      <Color x:Key="CseChartMemoryFillColor">#404C9AFF</Color>
       <Color x:Key="CseBarchartInuseBackgroundColor">#FFC9E1FF</Color>
       <Color x:Key="CseBarchartAvailableBackgroundColor">#FFFFFFFF</Color>
       <SolidColorBrush x:Key="CseChartMemoryBrush" Color="{StaticResource CseChartMemoryColor}" />
@@ -275,13 +275,13 @@
       <SolidColorBrush x:Key="CseBarchartInuseBackgroundBrush" Color="{StaticResource CseBarchartInuseBackgroundColor}" />
       <SolidColorBrush x:Key="CseBarchartAvailableBackgroundBrush" Color="{StaticResource CseBarchartAvailableBackgroundColor}" />
 
-      <Color x:Key="CseChartDiskColor">#FF4A7500</Color>
-      <Color x:Key="CseChartDiskFillColor">#4D7DDB0A</Color>
+      <Color x:Key="CseChartDiskColor">#FF4D8217</Color>
+      <Color x:Key="CseChartDiskFillColor">#367DDB0A</Color>
       <SolidColorBrush x:Key="CseChartDiskBrush" Color="{StaticResource CseChartDiskColor}" />
       <SolidColorBrush x:Key="CseChartDiskFillBrush" Color="{StaticResource CseChartDiskFillColor}" />
 
-      <Color x:Key="CseChartNetworkColor">#FFBF174F</Color>
-      <Color x:Key="CseChartNetworkFillColor">#4DF36D92</Color>
+      <Color x:Key="CseChartNetworkColor">#FFB4285F</Color>
+      <Color x:Key="CseChartNetworkFillColor">#38F36D92</Color>
       <SolidColorBrush x:Key="CseChartNetworkBrush" Color="{StaticResource CseChartNetworkColor}" />
       <SolidColorBrush x:Key="CseChartNetworkFillBrush" Color="{StaticResource CseChartNetworkFillColor}" />
 
@@ -300,7 +300,7 @@
       <Color x:Key="CseHeatmapTier1Color">#FFFFF4C4</Color>
       <Color x:Key="CseHeatmapTier2Color">#FFFFE487</Color>
       <Color x:Key="CseHeatmapTier3Color">#FFFFC63D</Color>
-      <Color x:Key="CseHeatmapTier4Color">#FFFCB816</Color>
+      <Color x:Key="CseHeatmapTier4Color">#FFFCA71D</Color>
       <Color x:Key="CseHeatmapTier5Color">#FFFC682A</Color>
 
       <SolidColorBrush x:Key="CseHeatmapTier0Brush" Color="{StaticResource CseHeatmapTier0Color}" />

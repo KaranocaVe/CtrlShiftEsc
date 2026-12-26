@@ -57,9 +57,9 @@
           <!-- ==================== 1. APPEARANCE (Win11 25H2 First Section: y=110, card y=139) ==================== -->
           <TextBlock Text="{DynamicResource Str.Settings.Appearance}"
                      Classes="section-title"
-                     Margin="0,0,0,10" />
+                     Margin="0,0,0,8" />
 
-          <StackPanel Spacing="8">
+          <StackPanel Spacing="6">
             <!-- App theme -->
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
@@ -100,9 +100,9 @@
           <!-- ==================== 2. GENERAL (Win11 25H2 Second Section: y=230, cards y=259/336/413/638) ==================== -->
           <TextBlock Text="{DynamicResource Str.Settings.General}"
                      Classes="section-title"
-                     Margin="0,22,0,10" />
+                     Margin="0,20,0,8" />
 
-          <StackPanel Spacing="8">
+          <StackPanel Spacing="6">
             <!-- Default start page -->
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
@@ -327,7 +327,7 @@
                      Classes="section-title"
                      Margin="0,20,0,8" />
 
-          <StackPanel Spacing="4">
+          <StackPanel Spacing="6">
             <!-- Language -->
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
@@ -479,7 +479,7 @@
                      Classes="section-title"
                      Margin="0,20,0,8" />
 
-          <StackPanel Spacing="4">
+          <StackPanel Spacing="6">
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="12">
                 <PathIcon Grid.Row="0" Grid.Column="0"
@@ -521,7 +521,7 @@
                      Classes="section-title"
                      Margin="0,20,0,8" />
 
-          <StackPanel Spacing="4">
+          <StackPanel Spacing="6">
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
@@ -555,7 +555,7 @@
                      Classes="section-title"
                      Margin="0,20,0,8" />
 
-          <StackPanel Spacing="4">
+          <StackPanel Spacing="6">
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"

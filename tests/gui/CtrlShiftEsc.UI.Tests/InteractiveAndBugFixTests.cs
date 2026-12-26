@@ -574,7 +574,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             vm.Settings.Current.Density = RowDensityOption.Compact;
             vm.NotifySettingsApplied();
             Assert.Equal(22.0, vm.RowHeight);
-            Assert.Equal(17.0, vm.DetailsRowHeight);
+            Assert.Equal(19.0, vm.DetailsRowHeight);
 
             vm.NavigateToPage(NavPage.StartupApps);
             await vm.RequestImmediateRefreshAsync();
@@ -638,6 +638,333 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             vm.Dispose();
             DispatcherPump.Flush();
         }
+    }
+
+    // =========================================================================
+    // 7. v0.9.0 Fidelity, Deep Telemetry, Right-Click Selection & Light Visual Audit
+    // =========================================================================
+
+    [AvaloniaFact]
+    public async Task V090_Fidelity_Telemetry_RightClick_AndVisualAudit()
+    {
+        LocalizationService.Instance.SetLanguage("en");
+        if (Application.Current is App app)
+        {
+            app.ApplyTheme(AppThemeOption.Light);
+        }
+
+        // 7a. HeatmapHelper must NEVER tint unavailable ("—") cells blue
+        IBrush unavailBrush = HeatmapHelper.GetDataCellBackgroundBrush(0, HeatmapPaletteOption.SystemAccent, isDark: false, isAvailable: false);
+        Assert.Equal(Brushes.Transparent, unavailBrush);
+        IBrush zeroAvailBrush = HeatmapHelper.GetDataCellBackgroundBrush(0, HeatmapPaletteOption.SystemAccent, isDark: false, isAvailable: true);
+        Assert.NotEqual(Brushes.Transparent, zeroAvailBrush);
+
+        using var baseClient = FixtureLocator.CreateSyntheticFixtureClient();
+        SystemSnapshot baseSnap = await baseClient.SampleAsync(SamplingMask.All);
+
+        // Craft a Windows 11 25H2 ARM64 VM snapshot exercising VM metadata, unavailable SMBIOS slots,
+        // Disk Formatted/PageFile, WOW64 32-bit process, UAC virtualization, EcoQoS, and suspended state.
+        ProcessInfo wow64Proc = baseSnap.Processes[0] with
+        {
+            Pid = 9696,
+            StartTimeNs = 9696_000_000,
+            Name = "MicrosoftEdgeUpdate.exe",
+            DisplayName = "Microsoft Edge Update",
+            GroupKey = "MicrosoftEdgeUpdate.exe",
+            ExePath = @"C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe",
+            CommandLine = "\"C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\MicrosoftEdgeUpdate.exe\" /svc",
+            User = @"NT AUTHORITY\SYSTEM",
+            Tier = ProcessTier.Background,
+            Status = ProcessStatus.Running,
+            Arch = ArchId.X86,
+            PriorityRaw = MetricValue<int>.Available(13), // High
+            EfficiencyMode = MetricValue<bool>.Available(true),
+            UacVirtualization = MetricValue<byte>.Available(0), // Not allowed
+        };
+        ProcessInfo plainDescProc = baseSnap.Processes[1] with
+        {
+            Pid = 7672,
+            StartTimeNs = 7672_000_000,
+            Name = "LockApp.exe",
+            DisplayName = "LockApp.exe",
+            GroupKey = "LockApp.exe",
+            ExePath = @"C:\Windows\SystemApps\Microsoft.LockApp_cw5n1h2txyewy\LockApp.exe",
+            CommandLine = "LockApp.exe -ServerName:WindowsDefaultLockScreen.AppX",
+            User = @"WIN11\karan",
+            Tier = ProcessTier.Background,
+            Status = ProcessStatus.Suspended,
+            Arch = ArchId.Aarch64,
+            PriorityRaw = MetricValue<int>.Available(8), // Normal
+            EfficiencyMode = MetricValue<bool>.Available(false),
+            UacVirtualization = MetricValue<byte>.Available(1), // Disabled
+        };
+        ProcessInfo uacEnabledProc = baseSnap.Processes[2] with
+        {
+            Pid = 5512,
+            StartTimeNs = 5512_000_000,
+            Name = "explorer.exe",
+            DisplayName = "File Explorer",
+            GroupKey = "explorer.exe",
+            ExePath = @"C:\Windows\explorer.exe",
+            User = @"WIN11\karan",
+            Tier = ProcessTier.App,
+            Status = ProcessStatus.Running,
+            Arch = ArchId.Aarch64,
+            PriorityRaw = MetricValue<int>.Available(10), // AboveNormal
+            EfficiencyMode = MetricValue<bool>.Available(false),
+            UacVirtualization = MetricValue<byte>.Available(2), // Enabled
+        };
+
+        var procs = new List<ProcessInfo> { uacEnabledProc, wow64Proc, plainDescProc };
+        procs.AddRange(baseSnap.Processes.Skip(3));
+
+        DiskInfo winDisk = baseSnap.Disks[0] with
+        {
+            Id = "disk0",
+            Name = "Disk 0 (C:)",
+            Model = "VMware Virtual NVMe Disk",
+            DiskType = DiskType.NvmeSsd,
+            IsSystemDisk = true,
+            MountPoints = [@"C:\"],
+            TotalBytes = 120UL * 1024 * 1024 * 1024,
+            FormattedBytes = MetricValue<ulong>.Available(119UL * 1024 * 1024 * 1024),
+            HasPageFile = MetricValue<bool>.Available(true),
+            ReadBytesPerSec = MetricValue<double>.Available(0),
+            WriteBytesPerSec = MetricValue<double>.Available(69.1 * 1024),
+        };
+
+        SystemSnapshot vmSnap = baseSnap with
+        {
+            Host = baseSnap.Host with
+            {
+                Platform = PlatformId.Windows,
+                Arch = ArchId.Aarch64,
+                IsVirtualMachine = true,
+            },
+            Cpu = baseSnap.Cpu with
+            {
+                ModelName = "Apple silicon",
+                Sockets = 4,
+                LogicalCores = 4,
+                L1CacheBytes = MetricValue<ulong>.Available(768UL * 1024),
+                L2CacheBytes = MetricValue<ulong>.Available(24UL * 1024 * 1024),
+            },
+            Memory = baseSnap.Memory with
+            {
+                SlotsUsed = MetricValue<uint>.Unavailable(MetricAvailability.Unsupported),
+                SlotsTotal = MetricValue<uint>.Unavailable(MetricAvailability.Unsupported),
+            },
+            Disks = [winDisk],
+            Processes = procs,
+        };
+
+        var caps = baseClient.GetCapabilities() with
+        {
+            Platform = PlatformId.Windows,
+            Arch = ArchId.Aarch64,
+            ProcessEfficiencyMode = true,
+            ProcessPriority = true,
+            ProcessAffinity = true,
+            ProcessSuspendResume = true,
+        };
+
+        var mockClient = new StaticSnapshotCoreClient(vmSnap, caps);
+        SettingsService settings = _temp.CreateSettingsService();
+        settings.Current.Theme = AppThemeOption.Light;
+        settings.Current.Language = "en";
+        using AppHistoryStore history = _temp.CreateAppHistoryStore();
+        using var vm = new MainWindowViewModel(mockClient, settings, history, NavPage.Processes, AppThemeOption.Light, "en");
+        var window = new MainWindow { DataContext = vm, Width = 1040, Height = 680 };
+        window.Show();
+        try
+        {
+            // Pump 12 samples so CPU logical processors and Disk transfer dashed curves have rich live data
+            for (int i = 0; i < 12; i++)
+            {
+                await vm.RequestImmediateRefreshAsync();
+            }
+            Settle(window);
+
+            // 7b. Processes: WOW64 32-bit suffix + EcoQoS check state
+            ProcessRowViewModel? wowRow = vm.ProcessesVm.Rows.FirstOrDefault(r => r.Pid == 9696);
+            Assert.NotNull(wowRow);
+            Assert.Equal("Microsoft Edge Update (32 bit)", wowRow.Name);
+            vm.ProcessesVm.SelectedRow = wowRow;
+            Assert.True(vm.ProcessesVm.IsSelectedEfficiencyMode);
+            SaveInteractiveAudit(window, "v090-processes-light.png");
+
+            // 7c. TableRightClickHelper: right-clicking an unselected row selects it; blank space/TierHeader cancels
+            ProcessesView procView = Assert.IsType<ProcessesView>(window.GetVisualDescendants().OfType<ProcessesView>().First());
+            ListBox procList = procView.FindControl<ListBox>("ProcessListBox")!;
+            Assert.NotNull(procList);
+
+            ListBoxItem? tierItem = procList.GetVisualDescendants().OfType<ListBoxItem>()
+                .FirstOrDefault(i => i.DataContext is ProcessRowViewModel { IsTierHeader: true });
+            Assert.NotNull(tierItem);
+            Point tierPt = tierItem.TranslatePoint(new Point(20, 10), window)!.Value;
+            window.MouseDown(tierPt, MouseButton.Right);
+            window.MouseUp(tierPt, MouseButton.Right);
+            Settle(window);
+            Assert.True(TableRightClickHelper.ShouldCancelContextMenu(procList, vm.ProcessesVm.HasSelectedProcess));
+
+            ListBoxItem? targetProcItem = procList.GetVisualDescendants().OfType<ListBoxItem>()
+                .FirstOrDefault(i => i.DataContext is ProcessRowViewModel { Pid: 5512 });
+            Assert.NotNull(targetProcItem);
+            Point rowPt = targetProcItem.TranslatePoint(new Point(30, 10), window)!.Value;
+            window.MouseDown(rowPt, MouseButton.Right);
+            window.MouseUp(rowPt, MouseButton.Right);
+            Settle(window);
+            Assert.Equal(5512u, vm.ProcessesVm.SelectedRow?.Pid);
+            Assert.False(TableRightClickHelper.ShouldCancelContextMenu(procList, vm.ProcessesVm.HasSelectedProcess));
+
+            // 7d. Performance: VM metadata, clean integer cache, hidden unavailable Memory Slots, Disk Formatted/PageFile
+            // Switching pages MUST auto-close any open ContextMenu from ProcessesView!
+            vm.NavigateToPage(NavPage.Performance);
+            await vm.RequestImmediateRefreshAsync();
+            Settle(window);
+            Assert.False(procList.ContextMenu?.IsOpen ?? false);
+
+            Assert.True(vm.PerformanceVm.IsCpuVirtualMachine);
+            Assert.Equal("Yes", vm.PerformanceVm.CpuVirtualizationText);
+            Assert.Equal("768 KB", vm.PerformanceVm.CpuL1CacheText);
+            Assert.Equal("24 MB", vm.PerformanceVm.CpuL2CacheText);
+
+            vm.PerformanceVm.ShowLogicalProcessors = true;
+            Settle(window);
+            SaveInteractiveAudit(window, "v090-perf-cpu-logical-light.png");
+
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Memory);
+            Settle(window);
+            Assert.False(vm.PerformanceVm.ShowMemorySlots);
+
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Disk);
+            Settle(window);
+            Assert.Equal("120 GB", vm.PerformanceVm.DiskCapacityText);
+            Assert.Equal("119 GB", vm.PerformanceVm.DiskFormattedText);
+            Assert.Equal("Yes", vm.PerformanceVm.DiskPageFileText);
+            SaveInteractiveAudit(window, "v090-perf-disk-light.png");
+
+            // 7e. Details: UAC virtualization, priority radio checks, clean Description (no CommandLine pollution)
+            vm.NavigateToPage(NavPage.Details);
+            await vm.RequestImmediateRefreshAsync();
+            Settle(window);
+
+            DetailRowViewModel? dWow = vm.DetailsVm.Rows.FirstOrDefault(r => r.Pid == 9696);
+            DetailRowViewModel? dLock = vm.DetailsVm.Rows.FirstOrDefault(r => r.Pid == 7672);
+            DetailRowViewModel? dExp = vm.DetailsVm.Rows.FirstOrDefault(r => r.Pid == 5512);
+            Assert.NotNull(dWow);
+            Assert.NotNull(dLock);
+            Assert.NotNull(dExp);
+
+            Assert.Equal("Not allowed", dWow.UacText);
+            Assert.Equal("Disabled", dLock.UacText);
+            Assert.Equal("Enabled", dExp.UacText);
+            Assert.Equal("Suspended", dLock.StatusText);
+            Assert.Equal(string.Empty, dLock.Description); // must NOT leak CommandLine into Description!
+            Assert.Equal("File Explorer", dExp.Description);
+
+            vm.DetailsVm.SelectedRow = dWow;
+            Assert.True(vm.DetailsVm.IsSelectedPriorityHigh);
+            Assert.False(vm.DetailsVm.IsSelectedPriorityNormal);
+            Assert.True(vm.DetailsVm.IsSelectedEfficiencyMode);
+
+            vm.DetailsVm.SelectedRow = dExp;
+            Assert.True(vm.DetailsVm.IsSelectedPriorityAboveNormal);
+            Assert.False(vm.DetailsVm.IsSelectedEfficiencyMode);
+            SaveInteractiveAudit(window, "v090-details-light.png");
+
+            // 7f. Services: gear icons, Group resizer, no clipped Open Services button
+            vm.NavigateToPage(NavPage.Services);
+            await vm.RequestImmediateRefreshAsync();
+            Settle(window);
+            double prevGroupW = vm.ServicesVm.GroupColWidth;
+            vm.ServicesVm.AdjustColumnWidth("Group", 30);
+            Assert.Equal(prevGroupW + 30, vm.ServicesVm.GroupColWidth);
+            SaveInteractiveAudit(window, "v090-services-light.png");
+
+            // 7g. Compact Nav Overlay Drawer (760px width): transparent light-dismiss scrim
+            vm.NavigateToPage(NavPage.Processes);
+            window.Width = 760;
+            window.Height = 680;
+            vm.UpdateResponsiveLayout(760);
+            vm.ToggleNavPaneCommand.Execute(null);
+            Settle(window);
+            Assert.True(vm.IsOverlayDrawerOpen);
+            SaveInteractiveAudit(window, "v090-nav-overlay-light.png");
+            vm.ToggleNavPaneCommand.Execute(null);
+            Settle(window);
+
+            // 7h. ProcessPropertiesDialog (660px tall, Card 3 unclipped + Open File Properties button)
+            var propDialog = new ProcessPropertiesDialog(wow64Proc, PlatformId.Windows);
+            propDialog.Show();
+            try
+            {
+                Settle(propDialog);
+                Assert.True(propDialog.Height >= 660);
+                Assert.NotNull(propDialog.FindControl<Button>("FilePropertiesBtn"));
+                SaveInteractiveAudit(propDialog, "v090-proc-properties-light.png");
+            }
+            finally
+            {
+                propDialog.Close();
+            }
+        }
+        finally
+        {
+            window.Close();
+            DispatcherPump.Flush();
+        }
+    }
+
+    private sealed class StaticSnapshotCoreClient(SystemSnapshot snapshot, PlatformCapabilities caps)
+        : CtrlShiftEsc.Managed.ICoreClient
+    {
+        private int _tick;
+        public uint AbiVersion => (1u << 16) | 0u;
+        public PlatformCapabilities GetCapabilities() => caps;
+
+        public Task<SystemSnapshot> SampleAsync(SamplingMask mask = SamplingMask.All, CancellationToken cancellationToken = default)
+        {
+            int t = Interlocked.Increment(ref _tick);
+            double wave = 12.0 + (t % 7) * 8.5;
+            double writeKbps = (t % 5) switch
+            {
+                0 => 450.0,
+                1 => 69.1,
+                2 => 185.0,
+                3 => 24.0,
+                _ => 310.0,
+            };
+            double readKbps = (t % 4 == 0) ? 140.0 : 12.0;
+
+            var cores = snapshot.Cpu.Cores.Select((c, idx) =>
+                c with { UsagePct = MetricValue<double>.Available(Math.Clamp(wave + ((idx * 17 + t * 9) % 35), 2.0, 92.0)) }).ToList();
+            var disk0 = snapshot.Disks[0] with
+            {
+                ActiveTimePct = MetricValue<double>.Available((t % 5) * 4.5 + 1.0),
+                ReadBytesPerSec = MetricValue<double>.Available(readKbps * 1024.0),
+                WriteBytesPerSec = MetricValue<double>.Available(writeKbps * 1024.0),
+            };
+            SystemSnapshot varied = snapshot with
+            {
+                Cpu = snapshot.Cpu with
+                {
+                    TotalUsagePct = MetricValue<double>.Available(Math.Clamp(wave, 4.0, 90.0)),
+                    KernelUsagePct = MetricValue<double>.Available(Math.Clamp(wave * 0.35, 1.0, 40.0)),
+                    Cores = cores,
+                },
+                Disks = [disk0],
+            };
+            return Task.FromResult(varied);
+        }
+
+        public Task ExecuteProcessActionAsync(uint pid, ulong startTimeNs, ProcessActionKind action, long arg = 0, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SetProcessPriorityAsync(uint pid, ulong startTimeNs, PriorityLevel level, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SetProcessAffinityAsync(uint pid, ulong startTimeNs, ulong affinityMask, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SetProcessEfficiencyModeAsync(uint pid, ulong startTimeNs, bool enabled, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task ExecuteServiceActionAsync(string name, ServiceActionKind action, string? scope = null, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task ExecuteStartupActionAsync(string id, StartupActionKind action, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public void Dispose() { }
     }
 
     private static void Settle(Window window)

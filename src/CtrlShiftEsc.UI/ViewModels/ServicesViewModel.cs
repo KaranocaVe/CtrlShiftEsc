@@ -204,6 +204,9 @@ public sealed partial class ServicesViewModel : ObservableObject
             case "Description":
                 StatusColWidth = Math.Clamp(StatusColWidth - delta, 64, 220);
                 break;
+            case "Group":
+                GroupColWidth = Math.Clamp(GroupColWidth + delta, 80, 320);
+                break;
             case "Status":
             {
                 const double minStatus = 64;
@@ -402,7 +405,9 @@ public sealed partial class ServicesViewModel : ObservableObject
             row.CanStop = svc.CanStop;
             row.CanRestart = svc.CanRestart;
             row.ReadOnlyTooltip = svc.IsReadOnly
-                ? loc.GetString("Str.Services.SipProtectedTooltip", "Protected by OS security policy; read-only.")
+                ? (OperatingSystem.IsMacOS()
+                    ? loc.GetString("Str.Services.SipProtectedTooltip", "Protected by macOS System Integrity Protection (SIP); read-only.")
+                    : loc.GetString("Str.Services.ReadOnlyTooltip", "Administrator privileges are required to control this service."))
                 : null;
             desired.Add(row);
         }

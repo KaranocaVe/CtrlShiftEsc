@@ -17,11 +17,15 @@ use ctrlshiftesc_core::{
 use nvml_wrapper::Nvml;
 use nvml_wrapper::enum_wrappers::device::{Clock, TemperatureSensor};
 use sysinfo::System;
-use windows::Wdk::System::SystemInformation::{NtQuerySystemInformation, SystemProcessInformation};
-use windows::Win32::Foundation::{
-    CloseHandle, ERROR_BUFFER_OVERFLOW, ERROR_INVALID_PARAMETER, ERROR_SUCCESS, FILETIME,
-    GetLastError, HANDLE, HWND, LPARAM, LUID, UNICODE_STRING, WPARAM,
+use windows::Wdk::System::SystemInformation::{
+    NtQuerySystemInformation, SYSTEM_INFORMATION_CLASS, SystemProcessInformation,
 };
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_BUFFER_OVERFLOW, ERROR_INSUFFICIENT_BUFFER, ERROR_INVALID_PARAMETER,
+    ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME, GetLastError, HANDLE, HWND, LPARAM, LUID,
+    UNICODE_STRING, WPARAM,
+};
+use windows::Win32::Globalization::GetUserDefaultUILanguage;
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL,
@@ -38,18 +42,25 @@ use windows::Win32::NetworkManagement::Ndis::{
 use windows::Win32::Networking::WinSock::{
     AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_IN, SOCKADDR_IN6,
 };
-use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
+use windows::Win32::Security::{
+    AdjustTokenPrivileges, GetLengthSid, GetTokenInformation, LUID_AND_ATTRIBUTES,
+    LookupAccountSidW, LookupPrivilegeValueW, PSID, SE_DEBUG_NAME, SE_PRIVILEGE_ENABLED,
+    SID_NAME_USE, TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES, TOKEN_QUERY,
+    TOKEN_USER, TokenElevation, TokenUser, TokenVirtualizationAllowed, TokenVirtualizationEnabled,
+};
 use windows::Win32::Storage::FileSystem::{
     BusTypeFileBackedVirtual, BusTypeNvme, BusTypeVirtual, CreateFileW, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, GetFileVersionInfoSizeW, GetFileVersionInfoW, OPEN_EXISTING,
+    FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_VER_GET_LOCALISED, FILE_VER_GET_NEUTRAL,
+    GetFileVersionInfoExW, GetFileVersionInfoSizeExW, OPEN_EXISTING, QueryDosDeviceW,
     STORAGE_BUS_TYPE, VerQueryValueW,
 };
+use windows::Win32::Storage::Packaging::Appx::{GetPackageFullName, GetPackagePathByFullName};
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
 use windows::Win32::System::IO::DeviceIoControl;
 use windows::Win32::System::Ioctl::{
-    DEVICE_SEEK_PENALTY_DESCRIPTOR, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery,
-    STORAGE_DEVICE_DESCRIPTOR, STORAGE_PROPERTY_QUERY, StorageDeviceProperty,
-    StorageDeviceSeekPenaltyProperty,
+    DEVICE_SEEK_PENALTY_DESCRIPTOR, GET_LENGTH_INFORMATION, IOCTL_DISK_GET_LENGTH_INFO,
+    IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery, STORAGE_DEVICE_DESCRIPTOR,
+    STORAGE_PROPERTY_QUERY, StorageDeviceProperty, StorageDeviceSeekPenaltyProperty,
 };
 use windows::Win32::System::Performance::{
     PDH_FMT_COUNTERVALUE, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY,
@@ -64,36 +75,44 @@ use windows::Win32::System::Registry::{
 };
 use windows::Win32::System::RemoteDesktop::{
     ProcessIdToSessionId, WTS_CONNECTSTATE_CLASS, WTS_CURRENT_SERVER_HANDLE, WTS_SESSION_INFOW,
-    WTSActive, WTSClientName, WTSConnectQuery, WTSConnected, WTSDisconnected, WTSDomainName,
-    WTSDown, WTSEnumerateSessionsW, WTSFreeMemory, WTSIdle, WTSInit, WTSListen,
-    WTSQuerySessionInformationW, WTSReset, WTSShadow, WTSUserName,
+    WTSActive, WTSConnectQuery, WTSConnected, WTSDisconnected, WTSDomainName, WTSDown,
+    WTSEnumerateSessionsW, WTSFreeMemory, WTSIdle, WTSInit, WTSListen, WTSQuerySessionInformationW,
+    WTSReset, WTSShadow, WTSUserName,
 };
 use windows::Win32::System::Services::{
-    CloseServiceHandle, ControlService, ENUM_SERVICE_STATUS_PROCESSW, EnumServicesStatusExW,
-    OpenSCManagerW, OpenServiceW, QUERY_SERVICE_CONFIGW, QueryServiceConfigW, QueryServiceStatus,
-    SC_ENUM_PROCESS_INFO, SC_HANDLE, SC_MANAGER_ENUMERATE_SERVICE, SERVICE_CONTROL_STOP,
-    SERVICE_PAUSE_CONTINUE, SERVICE_PAUSED, SERVICE_QUERY_CONFIG, SERVICE_QUERY_STATUS,
-    SERVICE_RUNNING, SERVICE_START, SERVICE_START_PENDING, SERVICE_STATE_ALL, SERVICE_STATUS,
-    SERVICE_STOP, SERVICE_STOP_PENDING, SERVICE_STOPPED, SERVICE_WIN32, StartServiceW,
+    CloseServiceHandle, ControlService, ENUM_SERVICE_STATUS_PROCESSW, ENUM_SERVICE_TYPE,
+    EnumServicesStatusExW, OpenSCManagerW, OpenServiceW, QUERY_SERVICE_CONFIGW,
+    QueryServiceConfig2W, QueryServiceConfigW, QueryServiceStatus, SC_ENUM_PROCESS_INFO, SC_HANDLE,
+    SC_MANAGER_CONNECT, SC_MANAGER_ENUMERATE_SERVICE, SERVICE_CONFIG_DESCRIPTION,
+    SERVICE_CONTROL_STOP, SERVICE_DESCRIPTIONW, SERVICE_PAUSE_CONTINUE, SERVICE_PAUSED,
+    SERVICE_QUERY_CONFIG, SERVICE_QUERY_STATUS, SERVICE_RUNNING, SERVICE_START,
+    SERVICE_START_PENDING, SERVICE_STATE_ALL, SERVICE_STATUS, SERVICE_STOP, SERVICE_STOP_PENDING,
+    SERVICE_STOPPED, SERVICE_WIN32, StartServiceW,
 };
 use windows::Win32::System::SystemInformation::{
-    GetLogicalProcessorInformationEx, RelationAll, SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
+    GetLogicalProcessorInformationEx, GetSystemFirmwareTable, GetSystemWindowsDirectoryW,
+    IMAGE_FILE_MACHINE, IMAGE_FILE_MACHINE_AMD64, IMAGE_FILE_MACHINE_ARM64,
+    IMAGE_FILE_MACHINE_I386, IMAGE_FILE_MACHINE_UNKNOWN, RSMB, RelationAll,
+    SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
 };
 use windows::Win32::System::Threading::{
     ABOVE_NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS, GetCurrentProcess, GetPriorityClass,
-    GetProcessHandleCount, GetProcessInformation, GetProcessTimes, HIGH_PRIORITY_CLASS,
-    IDLE_PRIORITY_CLASS, IsProcessorFeaturePresent, NORMAL_PRIORITY_CLASS, OpenProcess,
-    OpenProcessToken, PF_VIRT_FIRMWARE_ENABLED, PROCESS_NAME_WIN32,
-    PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
-    PROCESS_POWER_THROTTLING_STATE, PROCESS_QUERY_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION,
-    PROCESS_SET_INFORMATION, PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE, ProcessPowerThrottling,
-    QueryFullProcessImageNameW, REALTIME_PRIORITY_CLASS, SetPriorityClass, SetProcessAffinityMask,
-    SetProcessInformation, TerminateProcess,
+    GetProcessHandleCount, GetProcessInformation, GetProcessTimes, GetSystemTimes,
+    HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, IsProcessorFeaturePresent, IsWow64Process2,
+    NORMAL_PRIORITY_CLASS, OpenProcess, OpenProcessToken, PF_VIRT_FIRMWARE_ENABLED,
+    PROCESS_NAME_WIN32, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+    PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE,
+    PROCESS_QUERY_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION,
+    PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE, ProcessPowerThrottling, QueryFullProcessImageNameW,
+    REALTIME_PRIORITY_CLASS, SetPriorityClass, SetProcessAffinityMask, SetProcessInformation,
+    TerminateProcess,
 };
 use windows::Win32::System::WindowsProgramming::SYSTEM_PROCESS_INFORMATION;
+use windows::Win32::UI::Shell::SHLoadIndirectString;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GWL_EXSTYLE, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowThreadProcessId,
-    IsWindowVisible, PostMessageW, WM_CLOSE, WS_EX_TOOLWINDOW,
+    EnumChildWindows, EnumWindows, GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetWindow,
+    GetWindowLongPtrW, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible,
+    PostMessageW, WM_CLOSE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, Interface as _, PCWSTR, PWSTR};
 
@@ -107,6 +126,52 @@ unsafe extern "system" {
 
 const STATUS_INFO_LENGTH_MISMATCH: i32 = 0xC000_0004_u32 as i32;
 const PE_VERSION_CACHE_MAX_ENTRIES: usize = 1024;
+const SYSTEM_PAGEFILE_INFORMATION_CLASS: SYSTEM_INFORMATION_CLASS = SYSTEM_INFORMATION_CLASS(18);
+const SYSTEM_PROCESS_ID_INFORMATION_CLASS: SYSTEM_INFORMATION_CLASS = SYSTEM_INFORMATION_CLASS(88);
+const THREAD_STATE_WAITING: u32 = 5;
+const WAIT_REASON_SUSPENDED: u32 = 5;
+
+/// Exact Windows NT `SYSTEM_THREAD_INFORMATION` layout (WDK / `ntexapi.h`) trailing each
+/// `SYSTEM_PROCESS_INFORMATION` record (`number_of_threads` entries).
+#[repr(C)]
+struct NtSystemThreadInformation {
+    kernel_time: i64,
+    user_time: i64,
+    create_time: i64,
+    wait_time: u32,
+    #[cfg(target_pointer_width = "64")]
+    _pad0: u32,
+    start_address: usize,
+    unique_process: HANDLE,
+    unique_thread: HANDLE,
+    priority: i32,
+    base_priority: i32,
+    context_switches: u32,
+    thread_state: u32,
+    wait_reason: u32,
+    #[cfg(target_pointer_width = "64")]
+    _pad1: u32,
+}
+
+#[cfg(target_pointer_width = "64")]
+const _: () = {
+    assert!(size_of::<NtSystemThreadInformation>() == 80);
+};
+
+#[repr(C)]
+struct NtSystemProcessIdInformation {
+    process_id: usize,
+    image_name: UNICODE_STRING,
+}
+
+#[repr(C)]
+struct NtSystemPageFileInformation {
+    next_entry_offset: u32,
+    total_size: u32,
+    total_in_use: u32,
+    peak_usage: u32,
+    page_file_name: UNICODE_STRING,
+}
 
 /// Exact Windows NT `SYSTEM_PROCESS_INFORMATION` layout (WDK / `ntexapi.h`) with every reserved
 /// region unpacked into typed fields. Verified at compile time against
@@ -202,6 +267,7 @@ struct NtProcessRecord {
     thread_count: u32,
     handle_count: u32,
     base_priority: i32,
+    is_suspended: bool,
     start_time_ns: u64,
     working_set_bytes: u64,
     private_working_set_bytes: u64,
@@ -229,6 +295,24 @@ struct PhysicalDriveHardwareInfo {
     model: Option<String>,
     disk_type: DiskType,
     is_removable: bool,
+    capacity_bytes: Option<u64>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct SmbiosMemoryInfo {
+    speed_mts: Option<u32>,
+    slots_used: Option<u32>,
+    slots_total: Option<u32>,
+    form_factor: Option<String>,
+}
+
+impl SmbiosMemoryInfo {
+    fn has_any(&self) -> bool {
+        self.speed_mts.is_some()
+            || self.slots_used.is_some()
+            || self.slots_total.is_some()
+            || self.form_factor.is_some()
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -468,35 +552,52 @@ pub struct WindowsProvider {
     pdh: Option<PdhCollector>,
     nvml: Option<Nvml>,
     topology: CpuTopologyInfo,
+    smbios_mem: SmbiosMemoryInfo,
+    system_drive_root: String,
+    dos_device_map: Vec<(String, String)>,
     privilege: PrivilegeLevel,
     is_virtual_machine: bool,
     virtualization_enabled: MetricValue<bool>,
+    prev_sys_times: Option<(u64, u64, u64)>,
     prev_proc_counters: HashMap<(u32, u64), PrevProcCounters>,
     last_proc_monotonic_ns: Option<u64>,
     pe_version_cache: HashMap<String, PeVersionInfo>,
+    appx_name_cache: HashMap<String, Option<String>>,
+    sid_name_cache: HashMap<Vec<u8>, String>,
     disk_hw_cache: HashMap<u32, PhysicalDriveHardwareInfo>,
 }
 
 impl WindowsProvider {
     pub fn new() -> Result<Self, CoreError> {
+        enable_debug_privilege();
         let base = SysinfoBase::new()?;
         let pdh = PdhCollector::new();
         let nvml = Nvml::init().ok();
         let topology = query_cpu_topology();
+        let smbios_mem = query_smbios_memory_info();
+        let system_drive_root = query_system_drive_root();
+        let dos_device_map = build_dos_device_map();
         let privilege = detect_windows_privilege();
         let (is_virtual_machine, virtualization_enabled) = detect_windows_virtualization();
+        let prev_sys_times = query_system_times();
 
         Ok(Self {
             base,
             pdh,
             nvml,
             topology,
+            smbios_mem,
+            system_drive_root,
+            dos_device_map,
             privilege,
             is_virtual_machine,
             virtualization_enabled,
+            prev_sys_times,
             prev_proc_counters: HashMap::new(),
             last_proc_monotonic_ns: None,
             pe_version_cache: HashMap::new(),
+            appx_name_cache: HashMap::new(),
+            sid_name_cache: HashMap::new(),
             disk_hw_cache: HashMap::new(),
         })
     }
@@ -572,6 +673,35 @@ impl WindowsProvider {
             }
         }
 
+        let (user_usage_pct, kernel_usage_pct) = if let Some(curr) = query_system_times() {
+            let res = if let Some(prev) = self.prev_sys_times {
+                let d_idle = curr.0.saturating_sub(prev.0);
+                let d_kern_total = curr.1.saturating_sub(prev.1);
+                let d_user = curr.2.saturating_sub(prev.2);
+                let d_total = d_kern_total.saturating_add(d_user);
+                if d_total > 0 {
+                    let d_kern_busy = d_kern_total.saturating_sub(d_idle);
+                    let u_pct = (d_user as f64 / d_total as f64 * 100.0).clamp(0.0, 100.0);
+                    let k_pct = (d_kern_busy as f64 / d_total as f64 * 100.0).clamp(0.0, 100.0);
+                    (MetricValue::available(u_pct), MetricValue::available(k_pct))
+                } else {
+                    (
+                        MetricValue::temporarily_unavailable(),
+                        MetricValue::temporarily_unavailable(),
+                    )
+                }
+            } else {
+                (
+                    MetricValue::temporarily_unavailable(),
+                    MetricValue::temporarily_unavailable(),
+                )
+            };
+            self.prev_sys_times = Some(curr);
+            res
+        } else {
+            (MetricValue::unsupported(), MetricValue::unsupported())
+        };
+
         CpuSnapshot {
             model_name,
             vendor_id,
@@ -581,8 +711,8 @@ impl WindowsProvider {
             total_usage_pct: MetricValue::available(
                 f64::from(self.base.system.global_cpu_usage()).clamp(0.0, 100.0),
             ),
-            user_usage_pct: MetricValue::unsupported(),
-            kernel_usage_pct: MetricValue::unsupported(),
+            user_usage_pct,
+            kernel_usage_pct,
             current_frequency_mhz: current_mhz,
             base_frequency_mhz: base_mhz
                 .map_or_else(MetricValue::unsupported, MetricValue::available),
@@ -706,10 +836,23 @@ impl WindowsProvider {
             } else {
                 MetricValue::temporarily_unavailable()
             },
-            speed_mts: MetricValue::unsupported(),
-            slots_used: MetricValue::unsupported(),
-            slots_total: MetricValue::unsupported(),
-            form_factor: MetricValue::unsupported(),
+            speed_mts: self
+                .smbios_mem
+                .speed_mts
+                .map_or_else(MetricValue::unsupported, MetricValue::available),
+            slots_used: self
+                .smbios_mem
+                .slots_used
+                .map_or_else(MetricValue::unsupported, MetricValue::available),
+            slots_total: self
+                .smbios_mem
+                .slots_total
+                .map_or_else(MetricValue::unsupported, MetricValue::available),
+            form_factor: self
+                .smbios_mem
+                .form_factor
+                .clone()
+                .map_or_else(MetricValue::unsupported, MetricValue::available),
             cgroup_limit_bytes: MetricValue::not_applicable(),
         };
 
@@ -752,6 +895,7 @@ impl WindowsProvider {
             return volumes;
         }
 
+        let pagefile_drives = query_pagefile_drives();
         let mut out = Vec::with_capacity(pdh.disks.len());
         let mut sorted: Vec<(&String, &PdhDiskValues)> = pdh.disks.iter().collect();
         sorted.sort_by(|a, b| a.0.cmp(b.0));
@@ -778,9 +922,32 @@ impl WindowsProvider {
                 })
                 .collect();
 
-            let total_bytes = matching.iter().map(|v| v.total_bytes).sum();
+            let formatted_total: u64 = matching.iter().map(|v| v.total_bytes).sum();
+            let total_bytes = hw
+                .as_ref()
+                .and_then(|h| h.capacity_bytes)
+                .filter(|&c| c > 0)
+                .unwrap_or(formatted_total);
+            let formatted_bytes = if formatted_total > 0 {
+                MetricValue::available(formatted_total)
+            } else if total_bytes > 0 {
+                MetricValue::available(total_bytes)
+            } else {
+                MetricValue::unsupported()
+            };
             let available_bytes = matching.iter().map(|v| v.available_bytes).sum();
-            let is_system = letters.iter().any(|l| l.eq_ignore_ascii_case("C:\\"));
+            let is_system = letters
+                .iter()
+                .any(|l| l.eq_ignore_ascii_case(&self.system_drive_root));
+            let has_page_file = if let Some(ref pf_drives) = pagefile_drives {
+                MetricValue::available(
+                    letters
+                        .iter()
+                        .any(|l| pf_drives.iter().any(|pf| pf.eq_ignore_ascii_case(l))),
+                )
+            } else {
+                MetricValue::unsupported()
+            };
             let fallback_type = matching.first().map_or(DiskType::Unknown, |v| v.disk_type);
             let disk_type = match hw.as_ref() {
                 Some(h) if h.disk_type != DiskType::Unknown => h.disk_type,
@@ -813,6 +980,8 @@ impl WindowsProvider {
                 is_removable,
                 total_bytes,
                 available_bytes,
+                formatted_bytes,
+                has_page_file,
                 read_bytes_per_sec: MetricValue::available(d.read_bps),
                 write_bytes_per_sec: MetricValue::available(d.write_bps),
                 active_time_pct,
@@ -1119,7 +1288,7 @@ impl WindowsProvider {
             let identity = ProcessIdentity::new(pid_u32, rec.start_time_ns);
             let name = rec.image_name.clone();
 
-            let (mut exe_path, command_line, user, sys_status) = {
+            let (mut exe_path, command_line, sys_user, sys_status) = {
                 let sys_proc = self.base.system.process(sysinfo::Pid::from_u32(pid_u32));
                 let exe = sys_proc
                     .and_then(|p| p.exe())
@@ -1143,37 +1312,52 @@ impl WindowsProvider {
             let enrichment = if pid_u32 <= 4 {
                 WinProcEnrichment {
                     exe_path: None,
+                    user: Some("NT AUTHORITY\\SYSTEM".to_string()),
+                    appx_display_name: None,
                     efficiency_mode: MetricValue::permission_denied(),
-                    is_elevated: MetricValue::permission_denied(),
+                    is_elevated: MetricValue::available(true),
+                    uac_virtualization: MetricValue::available(0),
+                    arch: ArchId::current(),
+                    priority_base: None,
                 }
             } else {
-                query_windows_process_enrichment(pid_u32, exe_path.is_none())
+                query_windows_process_enrichment(
+                    pid_u32,
+                    exe_path.is_none(),
+                    &mut self.sid_name_cache,
+                    &mut self.appx_name_cache,
+                    &self.dos_device_map,
+                )
             };
             if exe_path.is_none() {
                 exe_path = enrichment.exe_path;
             }
+            let user = enrichment.user.or(sys_user);
 
             let pe_ver = exe_path
                 .as_deref()
                 .map(|p| self.lookup_pe_version_info(p))
                 .unwrap_or_default();
-            let display_name = pe_ver
-                .file_description
+            let display_name = enrichment
+                .appx_display_name
                 .filter(|s| !s.is_empty())
+                .or_else(|| pe_ver.file_description.filter(|s| !s.is_empty()))
                 .unwrap_or_else(|| name.clone());
             let publisher = pe_ver.company_name.filter(|s| !s.is_empty());
 
             let tier = classify_windows_process_tier(
                 pid_u32,
-                Some(rec.session_id),
                 &name,
+                exe_path.as_deref(),
                 &visible_windows,
             );
 
-            let status = if let Some(st) = sys_status {
-                st
-            } else if pid_u32 == 0 {
+            let status = if pid_u32 == 0 {
                 ProcessStatus::Idle
+            } else if rec.is_suspended {
+                ProcessStatus::Suspended
+            } else if let Some(st) = sys_status {
+                st
             } else if rec.thread_count > 0 {
                 ProcessStatus::Running
             } else {
@@ -1266,6 +1450,7 @@ impl WindowsProvider {
                 status,
                 cpu_pct,
                 cpu_raw_pct,
+                cpu_time_ms: MetricValue::available(rec.total_cpu_100ns / 10_000),
                 memory_working_bytes: MetricValue::available(working_bytes),
                 memory_rss_bytes: MetricValue::available(rec.working_set_bytes),
                 memory_virtual_bytes: MetricValue::available(rec.virtual_bytes),
@@ -1278,10 +1463,13 @@ impl WindowsProvider {
                 gpu_engine,
                 thread_count: MetricValue::available(rec.thread_count),
                 handle_or_fd_count: handle_count,
-                priority_raw: MetricValue::available(rec.base_priority),
+                priority_raw: MetricValue::available(
+                    enrichment.priority_base.unwrap_or(rec.base_priority),
+                ),
                 efficiency_mode: enrichment.efficiency_mode,
                 is_elevated: enrichment.is_elevated,
-                arch: ArchId::current(),
+                uac_virtualization: enrichment.uac_virtualization,
+                arch: enrichment.arch,
                 publisher,
                 energy_watts: MetricValue::unsupported(),
             });
@@ -1331,6 +1519,7 @@ impl WindowsProvider {
             let parent_pid = proc_info.parent().map(|p| p.as_u32());
             let status = map_process_status(proc_info.status());
             let raw_cpu = f64::from(proc_info.cpu_usage());
+            let cpu_time_ms = proc_info.accumulated_cpu_time();
             let disk_usage = proc_info.disk_usage();
             let rss = proc_info.memory();
             let virt = proc_info.virtual_memory();
@@ -1346,7 +1535,8 @@ impl WindowsProvider {
             let publisher = pe_ver.company_name.filter(|s| !s.is_empty());
 
             let session_id = query_process_session_id(pid_u32);
-            let tier = classify_windows_process_tier(pid_u32, session_id, &name, visible_windows);
+            let tier =
+                classify_windows_process_tier(pid_u32, &name, exe_path.as_deref(), visible_windows);
             let norm_cpu = normalize_cpu_pct(raw_cpu, logical_cores);
 
             let (disk_r, disk_w) = match ctx.elapsed_secs {
@@ -1394,6 +1584,7 @@ impl WindowsProvider {
                 status,
                 cpu_pct: MetricValue::available(norm_cpu),
                 cpu_raw_pct: MetricValue::available(raw_cpu),
+                cpu_time_ms: MetricValue::available(cpu_time_ms),
                 memory_working_bytes: MetricValue::available(rss),
                 memory_rss_bytes: MetricValue::available(rss),
                 memory_virtual_bytes: MetricValue::available(virt),
@@ -1409,6 +1600,7 @@ impl WindowsProvider {
                 priority_raw: win_details.priority_base,
                 efficiency_mode: win_details.efficiency_mode,
                 is_elevated: win_details.is_elevated,
+                uac_virtualization: MetricValue::temporarily_unavailable(),
                 arch: ArchId::current(),
                 publisher,
                 energy_watts: MetricValue::unsupported(),
@@ -1632,7 +1824,7 @@ impl PlatformProvider for WindowsProvider {
             cpu_power: false,
             memory_compressed: true,
             memory_pressure: true,
-            memory_hardware_info: false,
+            memory_hardware_info: self.smbios_mem.has_any(),
             disk_iops_latency: self.pdh.is_some(),
             gpu_utilization: self.pdh.is_some(),
             gpu_engines: self.pdh.is_some(),
@@ -1862,6 +2054,15 @@ impl PlatformProvider for WindowsProvider {
                         u32::try_from(size_of::<PROCESS_POWER_THROTTLING_STATE>()).unwrap_or(0),
                     )
                 };
+                if res.is_ok() {
+                    let target_class = if enable {
+                        IDLE_PRIORITY_CLASS
+                    } else {
+                        NORMAL_PRIORITY_CLASS
+                    };
+                    // Pair EcoQoS with Idle/Normal priority class matching Win11 Task Manager (best-effort).
+                    let _ = unsafe { SetPriorityClass(handle, target_class) };
+                }
                 unsafe {
                     let _ = CloseHandle(handle);
                 }
@@ -2125,6 +2326,43 @@ fn query_system_process_information() -> Option<Vec<NtProcessRecord>> {
         let kernel_100ns = info.kernel_time.max(0) as u64;
         let user_100ns = info.user_time.max(0) as u64;
 
+        let entry_end = if info.next_entry_offset == 0 {
+            valid_len
+        } else {
+            offset
+                .saturating_add(info.next_entry_offset as usize)
+                .min(valid_len)
+        };
+        let thread_size = size_of::<NtSystemThreadInformation>();
+        let threads_offset = offset.saturating_add(record_size);
+        let thread_count_usize = info.number_of_threads as usize;
+        let is_suspended = if pid > 4
+            && thread_count_usize > 0
+            && threads_offset
+                .checked_add(thread_count_usize.saturating_mul(thread_size))
+                .is_some_and(|end| end <= entry_end)
+        {
+            let mut all_suspended = true;
+            for t in 0..thread_count_usize {
+                // SAFETY: bounded strictly inside `entry_end <= valid_len`.
+                let ti = unsafe {
+                    bytes_ptr
+                        .add(threads_offset + t * thread_size)
+                        .cast::<NtSystemThreadInformation>()
+                        .read_unaligned()
+                };
+                if ti.thread_state != THREAD_STATE_WAITING
+                    || ti.wait_reason != WAIT_REASON_SUSPENDED
+                {
+                    all_suspended = false;
+                    break;
+                }
+            }
+            all_suspended
+        } else {
+            false
+        };
+
         out.push(NtProcessRecord {
             pid,
             parent_pid,
@@ -2133,6 +2371,7 @@ fn query_system_process_information() -> Option<Vec<NtProcessRecord>> {
             thread_count: info.number_of_threads,
             handle_count: info.handle_count,
             base_priority: info.base_priority,
+            is_suspended,
             start_time_ns,
             working_set_bytes: info.working_set_size as u64,
             private_working_set_bytes: info.working_set_private_size.max(0) as u64,
@@ -2212,27 +2451,51 @@ fn map_win32_priority_class_to_base(priority_class: u32) -> Option<i32> {
 
 struct WinProcEnrichment {
     exe_path: Option<String>,
+    user: Option<String>,
+    appx_display_name: Option<String>,
     efficiency_mode: MetricValue<bool>,
     is_elevated: MetricValue<bool>,
+    uac_virtualization: MetricValue<u8>,
+    arch: ArchId,
+    priority_base: Option<i32>,
 }
 
-fn query_windows_process_enrichment(pid: u32, need_exe_path: bool) -> WinProcEnrichment {
+fn query_windows_process_enrichment(
+    pid: u32,
+    need_exe_path: bool,
+    sid_cache: &mut HashMap<Vec<u8>, String>,
+    appx_cache: &mut HashMap<String, Option<String>>,
+    dos_device_map: &[(String, String)],
+) -> WinProcEnrichment {
     // SAFETY: OpenProcess with PROCESS_QUERY_LIMITED_INFORMATION works unprivileged on most processes.
     let Ok(h) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }) else {
+        let exe_path = if need_exe_path {
+            query_process_image_path_via_nt(pid, dos_device_map)
+        } else {
+            None
+        };
         return WinProcEnrichment {
-            exe_path: None,
+            exe_path,
+            user: None,
+            appx_display_name: None,
             efficiency_mode: MetricValue::permission_denied(),
             is_elevated: MetricValue::permission_denied(),
+            uac_virtualization: MetricValue::permission_denied(),
+            arch: ArchId::current(),
+            priority_base: None,
         };
     };
 
     let exe_path = if need_exe_path {
-        query_process_image_path(h)
+        query_process_image_path(h).or_else(|| query_process_image_path_via_nt(pid, dos_device_map))
     } else {
         None
     };
     let efficiency_mode = query_process_efficiency_mode(h);
-    let is_elevated = query_process_is_elevated(h);
+    let (user, is_elevated, uac_virtualization) = query_process_token_info(h, sid_cache);
+    let arch = query_process_arch(h);
+    let priority_base = map_win32_priority_class_to_base(unsafe { GetPriorityClass(h) });
+    let appx_display_name = query_process_appx_display_name(h, appx_cache);
 
     // SAFETY: closes handle opened above.
     unsafe {
@@ -2241,9 +2504,584 @@ fn query_windows_process_enrichment(pid: u32, need_exe_path: bool) -> WinProcEnr
 
     WinProcEnrichment {
         exe_path,
+        user,
+        appx_display_name,
         efficiency_mode,
         is_elevated,
+        uac_virtualization,
+        arch,
+        priority_base,
     }
+}
+
+fn enable_debug_privilege() {
+    let mut token = HANDLE::default();
+    if unsafe {
+        OpenProcessToken(
+            GetCurrentProcess(),
+            TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
+            &raw mut token,
+        )
+    }
+    .is_err()
+    {
+        return;
+    }
+    let mut luid = LUID::default();
+    if unsafe { LookupPrivilegeValueW(PCWSTR::null(), SE_DEBUG_NAME, &raw mut luid) }.is_ok() {
+        let tp = TOKEN_PRIVILEGES {
+            PrivilegeCount: 1,
+            Privileges: [LUID_AND_ATTRIBUTES {
+                Luid: luid,
+                Attributes: SE_PRIVILEGE_ENABLED,
+            }],
+        };
+        let _ = unsafe { AdjustTokenPrivileges(token, false, Some(&raw const tp), 0, None, None) };
+    }
+    unsafe {
+        let _ = CloseHandle(token);
+    }
+}
+
+fn query_system_times() -> Option<(u64, u64, u64)> {
+    let mut idle = FILETIME::default();
+    let mut kernel = FILETIME::default();
+    let mut user = FILETIME::default();
+    unsafe {
+        GetSystemTimes(
+            Some(&raw mut idle),
+            Some(&raw mut kernel),
+            Some(&raw mut user),
+        )
+    }
+    .ok()?;
+    let to_u64 = |ft: FILETIME| (u64::from(ft.dwHighDateTime) << 32) | u64::from(ft.dwLowDateTime);
+    Some((to_u64(idle), to_u64(kernel), to_u64(user)))
+}
+
+fn query_system_drive_root() -> String {
+    let mut buf = [0_u16; 260];
+    let len = unsafe { GetSystemWindowsDirectoryW(Some(&mut buf)) } as usize;
+    if len >= 2 && len <= buf.len() {
+        let s = OsString::from_wide(&buf[..len])
+            .to_string_lossy()
+            .into_owned();
+        if let Some(prefix) = s.get(..2)
+            && prefix.as_bytes().get(1) == Some(&b':')
+        {
+            return format!("{prefix}\\");
+        }
+    }
+    "C:\\".to_string()
+}
+
+fn build_dos_device_map() -> Vec<(String, String)> {
+    let mut map = Vec::new();
+    let mut buf = vec![0_u16; 512];
+    for letter in b'A'..=b'Z' {
+        let drive = format!("{}:", letter as char);
+        let drive_w = to_wide_null(&drive);
+        let n = unsafe { QueryDosDeviceW(PCWSTR(drive_w.as_ptr()), Some(&mut buf)) } as usize;
+        if n > 0 {
+            let dev = utf16_slice_to_string(&buf[..n.min(buf.len())]);
+            if !dev.is_empty() {
+                map.push((dev, drive));
+            }
+        }
+    }
+    map.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
+    map
+}
+
+fn nt_device_path_to_win32(nt_path: &str, dos_device_map: &[(String, String)]) -> String {
+    let lower = nt_path.to_ascii_lowercase();
+    for (dev, drive) in dos_device_map {
+        let dev_lower = dev.to_ascii_lowercase();
+        if lower.starts_with(&dev_lower) {
+            let rest = &nt_path[dev.len()..];
+            if rest.is_empty() || rest.starts_with('\\') {
+                return format!("{drive}{rest}");
+            }
+        }
+    }
+    nt_path.to_string()
+}
+
+fn query_process_image_path_via_nt(
+    pid: u32,
+    dos_device_map: &[(String, String)],
+) -> Option<String> {
+    let mut name_buf = vec![0_u16; 512];
+    let max_bytes = u16::try_from(name_buf.len().saturating_mul(2)).ok()?;
+    let mut info = NtSystemProcessIdInformation {
+        process_id: pid as usize,
+        image_name: UNICODE_STRING {
+            Length: 0,
+            MaximumLength: max_bytes,
+            Buffer: PWSTR(name_buf.as_mut_ptr()),
+        },
+    };
+    let mut ret_len = 0_u32;
+    let status = unsafe {
+        NtQuerySystemInformation(
+            SYSTEM_PROCESS_ID_INFORMATION_CLASS,
+            (&raw mut info).cast(),
+            u32::try_from(size_of::<NtSystemProcessIdInformation>()).ok()?,
+            &raw mut ret_len,
+        )
+    };
+    if !status.is_ok() || info.image_name.Length < 2 {
+        return None;
+    }
+    let chars = (usize::from(info.image_name.Length) / 2).min(name_buf.len());
+    let nt_path = OsString::from_wide(&name_buf[..chars])
+        .to_string_lossy()
+        .trim()
+        .to_string();
+    if nt_path.is_empty() {
+        return None;
+    }
+    Some(nt_device_path_to_win32(&nt_path, dos_device_map))
+}
+
+fn query_process_arch(handle: HANDLE) -> ArchId {
+    let mut proc_machine = IMAGE_FILE_MACHINE(0);
+    let mut native_machine = IMAGE_FILE_MACHINE(0);
+    if unsafe { IsWow64Process2(handle, &raw mut proc_machine, Some(&raw mut native_machine)) }
+        .is_err()
+    {
+        return ArchId::current();
+    }
+    let effective = if proc_machine == IMAGE_FILE_MACHINE_UNKNOWN {
+        native_machine
+    } else {
+        proc_machine
+    };
+    match effective {
+        m if m == IMAGE_FILE_MACHINE_I386 => ArchId::X86,
+        m if m == IMAGE_FILE_MACHINE_AMD64 => ArchId::X86_64,
+        m if m == IMAGE_FILE_MACHINE_ARM64 => ArchId::Aarch64,
+        _ => ArchId::current(),
+    }
+}
+
+fn query_process_token_info(
+    handle: HANDLE,
+    sid_cache: &mut HashMap<Vec<u8>, String>,
+) -> (Option<String>, MetricValue<bool>, MetricValue<u8>) {
+    let mut token = HANDLE::default();
+    if unsafe { OpenProcessToken(handle, TOKEN_QUERY, &raw mut token) }.is_err() {
+        return (
+            None,
+            MetricValue::permission_denied(),
+            MetricValue::permission_denied(),
+        );
+    }
+
+    // 1. TokenElevation
+    let mut elev = TOKEN_ELEVATION::default();
+    let mut ret_len = 0_u32;
+    let is_elevated = if unsafe {
+        GetTokenInformation(
+            token,
+            TokenElevation,
+            Some((&raw mut elev).cast()),
+            u32::try_from(size_of::<TOKEN_ELEVATION>()).unwrap_or(0),
+            &raw mut ret_len,
+        )
+    }
+    .is_ok()
+    {
+        MetricValue::available(elev.TokenIsElevated != 0)
+    } else {
+        MetricValue::permission_denied()
+    };
+
+    // 2. TokenVirtualizationAllowed + TokenVirtualizationEnabled
+    let mut virt_allowed = 0_u32;
+    let mut virt_ret = 0_u32;
+    let uac_virt = if unsafe {
+        GetTokenInformation(
+            token,
+            TokenVirtualizationAllowed,
+            Some((&raw mut virt_allowed).cast()),
+            4,
+            &raw mut virt_ret,
+        )
+    }
+    .is_ok()
+    {
+        if virt_allowed == 0 {
+            MetricValue::available(0) // Not allowed
+        } else {
+            let mut virt_enabled = 0_u32;
+            let mut en_ret = 0_u32;
+            if unsafe {
+                GetTokenInformation(
+                    token,
+                    TokenVirtualizationEnabled,
+                    Some((&raw mut virt_enabled).cast()),
+                    4,
+                    &raw mut en_ret,
+                )
+            }
+            .is_ok()
+            {
+                MetricValue::available(if virt_enabled != 0 { 2 } else { 1 }) // Enabled / Disabled
+            } else {
+                MetricValue::available(1)
+            }
+        }
+    } else {
+        MetricValue::permission_denied()
+    };
+
+    // 3. TokenUser -> cached LookupAccountSidW
+    let mut user = None;
+    let mut user_len = 0_u32;
+    let _ = unsafe { GetTokenInformation(token, TokenUser, None, 0, &raw mut user_len) };
+    if user_len >= size_of::<TOKEN_USER>() as u32 {
+        let mut buf = vec![0_u8; user_len as usize];
+        if unsafe {
+            GetTokenInformation(
+                token,
+                TokenUser,
+                Some(buf.as_mut_ptr().cast()),
+                user_len,
+                &raw mut user_len,
+            )
+        }
+        .is_ok()
+        {
+            let tu = unsafe { &*buf.as_ptr().cast::<TOKEN_USER>() };
+            let sid: PSID = tu.User.Sid;
+            if !sid.0.is_null() {
+                let sid_len = unsafe { GetLengthSid(sid) } as usize;
+                if sid_len > 0 && sid_len <= 128 {
+                    let key =
+                        unsafe { std::slice::from_raw_parts(sid.0.cast::<u8>(), sid_len) }.to_vec();
+                    if let Some(cached) = sid_cache.get(&key) {
+                        user = Some(cached.clone());
+                    } else if let Some(resolved) = lookup_account_sid_name(sid) {
+                        if sid_cache.len() >= 512 {
+                            sid_cache.clear();
+                        }
+                        sid_cache.insert(key, resolved.clone());
+                        user = Some(resolved);
+                    }
+                }
+            }
+        }
+    }
+
+    unsafe {
+        let _ = CloseHandle(token);
+    }
+    (user, is_elevated, uac_virt)
+}
+
+fn lookup_account_sid_name(sid: PSID) -> Option<String> {
+    let mut name_buf = [0_u16; 256];
+    let mut name_len = name_buf.len() as u32;
+    let mut domain_buf = [0_u16; 256];
+    let mut domain_len = domain_buf.len() as u32;
+    let mut use_kind = SID_NAME_USE(0);
+    unsafe {
+        LookupAccountSidW(
+            PCWSTR::null(),
+            sid,
+            Some(PWSTR(name_buf.as_mut_ptr())),
+            &raw mut name_len,
+            Some(PWSTR(domain_buf.as_mut_ptr())),
+            &raw mut domain_len,
+            &raw mut use_kind,
+        )
+    }
+    .ok()?;
+    let name = OsString::from_wide(&name_buf[..(name_len as usize).min(name_buf.len())])
+        .to_string_lossy()
+        .trim()
+        .to_string();
+    let domain = OsString::from_wide(&domain_buf[..(domain_len as usize).min(domain_buf.len())])
+        .to_string_lossy()
+        .trim()
+        .to_string();
+    if name.is_empty() {
+        return None;
+    }
+    if domain.is_empty() {
+        Some(name)
+    } else {
+        Some(format!("{domain}\\{name}"))
+    }
+}
+
+fn query_process_appx_display_name(
+    handle: HANDLE,
+    cache: &mut HashMap<String, Option<String>>,
+) -> Option<String> {
+    let mut len = 0_u32;
+    let rc = unsafe { GetPackageFullName(handle, &raw mut len, None) };
+    if rc != ERROR_INSUFFICIENT_BUFFER || !(2..=512).contains(&len) {
+        return None;
+    }
+    let mut pfn_buf = vec![0_u16; len as usize];
+    if unsafe { GetPackageFullName(handle, &raw mut len, Some(PWSTR(pfn_buf.as_mut_ptr()))) }
+        != ERROR_SUCCESS
+    {
+        return None;
+    }
+    let pfn = utf16_slice_to_string(&pfn_buf);
+    if pfn.is_empty() {
+        return None;
+    }
+    if let Some(cached) = cache.get(&pfn) {
+        return cached.clone();
+    }
+
+    let resolved = resolve_appx_manifest_display_name(&pfn);
+    if cache.len() >= 512 {
+        cache.clear();
+    }
+    cache.insert(pfn, resolved.clone());
+    resolved
+}
+
+fn resolve_appx_manifest_display_name(pfn: &str) -> Option<String> {
+    let pfn_w = to_wide_null(pfn);
+    let mut path_len = 0_u32;
+    let rc = unsafe { GetPackagePathByFullName(PCWSTR(pfn_w.as_ptr()), &raw mut path_len, None) };
+    if rc != ERROR_INSUFFICIENT_BUFFER || !(2..=2048).contains(&path_len) {
+        return None;
+    }
+    let mut path_buf = vec![0_u16; path_len as usize];
+    if unsafe {
+        GetPackagePathByFullName(
+            PCWSTR(pfn_w.as_ptr()),
+            &raw mut path_len,
+            Some(PWSTR(path_buf.as_mut_ptr())),
+        )
+    } != ERROR_SUCCESS
+    {
+        return None;
+    }
+    let pkg_dir = utf16_slice_to_string(&path_buf);
+    let manifest_path = Path::new(&pkg_dir).join("AppxManifest.xml");
+    let xml = std::fs::read_to_string(manifest_path).ok()?;
+
+    // Prefer <uap:VisualElements DisplayName="...">, fallback to <Properties><DisplayName>...</DisplayName>.
+    let raw_name = extract_xml_attr(&xml, "VisualElements", "DisplayName")
+        .or_else(|| extract_xml_tag_text(&xml, "DisplayName"))?;
+    let trimmed = raw_name.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.starts_with("ms-resource:") {
+        let indirect = format!("@{{{pfn}?{trimmed}}}");
+        load_indirect_string(&indirect).or_else(|| {
+            // Try canonical ms-resource:///Resources/... form if short form fails.
+            let suffix = trimmed.trim_start_matches("ms-resource:");
+            if !suffix.starts_with("//") {
+                let alt = format!(
+                    "@{{{pfn}?ms-resource:///Resources/{}}}",
+                    suffix.trim_start_matches('/')
+                );
+                load_indirect_string(&alt)
+            } else {
+                None
+            }
+        })
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
+fn extract_xml_attr(xml: &str, element_suffix: &str, attr_name: &str) -> Option<String> {
+    let mut pos = 0;
+    while let Some(idx) = xml[pos..].find(element_suffix) {
+        let tag_start = pos + idx;
+        let tag_end = xml[tag_start..].find('>')? + tag_start;
+        let tag = &xml[tag_start..tag_end];
+        let needle = format!("{attr_name}=\"");
+        if let Some(a_idx) = tag.find(&needle) {
+            let val_start = a_idx + needle.len();
+            if let Some(v_end) = tag[val_start..].find('"') {
+                return Some(tag[val_start..val_start + v_end].to_string());
+            }
+        }
+        pos = tag_end + 1;
+    }
+    None
+}
+
+fn extract_xml_tag_text(xml: &str, tag_name: &str) -> Option<String> {
+    let open = format!("<{tag_name}>");
+    let close = format!("</{tag_name}>");
+    let start = xml.find(&open)? + open.len();
+    let end = xml[start..].find(&close)? + start;
+    Some(xml[start..end].to_string())
+}
+
+fn load_indirect_string(source: &str) -> Option<String> {
+    let src_w = to_wide_null(source);
+    let mut out = [0_u16; 512];
+    unsafe { SHLoadIndirectString(PCWSTR(src_w.as_ptr()), &mut out, None) }.ok()?;
+    let s = utf16_slice_to_string(&out);
+    (!s.is_empty()).then_some(s)
+}
+
+fn query_smbios_memory_info() -> SmbiosMemoryInfo {
+    let size = unsafe { GetSystemFirmwareTable(RSMB, 0, None) } as usize;
+    if size <= 8 || size > 4 * 1024 * 1024 {
+        return SmbiosMemoryInfo::default();
+    }
+    let mut buf = vec![0_u8; size];
+    let written = unsafe { GetSystemFirmwareTable(RSMB, 0, Some(&mut buf)) } as usize;
+    if written <= 8 {
+        return SmbiosMemoryInfo::default();
+    }
+    // RawSMBIOSData header: 8 bytes (Used20CallingMethod, Major, Minor, DmiRevision, Length: u32).
+    let table_len = u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) as usize;
+    let end = (8 + table_len).min(written);
+    let data = &buf[8..end];
+
+    let mut slots_total = 0_u32;
+    let mut slots_used = 0_u32;
+    let mut speed_mts: Option<u32> = None;
+    let mut form_factor: Option<String> = None;
+
+    let mut pos = 0_usize;
+    while pos + 4 <= data.len() {
+        let rec_type = data[pos];
+        let rec_len = usize::from(data[pos + 1]);
+        if rec_len < 4 || pos + rec_len > data.len() {
+            break;
+        }
+        let rec = &data[pos..pos + rec_len];
+
+        if rec_type == 16 && rec_len >= 15 {
+            let num_devs = u16::from_le_bytes([rec[13], rec[14]]);
+            slots_total = slots_total.saturating_add(u32::from(num_devs));
+        } else if rec_type == 17 && rec_len >= 21 {
+            let size_word = u16::from_le_bytes([rec[12], rec[13]]);
+            let installed = size_word != 0 && size_word != 0xFFFF;
+            if installed {
+                slots_used = slots_used.saturating_add(1);
+                if form_factor.is_none() && rec_len > 14 {
+                    form_factor = match rec[14] {
+                        0x09 => Some("DIMM".to_string()),
+                        0x0D => Some("SODIMM".to_string()),
+                        0x0B => Some("RIMM".to_string()),
+                        0x0F => Some("Row of chips".to_string()),
+                        _ => None,
+                    };
+                }
+                let cfg_speed = if rec_len >= 34 {
+                    u16::from_le_bytes([rec[32], rec[33]])
+                } else {
+                    0
+                };
+                let max_speed = if rec_len >= 23 {
+                    u16::from_le_bytes([rec[21], rec[22]])
+                } else {
+                    0
+                };
+                let picked = if cfg_speed > 0 && cfg_speed != 0xFFFF {
+                    u32::from(cfg_speed)
+                } else if max_speed > 0 && max_speed != 0xFFFF {
+                    u32::from(max_speed)
+                } else {
+                    0
+                };
+                if picked > 0 && speed_mts.is_none() {
+                    speed_mts = Some(picked);
+                }
+            }
+        } else if rec_type == 127 {
+            break;
+        }
+
+        // Skip unformatted string-set terminated by double NUL.
+        let mut next = pos + rec_len;
+        while next + 1 < data.len() {
+            if data[next] == 0 && data[next + 1] == 0 {
+                next += 2;
+                break;
+            }
+            next += 1;
+        }
+        if next <= pos {
+            break;
+        }
+        pos = next;
+    }
+
+    SmbiosMemoryInfo {
+        speed_mts,
+        slots_used: (slots_used > 0).then_some(slots_used),
+        slots_total: (slots_total > 0).then_some(slots_total.max(slots_used)),
+        form_factor,
+    }
+}
+
+fn query_pagefile_drives() -> Option<Vec<String>> {
+    let mut cap = 8192_usize;
+    let mut ret_len = 0_u32;
+    for _ in 0..4 {
+        let mut buf = vec![0_u64; cap.div_ceil(size_of::<u64>())];
+        let byte_len = u32::try_from(buf.len() * size_of::<u64>()).ok()?;
+        let status = unsafe {
+            NtQuerySystemInformation(
+                SYSTEM_PAGEFILE_INFORMATION_CLASS,
+                buf.as_mut_ptr().cast(),
+                byte_len,
+                &raw mut ret_len,
+            )
+        };
+        if status.is_ok() {
+            let valid_len = if ret_len > 0 {
+                (ret_len as usize).min(buf.len() * size_of::<u64>())
+            } else {
+                0
+            };
+            let mut drives = Vec::new();
+            let base_ptr = buf.as_ptr().cast::<u8>();
+            let buf_start = base_ptr as usize;
+            let buf_end = buf_start.saturating_add(valid_len);
+            let mut offset = 0_usize;
+            while offset + size_of::<NtSystemPageFileInformation>() <= valid_len {
+                let info = unsafe {
+                    base_ptr
+                        .add(offset)
+                        .cast::<NtSystemPageFileInformation>()
+                        .read_unaligned()
+                };
+                let name = extract_unicode_string_in_buf(info.page_file_name, buf_start, buf_end);
+                // Typically "\??\C:\pagefile.sys"
+                let stripped = name.strip_prefix(r"\??\").unwrap_or(&name);
+                if let Some(prefix) = stripped.get(..2)
+                    && prefix.as_bytes().get(1) == Some(&b':')
+                {
+                    drives.push(format!("{prefix}\\"));
+                }
+                if info.next_entry_offset == 0 {
+                    break;
+                }
+                let next = offset.saturating_add(info.next_entry_offset as usize);
+                if next <= offset || next >= valid_len {
+                    break;
+                }
+                offset = next;
+            }
+            return Some(drives);
+        }
+        if status.0 == STATUS_INFO_LENGTH_MISMATCH {
+            cap = (ret_len as usize).max(cap * 2).min(1024 * 1024);
+            continue;
+        }
+        break;
+    }
+    None
 }
 
 fn query_process_image_path(handle: HANDLE) -> Option<String> {
@@ -2282,7 +3120,9 @@ fn query_process_efficiency_mode(handle: HANDLE) -> MetricValue<bool> {
         )
     };
     if res.is_ok() {
-        MetricValue::available((state.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED) != 0)
+        MetricValue::available(
+            (state.ControlMask & state.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED) != 0,
+        )
     } else {
         MetricValue::temporarily_unavailable()
     }
@@ -2318,10 +3158,11 @@ fn query_process_is_elevated(handle: HANDLE) -> MetricValue<bool> {
 
 fn query_pe_version_info(exe_path: &str) -> PeVersionInfo {
     let wide_path = to_wide_null(exe_path);
+    let flags = FILE_VER_GET_LOCALISED | FILE_VER_GET_NEUTRAL;
     let mut handle = 0_u32;
-    // SAFETY: GetFileVersionInfoSizeW queries version resource size for `wide_path`.
+    // SAFETY: GetFileVersionInfoSizeExW loads MUI-localized version resource size when available.
     let size =
-        unsafe { GetFileVersionInfoSizeW(PCWSTR(wide_path.as_ptr()), Some(&raw mut handle)) };
+        unsafe { GetFileVersionInfoSizeExW(flags, PCWSTR(wide_path.as_ptr()), &raw mut handle) };
     if size == 0 {
         return PeVersionInfo::default();
     }
@@ -2329,7 +3170,8 @@ fn query_pe_version_info(exe_path: &str) -> PeVersionInfo {
     let mut data = vec![0_u8; size as usize];
     // SAFETY: `data` has capacity `size` bytes.
     if unsafe {
-        GetFileVersionInfoW(
+        GetFileVersionInfoExW(
+            flags,
             PCWSTR(wide_path.as_ptr()),
             None,
             size,
@@ -2341,7 +3183,8 @@ fn query_pe_version_info(exe_path: &str) -> PeVersionInfo {
         return PeVersionInfo::default();
     }
 
-    let mut lang_cps: Vec<(u16, u16)> = Vec::new();
+    let user_lang = unsafe { GetUserDefaultUILanguage() };
+    let mut raw_lang_cps: Vec<(u16, u16)> = Vec::new();
     let trans_key = to_wide_null(r"\VarFileInfo\Translation");
     let mut trans_ptr: *mut core::ffi::c_void = std::ptr::null_mut();
     let mut trans_len = 0_u32;
@@ -2364,12 +3207,33 @@ fn query_pe_version_info(exe_path: &str) -> PeVersionInfo {
         for chunk in bytes.as_chunks::<4>().0 {
             let lang = u16::from_ne_bytes([chunk[0], chunk[1]]);
             let cp = u16::from_ne_bytes([chunk[2], chunk[3]]);
-            if !lang_cps.contains(&(lang, cp)) {
-                lang_cps.push((lang, cp));
+            if !raw_lang_cps.contains(&(lang, cp)) {
+                raw_lang_cps.push((lang, cp));
             }
         }
     }
 
+    // Prioritize active user UI language (e.g. 0x0804 zh-CN), then primary language, then neutral/en-US.
+    let mut lang_cps: Vec<(u16, u16)> = Vec::with_capacity(raw_lang_cps.len() + 4);
+    lang_cps.push((user_lang, 0x04B0));
+    raw_lang_cps.sort_by_key(|&(lang, _)| {
+        if lang == user_lang {
+            0_u8
+        } else if (lang & 0x03FF) == (user_lang & 0x03FF) {
+            1_u8
+        } else if lang == 0x0000 {
+            2_u8
+        } else if lang == 0x0409 {
+            3_u8
+        } else {
+            4_u8
+        }
+    });
+    for pair in raw_lang_cps {
+        if !lang_cps.contains(&pair) {
+            lang_cps.push(pair);
+        }
+    }
     for fallback in [(0x0409_u16, 0x04B0_u16), (0x0409_u16, 0x04E4_u16)] {
         if !lang_cps.contains(&fallback) {
             lang_cps.push(fallback);
@@ -2425,19 +3289,45 @@ fn ver_query_string(data: &[u8], lang_cps: &[(u16, u16)], field: &str) -> Option
 #[derive(Default)]
 struct VisibleWindowPids {
     titled: HashSet<u32>,
-    uncloaked: HashSet<u32>,
+    explorer_folders: HashSet<u32>,
+    uwp_hosted: HashSet<u32>,
 }
 
 fn enumerate_visible_window_pids() -> VisibleWindowPids {
+    unsafe extern "system" fn enum_child_uwp(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let state = unsafe { &mut *(lparam.0 as *mut VisibleWindowPids) };
+        let mut class_buf = [0_u16; 64];
+        let clen = unsafe { GetClassNameW(hwnd, &mut class_buf) };
+        if clen > 0 {
+            let cls = OsString::from_wide(&class_buf[..clen as usize])
+                .to_string_lossy()
+                .into_owned();
+            if cls == "Windows.UI.Core.CoreWindow" {
+                let mut child_pid = 0_u32;
+                unsafe {
+                    let _ = GetWindowThreadProcessId(hwnd, Some(&raw mut child_pid));
+                }
+                if child_pid != 0 {
+                    state.uwp_hosted.insert(child_pid);
+                }
+            }
+        }
+        BOOL(1)
+    }
+
     unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
         let state = unsafe { &mut *(lparam.0 as *mut VisibleWindowPids) };
-        let visible = unsafe { IsWindowVisible(hwnd).as_bool() };
-        if !visible {
+        if !unsafe { IsWindowVisible(hwnd).as_bool() } {
+            return BOOL(1);
+        }
+
+        // Ignore owned popup/helper windows.
+        if unsafe { GetWindow(hwnd, GW_OWNER) }.is_ok_and(|owner| !owner.0.is_null()) {
             return BOOL(1);
         }
 
         let ex_style = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) } as u32;
-        if (ex_style & WS_EX_TOOLWINDOW.0) != 0 {
+        if (ex_style & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0)) != 0 {
             return BOOL(1);
         }
 
@@ -2455,16 +3345,40 @@ fn enumerate_visible_window_pids() -> VisibleWindowPids {
             return BOOL(1);
         }
 
+        let mut class_buf = [0_u16; 64];
+        let clen = unsafe { GetClassNameW(hwnd, &mut class_buf) };
+        let class_name = if clen > 0 {
+            OsString::from_wide(&class_buf[..clen as usize])
+                .to_string_lossy()
+                .into_owned()
+        } else {
+            String::new()
+        };
+
         let mut pid = 0_u32;
         unsafe {
             let _ = GetWindowThreadProcessId(hwnd, Some(&raw mut pid));
         }
-        if pid != 0 {
-            state.uncloaked.insert(pid);
-            let title_len = unsafe { GetWindowTextLengthW(hwnd) };
-            if title_len > 0 {
-                state.titled.insert(pid);
+        if pid == 0 {
+            return BOOL(1);
+        }
+
+        if class_name == "CabinetWClass" || class_name == "ExploreWClass" {
+            state.explorer_folders.insert(pid);
+            return BOOL(1);
+        }
+        if class_name == "Progman" || class_name == "WorkerW" || class_name == "Shell_TrayWnd" {
+            return BOOL(1);
+        }
+        if class_name == "ApplicationFrameWindow" {
+            unsafe {
+                let _ = EnumChildWindows(Some(hwnd), Some(enum_child_uwp), lparam);
             }
+        }
+
+        let title_len = unsafe { GetWindowTextLengthW(hwnd) };
+        if title_len > 0 {
+            state.titled.insert(pid);
         }
         BOOL(1)
     }
@@ -2494,8 +3408,15 @@ fn is_windows_system_binary(name: &str) -> bool {
         "wininit.exe",
         "services.exe",
         "lsass.exe",
+        "spoolsv.exe",
+        "WUDFHost.exe",
+        "audiodg.exe",
+        "dasHost.exe",
+        "WmiPrvSE.exe",
+        "SearchIndexer.exe",
         "Registry",
         "Memory Compression",
+        "Secure System",
         "System",
         "System Idle Process",
     ];
@@ -2506,19 +3427,26 @@ fn is_windows_system_binary(name: &str) -> bool {
 
 fn classify_windows_process_tier(
     pid: u32,
-    session_id: Option<u32>,
     name: &str,
+    _exe_path: Option<&str>,
     visible_windows: &VisibleWindowPids,
 ) -> ProcessTier {
-    if pid <= 4 || session_id == Some(0) || is_windows_system_binary(name) {
+    if pid <= 4 || is_windows_system_binary(name) {
         return ProcessTier::System;
     }
 
-    let is_app_window = visible_windows.titled.contains(&pid)
-        || (visible_windows.uncloaked.contains(&pid)
-            && (name.eq_ignore_ascii_case("ApplicationFrameHost.exe")
-                || name.eq_ignore_ascii_case("explorer.exe")));
+    if name.eq_ignore_ascii_case("explorer.exe") {
+        // Put explorer.exe under Apps when any File Explorer folder window is open (matching Win11),
+        // otherwise under Windows processes.
+        return if !visible_windows.explorer_folders.is_empty() {
+            ProcessTier::App
+        } else {
+            ProcessTier::System
+        };
+    }
 
+    let is_app_window =
+        visible_windows.titled.contains(&pid) || visible_windows.uwp_hosted.contains(&pid);
     if is_app_window {
         ProcessTier::App
     } else {
@@ -2544,6 +3472,7 @@ fn query_physical_drive_hardware(drive_num: u32) -> PhysicalDriveHardwareInfo {
             model: None,
             disk_type: DiskType::Unknown,
             is_removable: false,
+            capacity_bytes: None,
         };
     };
 
@@ -2629,6 +3558,28 @@ fn query_physical_drive_hardware(drive_num: u32) -> PhysicalDriveHardwareInfo {
         None
     };
 
+    let mut len_info = GET_LENGTH_INFORMATION::default();
+    let mut len_returned = 0_u32;
+    let capacity_bytes = if unsafe {
+        DeviceIoControl(
+            handle,
+            IOCTL_DISK_GET_LENGTH_INFO,
+            None,
+            0,
+            Some((&raw mut len_info).cast()),
+            u32::try_from(size_of::<GET_LENGTH_INFORMATION>()).unwrap_or(0),
+            Some(&raw mut len_returned),
+            None,
+        )
+    }
+    .is_ok()
+        && len_info.Length > 0
+    {
+        Some(len_info.Length as u64)
+    } else {
+        None
+    };
+
     // SAFETY: closes handle opened by CreateFileW.
     unsafe {
         let _ = CloseHandle(handle);
@@ -2652,6 +3603,7 @@ fn query_physical_drive_hardware(drive_num: u32) -> PhysicalDriveHardwareInfo {
         model,
         disk_type,
         is_removable,
+        capacity_bytes,
     }
 }
 
@@ -2781,6 +3733,18 @@ fn query_windows_adapter_addresses() -> Vec<WinAdapterInfo> {
             ua_ptr = ua.Next;
         }
 
+        // Prefer global unicast IPv6 addresses ahead of link-local (fe80::) so UI displays routable IPv6 first.
+        ipv6_addresses.sort_by_key(|addr| {
+            let lower = addr.to_ascii_lowercase();
+            if lower.starts_with("fe80:") {
+                2_u8
+            } else if lower.starts_with("fc") || lower.starts_with("fd") {
+                1_u8
+            } else {
+                0_u8
+            }
+        });
+
         let mtu = if adapter.Mtu == u32::MAX {
             0
         } else {
@@ -2858,8 +3822,23 @@ fn detect_windows_vm() -> bool {
     #[cfg(target_arch = "x86_64")]
     {
         // CPUID leaf 1 ECX bit 31 = Hypervisor Present bit.
+        // On bare-metal Win11 PCs with Hyper-V/WSL2/VBS enabled, Microsoft Hv exposes the root
+        // partition with CreatePartitions (leaf 0x40000003 EBX bit 0) set — do NOT misclassify as VM.
         let leaf1 = core::arch::x86_64::__cpuid(1);
         if (leaf1.ecx & (1 << 31)) != 0 {
+            let hv0 = core::arch::x86_64::__cpuid(0x4000_0000);
+            let mut vendor = [0_u8; 12];
+            vendor[0..4].copy_from_slice(&hv0.ebx.to_le_bytes());
+            vendor[4..8].copy_from_slice(&hv0.ecx.to_le_bytes());
+            vendor[8..12].copy_from_slice(&hv0.edx.to_le_bytes());
+            if &vendor == b"Microsoft Hv" {
+                if hv0.eax >= 0x4000_0003 {
+                    let hv3 = core::arch::x86_64::__cpuid(0x4000_0003);
+                    // Root partition (bare-metal host running Hyper-V/VBS) has CreatePartitions bit 0 set.
+                    return (hv3.ebx & 1) == 0;
+                }
+                return false;
+            }
             return true;
         }
     }
@@ -3145,33 +4124,47 @@ fn query_cpu_topology() -> CpuTopologyInfo {
     }
 
     let mut offset = 0_usize;
-    while offset + size_of::<u32>() * 2 <= buf_len as usize {
-        // SAFETY: aligned read via read_unaligned from OS-populated variable-length records.
-        let rec = unsafe {
-            buf.as_ptr()
-                .add(offset)
-                .cast::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>()
-                .read_unaligned()
-        };
-        if rec.Size == 0 {
+    let total_len = buf_len as usize;
+    while offset + 8 <= total_len {
+        let rec_size = u32::from_ne_bytes([
+            buf[offset + 4],
+            buf[offset + 5],
+            buf[offset + 6],
+            buf[offset + 7],
+        ]) as usize;
+        if rec_size < 8 || offset.saturating_add(rec_size) > total_len {
             break;
         }
-        match rec.Relationship.0 {
-            0 => info.physical_cores = info.physical_cores.saturating_add(1),
-            2 => {
-                // RelationCache: union field `Cache` is valid.
-                let cache = unsafe { rec.Anonymous.Cache };
-                match cache.Level {
-                    1 => info.l1_bytes = info.l1_bytes.saturating_add(u64::from(cache.CacheSize)),
-                    2 => info.l2_bytes = info.l2_bytes.saturating_add(u64::from(cache.CacheSize)),
-                    3 => info.l3_bytes = info.l3_bytes.saturating_add(u64::from(cache.CacheSize)),
-                    _ => {}
+        if offset + size_of::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>() <= total_len {
+            // SAFETY: bounds verified against `total_len`; `read_unaligned` handles arbitrary alignment.
+            let rec = unsafe {
+                buf.as_ptr()
+                    .add(offset)
+                    .cast::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>()
+                    .read_unaligned()
+            };
+            match rec.Relationship.0 {
+                0 => info.physical_cores = info.physical_cores.saturating_add(1),
+                2 => {
+                    let cache = unsafe { rec.Anonymous.Cache };
+                    match cache.Level {
+                        1 => {
+                            info.l1_bytes = info.l1_bytes.saturating_add(u64::from(cache.CacheSize))
+                        }
+                        2 => {
+                            info.l2_bytes = info.l2_bytes.saturating_add(u64::from(cache.CacheSize))
+                        }
+                        3 => {
+                            info.l3_bytes = info.l3_bytes.saturating_add(u64::from(cache.CacheSize))
+                        }
+                        _ => {}
+                    }
                 }
+                3 => info.sockets = info.sockets.saturating_add(1),
+                _ => {}
             }
-            3 => info.sockets = info.sockets.saturating_add(1),
-            _ => {}
         }
-        offset = offset.saturating_add(rec.Size as usize);
+        offset = offset.saturating_add(rec_size);
     }
 
     info
@@ -3322,6 +4315,19 @@ fn collect_wts_sessions(processes: &[ProcessSnapshot]) -> Vec<UserSessionInfo> {
         let Some(sid) = p.session_id.as_ref() else {
             continue;
         };
+        // Exclude system/DWM/UMFD accounts from interactive user session rollups (matching Win11 Users tab).
+        if let Some(ref usr) = p.user {
+            let bare = usr.rsplit('\\').next().unwrap_or(usr);
+            let upper = bare.to_ascii_uppercase();
+            if upper == "SYSTEM"
+                || upper == "LOCAL SERVICE"
+                || upper == "NETWORK SERVICE"
+                || upper.starts_with("DWM-")
+                || upper.starts_with("UMFD-")
+            {
+                continue;
+            }
+        }
         let e = per_sid.entry(sid.clone()).or_insert(Agg {
             count: 0,
             cpu: 0.0,
@@ -3372,7 +4378,6 @@ fn collect_wts_sessions(processes: &[ProcessSnapshot]) -> Vec<UserSessionInfo> {
             continue;
         }
         let domain = wts_query_string(s.SessionId, WTSDomainName).filter(|d| !d.is_empty());
-        let client = wts_query_string(s.SessionId, WTSClientName).filter(|c| !c.is_empty());
         let station = unsafe { pwstr_to_string(s.pWinStationName) };
         let sid_str = s.SessionId.to_string();
         let agg = per_sid.get(&sid_str);
@@ -3380,7 +4385,7 @@ fn collect_wts_sessions(processes: &[ProcessSnapshot]) -> Vec<UserSessionInfo> {
         sessions.push(UserSessionInfo {
             session_id: sid_str,
             username,
-            domain_or_host: client.or(domain),
+            domain_or_host: domain,
             uid: None,
             tty_or_station: (!station.is_empty()).then_some(station),
             status: format_wts_state(s.State),
@@ -3442,18 +4447,23 @@ fn collect_scm_services() -> Vec<ServiceInfo> {
     let mut out = Vec::new();
     // SAFETY: OpenSCManagerW + EnumServicesStatusExW read-only enumeration.
     unsafe {
-        let Ok(scm) = OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ENUMERATE_SERVICE)
-        else {
+        let Ok(scm) = OpenSCManagerW(
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SC_MANAGER_CONNECT | SC_MANAGER_ENUMERATE_SERVICE,
+        ) else {
             return out;
         };
 
+        // Include SERVICE_USER_SERVICE (0x40) alongside SERVICE_WIN32 (0x30) for Win10/11 per-user services.
+        let svc_types = ENUM_SERVICE_TYPE(SERVICE_WIN32.0 | 0x40);
         let mut bytes_needed = 0_u32;
         let mut services_returned = 0_u32;
         let mut resume_handle = 0_u32;
         let _ = EnumServicesStatusExW(
             scm,
             SC_ENUM_PROCESS_INFO,
-            SERVICE_WIN32,
+            svc_types,
             SERVICE_STATE_ALL,
             None,
             &raw mut bytes_needed,
@@ -3462,27 +4472,31 @@ fn collect_scm_services() -> Vec<ServiceInfo> {
             PCWSTR::null(),
         );
 
-        if bytes_needed > 0 {
-            let mut buf = vec![0_u8; bytes_needed as usize];
-            resume_handle = 0;
-            if EnumServicesStatusExW(
+        let mut by_name: BTreeMap<String, ServiceInfo> = BTreeMap::new();
+        let mut buf_size = (bytes_needed as usize).max(64 * 1024);
+        resume_handle = 0;
+
+        for _ in 0..8 {
+            let mut buf = vec![0_u8; buf_size];
+            bytes_needed = 0;
+            services_returned = 0;
+            let enum_res = EnumServicesStatusExW(
                 scm,
                 SC_ENUM_PROCESS_INFO,
-                SERVICE_WIN32,
+                svc_types,
                 SERVICE_STATE_ALL,
                 Some(&mut buf),
                 &raw mut bytes_needed,
                 &raw mut services_returned,
                 Some(&raw mut resume_handle),
                 PCWSTR::null(),
-            )
-            .is_ok()
-            {
+            );
+            let more_data = enum_res.is_err() && GetLastError() == ERROR_MORE_DATA;
+            if enum_res.is_ok() || more_data {
                 let entries = std::slice::from_raw_parts(
                     buf.as_ptr().cast::<ENUM_SERVICE_STATUS_PROCESSW>(),
                     services_returned as usize,
                 );
-                let mut by_name: BTreeMap<String, ServiceInfo> = BTreeMap::new();
                 for e in entries {
                     let name = pwstr_to_string(e.lpServiceName);
                     let display = pwstr_to_string(e.lpDisplayName);
@@ -3499,16 +4513,21 @@ fn collect_scm_services() -> Vec<ServiceInfo> {
                     };
                     let pid = (e.ServiceStatusProcess.dwProcessId > 0)
                         .then_some(e.ServiceStatusProcess.dwProcessId);
-                    let (startup_type, group) = query_service_config(scm, &name)
-                        .unwrap_or_else(|| ("Unknown".to_string(), None));
+                    let (startup_type, group, desc_fallback) = query_service_config(scm, &name)
+                        .unwrap_or_else(|| ("Unknown".to_string(), None, None));
                     let disabled = startup_type.eq_ignore_ascii_case("Disabled");
+                    let desc = if !display.is_empty() {
+                        Some(display.clone())
+                    } else {
+                        desc_fallback
+                    };
 
                     by_name.insert(
                         name.clone(),
                         ServiceInfo {
                             name,
-                            display_name: display.clone(),
-                            description: Some(display),
+                            display_name: display,
+                            description: desc,
                             pid,
                             status: status_label.to_string(),
                             startup_type,
@@ -3521,16 +4540,27 @@ fn collect_scm_services() -> Vec<ServiceInfo> {
                         },
                     );
                 }
-                out.extend(by_name.into_values());
+                if !more_data {
+                    break;
+                }
+                if bytes_needed > 0 {
+                    buf_size = (bytes_needed as usize).max(buf_size);
+                }
+            } else {
+                break;
             }
         }
+        out.extend(by_name.into_values());
 
         let _ = CloseServiceHandle(scm);
     }
     out
 }
 
-unsafe fn query_service_config(scm: SC_HANDLE, name: &str) -> Option<(String, Option<String>)> {
+unsafe fn query_service_config(
+    scm: SC_HANDLE,
+    name: &str,
+) -> Option<(String, Option<String>, Option<String>)> {
     let wide = to_wide_null(name);
     let svc = unsafe { OpenServiceW(scm, PCWSTR(wide.as_ptr()), SERVICE_QUERY_CONFIG) }.ok()?;
     let mut needed = 0_u32;
@@ -3558,7 +4588,31 @@ unsafe fn query_service_config(scm: SC_HANDLE, name: &str) -> Option<(String, Op
             };
             let bin_path = unsafe { pwstr_to_string(cfg.lpBinaryPathName) };
             let group = parse_svchost_group(&bin_path);
-            Some((start_type, group))
+            let mut desc_fallback: Option<String> = None;
+            let mut desc_needed = 0_u32;
+            let _ = unsafe {
+                QueryServiceConfig2W(svc, SERVICE_CONFIG_DESCRIPTION, None, &raw mut desc_needed)
+            };
+            if desc_needed >= size_of::<SERVICE_DESCRIPTIONW>() as u32 && desc_needed <= 16384 {
+                let mut dbuf = vec![0_u8; desc_needed as usize];
+                if unsafe {
+                    QueryServiceConfig2W(
+                        svc,
+                        SERVICE_CONFIG_DESCRIPTION,
+                        Some(&mut dbuf),
+                        &raw mut desc_needed,
+                    )
+                }
+                .is_ok()
+                {
+                    let sd = unsafe { &*dbuf.as_ptr().cast::<SERVICE_DESCRIPTIONW>() };
+                    let s = unsafe { pwstr_to_string(sd.lpDescription) };
+                    if !s.is_empty() {
+                        desc_fallback = Some(s);
+                    }
+                }
+            }
+            Some((start_type, group, desc_fallback))
         } else {
             None
         }

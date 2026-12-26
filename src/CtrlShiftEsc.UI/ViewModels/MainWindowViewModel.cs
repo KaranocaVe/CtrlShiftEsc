@@ -341,10 +341,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         }
         else if (windowWidth < ExpandedModeThresholdWidth)
         {
+            bool wasOverlay = _useOverlayDrawer;
             IsNavMinimalMode = false;
             _useOverlayDrawer = true;
             IsNavPaneExpanded = false;
-            IsOverlayDrawerOpen = false;
+            if (!wasOverlay)
+            {
+                IsOverlayDrawerOpen = false;
+            }
         }
         else
         {
@@ -1006,7 +1010,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         bool compact = _settings.Current.Density == RowDensityOption.Compact;
         RowHeight = compact ? 22 : 28;
         ChildRowHeight = compact ? 20 : 22;
-        DetailsRowHeight = compact ? 17 : 19;
+        DetailsRowHeight = compact ? 19 : 22;
     }
 
     private void OnNativeIconsUpdated()

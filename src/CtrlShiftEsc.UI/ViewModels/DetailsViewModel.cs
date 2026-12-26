@@ -31,6 +31,7 @@ public sealed partial class DetailRowViewModel : ObservableObject
     [ObservableProperty] private string? _handlesTooltip;
     [ObservableProperty] private string _priorityText = string.Empty;
     [ObservableProperty] private string _archText = string.Empty;
+    [ObservableProperty] private string _uacText = string.Empty;
     [ObservableProperty] private string _description = string.Empty;
     [ObservableProperty] private string? _descriptionTooltip;
     [ObservableProperty] private string _commandLine = string.Empty;
@@ -74,6 +75,13 @@ public sealed partial class DetailsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanToggleEfficiencyMode))]
     [NotifyPropertyChangedFor(nameof(CanSetPriority))]
     [NotifyPropertyChangedFor(nameof(IsSelectedSuspended))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedEfficiencyMode))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedPriorityRealtime))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedPriorityHigh))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedPriorityAboveNormal))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedPriorityNormal))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedPriorityBelowNormal))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedPriorityLow))]
     private DetailRowViewModel? _selectedRow;
 
     [ObservableProperty] private string _handlesColumnHeader = "File descriptors";
@@ -84,14 +92,15 @@ public sealed partial class DetailsViewModel : ObservableObject
 
     [ObservableProperty] private double _nameColWidth = 154;
     [ObservableProperty] private double _pidColWidth = 50;
-    [ObservableProperty] private double _statusColWidth = 66;
+    [ObservableProperty] private double _statusColWidth = 76;
     [ObservableProperty] private double _userColWidth = 84;
     [ObservableProperty] private double _cpuColWidth = 44;
-    [ObservableProperty] private double _memoryColWidth = 82;
+    [ObservableProperty] private double _memoryColWidth = 98;
     [ObservableProperty] private double _threadsColWidth = 58;
     [ObservableProperty] private double _handlesColWidth = 100;
-    [ObservableProperty] private double _priorityColWidth = 86;
+    [ObservableProperty] private double _priorityColWidth = 96;
     [ObservableProperty] private double _archColWidth = 84;
+    [ObservableProperty] private double _uacColWidth = 92;
 
     public bool IsSortedByName => SortColumn == "Name";
     public bool IsSortedByPid => SortColumn == "Pid";
@@ -103,6 +112,7 @@ public sealed partial class DetailsViewModel : ObservableObject
     public bool IsSortedByHandles => SortColumn == "Handles";
     public bool IsSortedByPriority => SortColumn == "Priority";
     public bool IsSortedByArch => SortColumn == "Arch";
+    public bool IsSortedByUac => SortColumn == "Uac";
     public bool IsSortedByDescription => SortColumn == "Description";
 
     public bool HasSelection => SelectedRow?.Raw is not null;
@@ -114,6 +124,14 @@ public sealed partial class DetailsViewModel : ObservableObject
     public bool CanToggleEfficiencyMode => HasSelection && _host.Capabilities.ProcessEfficiencyMode && !(SelectedRow?.IsCritical ?? true);
     public bool CanSetPriority => HasSelection && _host.Capabilities.ProcessPriority;
     public bool IsSelectedSuspended => SelectedRow?.IsSuspended ?? false;
+    public bool IsSelectedEfficiencyMode => SelectedRow?.IsEfficiencyMode ?? false;
+    private int SelectedPriorityBucket => RankPriority(SelectedRow?.Raw?.PriorityRaw, _host.Capabilities.Platform);
+    public bool IsSelectedPriorityRealtime => SelectedRow?.Raw?.PriorityRaw.IsAvailable == true && SelectedPriorityBucket == 6;
+    public bool IsSelectedPriorityHigh => SelectedRow?.Raw?.PriorityRaw.IsAvailable == true && SelectedPriorityBucket == 5;
+    public bool IsSelectedPriorityAboveNormal => SelectedRow?.Raw?.PriorityRaw.IsAvailable == true && SelectedPriorityBucket == 4;
+    public bool IsSelectedPriorityNormal => SelectedRow?.Raw?.PriorityRaw.IsAvailable == true && SelectedPriorityBucket == 3;
+    public bool IsSelectedPriorityBelowNormal => SelectedRow?.Raw?.PriorityRaw.IsAvailable == true && SelectedPriorityBucket == 2;
+    public bool IsSelectedPriorityLow => SelectedRow?.Raw?.PriorityRaw.IsAvailable == true && SelectedPriorityBucket == 1;
 
     public void UpdatePlatformHeaders()
     {
@@ -193,6 +211,7 @@ public sealed partial class DetailsViewModel : ObservableObject
             case "Handles": HandlesColWidth = Math.Clamp(HandlesColWidth + delta, 44, 300); break;
             case "Priority": PriorityColWidth = Math.Clamp(PriorityColWidth + delta, 44, 300); break;
             case "Arch": ArchColWidth = Math.Clamp(ArchColWidth + delta, 44, 300); break;
+            case "Uac": UacColWidth = Math.Clamp(UacColWidth + delta, 56, 300); break;
         }
     }
 
@@ -200,14 +219,15 @@ public sealed partial class DetailsViewModel : ObservableObject
     {
         NameColWidth = 154;
         PidColWidth = 50;
-        StatusColWidth = 66;
+        StatusColWidth = 76;
         UserColWidth = 84;
         CpuColWidth = 44;
-        MemoryColWidth = 82;
+        MemoryColWidth = 98;
         ThreadsColWidth = 58;
         HandlesColWidth = 100;
-        PriorityColWidth = 86;
+        PriorityColWidth = 96;
         ArchColWidth = 84;
+        UacColWidth = 92;
     }
 
     [RelayCommand]
@@ -507,15 +527,14 @@ public sealed partial class DetailsViewModel : ObservableObject
             (row.HandlesText, row.HandlesTooltip) = PlatformFormatter.FormatMetricCount(proc.HandleOrFdCount);
             row.PriorityText = PlatformFormatter.FormatPriority(proc.PriorityRaw, snap.Host.Platform);
             row.ArchText = PlatformFormatter.FormatArchitecture(proc.Arch);
+            row.UacText = FormatUacVirtualization(proc.UacVirtualization);
             row.CommandLine = !string.IsNullOrWhiteSpace(proc.CommandLine)
                 ? proc.CommandLine
                 : proc.ExePath ?? string.Empty;
             row.Description = !string.IsNullOrWhiteSpace(proc.DisplayName) &&
                               !string.Equals(proc.DisplayName, proc.Name, StringComparison.OrdinalIgnoreCase)
                 ? proc.DisplayName
-                : !string.IsNullOrWhiteSpace(proc.CommandLine)
-                    ? proc.CommandLine
-                    : proc.ExePath ?? string.Empty;
+                : string.Empty;
             row.DescriptionTooltip = !string.IsNullOrWhiteSpace(row.Description) &&
                                      !string.IsNullOrWhiteSpace(row.CommandLine) &&
                                      !string.Equals(row.Description, row.CommandLine, StringComparison.Ordinal)
@@ -550,6 +569,7 @@ public sealed partial class DetailsViewModel : ObservableObject
                 "Handles" => a.SortHandles.CompareTo(b.SortHandles),
                 "Priority" => RankPriority(a.Raw?.PriorityRaw, snap.Host.Platform).CompareTo(RankPriority(b.Raw?.PriorityRaw, snap.Host.Platform)),
                 "Arch" => StringComparer.CurrentCultureIgnoreCase.Compare(a.ArchText, b.ArchText),
+                "Uac" => StringComparer.CurrentCultureIgnoreCase.Compare(a.UacText, b.UacText),
                 "Description" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Description, b.Description),
                 _ => a.SortCpu.CompareTo(b.SortCpu),
             };
@@ -625,6 +645,23 @@ public sealed partial class DetailsViewModel : ObservableObject
         return count;
     }
 
+    private static string FormatUacVirtualization(MetricValue<byte> metric)
+    {
+        if (!metric.IsAvailable)
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
+        var loc = LocalizationService.Instance;
+        return metric.Value switch
+        {
+            0 => loc.GetString("Str.Uac.NotAllowed", "Not allowed"),
+            1 => loc.GetString("Str.Status.Disabled", "Disabled"),
+            2 => loc.GetString("Str.Status.Enabled", "Enabled"),
+            _ => MetricFormatter.UnavailableDash,
+        };
+    }
+
     private static int RankPriority(MetricValue<int>? rawPriority, PlatformId platform)
     {
         if (rawPriority is not { IsAvailable: true })
@@ -637,18 +674,25 @@ public sealed partial class DetailsViewModel : ObservableObject
         {
             return v switch
             {
-                24 => 6, // Realtime
-                13 => 5, // High
-                10 => 4, // AboveNormal
-                8 => 3,  // Normal
-                6 => 2,  // BelowNormal
-                4 => 1,  // Idle
-                _ => v,
+                >= 24 => 6, // Realtime
+                >= 13 => 5, // High
+                >= 10 => 4, // AboveNormal
+                >= 8 => 3,  // Normal
+                >= 6 => 2,  // BelowNormal
+                _ => 1,     // Low / Idle
             };
         }
 
-        // POSIX nice: lower nice number = higher priority (-20 highest .. +19 lowest).
-        return -v;
+        // POSIX nice buckets (-20 highest .. +19 lowest).
+        return v switch
+        {
+            <= -15 => 6,
+            <= -5 => 5,
+            < 0 => 4,
+            0 => 3,
+            <= 10 => 2,
+            _ => 1,
+        };
     }
 
     private void ReconcileCollection(List<DetailRowViewModel> desired) =>
@@ -723,6 +767,7 @@ public sealed partial class DetailsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSortedByHandles));
         OnPropertyChanged(nameof(IsSortedByPriority));
         OnPropertyChanged(nameof(IsSortedByArch));
+        OnPropertyChanged(nameof(IsSortedByUac));
         OnPropertyChanged(nameof(IsSortedByDescription));
     }
 }

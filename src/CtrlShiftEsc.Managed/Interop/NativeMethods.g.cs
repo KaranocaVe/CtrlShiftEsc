@@ -36,12 +36,17 @@ namespace CtrlShiftEsc.Managed.Interop
         internal const uint CSE_STR_NONE_OFFSET = 4294967295;
         internal const uint CSE_DISK_FLAG_IS_SYSTEM = 1;
         internal const uint CSE_DISK_FLAG_IS_REMOVABLE = 2;
+        internal const uint CSE_DISK_FLAG_HAS_PAGE_FILE_AVAIL = 4;
+        internal const uint CSE_DISK_FLAG_HAS_PAGE_FILE = 8;
         internal const uint CSE_GPU_FLAG_IS_UNIFIED_MEMORY = 1;
         internal const uint CSE_GPU_FLAG_IS_SLEEPING_D3 = 2;
         internal const uint CSE_PROC_FLAG_HAS_PARENT_PID = 1;
         internal const uint CSE_PROC_FLAG_HAS_UID = 2;
         internal const uint CSE_PROC_FLAG_EFFICIENCY_MODE = 4;
         internal const uint CSE_PROC_FLAG_IS_ELEVATED = 8;
+        internal const uint CSE_PROC_FLAG_UAC_VIRT_AVAIL = 16;
+        internal const uint CSE_PROC_FLAG_UAC_VIRT_SHIFT = 5;
+        internal const uint CSE_PROC_FLAG_UAC_VIRT_MASK = 96;
         internal const uint CSE_STARTUP_FLAG_ENABLED = 1;
         internal const uint CSE_STARTUP_FLAG_CAN_TOGGLE = 2;
         internal const uint CSE_USER_FLAG_HAS_UID = 1;
@@ -453,10 +458,10 @@ namespace CtrlShiftEsc.Managed.Interop
         public byte write_iops_avail;
         public byte avg_latency_ms_avail;
         public byte queue_depth_avail;
-        public byte _pad0;
-        public byte _pad1;
-        public byte _pad2;
-        public byte _pad3;
+        /// <summary>
+        ///  Formatted partition capacity in MiB (`0` when unset/unavailable; preserves 128-byte ABI v1.0 layout).
+        /// </summary>
+        public uint formatted_mib;
     }
 
     /// <summary>

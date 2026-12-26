@@ -13,7 +13,7 @@
         <StackPanel Grid.Column="0"
                     Orientation="Horizontal"
                     Spacing="8"
-                    MinWidth="192"
+                    MinWidth="112"
                     VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource Str.Nav.Processes}" Classes="page-title" />
           <Border Classes="pill-badge"
@@ -31,12 +31,6 @@
               <TextBlock Text="{DynamicResource Str.Cmd.RunNewTask}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-
-          <Border Width="1"
-                  Height="22"
-                  Margin="6,0"
-                  Background="{DynamicResource CseDividerBrush}"
-                  VerticalAlignment="Center" />
 
           <Button Classes="command-btn"
                   Command="{Binding EndTaskCommand}"
@@ -64,6 +58,9 @@
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuItem Header="{DynamicResource Str.Cmd.View}">
+                  <MenuItem.Icon>
+                    <PathIcon Data="{DynamicResource Icon.Processes.Regular}" Width="14" Height="14" />
+                  </MenuItem.Icon>
                   <MenuItem Header="{DynamicResource Str.Cmd.GroupByType}"
                             ToggleType="CheckBox"
                             IsChecked="{Binding GroupByType, Mode=OneWay}"
@@ -218,7 +215,6 @@
                 <TextBlock Grid.Row="1"
                            Text="{Binding TotalCpuSummary}"
                            Classes="header-summary"
-                           LineHeight="17"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center" />
                 <TextBlock Grid.Row="2"
@@ -263,7 +259,6 @@
                 <TextBlock Grid.Row="1"
                            Text="{Binding TotalMemorySummary}"
                            Classes="header-summary"
-                           LineHeight="17"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center" />
                 <TextBlock Grid.Row="2"
@@ -308,7 +303,6 @@
                 <TextBlock Grid.Row="1"
                            Text="{Binding TotalDiskSummary}"
                            Classes="header-summary"
-                           LineHeight="17"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center" />
                 <TextBlock Grid.Row="2"
@@ -353,7 +347,6 @@
                 <TextBlock Grid.Row="1"
                            Text="{Binding TotalNetworkSummary}"
                            Classes="header-summary"
-                           LineHeight="17"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center" />
                 <TextBlock Grid.Row="2"
@@ -399,7 +392,6 @@
                 <TextBlock Grid.Row="1"
                            Text="{Binding TotalGpuSummary}"
                            Classes="header-summary"
-                           LineHeight="17"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center" />
                 <TextBlock Grid.Row="2"
@@ -485,6 +477,8 @@
                           IsEnabled="{Binding CanGoToDetails}" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Str.Cmd.EfficiencyMode}"
+                          ToggleType="CheckBox"
+                          IsChecked="{Binding IsSelectedEfficiencyMode, Mode=OneWay}"
                           Command="{Binding ToggleEfficiencyModeCommand}"
                           IsEnabled="{Binding CanToggleEfficiencyMode}" />
                 <Separator />

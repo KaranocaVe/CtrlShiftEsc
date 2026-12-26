@@ -393,6 +393,8 @@ pub struct DiskSnapshot {
     pub is_removable: bool,
     pub total_bytes: u64,
     pub available_bytes: u64,
+    pub formatted_bytes: MetricValue<u64>,
+    pub has_page_file: MetricValue<bool>,
     pub read_bytes_per_sec: MetricValue<f64>,
     pub write_bytes_per_sec: MetricValue<f64>,
     pub active_time_pct: MetricValue<f64>,
@@ -533,6 +535,8 @@ pub struct ProcessSnapshot {
     pub cpu_pct: MetricValue<f64>,
     /// Unnormalized per-core CPU utilization (0..=N*100%) for Activity Monitor / htop parity.
     pub cpu_raw_pct: MetricValue<f64>,
+    /// Cumulative process CPU time (user + kernel) in milliseconds.
+    pub cpu_time_ms: MetricValue<u64>,
     /// Primary Task Manager / Activity Monitor memory column (macOS `ri_phys_footprint`,
     /// Windows private working set, Linux RSS/PSS).
     pub memory_working_bytes: MetricValue<u64>,
@@ -550,6 +554,8 @@ pub struct ProcessSnapshot {
     pub priority_raw: MetricValue<i32>,
     pub efficiency_mode: MetricValue<bool>,
     pub is_elevated: MetricValue<bool>,
+    /// Windows UAC virtualization status (0 = Not allowed, 1 = Disabled, 2 = Enabled).
+    pub uac_virtualization: MetricValue<u8>,
     pub arch: ArchId,
     pub publisher: Option<String>,
     pub energy_watts: MetricValue<f64>,

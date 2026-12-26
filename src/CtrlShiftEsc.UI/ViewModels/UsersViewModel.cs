@@ -571,6 +571,20 @@ public sealed partial class UsersViewModel : ObservableObject
             return proc.Uid.Value == user.Uid.Value;
         }
 
+        // Exclude Windows system/DWM/UMFD accounts even if they run inside an interactive WTS SessionId.
+        if (!string.IsNullOrWhiteSpace(proc.User))
+        {
+            string bare = StripDomainPrefix(proc.User);
+            if (bare.Equals("SYSTEM", StringComparison.OrdinalIgnoreCase) ||
+                bare.Equals("LOCAL SERVICE", StringComparison.OrdinalIgnoreCase) ||
+                bare.Equals("NETWORK SERVICE", StringComparison.OrdinalIgnoreCase) ||
+                bare.StartsWith("DWM-", StringComparison.OrdinalIgnoreCase) ||
+                bare.StartsWith("UMFD-", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
         // On Windows, WTS SessionId disambiguates multi-session users accurately even when usernames have DOMAIN\ prefixes.
         if (!string.IsNullOrWhiteSpace(proc.SessionId) && !string.IsNullOrWhiteSpace(user.SessionId))
         {

@@ -45,10 +45,16 @@ public sealed partial class PerformanceTileViewModel : ObservableObject
     private string _title = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SubtitleTooltip))]
     private string _subtitleLine1 = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SubtitleTooltip))]
     private string _subtitleLine2 = string.Empty;
+
+    public string SubtitleTooltip => string.IsNullOrWhiteSpace(SubtitleLine2)
+        ? SubtitleLine1
+        : $"{SubtitleLine1}\n{SubtitleLine2}";
 
     [ObservableProperty]
     private Color _strokeColor = Color.Parse("#FF006F91");
@@ -79,24 +85,24 @@ public sealed partial class PerformanceTileViewModel : ObservableObject
 
 public sealed partial class PerformanceViewModel : ObservableObject
 {
-    // Exact Windows 11 25H2 (Build 26200) aero.msstyles ChartView / DarkMode::ChartView palette
-    private static readonly Color CpuLightStroke = Color.Parse("#FF006F91");
-    private static readonly Color CpuLightFill = Color.Parse("#4D38BFEF");
+    // Windows 11 25H2 (Build 26200) live-measured ChartView / DarkMode::ChartView palette
+    private static readonly Color CpuLightStroke = Color.Parse("#FF117DBB");
+    private static readonly Color CpuLightFill = Color.Parse("#3838BFEF");
     private static readonly Color CpuDarkStroke = Color.Parse("#FF39B8E3");
     private static readonly Color CpuDarkFill = Color.Parse("#6600566E");
 
     private static readonly Color MemoryLightStroke = Color.Parse("#FF095BDE");
-    private static readonly Color MemoryLightFill = Color.Parse("#4D4C9AFF");
+    private static readonly Color MemoryLightFill = Color.Parse("#404C9AFF");
     private static readonly Color MemoryDarkStroke = Color.Parse("#FF5C9EFA");
     private static readonly Color MemoryDarkFill = Color.Parse("#6600225C");
 
-    private static readonly Color DiskLightStroke = Color.Parse("#FF4A7500");
-    private static readonly Color DiskLightFill = Color.Parse("#4D7DDB0A");
+    private static readonly Color DiskLightStroke = Color.Parse("#FF4D8217");
+    private static readonly Color DiskLightFill = Color.Parse("#367DDB0A");
     private static readonly Color DiskDarkStroke = Color.Parse("#FF84C718");
     private static readonly Color DiskDarkFill = Color.Parse("#664B7500");
 
-    private static readonly Color NetLightStroke = Color.Parse("#FFBF174F");
-    private static readonly Color NetLightFill = Color.Parse("#4DF36D92");
+    private static readonly Color NetLightStroke = Color.Parse("#FFB4285F");
+    private static readonly Color NetLightFill = Color.Parse("#38F36D92");
     private static readonly Color NetDarkStroke = Color.Parse("#FFF5628E");
     private static readonly Color NetDarkFill = Color.Parse("#6682002F");
 
@@ -222,6 +228,8 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string _cpuSocketsText = "1";
     [ObservableProperty] private string _cpuCoresText = "—";
     [ObservableProperty] private string _cpuLogicalProcessorsText = "—";
+    [ObservableProperty] private bool _isCpuVirtualMachine;
+    [ObservableProperty] private string _cpuVirtualizationLabel = "Virtualization";
     [ObservableProperty] private string _cpuVirtualizationText = "—";
     [ObservableProperty] private string? _cpuVirtualizationTooltip;
     [ObservableProperty] private string _cpuL1CacheText = "—";
@@ -290,10 +298,14 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string _diskReadIopsText = "—";
     [ObservableProperty] private string _diskWriteIopsText = "—";
     [ObservableProperty] private string _diskCapacityText = "—";
+    [ObservableProperty] private string _diskFormattedText = "—";
+    [ObservableProperty] private bool _showDiskFormatted;
     [ObservableProperty] private string _diskAvailableText = "—";
     [ObservableProperty] private string _diskFileSystemText = "—";
     [ObservableProperty] private string _diskTypeText = "—";
     [ObservableProperty] private string _diskSystemDiskText = "—";
+    [ObservableProperty] private string _diskPageFileText = "—";
+    [ObservableProperty] private bool _showDiskPageFile;
     [ObservableProperty] private string _diskMountPointsText = "—";
     [ObservableProperty] private RingSeries? _activeDiskActiveSeries;
     [ObservableProperty] private RingSeries? _activeDiskReadSeries;
@@ -948,11 +960,22 @@ public sealed partial class PerformanceViewModel : ObservableObject
         CpuSocketsText = Math.Max(1U, cpu.Sockets).ToString(CultureInfo.CurrentUICulture);
         CpuCoresText = cpu.PhysicalCores.ToString(CultureInfo.CurrentUICulture);
         CpuLogicalProcessorsText = cpu.LogicalCores.ToString(CultureInfo.CurrentUICulture);
-        (CpuVirtualizationText, CpuVirtualizationTooltip) = PlatformFormatter.FormatMetricBool(cpu.VirtualizationEnabled);
+        IsCpuVirtualMachine = snap.Host.IsVirtualMachine;
+        if (snap.Host.IsVirtualMachine)
+        {
+            CpuVirtualizationLabel = loc.GetString("Str.Perf.VirtualMachine", "Virtual machine");
+            CpuVirtualizationText = loc.GetString("Str.Status.Yes", "Yes");
+            CpuVirtualizationTooltip = null;
+        }
+        else
+        {
+            CpuVirtualizationLabel = loc.GetString("Str.Perf.Virtualization", "Virtualization");
+            (CpuVirtualizationText, CpuVirtualizationTooltip) = PlatformFormatter.FormatMetricBool(cpu.VirtualizationEnabled);
+        }
 
-        (CpuL1CacheText, CpuL1Tooltip) = PlatformFormatter.FormatMetricBytes(cpu.L1CacheBytes);
-        (CpuL2CacheText, CpuL2Tooltip) = PlatformFormatter.FormatMetricBytes(cpu.L2CacheBytes);
-        (CpuL3CacheText, CpuL3Tooltip) = PlatformFormatter.FormatMetricBytes(cpu.L3CacheBytes);
+        (CpuL1CacheText, CpuL1Tooltip) = FormatCleanCacheBytes(cpu.L1CacheBytes);
+        (CpuL2CacheText, CpuL2Tooltip) = FormatCleanCacheBytes(cpu.L2CacheBytes);
+        (CpuL3CacheText, CpuL3Tooltip) = FormatCleanCacheBytes(cpu.L3CacheBytes);
         ShowCpuL3Cache = cpu.L3CacheBytes.IsAvailable;
 
         ShowCpuTemperature = cpu.TemperatureCelsius.IsAvailable;
@@ -1089,12 +1112,6 @@ public sealed partial class PerformanceViewModel : ObservableObject
                 : $"{mem.SlotsUsed.Value} of {mem.SlotsTotal.Value}";
             MemorySlotsTooltip = null;
         }
-        else if (isWindows)
-        {
-            ShowMemorySlots = true;
-            MemorySlotsText = loc.GetString("Str.Startup.ImpactNone", IsChineseUi() ? "无" : "None");
-            MemorySlotsTooltip = null;
-        }
         else
         {
             ShowMemorySlots = false;
@@ -1182,13 +1199,23 @@ public sealed partial class PerformanceViewModel : ObservableObject
         DiskWriteIopsText = disk.WriteIops.IsAvailable
             ? string.Format(CultureInfo.CurrentUICulture, "{0:N0} IOPS", disk.WriteIops.Value)
             : MetricFormatter.UnavailableDash;
-        DiskCapacityText = MetricFormatter.FormatBytes(disk.TotalBytes);
+        DiskCapacityText = FormatDiskCapacityText(disk.TotalBytes);
+        ShowDiskFormatted = disk.FormattedBytes.IsAvailable && disk.FormattedBytes.Value > 0;
+        DiskFormattedText = ShowDiskFormatted
+            ? FormatDiskCapacityText(disk.FormattedBytes.Value)
+            : MetricFormatter.UnavailableDash;
         DiskAvailableText = MetricFormatter.FormatBytes(disk.AvailableBytes);
         DiskFileSystemText = string.IsNullOrWhiteSpace(disk.FileSystem) ? MetricFormatter.UnavailableDash : disk.FileSystem;
         DiskTypeText = PlatformFormatter.FormatDiskType(disk.DiskType);
         DiskSystemDiskText = disk.IsSystemDisk
             ? loc.GetString("Str.Status.Yes", "Yes")
             : loc.GetString("Str.Status.No", "No");
+        ShowDiskPageFile = disk.HasPageFile.IsAvailable;
+        DiskPageFileText = disk.HasPageFile.IsAvailable
+            ? (disk.HasPageFile.Value
+                ? loc.GetString("Str.Status.Yes", "Yes")
+                : loc.GetString("Str.Status.No", "No"))
+            : MetricFormatter.UnavailableDash;
         DiskMountPointsText = disk.MountPoints.Count > 0 ? string.Join(", ", disk.MountPoints) : MetricFormatter.UnavailableDash;
 
         DiskTransferRateUnitSuffix = isZh ? " MB/秒" : " MB/s";
@@ -1244,6 +1271,11 @@ public sealed partial class PerformanceViewModel : ObservableObject
         if (nic.LinkSpeedRxBps.IsAvailable && nic.LinkSpeedRxBps.Value > 0)
         {
             NetLinkSpeedText = MetricFormatter.FormatBitsPerSec(nic.LinkSpeedRxBps.Value);
+            NetLinkSpeedTooltip = null;
+        }
+        else if (nic.LinkSpeedTxBps.IsAvailable && nic.LinkSpeedTxBps.Value > 0)
+        {
+            NetLinkSpeedText = MetricFormatter.FormatBitsPerSec(nic.LinkSpeedTxBps.Value);
             NetLinkSpeedTooltip = null;
         }
         else
@@ -1575,8 +1607,8 @@ public sealed partial class PerformanceViewModel : ObservableObject
         string sendLabel = string.Equals(rawSend, "Send", StringComparison.OrdinalIgnoreCase) ? "S" : rawSend;
         string recvLabel = string.Equals(rawRecv, "Receive", StringComparison.OrdinalIgnoreCase) ? "R" : rawRecv;
 
-        string txText = FormatCompactTileRateNumber(safeTx / divisor, compact: isZh);
-        string rxText = FormatCompactTileRateNumber(safeRx / divisor, compact: isZh);
+        string txText = FormatCompactTileRateNumber(safeTx / divisor, isKbps: unit == "Kbps");
+        string rxText = FormatCompactTileRateNumber(safeRx / divisor, isKbps: unit == "Kbps");
         return $"{sendLabel}: {txText} {recvLabel}: {rxText} {unit}";
     }
 
@@ -1590,7 +1622,10 @@ public sealed partial class PerformanceViewModel : ObservableObject
         var culture = CultureInfo.CurrentUICulture;
         if (bitsPerSec < 1_000_000.0)
         {
-            return string.Format(culture, "{0:0.#} Kbps", bitsPerSec / 1_000.0);
+            double kbps = bitsPerSec / 1_000.0;
+            return kbps >= 10.0
+                ? string.Format(culture, "{0:F0} Kbps", kbps)
+                : string.Format(culture, "{0:0.#} Kbps", kbps);
         }
 
         if (bitsPerSec < 1_000_000_000.0)
@@ -1612,7 +1647,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
         return slash > 0 ? ip[..slash] : ip;
     }
 
-    private static string FormatCompactTileRateNumber(double value, bool compact)
+    private static string FormatCompactTileRateNumber(double value, bool isKbps)
     {
         if (!double.IsFinite(value) || value < 0.05)
         {
@@ -1620,12 +1655,65 @@ public sealed partial class PerformanceViewModel : ObservableObject
         }
 
         var culture = CultureInfo.CurrentUICulture;
-        if (value >= 100.0 || (compact && value >= 10.0))
+        if (isKbps)
         {
-            return string.Format(culture, "{0:F0}", value);
+            return value >= 10.0
+                ? string.Format(culture, "{0:F0}", value)
+                : string.Format(culture, "{0:0.0}", value);
         }
 
-        return string.Format(culture, "{0:0.#}", value);
+        return value >= 100.0
+            ? string.Format(culture, "{0:F0}", value)
+            : string.Format(culture, "{0:0.#}", value);
+    }
+
+    private static (string Text, string? Tooltip) FormatCleanCacheBytes(MetricValue<ulong> metric)
+    {
+        if (!metric.IsAvailable)
+        {
+            return (MetricFormatter.UnavailableDash, MetricFormatter.FormatAvailabilityTooltip(metric.Availability));
+        }
+
+        ulong bytes = metric.Value;
+        var culture = CultureInfo.CurrentUICulture;
+        if (bytes >= 1024UL * 1024UL)
+        {
+            double mb = bytes / (1024.0 * 1024.0);
+            string fmt = Math.Abs(mb - Math.Round(mb)) < 0.05 ? "{0:F0} MB" : "{0:F1} MB";
+            return (string.Format(culture, fmt, mb), null);
+        }
+
+        if (bytes >= 1024UL)
+        {
+            double kb = bytes / 1024.0;
+            string fmt = Math.Abs(kb - Math.Round(kb)) < 0.05 ? "{0:F0} KB" : "{0:F1} KB";
+            return (string.Format(culture, fmt, kb), null);
+        }
+
+        return (string.Format(culture, "{0:N0} B", bytes), null);
+    }
+
+    private static string FormatDiskCapacityText(ulong bytes)
+    {
+        if (bytes == 0)
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
+        var culture = CultureInfo.CurrentUICulture;
+        double gb = bytes / (1024.0 * 1024.0 * 1024.0);
+        if (gb >= 1024.0)
+        {
+            double tb = gb / 1024.0;
+            return string.Format(culture, "{0:0.##} TB", tb);
+        }
+
+        if (gb >= 100.0)
+        {
+            return string.Format(culture, "{0:F0} GB", Math.Round(gb));
+        }
+
+        return string.Format(culture, "{0:0.#} GB", gb);
     }
 
     private static string FormatCoreLabel(CpuCoreInfo core) => core.Tier switch

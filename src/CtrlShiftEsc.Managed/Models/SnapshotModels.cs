@@ -102,7 +102,9 @@ public sealed record DiskInfo(
     MetricValue<double> ReadIops,
     MetricValue<double> WriteIops,
     MetricValue<double> AvgLatencyMs,
-    MetricValue<double> QueueDepth);
+    MetricValue<double> QueueDepth,
+    MetricValue<ulong> FormattedBytes = default,
+    MetricValue<bool> HasPageFile = default);
 
 public sealed record NetworkInfo(
     string Name,
@@ -184,7 +186,8 @@ public sealed record ProcessInfo(
     MetricValue<int> PriorityRaw,
     MetricValue<bool> EfficiencyMode,
     MetricValue<bool> IsElevated,
-    MetricValue<double> EnergyWatts);
+    MetricValue<double> EnergyWatts,
+    MetricValue<byte> UacVirtualization = default);
 
 public sealed record StartupAppInfo(
     string Id,

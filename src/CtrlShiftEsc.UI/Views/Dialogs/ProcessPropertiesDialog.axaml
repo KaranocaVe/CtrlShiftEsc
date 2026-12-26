@@ -3,9 +3,9 @@
         x:Class="CtrlShiftEsc.UI.Views.Dialogs.ProcessPropertiesDialog"
         Title="{DynamicResource Str.Cmd.Properties}"
         Width="540"
-        Height="540"
+        Height="660"
         MinWidth="460"
-        MinHeight="420"
+        MinHeight="500"
         CanResize="True"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource CseDialogSurfaceBackgroundBrush}">
@@ -29,9 +29,9 @@
           </StackPanel>
 
           <ScrollViewer Grid.Row="1">
-            <StackPanel Spacing="10">
-              <Border Classes="subtle-card" Padding="16,12">
-                <Grid ColumnDefinitions="156,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+            <StackPanel Spacing="8">
+              <Border Classes="subtle-card" Padding="16,10">
+                <Grid ColumnDefinitions="156,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                   <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Col.Pid}" Classes="caption" />
                   <TextBlock Grid.Row="0" Grid.Column="1" x:Name="PidValue" Classes="metric" />
 
@@ -55,8 +55,8 @@
                 </Grid>
               </Border>
 
-              <Border Classes="subtle-card" Padding="16,12">
-                <Grid ColumnDefinitions="156,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+              <Border Classes="subtle-card" Padding="16,10">
+                <Grid ColumnDefinitions="156,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                   <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Col.Cpu}" Classes="caption" />
                   <TextBlock Grid.Row="0" Grid.Column="1" x:Name="CpuValue" Classes="metric" />
 
@@ -74,8 +74,8 @@
                 </Grid>
               </Border>
 
-              <Border Classes="subtle-card" Padding="16,12">
-                <StackPanel Spacing="8">
+              <Border Classes="subtle-card" Padding="16,10">
+                <StackPanel Spacing="6">
                   <TextBlock Text="{DynamicResource Str.Col.BinaryPath}" Classes="caption" />
                   <SelectableTextBlock x:Name="ExePathValue" Classes="mono" TextWrapping="Wrap" />
                   <TextBlock Text="{DynamicResource Str.Col.CommandLine}" Classes="caption" Margin="0,6,0,0" />
@@ -92,6 +92,10 @@
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="8">
+          <Button x:Name="FilePropertiesBtn"
+                  Content="{DynamicResource Str.Cmd.Properties}"
+                  MinWidth="96"
+                  Click="OnFilePropertiesClick" />
           <Button x:Name="OpenLocationBtn"
                   Content="{DynamicResource Str.Cmd.OpenFileLocation}"
                   MinWidth="112"

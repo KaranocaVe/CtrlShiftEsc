@@ -6,21 +6,21 @@
              x:Class="CtrlShiftEsc.UI.Views.PerformanceView"
              x:DataType="vm:PerformanceViewModel">
 
-  <Grid RowDefinitions="52,*">
+  <Grid RowDefinitions="51,*">
 
-    <!-- ===================== WIN11 25H2 PAGE COMMAND BAR (52 DIP) ===================== -->
+    <!-- ===================== WIN11 25H2 PAGE COMMAND BAR (51 DIP) ===================== -->
     <Border Grid.Row="0" Classes="page-commandbar">
       <Grid ColumnDefinitions="Auto,*">
         <TextBlock Grid.Column="0"
                    Text="{DynamicResource Str.Nav.Performance}"
                    Classes="page-title"
-                   MinWidth="192" />
+                   MinWidth="112" />
 
         <StackPanel Grid.Column="1"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
-                    Spacing="4">
+                    Spacing="2">
           <!-- Visible Exit Summary View button whenever Graph Summary View is active -->
           <Button Classes="command-btn active"
                   IsVisible="{Binding IsSummaryView}"
@@ -41,13 +41,6 @@
               <TextBlock Text="{DynamicResource Str.Cmd.RunNewTask}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-
-          <!-- 1px AppBarSeparator -->
-          <Border Width="1"
-                  Height="18"
-                  Margin="2,8"
-                  CornerRadius="0.5"
-                  Background="{DynamicResource CseDividerBrush}" />
 
           <!-- Secondary overflow (•••) -->
           <Button Classes="icon-btn"
@@ -160,7 +153,7 @@
                 </Panel>
 
                 <!-- Tile Title (16px Regular, 20px line height) & Subtitles (12px Regular CseTextSecondaryBrush +tnum) -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="1">
+                <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="1" ToolTip.Tip="{Binding SubtitleTooltip}">
                   <TextBlock Text="{Binding Title}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="16"
@@ -364,7 +357,7 @@
                 <!-- Right Static Hardware Metadata -->
                 <Grid Grid.Column="1"
                       ColumnDefinitions="Auto,*"
-                      RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                      RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                       ColumnSpacing="14"
                       VerticalAlignment="Top">
                   <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowCpuBaseSpeed}">
@@ -379,47 +372,53 @@
                   </StackPanel>
                   <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CpuSocketsText}" Classes="metric" Margin="0,0,0,3" />
 
-                  <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
+                  <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding !IsCpuVirtualMachine}">
                     <TextBlock Text="{DynamicResource Str.Perf.Cores}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CpuCoresText}" Classes="metric" Margin="0,0,0,3" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CpuCoresText}" Classes="metric" Margin="0,0,0,3" IsVisible="{Binding !IsCpuVirtualMachine}" />
 
-                  <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
+                  <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding !IsCpuVirtualMachine}">
                     <TextBlock Text="{DynamicResource Str.Perf.LogicalProcessors}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CpuLogicalProcessorsText}" Classes="metric" Margin="0,0,0,3" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CpuLogicalProcessorsText}" Classes="metric" Margin="0,0,0,3" IsVisible="{Binding !IsCpuVirtualMachine}" />
 
-                  <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
-                    <TextBlock Text="{DynamicResource Str.Perf.Virtualization}" Classes="kpi-label" />
+                  <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding IsCpuVirtualMachine}">
+                    <TextBlock Text="{DynamicResource Str.Perf.VirtualProcessors}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding CpuVirtualizationText}" Classes="metric" Margin="0,0,0,3" ToolTip.Tip="{Binding CpuVirtualizationTooltip}" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding CpuLogicalProcessorsText}" Classes="metric" Margin="0,0,0,3" IsVisible="{Binding IsCpuVirtualMachine}" />
 
                   <StackPanel Grid.Row="5" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
+                    <TextBlock Text="{Binding CpuVirtualizationLabel}" Classes="kpi-label" />
+                    <TextBlock Text=":" Classes="kpi-label" />
+                  </StackPanel>
+                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding CpuVirtualizationText}" Classes="metric" Margin="0,0,0,3" ToolTip.Tip="{Binding CpuVirtualizationTooltip}" />
+
+                  <StackPanel Grid.Row="6" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
                     <TextBlock Text="{DynamicResource Str.Perf.L1Cache}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding CpuL1CacheText}" Classes="metric" Margin="0,0,0,3" ToolTip.Tip="{Binding CpuL1Tooltip}" />
+                  <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding CpuL1CacheText}" Classes="metric" Margin="0,0,0,3" ToolTip.Tip="{Binding CpuL1Tooltip}" />
 
-                  <StackPanel Grid.Row="6" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
+                  <StackPanel Grid.Row="7" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
                     <TextBlock Text="{DynamicResource Str.Perf.L2Cache}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding CpuL2CacheText}" Classes="metric" Margin="0,0,0,3" ToolTip.Tip="{Binding CpuL2Tooltip}" />
+                  <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding CpuL2CacheText}" Classes="metric" Margin="0,0,0,3" ToolTip.Tip="{Binding CpuL2Tooltip}" />
 
-                  <StackPanel Grid.Row="7" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowCpuL3Cache}">
+                  <StackPanel Grid.Row="8" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowCpuL3Cache}">
                     <TextBlock Text="{DynamicResource Str.Perf.L3Cache}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding CpuL3CacheText}" Classes="metric" Margin="0,0,0,3" IsVisible="{Binding ShowCpuL3Cache}" ToolTip.Tip="{Binding CpuL3Tooltip}" />
+                  <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding CpuL3CacheText}" Classes="metric" Margin="0,0,0,3" IsVisible="{Binding ShowCpuL3Cache}" ToolTip.Tip="{Binding CpuL3Tooltip}" />
 
-                  <StackPanel Grid.Row="8" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowLoadAvg}">
+                  <StackPanel Grid.Row="9" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowLoadAvg}">
                     <TextBlock Text="{DynamicResource Str.Perf.LoadAverage}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding CpuLoadAvgText}" Classes="metric" IsVisible="{Binding ShowLoadAvg}" />
+                  <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding CpuLoadAvgText}" Classes="metric" IsVisible="{Binding ShowLoadAvg}" />
                 </Grid>
               </Grid>
             </Grid>
@@ -646,13 +645,13 @@
                       </StackPanel>
                     </StackPanel>
 
-                    <!-- Write speed: crisp 2x32 dashed vertical legend bar -->
+                    <!-- Write speed: crisp 1.5x32 fine-dashed vertical legend bar (matching Win11 dense dashes) -->
                     <StackPanel Orientation="Horizontal">
                       <Line StartPoint="1,0" EndPoint="1,32"
                             Width="2" Height="32"
                             Stroke="{DynamicResource CseChartDiskBrush}"
-                            StrokeThickness="2"
-                            StrokeDashArray="2,2"
+                            StrokeThickness="1.5"
+                            StrokeDashArray="1.2,1.2"
                             VerticalAlignment="Center"
                             Margin="0,2,8,0" />
                       <StackPanel>
@@ -665,7 +664,7 @@
 
                 <Grid Grid.Column="1"
                       ColumnDefinitions="Auto,*"
-                      RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+                      RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                       RowSpacing="3"
                       ColumnSpacing="14"
                       VerticalAlignment="Top">
@@ -675,11 +674,11 @@
                   </StackPanel>
                   <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DiskCapacityText}" Classes="metric" />
 
-                  <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{DynamicResource Str.Perf.Available}" Classes="kpi-label" />
+                  <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowDiskFormatted}">
+                    <TextBlock Text="{DynamicResource Str.Perf.Formatted}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DiskAvailableText}" Classes="metric" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DiskFormattedText}" Classes="metric" IsVisible="{Binding ShowDiskFormatted}" />
 
                   <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{DynamicResource Str.Perf.SystemDisk}" Classes="kpi-label" />
@@ -687,23 +686,35 @@
                   </StackPanel>
                   <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DiskSystemDiskText}" Classes="metric" />
 
-                  <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                  <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowDiskPageFile}">
+                    <TextBlock Text="{DynamicResource Str.Perf.PageFile}" Classes="kpi-label" />
+                    <TextBlock Text=":" Classes="kpi-label" />
+                  </StackPanel>
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DiskPageFileText}" Classes="metric" IsVisible="{Binding ShowDiskPageFile}" />
+
+                  <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{DynamicResource Str.Perf.DiskType}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DiskTypeText}" Classes="metric" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DiskTypeText}" Classes="metric" />
 
-                  <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                  <StackPanel Grid.Row="5" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding !ShowDiskFormatted}">
+                    <TextBlock Text="{DynamicResource Str.Perf.Available}" Classes="kpi-label" />
+                    <TextBlock Text=":" Classes="kpi-label" />
+                  </StackPanel>
+                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding DiskAvailableText}" Classes="metric" IsVisible="{Binding !ShowDiskFormatted}" />
+
+                  <StackPanel Grid.Row="6" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding !ShowDiskPageFile}">
                     <TextBlock Text="{DynamicResource Str.Perf.FileSystem}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DiskFileSystemText}" Classes="metric" />
+                  <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding DiskFileSystemText}" Classes="metric" IsVisible="{Binding !ShowDiskPageFile}" />
 
-                  <StackPanel Grid.Row="5" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                  <StackPanel Grid.Row="7" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding !ShowDiskPageFile}">
                     <TextBlock Text="{DynamicResource Str.Perf.Mount}" Classes="kpi-label" />
                     <TextBlock Text=":" Classes="kpi-label" />
                   </StackPanel>
-                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding DiskMountPointsText}" Classes="metric" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding DiskMountPointsText}" Classes="metric" TextTrimming="CharacterEllipsis" IsVisible="{Binding !ShowDiskPageFile}" />
                 </Grid>
               </Grid>
             </Grid>
@@ -745,7 +756,7 @@
                                               GridColor="{DynamicResource CseChartGridColor}"
                                               MaxValue="100"
                                               AutoScale="True"
-                                              ShowTopScaleLine="False"
+                                              ShowTopScaleLine="True"
                                               SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
                                               UnitSuffix=" Kbps"
                                               SeriesTitle="{DynamicResource Str.Perf.Network}" />
@@ -758,13 +769,13 @@
               <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="24" VerticalAlignment="Bottom">
                 <!-- Left Dynamic KPIs with authentic 2x32 TmLegendElement vertical bars -->
                 <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Top">
-                  <!-- Send: crisp 2x32 dashed vertical legend bar -->
+                  <!-- Send: crisp 1.5x32 fine-dashed vertical legend bar -->
                   <StackPanel Orientation="Horizontal">
                     <Line StartPoint="1,0" EndPoint="1,32"
                           Width="2" Height="32"
                           Stroke="{DynamicResource CseChartNetworkBrush}"
-                          StrokeThickness="2"
-                          StrokeDashArray="2,2"
+                          StrokeThickness="1.5"
+                          StrokeDashArray="1.2,1.2"
                           VerticalAlignment="Center"
                           Margin="0,2,8,0" />
                     <StackPanel>

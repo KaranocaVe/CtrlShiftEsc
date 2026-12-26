@@ -7,7 +7,7 @@
 
   <UserControl.Styles>
     <Style Selector="ListBox.cse-table ListBoxItem">
-      <Setter Property="MinHeight" Value="17" />
+      <Setter Property="MinHeight" Value="19" />
     </Style>
   </UserControl.Styles>
 
@@ -16,7 +16,7 @@
     <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
     <Border Grid.Row="0" Classes="page-commandbar">
       <Grid ColumnDefinitions="Auto,*,Auto">
-        <StackPanel Grid.Column="0" MinWidth="192" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <StackPanel Grid.Column="0" MinWidth="112" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource Str.Nav.Details}" Classes="page-title" />
           <Border Classes="pill-badge"
                   IsVisible="{Binding CountText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
@@ -34,14 +34,12 @@
             </StackPanel>
           </Button>
 
-          <Border Width="1" Height="22" Margin="6,0" Background="{DynamicResource CseDividerBrush}" VerticalAlignment="Center" />
-
           <Button Classes="command-btn"
                   Command="{Binding EndTaskCommand}"
                   IsEnabled="{Binding HasSelection}"
                   ToolTip.Tip="{DynamicResource Str.Cmd.EndTask}">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <PathIcon Data="{DynamicResource Icon.EndTask.Regular}" Width="16" Height="16" />
+              <PathIcon Data="{DynamicResource Icon.EndTask.Regular}" Width="14" Height="14" />
               <TextBlock Text="{DynamicResource Str.Cmd.EndTask}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -63,6 +61,8 @@
                           IsEnabled="{Binding CanSetAffinity}"
                           ToolTip.Tip="{Binding AffinityDisabledTooltip}" />
                 <MenuItem Header="{DynamicResource Str.Cmd.EfficiencyMode}"
+                          ToggleType="CheckBox"
+                          IsChecked="{Binding IsSelectedEfficiencyMode, Mode=OneWay}"
                           Command="{Binding ToggleEfficiencyModeCommand}"
                           IsEnabled="{Binding CanToggleEfficiencyMode}" />
               </MenuFlyout>
@@ -76,12 +76,12 @@
     <Panel Grid.Row="1">
       <ScrollViewer HorizontalScrollBarVisibility="Auto"
                     VerticalScrollBarVisibility="Disabled">
-        <Grid RowDefinitions="27,*" MinWidth="920">
+        <Grid RowDefinitions="27,*" MinWidth="1020">
           <!-- ===================== BORDERLESS COLUMN HEADER BAR (27 DIP) ===================== -->
           <Border Grid.Row="0"
                   Background="{DynamicResource CseHeaderBackgroundBrush}"
                   BorderThickness="0">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
         <!-- Name -->
         <Button Grid.Column="0"
                 Width="{Binding NameColWidth}"
@@ -191,7 +191,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Memory}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.PrivateMemory}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
         <Thumb Grid.Column="5" Classes="col-resizer" Tag="Memory" DragDelta="OnColumnResizeDelta" ZIndex="2" />
@@ -273,14 +273,34 @@
         </Button>
         <Thumb Grid.Column="9" Classes="col-resizer" Tag="Arch" DragDelta="OnColumnResizeDelta" ZIndex="2" />
 
-        <!-- Description -->
+        <!-- UAC virtualization -->
         <Button Grid.Column="10"
+                Width="{Binding UacColWidth}"
+                Classes="col-header borderless"
+                Command="{Binding SortByCommand}"
+                CommandParameter="Uac"
+                HorizontalContentAlignment="Stretch"
+                VerticalContentAlignment="Stretch"
+                Padding="6,0,6,2"
+                ToolTip.Tip="{DynamicResource Str.Col.UacVirtualization}">
+          <Grid RowDefinitions="9,*">
+            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByUac}">
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+            </Panel>
+            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.UacVirtualization}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </Grid>
+        </Button>
+        <Thumb Grid.Column="10" Classes="col-resizer" Tag="Uac" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+
+        <!-- Description -->
+        <Button Grid.Column="11"
                 Classes="col-header borderless"
                 Command="{Binding SortByCommand}"
                 CommandParameter="Description"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="6,0,6,2">
+                Padding="6,0,16,2">
           <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByDescription}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
@@ -294,7 +314,8 @@
 
     <!-- ===================== FLAT VIRTUALIZED PID ROWS (DENSITY-AWARE) ===================== -->
     <Grid Grid.Row="1">
-      <ListBox Classes="cse-table"
+      <ListBox x:Name="DetailsListBox"
+               Classes="cse-table"
                ItemsSource="{Binding Rows}"
                SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
         <ListBox.ItemsPanel>
@@ -309,18 +330,18 @@
             <MenuItem Header="{DynamicResource Str.Cmd.EndProcessTree}" Command="{Binding EndProcessTreeCommand}" IsEnabled="{Binding HasSelection}" />
             <Separator />
             <MenuItem Header="{DynamicResource Str.Cmd.SetPriority}" IsEnabled="{Binding CanSetPriority}">
-              <MenuItem Header="{DynamicResource Str.Priority.Realtime}" Command="{Binding SetPriorityCommand}" CommandParameter="Realtime" />
-              <MenuItem Header="{DynamicResource Str.Priority.High}" Command="{Binding SetPriorityCommand}" CommandParameter="High" />
-              <MenuItem Header="{DynamicResource Str.Priority.AboveNormal}" Command="{Binding SetPriorityCommand}" CommandParameter="AboveNormal" />
-              <MenuItem Header="{DynamicResource Str.Priority.Normal}" Command="{Binding SetPriorityCommand}" CommandParameter="Normal" />
-              <MenuItem Header="{DynamicResource Str.Priority.BelowNormal}" Command="{Binding SetPriorityCommand}" CommandParameter="BelowNormal" />
-              <MenuItem Header="{DynamicResource Str.Priority.Low}" Command="{Binding SetPriorityCommand}" CommandParameter="Idle" />
+              <MenuItem Header="{DynamicResource Str.Priority.Realtime}" ToggleType="Radio" GroupName="ProcPrio" IsChecked="{Binding IsSelectedPriorityRealtime, Mode=OneWay}" Command="{Binding SetPriorityCommand}" CommandParameter="Realtime" />
+              <MenuItem Header="{DynamicResource Str.Priority.High}" ToggleType="Radio" GroupName="ProcPrio" IsChecked="{Binding IsSelectedPriorityHigh, Mode=OneWay}" Command="{Binding SetPriorityCommand}" CommandParameter="High" />
+              <MenuItem Header="{DynamicResource Str.Priority.AboveNormal}" ToggleType="Radio" GroupName="ProcPrio" IsChecked="{Binding IsSelectedPriorityAboveNormal, Mode=OneWay}" Command="{Binding SetPriorityCommand}" CommandParameter="AboveNormal" />
+              <MenuItem Header="{DynamicResource Str.Priority.Normal}" ToggleType="Radio" GroupName="ProcPrio" IsChecked="{Binding IsSelectedPriorityNormal, Mode=OneWay}" Command="{Binding SetPriorityCommand}" CommandParameter="Normal" />
+              <MenuItem Header="{DynamicResource Str.Priority.BelowNormal}" ToggleType="Radio" GroupName="ProcPrio" IsChecked="{Binding IsSelectedPriorityBelowNormal, Mode=OneWay}" Command="{Binding SetPriorityCommand}" CommandParameter="BelowNormal" />
+              <MenuItem Header="{DynamicResource Str.Priority.Low}" ToggleType="Radio" GroupName="ProcPrio" IsChecked="{Binding IsSelectedPriorityLow, Mode=OneWay}" Command="{Binding SetPriorityCommand}" CommandParameter="Idle" />
             </MenuItem>
             <MenuItem Header="{DynamicResource Str.Cmd.SetAffinity}"
                       Command="{Binding SetAffinityCommand}"
                       IsEnabled="{Binding CanSetAffinity}"
                       ToolTip.Tip="{Binding AffinityDisabledTooltip}" />
-            <MenuItem Header="{DynamicResource Str.Cmd.EfficiencyMode}" Command="{Binding ToggleEfficiencyModeCommand}" IsEnabled="{Binding CanToggleEfficiencyMode}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.EfficiencyMode}" ToggleType="CheckBox" IsChecked="{Binding IsSelectedEfficiencyMode, Mode=OneWay}" Command="{Binding ToggleEfficiencyModeCommand}" IsEnabled="{Binding CanToggleEfficiencyMode}" />
             <MenuItem Header="{DynamicResource Str.Cmd.Suspend}" Command="{Binding ToggleSuspendCommand}" IsEnabled="{Binding CanSuspendOrResume}" IsVisible="{Binding !IsSelectedSuspended}" />
             <MenuItem Header="{DynamicResource Str.Cmd.Resume}" Command="{Binding ToggleSuspendCommand}" IsEnabled="{Binding CanSuspendOrResume}" IsVisible="{Binding IsSelectedSuspended}" />
             <Separator />
@@ -332,8 +353,8 @@
 
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:DetailRowViewModel">
-            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=19}">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
+                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=22}">
               <!-- Name + 14x14 Native AppIcon -->
               <Border Grid.Column="0"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).NameColWidth, FallbackValue=175}"
@@ -449,9 +470,22 @@
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Description -->
+              <!-- UAC virtualization -->
               <Border Grid.Column="10"
+                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).UacColWidth, FallbackValue=92}"
                       Padding="6,0"
+                      ClipToBounds="True">
+                <TextBlock Text="{Binding UacText}"
+                           FontFamily="{DynamicResource CseUiFontFamily}"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+              </Border>
+              <!-- Description -->
+              <Border Grid.Column="11"
+                      Padding="6,0,16,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding Description}"
                            FontFamily="{DynamicResource CseUiFontFamily}"

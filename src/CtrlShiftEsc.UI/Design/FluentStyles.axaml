@@ -3,23 +3,23 @@
 
   <!-- ===================== TYPOGRAPHY CLASSES (Win11 25H2) ===================== -->
 
-  <!-- Win11 25H2 CommandBar Page Title: 16px Regular (measured UIA 19px height @ x=66) -->
+  <!-- Win11 25H2 CommandBar Page Title: 18px SemiBold/Medium matching live Taskmgr.exe -->
   <Style Selector="TextBlock.page-title">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="16" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="LineHeight" Value="22" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="FontWeight" Value="{DynamicResource CseSectionFontWeight}" />
+    <Setter Property="LineHeight" Value="24" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- Win11 25H2 Settings page header: 20px Normal -->
+  <!-- Win11 25H2 Settings page header: 22px SemiBold/Medium -->
   <Style Selector="TextBlock.settings-title">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="20" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="LineHeight" Value="28" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="FontSize" Value="22" />
+    <Setter Property="FontWeight" Value="{DynamicResource CseSectionFontWeight}" />
+    <Setter Property="LineHeight" Value="30" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
@@ -49,14 +49,14 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
-  <!-- TASKMANAGER part 19: 21px Display Regular -->
+  <!-- TASKMANAGER part 19: 21px Regular high-contrast KPI value -->
   <Style Selector="TextBlock.kpi-value">
-    <Setter Property="FontFamily" Value="{DynamicResource CseDisplayFontFamily}" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="21" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="28" />
     <Setter Property="FontFeatures" Value="+tnum" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
   </Style>
 
   <!-- TASKMANAGER part 17: 12px Regular -->
@@ -77,14 +77,14 @@
     <Setter Property="Foreground" Value="{DynamicResource CseChartTextBrush}" />
   </Style>
 
-  <!-- TEXTSTYLE part 1: 16px Regular -->
+  <!-- TEXTSTYLE part 1: 17px SemiBold/Medium high-contrast summary KPI in table headers -->
   <Style Selector="TextBlock.header-summary">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="16" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="LineHeight" Value="22" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="FontWeight" Value="{DynamicResource CseSectionFontWeight}" />
+    <Setter Property="LineHeight" Value="21" />
     <Setter Property="FontFeatures" Value="+tnum" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
   </Style>
 
   <!-- TEXTSTYLE part 4 / ThemeMap[9]: 12px Regular -->
@@ -368,11 +368,6 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
   </Style>
 
-  <Style Selector="Button.command-btn.active">
-    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
-  </Style>
-
   <Style Selector="Button.command-btn.active /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
@@ -489,8 +484,6 @@
   </Style>
 
   <Style Selector="Button.scope-pill.selected">
-    <Setter Property="Background" Value="{DynamicResource CseControlBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
@@ -532,7 +525,6 @@
   </Style>
 
   <Style Selector="Button.nav-item.selected">
-    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
     <Setter Property="FontWeight" Value="Normal" />
   </Style>
 
