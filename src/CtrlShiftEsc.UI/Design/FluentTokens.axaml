@@ -9,6 +9,78 @@
   <FontFamily x:Key="CseDisplayFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
   <FontFamily x:Key="CseSmallFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
   <FontFamily x:Key="CseMonoFontFamily">Cascadia Mono, SF Mono, JetBrains Mono, Menlo, Consolas, monospace</FontFamily>
+  <FontWeight x:Key="CseSectionFontWeight">Medium</FontWeight>
+
+  <!-- Clean-Room MIT Vector Row Icons (Win11 25H2 Desktop .exe & Services Gears) -->
+  <DrawingImage x:Key="CseDefaultExeIcon">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <!-- Exact 16x14 viewport anchor -->
+        <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 16 V 14 H 0 Z" />
+        <!-- Outer light-gray rounded window frame with crisp #767676 0.9px border -->
+        <GeometryDrawing Brush="#FFF5F5F5"
+                         Geometry="M 1.9,0.5 H 14.1 C 14.87,0.5 15.5,1.13 15.5,1.9 V 12.1 C 15.5,12.87 14.87,13.5 14.1,13.5 H 1.9 C 1.13,13.5 0.5,12.87 0.5,12.1 V 1.9 C 0.5,1.13 1.13,0.5 1.9,0.5 Z">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FF767676" Thickness="0.9" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <!-- Subtle top header bar -->
+        <GeometryDrawing Brush="#FFE1E1E1"
+                         Geometry="M 0.95,3.4 V 1.9 C 0.95,1.35 1.35,0.95 1.9,0.95 H 14.1 C 14.65,0.95 15.05,1.35 15.05,1.9 V 3.4 Z" />
+        <GeometryDrawing Geometry="M 0.95,3.45 H 15.05">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FFC8C8C8" Thickness="0.6" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <!-- 3 tiny caption dots on top-right -->
+        <GeometryDrawing Brush="#FF767676"
+                         Geometry="M 10.7,1.8 H 11.55 V 2.65 H 10.7 Z M 12.1,1.8 H 12.95 V 2.65 H 12.1 Z M 13.5,1.8 H 14.35 V 2.65 H 13.5 Z" />
+        <!-- Subtle gray left & right miniature chrome lines -->
+        <GeometryDrawing Geometry="M 2.2,5.6 H 4.1 M 2.2,7.5 H 4.1 M 2.2,9.4 H 4.1 M 11.9,5.6 H 13.8 M 11.9,7.5 H 13.8 M 11.9,9.4 H 13.8">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FFB8B8B8" Thickness="0.75" LineCap="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M 2.2,11.7 H 13.8">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FFD2D2D2" Thickness="0.7" LineCap="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <!-- Vibrant Win11 blue center tile -->
+        <GeometryDrawing Geometry="M 6.0,4.9 H 10.0 C 10.39,4.9 10.7,5.21 10.7,5.6 V 9.6 C 10.7,9.99 10.39,10.3 10.0,10.3 H 6.0 C 5.61,10.3 5.3,9.99 5.3,9.6 V 5.6 C 5.3,5.21 5.61,4.9 6.0,4.9 Z">
+          <GeometryDrawing.Brush>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+              <GradientStop Color="#FF0078D4" Offset="0.0" />
+              <GradientStop Color="#FF188CE8" Offset="1.0" />
+            </LinearGradientBrush>
+          </GeometryDrawing.Brush>
+        </GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+
+  <DrawingImage x:Key="CseServiceGearIcon">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <!-- Exact 14x14 viewport anchor -->
+        <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 14 V 14 H 0 Z" />
+        <!-- Upper-left medium interlocking gear (8 teeth, hollow transparent center) -->
+        <GeometryDrawing Brush="#FFA4C6E3"
+                         Geometry="M 8.21,5.68 L 9.14,6.3 L 8.76,7.23 L 7.65,7.01 L 6.91,7.75 L 7.13,8.86 L 6.2,9.24 L 5.58,8.31 L 4.52,8.31 L 3.9,9.24 L 2.97,8.86 L 3.19,7.75 L 2.45,7.01 L 1.34,7.23 L 0.96,6.3 L 1.89,5.68 L 1.89,4.62 L 0.96,4 L 1.34,3.07 L 2.45,3.29 L 3.19,2.55 L 2.97,1.44 L 3.9,1.06 L 4.52,1.99 L 5.58,1.99 L 6.2,1.06 L 7.13,1.44 L 6.91,2.55 L 7.65,3.29 L 8.76,3.07 L 9.14,4 L 8.21,4.62 Z M 5.05,3.65 A 1.5,1.5 0 1 0 5.05,6.65 A 1.5,1.5 0 1 0 5.05,3.65 Z">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FF648DB2" Thickness="0.75" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <!-- Lower-right smaller interlocking gear (6 teeth, hollow transparent center) -->
+        <GeometryDrawing Brush="#FFA4C6E3"
+                         Geometry="M 12.3,11.47 L 12.82,12.24 L 12.14,12.92 L 11.37,12.4 L 10.44,12.65 L 10.03,13.48 L 9.11,13.24 L 9.17,12.31 L 8.49,11.63 L 7.56,11.69 L 7.32,10.77 L 8.15,10.36 L 8.4,9.43 L 7.88,8.66 L 8.56,7.98 L 9.33,8.5 L 10.26,8.25 L 10.67,7.42 L 11.59,7.66 L 11.53,8.59 L 12.21,9.27 L 13.14,9.21 L 13.38,10.13 L 12.55,10.54 Z M 10.35,9.47 A 0.98,0.98 0 1 0 10.35,11.43 A 0.98,0.98 0 1 0 10.35,9.47 Z">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#FF648DB2" Thickness="0.75" LineJoin="Round" />
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
 
   <!-- Typography Scale (Win11 25H2 Task Manager) -->
   <sys:Double x:Key="CseFontSizeChartAxis">11</sys:Double>
@@ -62,12 +134,11 @@
       <Color x:Key="CseSelectionOverlayColor">#09000000</Color>
 
       <SolidColorBrush x:Key="CseBackdropBrush" Color="{StaticResource CseBackdropColor}" />
-      <!-- Subtle Win11 Bloom-tinted Mica ambient backdrop for macOS/Linux & non-DWM surfaces -->
+      <!-- Neutral warm-clean Win11 25H2 Light Mica backdrop for macOS/Linux & non-DWM surfaces -->
       <LinearGradientBrush x:Key="CseMicaBackdropBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-        <GradientStop Color="#FFEEF3FA" Offset="0.0" />
-        <GradientStop Color="#FFF2F4F8" Offset="0.35" />
-        <GradientStop Color="#FFF3F3F5" Offset="0.72" />
-        <GradientStop Color="#FFF4F2F6" Offset="1.0" />
+        <GradientStop Color="#FFF3F3F3" Offset="0.0" />
+        <GradientStop Color="#FFF4F3F5" Offset="0.5" />
+        <GradientStop Color="#FFF5F3F6" Offset="1.0" />
       </LinearGradientBrush>
 
       <SolidColorBrush x:Key="CseLayerBrush" Color="{StaticResource CseLayerColor}" />
@@ -79,6 +150,7 @@
       <SolidColorBrush x:Key="CseControlPressedBrush" Color="{StaticResource CseControlPressedColor}" />
       <SolidColorBrush x:Key="CseControlDisabledBrush" Color="{StaticResource CseControlDisabledColor}" />
       <SolidColorBrush x:Key="CseControlInputActiveBrush" Color="{StaticResource CseControlInputActiveColor}" />
+      <SolidColorBrush x:Key="CseComboBoxBackgroundBrush" Color="#FFFFFFFF" />
       <SolidColorBrush x:Key="CseSubtleHoverBrush" Color="{StaticResource CseSubtleHoverColor}" />
       <SolidColorBrush x:Key="CseSubtlePressedBrush" Color="{StaticResource CseSubtlePressedColor}" />
       <SolidColorBrush x:Key="CseHeaderBackgroundBrush" Color="{StaticResource CseHeaderBackgroundColor}" />
@@ -88,12 +160,13 @@
       <SolidColorBrush x:Key="CseSelectionOverlayBrush" Color="{StaticResource CseSelectionOverlayColor}" />
       <SolidColorBrush x:Key="CseDialogSurfaceBackgroundBrush" Color="#FFFFFFFF" />
       <SolidColorBrush x:Key="CseDialogFooterBackgroundBrush" Color="#FFF3F3F3" />
-      <SolidColorBrush x:Key="CseSearchBoxFillBrush" Color="#FFFCFAFA" />
+      <SolidColorBrush x:Key="CseSearchBoxFillBrush" Color="#FFFCFCFC" />
       <SolidColorBrush x:Key="CseSearchBoxHoverFillBrush" Color="#FFFFFFFF" />
-      <SolidColorBrush x:Key="CseSearchBoxBorderBrush" Color="#14000000" />
-      <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#29000000" />
-      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FFF6F6F6" />
-      <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FFF9F9F9" />
+      <SolidColorBrush x:Key="CseSearchBoxBorderBrush" Color="#18000000" />
+      <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#30000000" />
+      <SolidColorBrush x:Key="CseSearchPlaceholderBrush" Color="#FF606060" />
+      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FFF3F3F3" />
+      <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FFF7F7F7" />
       <SolidColorBrush x:Key="CseChartBorderBrush" Color="#FF757575" />
       <SolidColorBrush x:Key="CseHeatmapColDividerBrush" Color="#FFB3D7E9" />
       <SolidColorBrush x:Key="CseSubtleRowDividerBrush" Color="#FFEFEFEF" />
@@ -113,9 +186,9 @@
       <Color x:Key="CseControlStrokeColor">#0F000000</Color>
       <Color x:Key="CseControlStrokeSecondaryColor">#29000000</Color>
       <Color x:Key="CseCardStrokeColor">#0F000000</Color>
-      <Color x:Key="CseDividerColor">#0F000000</Color>
+      <Color x:Key="CseDividerColor">#FFEBEBEB</Color>
       <Color x:Key="CseColumnHeaderDividerTopColor">#FFE8E8E8</Color>
-      <Color x:Key="CseColumnHeaderDividerBottomColor">#FFBABABA</Color>
+      <Color x:Key="CseColumnHeaderDividerBottomColor">#FFE5E5E5</Color>
       <Color x:Key="CseColumnDividerColor">#16000000</Color>
       <Color x:Key="CseChartGridColor">#FFEBEBEB</Color>
       <Color x:Key="CseChartScaleLineColor">#66757575</Color>
@@ -127,7 +200,7 @@
       <SolidColorBrush x:Key="CseCheckBoxUncheckedFillBrush" Color="#06000000" />
       <SolidColorBrush x:Key="CseCheckBoxUncheckedHoverFillBrush" Color="#0F000000" />
       <SolidColorBrush x:Key="CseCardStrokeBrush" Color="{StaticResource CseCardStrokeColor}" />
-      <SolidColorBrush x:Key="CseLayerBorderBrush" Color="#14000000" />
+      <SolidColorBrush x:Key="CseLayerBorderBrush" Color="#FFE5E5E5" />
       <SolidColorBrush x:Key="CseWindowBorderBrush" Color="#26000000" />
       <SolidColorBrush x:Key="CseDividerBrush" Color="{StaticResource CseDividerColor}" />
       <SolidColorBrush x:Key="CseColumnHeaderDividerTopBrush" Color="{StaticResource CseColumnHeaderDividerTopColor}" />
@@ -152,7 +225,7 @@
       <Color x:Key="CseTextDisabledColor">#FF9A9A9A</Color>
       <Color x:Key="CseTitleTextForegroundColor">#FF000000</Color>
       <Color x:Key="CseChartTextColor">#FF707070</Color>
-      <Color x:Key="CseColumnHeaderTextColor">#FF4C607A</Color>
+      <Color x:Key="CseColumnHeaderTextColor">#FF5C5C5C</Color>
       <Color x:Key="CseGroupHeaderTextColor">#FF1A1A1A</Color>
       <Color x:Key="CseLinkTextColor">#FF003E92</Color>
 
@@ -163,6 +236,7 @@
       <SolidColorBrush x:Key="CseTitleTextForegroundBrush" Color="{StaticResource CseTitleTextForegroundColor}" />
       <SolidColorBrush x:Key="CseChartTextBrush" Color="{StaticResource CseChartTextColor}" />
       <SolidColorBrush x:Key="CseColumnHeaderTextBrush" Color="{StaticResource CseColumnHeaderTextColor}" />
+      <SolidColorBrush x:Key="CseDetailsHeaderTextBrush" Color="#FF000000" />
       <SolidColorBrush x:Key="CseGroupHeaderTextBrush" Color="{StaticResource CseGroupHeaderTextColor}" />
       <SolidColorBrush x:Key="CseLinkTextBrush" Color="{StaticResource CseLinkTextColor}" />
 
@@ -263,12 +337,11 @@
       <Color x:Key="CseSelectionOverlayColor">#0FFFFFFF</Color>
 
       <SolidColorBrush x:Key="CseBackdropBrush" Color="{StaticResource CseBackdropColor}" />
-      <!-- Subtle Win11 Dark Bloom-tinted Mica ambient backdrop for macOS/Linux & non-DWM surfaces -->
+      <!-- Neutral charcoal Win11 25H2 Dark Mica backdrop for macOS/Linux & non-DWM surfaces -->
       <LinearGradientBrush x:Key="CseMicaBackdropBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-        <GradientStop Color="#FF1D222B" Offset="0.0" />
-        <GradientStop Color="#FF1F2126" Offset="0.38" />
-        <GradientStop Color="#FF202022" Offset="0.72" />
-        <GradientStop Color="#FF222024" Offset="1.0" />
+        <GradientStop Color="#FF202020" Offset="0.0" />
+        <GradientStop Color="#FF202020" Offset="0.6" />
+        <GradientStop Color="#FF222022" Offset="1.0" />
       </LinearGradientBrush>
 
       <SolidColorBrush x:Key="CseLayerBrush" Color="{StaticResource CseLayerColor}" />
@@ -280,6 +353,7 @@
       <SolidColorBrush x:Key="CseControlPressedBrush" Color="{StaticResource CseControlPressedColor}" />
       <SolidColorBrush x:Key="CseControlDisabledBrush" Color="{StaticResource CseControlDisabledColor}" />
       <SolidColorBrush x:Key="CseControlInputActiveBrush" Color="{StaticResource CseControlInputActiveColor}" />
+      <SolidColorBrush x:Key="CseComboBoxBackgroundBrush" Color="#0FFFFFFF" />
       <SolidColorBrush x:Key="CseSubtleHoverBrush" Color="{StaticResource CseSubtleHoverColor}" />
       <SolidColorBrush x:Key="CseSubtlePressedBrush" Color="{StaticResource CseSubtlePressedColor}" />
       <SolidColorBrush x:Key="CseHeaderBackgroundBrush" Color="{StaticResource CseHeaderBackgroundColor}" />
@@ -289,11 +363,12 @@
       <SolidColorBrush x:Key="CseSelectionOverlayBrush" Color="{StaticResource CseSelectionOverlayColor}" />
       <SolidColorBrush x:Key="CseDialogSurfaceBackgroundBrush" Color="#FF2B2B2B" />
       <SolidColorBrush x:Key="CseDialogFooterBackgroundBrush" Color="#FF202020" />
-      <SolidColorBrush x:Key="CseSearchBoxFillBrush" Color="#0FFFFFFF" />
-      <SolidColorBrush x:Key="CseSearchBoxHoverFillBrush" Color="#15FFFFFF" />
-      <SolidColorBrush x:Key="CseSearchBoxBorderBrush" Color="#12FFFFFF" />
-      <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#26FFFFFF" />
-      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FF272727" />
+      <SolidColorBrush x:Key="CseSearchBoxFillBrush" Color="#FF2C2C2C" />
+      <SolidColorBrush x:Key="CseSearchBoxHoverFillBrush" Color="#FF323232" />
+      <SolidColorBrush x:Key="CseSearchBoxBorderBrush" Color="#16FFFFFF" />
+      <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#2AFFFFFF" />
+      <SolidColorBrush x:Key="CseSearchPlaceholderBrush" Color="#FFA0A0A0" />
+      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FF292929" />
       <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FF242424" />
       <SolidColorBrush x:Key="CseChartBorderBrush" Color="#FF757575" />
       <SolidColorBrush x:Key="CseHeatmapColDividerBrush" Color="#FF233C5F" />
@@ -364,6 +439,7 @@
       <SolidColorBrush x:Key="CseTitleTextForegroundBrush" Color="{StaticResource CseTitleTextForegroundColor}" />
       <SolidColorBrush x:Key="CseChartTextBrush" Color="{StaticResource CseChartTextColor}" />
       <SolidColorBrush x:Key="CseColumnHeaderTextBrush" Color="{StaticResource CseColumnHeaderTextColor}" />
+      <SolidColorBrush x:Key="CseDetailsHeaderTextBrush" Color="#FFFFFFFF" />
       <SolidColorBrush x:Key="CseGroupHeaderTextBrush" Color="{StaticResource CseGroupHeaderTextColor}" />
       <SolidColorBrush x:Key="CseLinkTextBrush" Color="{StaticResource CseLinkTextColor}" />
 

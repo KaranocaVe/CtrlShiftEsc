@@ -25,9 +25,12 @@
       <Setter Property="Background" Value="{DynamicResource CseMicaBackdropBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource CseWindowBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="ClipToBounds" Value="True" />
     </Style>
     <Style Selector="Border.window-frame.win11-chrome.maximized">
       <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
     </Style>
   </Window.Styles>
 
@@ -38,85 +41,152 @@
     <Grid RowDefinitions="52,*">
 
     <!-- ===================== INTEGRATED WIN11 25H2 TITLE BAR (52 DIP) ===================== -->
-    <Grid Grid.Row="0"
-          x:Name="TitleBarGrid"
-          ColumnDefinitions="Auto,*,Auto"
-          Background="Transparent"
-          PointerPressed="OnTitleBarPointerPressed">
+    <Panel Grid.Row="0"
+           x:Name="TitleBarGrid"
+           Background="Transparent"
+           PointerPressed="OnTitleBarPointerPressed">
 
-      <!-- Left: macOS Traffic-Light Safe Spacer + Minimal-Mode Hamburger + 16x12 Win11 Waveform Card Icon + 12px Regular Title -->
-      <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-        <!-- macOS native traffic-light safe spacer (76 DIP, only in Native chrome mode) -->
-        <Border Width="76" IsVisible="{Binding ShowMacTrafficLightSpacer}" />
+      <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
+        <!-- Left: macOS Traffic-Light Safe Spacer + Minimal-Mode Hamburger + 16x12 Win11 Waveform Card Icon + 12px Regular Title -->
+        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+          <!-- macOS native traffic-light safe spacer (76 DIP, only in Native chrome mode) -->
+          <Border Width="76" IsVisible="{Binding ShowMacTrafficLightSpacer}" />
 
-        <!-- Minimal-mode Hamburger button (ONLY visible when < 540 DIP) -->
-        <Button Classes="nav-toggle"
-                Margin="4,0,0,0"
-                IsVisible="{Binding IsNavMinimalMode}"
-                Command="{Binding ToggleNavPaneCommand}"
-                ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
-          <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
-        </Button>
+          <!-- Minimal-mode Hamburger button (ONLY visible when < 540 DIP) -->
+          <Button Classes="nav-toggle"
+                  Margin="4,0,0,0"
+                  IsVisible="{Binding IsNavMinimalMode}"
+                  Command="{Binding ToggleNavPaneCommand}"
+                  ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
+            <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
+          </Button>
 
-        <!-- Clean-room MIT 3-band layered blue waveform card icon (16x12 @ x=15, title @ x=57) -->
-        <Border Width="16"
-                Height="12"
-                CornerRadius="1.2"
-                ClipToBounds="True"
-                VerticalAlignment="Center"
-                Margin="15,0,26,0"
-                IsHitTestVisible="False">
-          <Viewbox Width="16" Height="12" Stretch="Fill">
-            <Canvas Width="32" Height="24">
-              <Rectangle Width="32" Height="24">
-                <Rectangle.Fill>
-                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                    <GradientStop Color="#0768BA" Offset="0" />
-                    <GradientStop Color="#055CAE" Offset="1" />
-                  </LinearGradientBrush>
-                </Rectangle.Fill>
-              </Rectangle>
-              <Path Data="M 0,10.2 L 3.8,10.2 C 5.0,10.2 6.0,4.2 8.2,4.2 C 10.4,4.2 13.8,12.0 16.5,12.0 C 19.0,12.0 19.8,4.2 22.0,4.2 C 24.2,4.2 25.0,8.2 26.5,8.2 L 32,8.2 L 32,24 L 0,24 Z">
-                <Path.Fill>
-                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                    <GradientStop Color="#24ACEA" Offset="0" />
-                    <GradientStop Color="#1694E0" Offset="1" />
-                  </LinearGradientBrush>
-                </Path.Fill>
-              </Path>
-              <Path Data="M 0,16.2 L 4.4,16.2 C 5.8,16.2 6.4,9.8 8.3,9.8 C 10.2,9.8 13.8,18.0 16.5,18.0 C 19.0,18.0 19.8,9.6 22.0,9.6 C 24.2,9.6 25.0,14.2 26.5,14.2 L 32,14.2 L 32,24 L 0,24 Z">
-                <Path.Fill>
-                  <LinearGradientBrush StartPoint="0%,35%" EndPoint="0%,100%">
-                    <GradientStop Color="#B6E8FF" Offset="0" />
-                    <GradientStop Color="#7ED2FF" Offset="1" />
-                  </LinearGradientBrush>
-                </Path.Fill>
-              </Path>
-            </Canvas>
-          </Viewbox>
-        </Border>
+          <!-- Clean-room MIT 3-band layered blue waveform card icon (16x12 @ x=15, title @ x=57) -->
+          <Border Width="16"
+                  Height="12"
+                  CornerRadius="1.2"
+                  ClipToBounds="True"
+                  VerticalAlignment="Center"
+                  Margin="15,0,26,0"
+                  IsHitTestVisible="False">
+            <Viewbox Width="16" Height="12" Stretch="Fill">
+              <Canvas Width="32" Height="24">
+                <Rectangle Width="32" Height="24">
+                  <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                      <GradientStop Color="#0768BA" Offset="0" />
+                      <GradientStop Color="#055CAE" Offset="1" />
+                    </LinearGradientBrush>
+                  </Rectangle.Fill>
+                </Rectangle>
+                <Path Data="M 0,10.2 L 3.8,10.2 C 5.0,10.2 6.0,4.2 8.2,4.2 C 10.4,4.2 13.8,12.0 16.5,12.0 C 19.0,12.0 19.8,4.2 22.0,4.2 C 24.2,4.2 25.0,8.2 26.5,8.2 L 32,8.2 L 32,24 L 0,24 Z">
+                  <Path.Fill>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                      <GradientStop Color="#24ACEA" Offset="0" />
+                      <GradientStop Color="#1694E0" Offset="1" />
+                    </LinearGradientBrush>
+                  </Path.Fill>
+                </Path>
+                <Path Data="M 0,16.2 L 4.4,16.2 C 5.8,16.2 6.4,9.8 8.3,9.8 C 10.2,9.8 13.8,18.0 16.5,18.0 C 19.0,18.0 19.8,9.6 22.0,9.6 C 24.2,9.6 25.0,14.2 26.5,14.2 L 32,14.2 L 32,24 L 0,24 Z">
+                  <Path.Fill>
+                    <LinearGradientBrush StartPoint="0%,35%" EndPoint="0%,100%">
+                      <GradientStop Color="#B6E8FF" Offset="0" />
+                      <GradientStop Color="#7ED2FF" Offset="1" />
+                    </LinearGradientBrush>
+                  </Path.Fill>
+                </Path>
+              </Canvas>
+            </Viewbox>
+          </Border>
 
-        <!-- App Title: 12px Regular @ x=57, Padding="0,0,24,0", dims when window is inactive -->
-        <TextBlock Text="{DynamicResource Str.App.Title}"
-                   FontFamily="{DynamicResource CseUiFontFamily}"
-                   FontSize="12"
-                   FontWeight="Normal"
-                   Padding="0,0,24,0"
-                   Foreground="{DynamicResource CseTitleTextForegroundBrush}"
-                   Opacity="{Binding TitleTextOpacity}"
-                   VerticalAlignment="Center" />
-      </StackPanel>
+          <!-- App Title: 12px Regular @ x=57, Padding="0,0,24,0", dims when window is inactive -->
+          <TextBlock Text="{DynamicResource Str.App.Title}"
+                     FontFamily="{DynamicResource CseUiFontFamily}"
+                     FontSize="12"
+                     FontWeight="Normal"
+                     Padding="0,0,24,0"
+                     Foreground="{DynamicResource CseTitleTextForegroundBrush}"
+                     Opacity="{Binding TitleTextOpacity}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
 
-      <!-- Center: Integrated Win11 25H2 FilterControl Search Box (Alt+F / Cmd+F, hidden on Performance & Settings) -->
-      <Border Grid.Column="1"
-              Classes="search-shell"
+        <!-- Right: Subtle Paused Badge + Windows Native Spacer (144 DIP) / Custom Win11 46x32 Caption Buttons -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch" Margin="8,0,0,0">
+          <Border Classes="paused-badge" IsVisible="{Binding ShowPausedBadge}" Margin="0,0,12,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <PathIcon Data="{DynamicResource Icon.Pause.Filled}" Width="10" Height="10"
+                        Foreground="{DynamicResource CseCautionBrush}" />
+              <TextBlock Text="{Binding PausedBadgeText}" FontSize="11.5" FontWeight="SemiBold"
+                         Foreground="{DynamicResource CseTextPrimaryBrush}" />
+            </StackPanel>
+          </Border>
+
+          <!-- Safe spacer for Windows native DWM Minimize, Maximize, Close caption buttons -->
+          <Border Width="144" IsVisible="{Binding ShowWindowsNativeCaptionSpacer}" />
+
+          <!-- Pixel-exact Windows 11 46x32 top-aligned caption buttons (Windows seamless Mica & macOS/Linux Windows11 chrome) -->
+          <StackPanel Orientation="Horizontal"
+                      VerticalAlignment="Top"
+                      UseLayoutRounding="True"
+                      IsVisible="{Binding ShowWin11CaptionButtons}">
+            <!-- Minimize -->
+            <Button Classes="caption-btn"
+                    Click="OnMinimizeClick"
+                    ToolTip.Tip="{DynamicResource Str.Window.Minimize}">
+              <Canvas Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
+                <Line StartPoint="0,5" EndPoint="10,5"
+                      Stroke="{Binding $parent[Button].Foreground}"
+                      StrokeThickness="0.95" />
+              </Canvas>
+            </Button>
+
+            <!-- Maximize / Restore -->
+            <Button Classes="caption-btn"
+                    Click="OnMaximizeRestoreClick"
+                    ToolTip.Tip="{Binding MaximizeRestoreTooltip}">
+              <Panel Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
+                <Rectangle Width="10" Height="10"
+                           RadiusX="1" RadiusY="1"
+                           Stroke="{Binding $parent[Button].Foreground}"
+                           StrokeThickness="0.95"
+                           IsVisible="{Binding !IsMaximized}" />
+                <Canvas Width="10" Height="10"
+                        IsVisible="{Binding IsMaximized}">
+                  <Path Data="M 2.5,2 L 2.5,0.5 L 9.5,0.5 L 9.5,7.5 L 8,7.5"
+                        Stroke="{Binding $parent[Button].Foreground}"
+                        StrokeThickness="0.95" />
+                  <Rectangle Canvas.Left="0" Canvas.Top="2"
+                             Width="8" Height="8"
+                             RadiusX="1" RadiusY="1"
+                             Stroke="{Binding $parent[Button].Foreground}"
+                             StrokeThickness="0.95" />
+                </Canvas>
+              </Panel>
+            </Button>
+
+            <!-- Close -->
+            <Button Classes="caption-btn caption-close"
+                    Click="OnCloseClick"
+                    ToolTip.Tip="{DynamicResource Str.Window.Close}">
+              <Canvas Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
+                <Path Data="M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5"
+                      Stroke="{Binding $parent[Button].Foreground}"
+                      StrokeThickness="0.95" />
+              </Canvas>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+
+      <!-- Center Overlay: Window-centered Win11 25H2 FilterControl Search Box (Alt+F / Cmd+F, hidden on Performance & Settings) -->
+      <Border Classes="search-shell"
               IsVisible="{Binding IsSearchEnabled}"
-              MaxWidth="400"
+              MaxWidth="440"
               MinWidth="200"
               Height="32"
               HorizontalAlignment="Stretch"
               VerticalAlignment="Center"
-              Margin="0,0,40,0">
+              Margin="168,0,168,0">
         <Panel>
           <Grid ColumnDefinitions="Auto,*,Auto">
             <PathIcon Grid.Column="0"
@@ -156,74 +226,7 @@
           <Border Classes="search-focus-bar" />
         </Panel>
       </Border>
-
-      <!-- Right: Subtle Paused Badge + Windows Native Spacer (144 DIP) / Custom Win11 46x32 Caption Buttons -->
-      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch" Margin="8,0,0,0">
-        <Border Classes="paused-badge" IsVisible="{Binding ShowPausedBadge}" Margin="0,0,12,0" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Spacing="5">
-            <PathIcon Data="{DynamicResource Icon.Pause.Filled}" Width="10" Height="10"
-                      Foreground="{DynamicResource CseCautionBrush}" />
-            <TextBlock Text="{Binding PausedBadgeText}" FontSize="11.5" FontWeight="SemiBold"
-                       Foreground="{DynamicResource CseTextPrimaryBrush}" />
-          </StackPanel>
-        </Border>
-
-        <!-- Safe spacer for Windows native DWM Minimize, Maximize, Close caption buttons -->
-        <Border Width="144" IsVisible="{Binding ShowWindowsNativeCaptionSpacer}" />
-
-        <!-- Pixel-exact Windows 11 46x32 top-aligned caption buttons (Windows seamless Mica & macOS/Linux Windows11 chrome) -->
-        <StackPanel Orientation="Horizontal"
-                    VerticalAlignment="Top"
-                    UseLayoutRounding="True"
-                    IsVisible="{Binding ShowWin11CaptionButtons}">
-          <!-- Minimize -->
-          <Button Classes="caption-btn"
-                  Click="OnMinimizeClick"
-                  ToolTip.Tip="{DynamicResource Str.Window.Minimize}">
-            <Canvas Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
-              <Line StartPoint="0,5" EndPoint="10,5"
-                    Stroke="{Binding $parent[Button].Foreground}"
-                    StrokeThickness="0.95" />
-            </Canvas>
-          </Button>
-
-          <!-- Maximize / Restore -->
-          <Button Classes="caption-btn"
-                  Click="OnMaximizeRestoreClick"
-                  ToolTip.Tip="{Binding MaximizeRestoreTooltip}">
-            <Panel Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
-              <Rectangle Width="10" Height="10"
-                         RadiusX="1" RadiusY="1"
-                         Stroke="{Binding $parent[Button].Foreground}"
-                         StrokeThickness="0.95"
-                         IsVisible="{Binding !IsMaximized}" />
-              <Canvas Width="10" Height="10"
-                      IsVisible="{Binding IsMaximized}">
-                <Path Data="M 2.5,2 L 2.5,0.5 L 9.5,0.5 L 9.5,7.5 L 8,7.5"
-                      Stroke="{Binding $parent[Button].Foreground}"
-                      StrokeThickness="0.95" />
-                <Rectangle Canvas.Left="0" Canvas.Top="2"
-                           Width="8" Height="8"
-                           RadiusX="1" RadiusY="1"
-                           Stroke="{Binding $parent[Button].Foreground}"
-                           StrokeThickness="0.95" />
-              </Canvas>
-            </Panel>
-          </Button>
-
-          <!-- Close -->
-          <Button Classes="caption-btn caption-close"
-                  Click="OnCloseClick"
-                  ToolTip.Tip="{DynamicResource Str.Window.Close}">
-            <Canvas Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
-              <Path Data="M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5"
-                    Stroke="{Binding $parent[Button].Foreground}"
-                    StrokeThickness="0.95" />
-            </Canvas>
-          </Button>
-        </StackPanel>
-      </StackPanel>
-    </Grid>
+    </Panel>
 
     <!-- ===================== NAVIGATION RAIL + PAGE CONTENT HOST ===================== -->
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
@@ -264,10 +267,11 @@
                           VerticalAlignment="Center"
                           IsVisible="{Binding IsSelected}" />
 
-                  <!-- Filled (selected) / Regular (unselected) 16x16 Fluent Icon centered in 40px box -->
+                  <!-- Optically-sized Fluent Icon centered in 40px box -->
                   <PathIcon Grid.Column="0"
                             Data="{Binding ActiveIcon}"
-                            Width="16" Height="16"
+                            Width="{Binding IconWidth}"
+                            Height="{Binding IconHeight}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center" />
 
@@ -328,7 +332,8 @@
                       IsVisible="{Binding SettingsNavItem.IsSelected}" />
               <PathIcon Grid.Column="0"
                         Data="{Binding SettingsNavItem.ActiveIcon}"
-                        Width="16" Height="16"
+                        Width="{Binding SettingsNavItem.IconWidth}"
+                        Height="{Binding SettingsNavItem.IconHeight}"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center" />
               <TextBlock Grid.Column="1"
@@ -460,7 +465,7 @@
                         CommandParameter="{Binding Page}">
                   <Grid ColumnDefinitions="40,*">
                     <Border Grid.Column="0" Width="3" Height="16" Margin="0" CornerRadius="1.5" Background="{DynamicResource CseAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding IsSelected}" />
-                    <PathIcon Grid.Column="0" Data="{Binding ActiveIcon}" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <PathIcon Grid.Column="0" Data="{Binding ActiveIcon}" Width="{Binding IconWidth}" Height="{Binding IconHeight}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" Margin="4,-1,8,-1" TextTrimming="CharacterEllipsis" />
                   </Grid>
                 </Button>
@@ -482,7 +487,7 @@
                     CommandParameter="{Binding SettingsNavItem.Page}">
               <Grid ColumnDefinitions="40,*">
                 <Border Grid.Column="0" Width="3" Height="16" Margin="0" CornerRadius="1.5" Background="{DynamicResource CseAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding SettingsNavItem.IsSelected}" />
-                <PathIcon Grid.Column="0" Data="{Binding SettingsNavItem.ActiveIcon}" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <PathIcon Grid.Column="0" Data="{Binding SettingsNavItem.ActiveIcon}" Width="{Binding SettingsNavItem.IconWidth}" Height="{Binding SettingsNavItem.IconHeight}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding SettingsNavItem.Title}" VerticalAlignment="Center" Margin="4,-1,8,-1" TextTrimming="CharacterEllipsis" />
               </Grid>
             </Button>

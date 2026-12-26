@@ -75,7 +75,7 @@ public sealed partial class ServicesViewModel : ObservableObject
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private bool _isEmptyState;
 
-    [ObservableProperty] private double _nameColWidth = 164;
+    [ObservableProperty] private double _nameColWidth = 188;
     [ObservableProperty] private double _pidColWidth = 66;
     [ObservableProperty] private double _statusColWidth = 104;
     [ObservableProperty] private double _groupColWidth = 176;
@@ -499,7 +499,7 @@ public sealed partial class ServicesViewModel : ObservableObject
             "failed" => loc.GetString("Str.Status.Failed", "Failed"),
             "pending" => loc.GetString("Str.Status.Pending", "Pending"),
             "paused" => loc.GetString("Str.Status.Paused", "Paused"),
-            "loaded (idle)" or "idle" or "loaded" => loc.GetString("Str.Status.LoadedIdle", "Loaded (Idle)"),
+            "loaded (idle)" or "loaded/idle" or "idle" or "loaded" => loc.GetString("Str.Status.LoadedIdle", "Loaded (Idle)"),
             _ => string.IsNullOrWhiteSpace(status) ? string.Empty : status,
         };
     }

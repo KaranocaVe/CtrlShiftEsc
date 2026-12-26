@@ -65,8 +65,8 @@
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
                           Data="{DynamicResource Icon.Palette.Regular}"
-                          Width="20" Height="20"
-                          Margin="0,0,21,0"
+                          Width="18" Height="18"
+                          Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -107,9 +107,9 @@
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Window.Regular}"
-                          Width="20" Height="20"
-                          Margin="0,0,21,0"
+                          Data="{DynamicResource Icon.DefaultStartPage.Regular}"
+                          Width="18" Height="18"
+                          Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -143,9 +143,9 @@
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Startup.Regular}"
-                          Width="20" Height="20"
-                          Margin="0,0,21,0"
+                          Data="{DynamicResource Icon.UpdateSpeed.Regular}"
+                          Width="18" Height="13"
+                          Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -184,8 +184,8 @@
                   <Grid ColumnDefinitions="Auto,*,Auto">
                     <PathIcon Grid.Column="0"
                               Data="{DynamicResource Icon.WindowMultiple.Regular}"
-                              Width="20" Height="20"
-                              Margin="0,0,21,0"
+                              Width="18" Height="18"
+                              Margin="0,0,20,0"
                               VerticalAlignment="Center"
                               Foreground="{DynamicResource CseTextPrimaryBrush}" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -253,8 +253,8 @@
                   <Grid ColumnDefinitions="Auto,*,Auto">
                     <PathIcon Grid.Column="0"
                               Data="{DynamicResource Icon.Details.Regular}"
-                              Width="20" Height="20"
-                              Margin="0,0,21,0"
+                              Width="18" Height="18"
+                              Margin="0,0,20,0"
                               VerticalAlignment="Center"
                               Foreground="{DynamicResource CseTextPrimaryBrush}" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -333,8 +333,8 @@
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
                           Data="{DynamicResource Icon.Network.Regular}"
-                          Width="20" Height="20"
-                          Margin="0,0,21,0"
+                          Width="18" Height="18"
+                          Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -369,8 +369,8 @@
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
                           Data="{DynamicResource Icon.Details.Regular}"
-                          Width="20" Height="20"
-                          Margin="0,0,21,0"
+                          Width="18" Height="18"
+                          Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -405,8 +405,8 @@
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
                           Data="{DynamicResource Icon.Heatmap.Regular}"
-                          Width="20" Height="20"
-                          Margin="0,0,21,0"
+                          Width="18" Height="18"
+                          Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -442,8 +442,8 @@
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
                           Data="{DynamicResource Icon.Laptop.Regular}"
-                          Width="20" Height="20"
-                          Margin="0,0,21,0"
+                          Width="18" Height="18"
+                          Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -484,8 +484,8 @@
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
                           Data="{DynamicResource Icon.Performance.Regular}"
-                          Width="20" Height="20"
-                          Margin="0,0,21,0"
+                          Width="18" Height="18"
+                          Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -530,8 +530,8 @@
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
                           Data="{DynamicResource Icon.Refresh.Regular}"
-                          Width="20" Height="20"
-                          Margin="0,0,21,0"
+                          Width="18" Height="18"
+                          Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -564,8 +564,8 @@
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <PathIcon Grid.Column="0"
                           Data="{DynamicResource Icon.Info.Regular}"
-                          Width="20" Height="20"
-                          Margin="0,0,21,0"
+                          Width="18" Height="18"
+                          Margin="0,0,20,0"
                           VerticalAlignment="Center"
                           Foreground="{DynamicResource CseTextPrimaryBrush}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">

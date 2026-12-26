@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,6 +19,16 @@ public sealed partial class AppHistoryRowViewModel : ObservableObject
     }
 
     public string AppKey { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAppIcon))]
+    [NotifyPropertyChangedFor(nameof(ShowFallbackIcon))]
+    private Bitmap? _appIcon;
+
+    public bool HasAppIcon => AppIcon is not null;
+    public bool ShowFallbackIcon => AppIcon is null;
+
+    public string? IconExePath { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RowTooltip))]
@@ -84,10 +95,10 @@ public sealed partial class AppHistoryViewModel : ObservableObject
     private string _provenanceTooltip = string.Empty;
 
     [ObservableProperty]
-    private string _sortColumn = "CpuTime";
+    private string _sortColumn = "Name";
 
     [ObservableProperty]
-    private bool _sortDescending = true;
+    private bool _sortDescending;
 
     [ObservableProperty]
     private bool _isEmptyState;
@@ -135,6 +146,21 @@ public sealed partial class AppHistoryViewModel : ObservableObject
 
     public void RefreshVisualThemeOrLocalization() => Refresh();
 
+    public void RefreshIcons()
+    {
+        foreach (AppHistoryRowViewModel row in _cache.Values)
+        {
+            if (!string.IsNullOrEmpty(row.IconExePath))
+            {
+                Bitmap? icon = NativeIconProvider.TryGetIcon(row.IconExePath);
+                if (!ReferenceEquals(row.AppIcon, icon))
+                {
+                    row.AppIcon = icon;
+                }
+            }
+        }
+    }
+
     public void Refresh()
     {
         var loc = LocalizationService.Instance;
@@ -166,6 +192,8 @@ public sealed partial class AppHistoryViewModel : ObservableObject
 
             row.Name = rec.DisplayName;
             row.Publisher = string.IsNullOrWhiteSpace(rec.Publisher) ? MetricFormatter.UnavailableDash : rec.Publisher;
+            row.IconExePath = rec.ExePath;
+            row.AppIcon = NativeIconProvider.TryGetIcon(rec.ExePath);
             row.CpuTimeText = PlatformFormatter.FormatCpuTimeSeconds(rec.CpuTimeSeconds);
             row.NetworkText = FormatHistoryBytes(rec.NetworkBytes);
             row.DiskText = FormatHistoryBytes(rec.DiskBytes);

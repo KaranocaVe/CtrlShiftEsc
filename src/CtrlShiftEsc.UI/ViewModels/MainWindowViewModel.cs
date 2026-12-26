@@ -17,7 +17,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public const double OpenPaneLength = 240;
     public const double CompactPaneLength = 48;
     public const double CompactModeThresholdWidth = 540;
-    public const double ExpandedModeThresholdWidth = 640;
+    public const double ExpandedModeThresholdWidth = 1008;
 
     private readonly ICoreClient _coreClient;
     private readonly SettingsService _settings;
@@ -372,6 +372,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         ProcessesVm.RefreshVisualThemeOrLocalization();
         PerformanceVm.UpdateThemeColors();
         UsersVm.RefreshVisualThemeOrLocalization();
+        AppHistoryVm.RefreshVisualTheme();
     }
 
     [RelayCommand]
@@ -806,7 +807,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
                 isGuiApp: proc.Tier == ProcessTier.App,
                 deltaCpuSec,
                 deltaNet,
-                deltaDisk);
+                deltaDisk,
+                proc.ExePath);
         }
 
         if (_prevProcessCpuMs.Count > activeKeys.Count * 2 + 128)
@@ -886,6 +888,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         DetailsVm.RefreshLocalization();
         StartupAppsVm.RefreshLocalization();
         UsersVm.RefreshVisualThemeOrLocalization();
+        AppHistoryVm.RefreshIcons();
     }
 
     private void PropagateSearchToActivePage(string query)

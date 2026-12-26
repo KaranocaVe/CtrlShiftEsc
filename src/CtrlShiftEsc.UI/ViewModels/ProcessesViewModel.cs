@@ -262,10 +262,10 @@ public sealed partial class ProcessesViewModel : ObservableObject
     private bool _showNetworkAsPercent;
 
     [ObservableProperty]
-    private string _sortColumn = "Cpu";
+    private string _sortColumn = "Name";
 
     [ObservableProperty]
-    private bool _sortDescending = true;
+    private bool _sortDescending;
 
     private const double MinNameColumnWidth = 140;
     private const double MaxNameColumnWidth = 720;
@@ -282,10 +282,10 @@ public sealed partial class ProcessesViewModel : ObservableObject
     private double _cpuColWidth = 73;
 
     [ObservableProperty]
-    private double _memoryColWidth = 73;
+    private double _memoryColWidth = 80;
 
     [ObservableProperty]
-    private double _diskColWidth = 73;
+    private double _diskColWidth = 76;
 
     [ObservableProperty]
     private double _networkColWidth = 73;

@@ -84,6 +84,12 @@ public partial class MainWindow : Window
                 _ = DwmSetWindowAttribute(hwnd, 38, ref micaBackdrop, sizeof(int));
             }
         }
+        else if (OperatingSystem.IsMacOS() &&
+                 (_vm?.UseCustomWin11Chrome ?? true) &&
+                 ActualTransparencyLevel == WindowTransparencyLevel.Transparent)
+        {
+            Background = Brushes.Transparent;
+        }
         else
         {
             ClearValue(BackgroundProperty);
@@ -144,6 +150,11 @@ public partial class MainWindow : Window
         }
         else if (_vm?.UseCustomWin11Chrome ?? true)
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+            }
+
             WindowDecorations = WindowDecorations.BorderOnly;
             ExtendClientAreaToDecorationsHint = true;
             ExtendClientAreaTitleBarHeightHint = 52;
@@ -151,6 +162,16 @@ public partial class MainWindow : Window
         }
         else
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                TransparencyLevelHint =
+                [
+                    WindowTransparencyLevel.Mica,
+                    WindowTransparencyLevel.AcrylicBlur,
+                    WindowTransparencyLevel.Transparent,
+                ];
+            }
+
             WindowDecorations = WindowDecorations.Full;
             ExtendClientAreaToDecorationsHint = true;
             ExtendClientAreaTitleBarHeightHint = 52;
@@ -239,7 +260,10 @@ public partial class MainWindow : Window
         if (_vm is not null)
         {
             _vm.SetCtrlFreeze(false);
-            _vm.IsWindowActive = false;
+            if (Application.Current is not App app || !app.IsAutomationRun)
+            {
+                _vm.IsWindowActive = false;
+            }
         }
     }
 

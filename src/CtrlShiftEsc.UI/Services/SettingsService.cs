@@ -48,7 +48,7 @@ public sealed class WindowBoundsSettings
 
 public sealed class AppSettings
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public string DefaultStartPage { get; set; } = "processes";
@@ -72,7 +72,7 @@ public sealed class AppSettings
     public bool CpuShowLogicalProcessors { get; set; }
     public bool CpuShowKernelTimes { get; set; }
     public bool HidePerformanceSidebarGraphs { get; set; }
-    public bool NavPaneExpanded { get; set; }
+    public bool NavPaneExpanded { get; set; } = true;
     public string LogLevel { get; set; } = "Warn";
     public WindowBoundsSettings WindowBounds { get; set; } = new();
     public List<string> RunMruHistory { get; set; } = [];
@@ -176,17 +176,43 @@ public sealed class SettingsService
                 return new AppSettings();
             }
 
+            bool migrated = false;
             if (parsed.SchemaVersion < AppSettings.CurrentSchemaVersion)
             {
                 string backup = Path.Combine(
                     Path.GetDirectoryName(_settingsPath) ?? ".",
                     $"settings.v{parsed.SchemaVersion}.bak.json");
                 File.Copy(_settingsPath, backup, overwrite: true);
+
+                if (parsed.SchemaVersion < 2)
+                {
+                    if (parsed.HeatmapPalette == HeatmapPaletteOption.ClassicAmber)
+                    {
+                        parsed.HeatmapPalette = HeatmapPaletteOption.SystemAccent;
+                    }
+
+                    parsed.NavPaneExpanded = true;
+                }
+
                 parsed.SchemaVersion = AppSettings.CurrentSchemaVersion;
+                migrated = true;
             }
 
             parsed.WindowBounds ??= new WindowBoundsSettings();
             parsed.RunMruHistory ??= [];
+
+            if (migrated)
+            {
+                try
+                {
+                    PersistSettings(parsed);
+                }
+                catch (Exception)
+                {
+                    // Best-effort persistence of migrated settings; in-memory values remain valid.
+                }
+            }
+
             return parsed;
         }
         catch (Exception)
@@ -197,6 +223,12 @@ public sealed class SettingsService
 
     public void Save()
     {
+        PersistSettings(Current);
+        SettingsChanged?.Invoke(this, Current);
+    }
+
+    private void PersistSettings(AppSettings settings)
+    {
         string? dir = Path.GetDirectoryName(_settingsPath);
         if (!string.IsNullOrEmpty(dir))
         {
@@ -204,10 +236,9 @@ public sealed class SettingsService
         }
 
         string tempPath = _settingsPath + ".tmp";
-        string json = JsonSerializer.Serialize(Current, JsonOptions);
+        string json = JsonSerializer.Serialize(settings, JsonOptions);
         File.WriteAllText(tempPath, json);
         File.Move(tempPath, _settingsPath, overwrite: true);
-        SettingsChanged?.Invoke(this, Current);
     }
 
     public void RestoreDefaults()

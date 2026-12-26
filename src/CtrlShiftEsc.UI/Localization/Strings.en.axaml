@@ -163,6 +163,7 @@
   <sys:String x:Key="Str.Perf.Npu">NPU</sys:String>
 
   <sys:String x:Key="Str.Perf.PercentUtilization">% Utilization</sys:String>
+  <sys:String x:Key="Str.Perf.PercentUtilization60s">% Utilization over 60 seconds</sys:String>
   <sys:String x:Key="Str.Perf.MemoryUsage">Memory usage</sys:String>
   <sys:String x:Key="Str.Perf.MemoryComposition">Memory composition</sys:String>
   <sys:String x:Key="Str.Perf.ActiveTime">Active time</sys:String>
@@ -289,9 +290,9 @@
   <sys:String x:Key="Str.Settings.About">About</sys:String>
 
   <sys:String x:Key="Str.Settings.DefaultStartPage">Default start page</sys:String>
-  <sys:String x:Key="Str.Settings.DefaultStartPageDesc">Choose which page opens when CtrlShiftEsc starts.</sys:String>
+  <sys:String x:Key="Str.Settings.DefaultStartPageDesc">Specify which page shows when Task Manager starts</sys:String>
   <sys:String x:Key="Str.Settings.UpdateSpeed">Real-time update speed</sys:String>
-  <sys:String x:Key="Str.Settings.UpdateSpeedDesc">Controls how frequently telemetry and process metrics refresh.</sys:String>
+  <sys:String x:Key="Str.Settings.UpdateSpeedDesc">Choose how often to update the system resource usage report</sys:String>
 
   <sys:String x:Key="Str.Settings.AlwaysOnTop">Always on top</sys:String>
   <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">Keep CtrlShiftEsc floating above other windows.</sys:String>
@@ -301,7 +302,7 @@
   <sys:String x:Key="Str.Settings.HideWhenMinimizedDesc">Minimize to the system tray or menu bar status icon.</sys:String>
 
   <sys:String x:Key="Str.Settings.AppTheme">App theme</sys:String>
-  <sys:String x:Key="Str.Settings.AppThemeDesc">Select which appearance theme to display.</sys:String>
+  <sys:String x:Key="Str.Settings.AppThemeDesc">Select which app theme to display</sys:String>
   <sys:String x:Key="Str.Settings.ThemeSystem">Use system setting</sys:String>
   <sys:String x:Key="Str.Settings.ThemeLight">Light</sys:String>
   <sys:String x:Key="Str.Settings.ThemeDark">Dark</sys:String>

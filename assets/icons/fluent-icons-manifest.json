@@ -12,11 +12,11 @@
     },
     {
       "key": "Icon.Processes.Regular",
-      "file": "assets/Apps/SVG/ic_fluent_apps_20_regular.svg"
+      "file": "custom-mit/processes"
     },
     {
       "key": "Icon.Processes.Filled",
-      "file": "assets/Apps/SVG/ic_fluent_apps_20_filled.svg"
+      "file": "custom-mit/processes"
     },
     {
       "key": "Icon.Performance.Regular",
@@ -36,11 +36,11 @@
     },
     {
       "key": "Icon.Startup.Regular",
-      "file": "assets/Gauge/SVG/ic_fluent_gauge_20_regular.svg"
+      "file": "custom-mit/startup"
     },
     {
       "key": "Icon.Startup.Filled",
-      "file": "assets/Gauge/SVG/ic_fluent_gauge_20_filled.svg"
+      "file": "custom-mit/startup"
     },
     {
       "key": "Icon.Users.Regular",
@@ -308,11 +308,11 @@
     },
     {
       "key": "Icon.RunNewTask.Regular",
-      "file": "assets/Apps Add In/SVG/ic_fluent_apps_add_in_20_regular.svg"
+      "file": "custom-mit/runnewtask"
     },
     {
       "key": "Icon.RunNewTask.Filled",
-      "file": "assets/Apps Add In/SVG/ic_fluent_apps_add_in_20_filled.svg"
+      "file": "custom-mit/runnewtask"
     },
     {
       "key": "Icon.Palette.Regular",
@@ -417,6 +417,38 @@
     {
       "key": "Icon.ArrowSync.Filled",
       "file": "assets/Arrow Sync/SVG/ic_fluent_arrow_sync_20_filled.svg"
+    },
+    {
+      "key": "Icon.UpdateSpeed.Regular",
+      "file": "custom-mit/updatespeed"
+    },
+    {
+      "key": "Icon.UpdateSpeed.Filled",
+      "file": "custom-mit/updatespeed"
+    },
+    {
+      "key": "Icon.Properties.Regular",
+      "file": "custom-mit/properties"
+    },
+    {
+      "key": "Icon.Properties.Filled",
+      "file": "custom-mit/properties"
+    },
+    {
+      "key": "Icon.OpenServices.Regular",
+      "file": "custom-mit/openservices"
+    },
+    {
+      "key": "Icon.OpenServices.Filled",
+      "file": "custom-mit/openservices"
+    },
+    {
+      "key": "Icon.DefaultStartPage.Regular",
+      "file": "custom-mit/defaultstartpage"
+    },
+    {
+      "key": "Icon.DefaultStartPage.Filled",
+      "file": "custom-mit/defaultstartpage"
     }
   ]
 }

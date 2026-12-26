@@ -52,10 +52,10 @@ public static class HeatmapHelper
     [
         TransparentBrush,
         new ImmutableSolidColorBrush(Color.Parse("#FF11243E")),
-        new ImmutableSolidColorBrush(Color.Parse("#FF08336E")),
-        new ImmutableSolidColorBrush(Color.Parse("#FF074596")),
-        new ImmutableSolidColorBrush(Color.Parse("#FF0058BE")),
-        new ImmutableSolidColorBrush(Color.Parse("#FF006EE6")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF0A3A78")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF084FA6")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF0064D2")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF0078F0")),
     ];
 
     private static readonly IBrush LightHeatmapText = new ImmutableSolidColorBrush(Color.Parse("#FF1A1A1A"));
@@ -66,36 +66,54 @@ public static class HeatmapHelper
 
     public static int ComputeCpuOrGpuTier(double percent) => ComputePercentageTier(percent);
 
-    public static int ComputeMemoryTier(double percentOfRam) => ComputePercentageTier(percentOfRam);
-
-    private static int ComputePercentageTier(double percent)
+    public static int ComputeMemoryTier(double percentOfRam)
     {
-        if (!double.IsFinite(percent) || percent < 1.0)
+        if (!double.IsFinite(percentOfRam) || percentOfRam < 5.0)
         {
             return 0;
         }
 
-        if (percent < 40.0)
+        if (percentOfRam < 15.0)
         {
             return 1;
         }
 
-        if (percent < 60.0)
+        if (percentOfRam < 35.0)
         {
             return 2;
         }
 
-        if (percent < 80.0)
+        if (percentOfRam < 60.0)
         {
             return 3;
         }
 
-        if (percent < 100.0)
+        return 4;
+    }
+
+    private static int ComputePercentageTier(double percent)
+    {
+        if (!double.IsFinite(percent) || percent < 5.0)
         {
-            return 4;
+            return 0;
         }
 
-        return 5;
+        if (percent < 25.0)
+        {
+            return 1;
+        }
+
+        if (percent < 50.0)
+        {
+            return 2;
+        }
+
+        if (percent < 75.0)
+        {
+            return 3;
+        }
+
+        return 4;
     }
 
     public static int ComputeDiskTier(double bytesPerSec)
@@ -106,32 +124,27 @@ public static class HeatmapHelper
         }
 
         double mbPerSec = bytesPerSec / (1024.0 * 1024.0);
-        if (mbPerSec < 0.1)
+        if (mbPerSec < 1.0)
         {
             return 0;
         }
 
-        if (mbPerSec < 5.0)
+        if (mbPerSec < 10.0)
         {
             return 1;
         }
 
-        if (mbPerSec < 25.0)
+        if (mbPerSec < 50.0)
         {
             return 2;
         }
 
-        if (mbPerSec < 100.0)
+        if (mbPerSec < 150.0)
         {
             return 3;
         }
 
-        if (mbPerSec < 250.0)
-        {
-            return 4;
-        }
-
-        return 5;
+        return 4;
     }
 
     public static int ComputeNetworkTier(double bytesPerSec)
@@ -142,32 +155,27 @@ public static class HeatmapHelper
         }
 
         double mbps = (bytesPerSec * 8.0) / 1_000_000.0;
-        if (mbps < 0.1)
+        if (mbps < 1.0)
         {
             return 0;
         }
 
-        if (mbps < 5.0)
+        if (mbps < 10.0)
         {
             return 1;
         }
 
-        if (mbps < 25.0)
+        if (mbps < 50.0)
         {
             return 2;
         }
 
-        if (mbps < 100.0)
+        if (mbps < 200.0)
         {
             return 3;
         }
 
-        if (mbps < 500.0)
-        {
-            return 4;
-        }
-
-        return 5;
+        return 4;
     }
 
     public static int ComputeCpuTimeTier(TimeSpan cpuTime)

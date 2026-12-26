@@ -71,6 +71,32 @@ public sealed partial class NavItemViewModel : ObservableObject
     public string FilledIconKey { get; }
     public string ShortcutHint { get; }
 
+    public double IconWidth => Page switch
+    {
+        NavPage.Processes => 13.5,
+        NavPage.Performance => 14.5,
+        NavPage.AppHistory => 15.0,
+        NavPage.StartupApps => 16.0,
+        NavPage.Users => 16.0,
+        NavPage.Details => 15.0,
+        NavPage.Services => 15.0,
+        NavPage.Settings => 15.5,
+        _ => 15.0,
+    };
+
+    public double IconHeight => Page switch
+    {
+        NavPage.Processes => 13.5,
+        NavPage.Performance => 14.5,
+        NavPage.AppHistory => 15.0,
+        NavPage.StartupApps => 11.5,
+        NavPage.Users => 13.5,
+        NavPage.Details => 12.0,
+        NavPage.Services => 15.0,
+        NavPage.Settings => 15.5,
+        _ => 15.0,
+    };
+
     [ObservableProperty]
     private string _title = string.Empty;
 

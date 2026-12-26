@@ -391,31 +391,30 @@ public sealed class ViewModelAndServiceTests : IDisposable
         Assert.Equal(3, pvm.Rows.Count(r => r.IsTierHeader));
 
         // Win11 25H2 6-tier heatmap boundaries & brush contrast across palettes/themes
-        Assert.Equal(0, HeatmapHelper.ComputeCpuOrGpuTier(0.9));
-        Assert.Equal(1, HeatmapHelper.ComputeCpuOrGpuTier(1.0));
-        Assert.Equal(1, HeatmapHelper.ComputeCpuOrGpuTier(39.9));
-        Assert.Equal(2, HeatmapHelper.ComputeCpuOrGpuTier(40.0));
-        Assert.Equal(2, HeatmapHelper.ComputeCpuOrGpuTier(59.9));
-        Assert.Equal(3, HeatmapHelper.ComputeCpuOrGpuTier(60.0));
-        Assert.Equal(3, HeatmapHelper.ComputeCpuOrGpuTier(79.9));
-        Assert.Equal(4, HeatmapHelper.ComputeCpuOrGpuTier(80.0));
-        Assert.Equal(4, HeatmapHelper.ComputeCpuOrGpuTier(99.9));
-        Assert.Equal(5, HeatmapHelper.ComputeCpuOrGpuTier(100.0));
+        Assert.Equal(0, HeatmapHelper.ComputeCpuOrGpuTier(4.9));
+        Assert.Equal(1, HeatmapHelper.ComputeCpuOrGpuTier(5.0));
+        Assert.Equal(1, HeatmapHelper.ComputeCpuOrGpuTier(24.9));
+        Assert.Equal(2, HeatmapHelper.ComputeCpuOrGpuTier(25.0));
+        Assert.Equal(2, HeatmapHelper.ComputeCpuOrGpuTier(49.9));
+        Assert.Equal(3, HeatmapHelper.ComputeCpuOrGpuTier(50.0));
+        Assert.Equal(3, HeatmapHelper.ComputeCpuOrGpuTier(74.9));
+        Assert.Equal(4, HeatmapHelper.ComputeCpuOrGpuTier(75.0));
+        Assert.Equal(4, HeatmapHelper.ComputeCpuOrGpuTier(100.0));
         Assert.Equal(0, HeatmapHelper.ComputeCpuOrGpuTier(double.NaN));
 
-        Assert.Equal(0, HeatmapHelper.ComputeMemoryTier(0.9));
-        Assert.Equal(1, HeatmapHelper.ComputeMemoryTier(1.0));
-        Assert.Equal(2, HeatmapHelper.ComputeMemoryTier(40.0));
-        Assert.Equal(3, HeatmapHelper.ComputeMemoryTier(60.0));
-        Assert.Equal(4, HeatmapHelper.ComputeMemoryTier(80.0));
-        Assert.Equal(5, HeatmapHelper.ComputeMemoryTier(100.0));
+        Assert.Equal(0, HeatmapHelper.ComputeMemoryTier(4.9));
+        Assert.Equal(1, HeatmapHelper.ComputeMemoryTier(5.0));
+        Assert.Equal(2, HeatmapHelper.ComputeMemoryTier(15.0));
+        Assert.Equal(3, HeatmapHelper.ComputeMemoryTier(35.0));
+        Assert.Equal(4, HeatmapHelper.ComputeMemoryTier(60.0));
 
-        Assert.Equal(0, HeatmapHelper.ComputeDiskTier(50_000));
+        Assert.Equal(0, HeatmapHelper.ComputeDiskTier(500_000));
+        Assert.Equal(1, HeatmapHelper.ComputeDiskTier(2.0 * 1024 * 1024));
+        Assert.Equal(3, HeatmapHelper.ComputeDiskTier(100.0 * 1024 * 1024));
         Assert.Equal(4, HeatmapHelper.ComputeDiskTier(150.0 * 1024 * 1024));
-        Assert.Equal(5, HeatmapHelper.ComputeDiskTier(300.0 * 1024 * 1024));
-        Assert.Equal(0, HeatmapHelper.ComputeNetworkTier(5_000));
+        Assert.Equal(0, HeatmapHelper.ComputeNetworkTier(50_000));
+        Assert.Equal(1, HeatmapHelper.ComputeNetworkTier(500_000)); // 4 Mbps
         Assert.Equal(4, HeatmapHelper.ComputeNetworkTier(25.0 * 1000 * 1000)); // 200 Mbps
-        Assert.Equal(5, HeatmapHelper.ComputeNetworkTier(75.0 * 1000 * 1000)); // 600 Mbps
 
         Assert.Same(Brushes.Transparent, HeatmapHelper.GetBackgroundBrush(0, HeatmapPaletteOption.ClassicAmber, isDark: true));
         Assert.NotSame(Brushes.Transparent, HeatmapHelper.GetBackgroundBrush(4, HeatmapPaletteOption.ClassicAmber, isDark: true));
@@ -423,8 +422,8 @@ public sealed class ViewModelAndServiceTests : IDisposable
         Assert.NotSame(Brushes.Transparent, HeatmapHelper.GetBackgroundBrush(5, HeatmapPaletteOption.SystemAccent, isDark: false));
         Assert.NotSame(Brushes.Transparent, HeatmapHelper.GetBackgroundBrush(5, HeatmapPaletteOption.SystemAccent, isDark: true));
 
-        // Verify heatmap tiers flow onto ProcessRowViewModel cells
-        Assert.Contains(pvm.Rows, r => r.IsMetricRow && r.MemoryHeatTier >= 1 && !ReferenceEquals(r.MemoryHeatBrush, Brushes.Transparent));
+        // Verify heatmap tiers flow onto ProcessRowViewModel cells (all metric rows get Tier 1+ continuous shading)
+        Assert.Contains(pvm.Rows, r => r.IsMetricRow && !ReferenceEquals(r.MemoryHeatBrush, Brushes.Transparent));
     }
 
     [AvaloniaFact]

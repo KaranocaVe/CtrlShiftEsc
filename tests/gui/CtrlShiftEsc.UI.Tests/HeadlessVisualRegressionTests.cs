@@ -67,15 +67,15 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
             window.Show();
             await FeedTicksAsync(vm, 12);
 
-            // Win11 25H2 opens in 48 DIP compact icon rail by default at 1180x740; hamburger toggles 48 <-> 240 DIP
-            Assert.False(vm.IsNavPaneExpanded);
-            Assert.Equal(48.0, vm.NavPaneWidth);
-            vm.ToggleNavPaneCommand.Execute(null);
+            // Win11 25H2 opens with 240 DIP expanded NavigationView rail at 1180x740; hamburger toggles 240 <-> 48 DIP
             Assert.True(vm.IsNavPaneExpanded);
             Assert.Equal(240.0, vm.NavPaneWidth);
             vm.ToggleNavPaneCommand.Execute(null);
             Assert.False(vm.IsNavPaneExpanded);
             Assert.Equal(48.0, vm.NavPaneWidth);
+            vm.ToggleNavPaneCommand.Execute(null);
+            Assert.True(vm.IsNavPaneExpanded);
+            Assert.Equal(240.0, vm.NavPaneWidth);
 
             // 1. Processes Dark (1180x740)
             FrameSnapshot darkFull = CaptureAndVerify(

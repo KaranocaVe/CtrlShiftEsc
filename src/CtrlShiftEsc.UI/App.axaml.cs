@@ -44,13 +44,22 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
 
-        // On Windows 11, promote native optical-size Segoe UI Variable families;
-        // macOS & Linux retain bundled Microsoft Selawik (OFL-1.1 metric-identical Segoe UI twin).
+        // On Windows 11, promote native optical-size Segoe UI Variable families and SemiBold section weight;
+        // on macOS, pair bundled Microsoft Selawik with PingFang SC and keep Medium section weight for clean CJK weight parity.
         if (OperatingSystem.IsWindows())
         {
             Resources["CseUiFontFamily"] = new FontFamily("Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI");
             Resources["CseDisplayFontFamily"] = new FontFamily("Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI");
             Resources["CseSmallFontFamily"] = new FontFamily("Segoe UI Variable Small, Segoe UI, Microsoft YaHei UI");
+            Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            var macUiFont = new FontFamily("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, PingFang SC");
+            Resources["CseUiFontFamily"] = macUiFont;
+            Resources["CseDisplayFontFamily"] = macUiFont;
+            Resources["CseSmallFontFamily"] = macUiFont;
+            Resources["CseSectionFontWeight"] = FontWeight.Medium;
         }
     }
 
@@ -239,18 +248,22 @@ public partial class App : Application
                 try
                 {
                     window.UpdateLayout();
-                    int pxW = Math.Max(1, (int)Math.Round(window.Bounds.Width > 0 ? window.Bounds.Width : window.Width));
-                    int pxH = Math.Max(1, (int)Math.Round(window.Bounds.Height > 0 ? window.Bounds.Height : window.Height));
+                    double scale = window.RenderScaling >= 1.5 ? window.RenderScaling : 1.0;
+                    double logicalW = window.Bounds.Width > 0 ? window.Bounds.Width : window.Width;
+                    double logicalH = window.Bounds.Height > 0 ? window.Bounds.Height : window.Height;
+                    int pxW = Math.Max(1, (int)Math.Round(logicalW * scale));
+                    int pxH = Math.Max(1, (int)Math.Round(logicalH * scale));
+                    double dpi = 96.0 * scale;
                     string? dir = Path.GetDirectoryName(outputPath);
                     if (!string.IsNullOrEmpty(dir))
                     {
                         Directory.CreateDirectory(dir);
                     }
 
-                    using var rtb = new RenderTargetBitmap(new PixelSize(pxW, pxH), new Vector(96, 96));
+                    using var rtb = new RenderTargetBitmap(new PixelSize(pxW, pxH), new Vector(dpi, dpi));
                     rtb.Render(window);
                     rtb.Save(outputPath, new PngBitmapEncoderOptions());
-                    Console.WriteLine($"[CtrlShiftEsc] Saved screenshot: {outputPath} ({pxW}x{pxH})");
+                    Console.WriteLine($"[CtrlShiftEsc] Saved screenshot: {outputPath} ({pxW}x{pxH} @ {dpi:0} DPI)");
                 }
                 catch (Exception ex)
                 {

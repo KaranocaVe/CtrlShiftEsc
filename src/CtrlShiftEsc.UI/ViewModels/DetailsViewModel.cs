@@ -82,16 +82,16 @@ public sealed partial class DetailsViewModel : ObservableObject
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private bool _isEmptyState;
 
-    [ObservableProperty] private double _nameColWidth = 170;
-    [ObservableProperty] private double _pidColWidth = 56;
-    [ObservableProperty] private double _statusColWidth = 74;
-    [ObservableProperty] private double _userColWidth = 115;
-    [ObservableProperty] private double _cpuColWidth = 46;
-    [ObservableProperty] private double _memoryColWidth = 88;
-    [ObservableProperty] private double _threadsColWidth = 56;
-    [ObservableProperty] private double _handlesColWidth = 64;
-    [ObservableProperty] private double _priorityColWidth = 80;
-    [ObservableProperty] private double _archColWidth = 64;
+    [ObservableProperty] private double _nameColWidth = 154;
+    [ObservableProperty] private double _pidColWidth = 50;
+    [ObservableProperty] private double _statusColWidth = 66;
+    [ObservableProperty] private double _userColWidth = 84;
+    [ObservableProperty] private double _cpuColWidth = 40;
+    [ObservableProperty] private double _memoryColWidth = 82;
+    [ObservableProperty] private double _threadsColWidth = 58;
+    [ObservableProperty] private double _handlesColWidth = 100;
+    [ObservableProperty] private double _priorityColWidth = 86;
+    [ObservableProperty] private double _archColWidth = 84;
     [ObservableProperty] private double _descriptionColWidth = 220;
 
     public bool IsSortedByName => SortColumn == "Name";

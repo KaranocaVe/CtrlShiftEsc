@@ -110,8 +110,8 @@ public sealed partial class UsersViewModel : ObservableObject
     [ObservableProperty] private string _totalNetworkSummary = "0%";
     [ObservableProperty] private bool _isEmptyState;
 
-    [ObservableProperty] private string _sortColumn = "Cpu";
-    [ObservableProperty] private bool _sortDescending = true;
+    [ObservableProperty] private string _sortColumn = "User";
+    [ObservableProperty] private bool _sortDescending;
 
     public bool IsSortedByUser => SortColumn == "User";
     public bool IsSortedBySessionId => SortColumn == "SessionId";
@@ -301,8 +301,10 @@ public sealed partial class UsersViewModel : ObservableObject
 
         string? prevKey = SelectedRow?.RowKey;
         var desired = new List<UserTreeRowViewModel>(snap.Users.Count * 4);
+        var sortedUsers = snap.Users.ToList();
+        SortUserList(sortedUsers);
 
-        foreach (UserSessionInfo user in snap.Users)
+        foreach (UserSessionInfo user in sortedUsers)
         {
             var userProcs = snap.Processes
                 .Where(p => MatchesUser(p, user))
@@ -444,6 +446,36 @@ public sealed partial class UsersViewModel : ObservableObject
         }
     }
 
+    private void SortUserList(List<UserSessionInfo> users)
+    {
+        users.Sort((a, b) =>
+        {
+            int cmp = SortColumn switch
+            {
+                "User" => StringComparer.CurrentCultureIgnoreCase.Compare(a.Username, b.Username),
+                "SessionId" => StringComparer.CurrentCultureIgnoreCase.Compare(a.SessionId, b.SessionId),
+                "Status" => StringComparer.CurrentCultureIgnoreCase.Compare(
+                    LocalizeSessionStatus(a.Status),
+                    LocalizeSessionStatus(b.Status)),
+                "Memory" => (a.MemoryBytes.IsAvailable ? (double)a.MemoryBytes.Value : -1)
+                    .CompareTo(b.MemoryBytes.IsAvailable ? (double)b.MemoryBytes.Value : -1),
+                "Disk" => (a.DiskBytesPerSec.IsAvailable ? a.DiskBytesPerSec.Value : -1)
+                    .CompareTo(b.DiskBytesPerSec.IsAvailable ? b.DiskBytesPerSec.Value : -1),
+                "Network" => (a.NetworkBytesPerSec.IsAvailable ? a.NetworkBytesPerSec.Value : -1)
+                    .CompareTo(b.NetworkBytesPerSec.IsAvailable ? b.NetworkBytesPerSec.Value : -1),
+                _ => (a.CpuPct.IsAvailable ? a.CpuPct.Value : -1)
+                    .CompareTo(b.CpuPct.IsAvailable ? b.CpuPct.Value : -1),
+            };
+
+            if (cmp == 0)
+            {
+                return StringComparer.CurrentCultureIgnoreCase.Compare(a.Username, b.Username);
+            }
+
+            return SortDescending ? -cmp : cmp;
+        });
+    }
+
     private void SortProcessList(List<ProcessInfo> procs)
     {
         procs.Sort((a, b) =>
@@ -544,14 +576,11 @@ public sealed partial class UsersViewModel : ObservableObject
 
     private static string LocalizeSessionStatus(string? rawStatus)
     {
-        if (string.IsNullOrWhiteSpace(rawStatus) || rawStatus.Equals("Active", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(rawStatus) ||
+            rawStatus.Equals("Active", StringComparison.OrdinalIgnoreCase) ||
+            rawStatus.Equals("Connected", StringComparison.OrdinalIgnoreCase))
         {
-            return LocalizationService.Instance.GetString("Str.Status.Active", "Active");
-        }
-
-        if (rawStatus.Equals("Connected", StringComparison.OrdinalIgnoreCase))
-        {
-            return LocalizationService.Instance.GetString("Str.Status.Connected", "Connected");
+            return string.Empty;
         }
 
         if (rawStatus.Equals("Disconnected", StringComparison.OrdinalIgnoreCase))

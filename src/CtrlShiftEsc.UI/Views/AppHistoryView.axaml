@@ -82,7 +82,10 @@
             ToolTip.Tip="{Binding ProvenanceTooltip}">
       <StackPanel Spacing="0">
         <TextBlock Text="{Binding ProvenanceBannerText}"
-                   Classes="caption"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="12"
+                   LineHeight="16"
+                   Foreground="{DynamicResource CseTextPrimaryBrush}"
                    TextWrapping="Wrap" />
         <Button Classes="inline-link"
                 Margin="0,2,0,0"
@@ -96,36 +99,36 @@
     <!-- ===================== COLUMN HEADERS (34 DIP, EXACT WIN11 4-COLUMN FIXED WIDTHS) ===================== -->
     <Border Grid.Row="2" Classes="table-header-bar">
       <Grid ColumnDefinitions="198,107,107,107,*">
-        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="10,2,6,3">
-          <Grid RowDefinitions="9,*">
-            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByName}">
+        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="10,0,6,3">
+          <Grid RowDefinitions="12,*">
+            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByName}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Name}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="CpuTime" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
-          <Grid RowDefinitions="9,*">
-            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByCpuTime}">
+        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="CpuTime" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,0,8,3">
+          <Grid RowDefinitions="12,*">
+            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByCpuTime}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.CpuTime}" Classes="col-label" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Network" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
-          <Grid RowDefinitions="9,*">
-            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByNetwork}">
+        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Network" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,0,8,3">
+          <Grid RowDefinitions="12,*">
+            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByNetwork}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Network}" Classes="col-label" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Disk" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,3">
-          <Grid RowDefinitions="9,*">
-            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding IsSortedByDisk}">
+        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Disk" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,0,8,3">
+          <Grid RowDefinitions="12,*">
+            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByDisk}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
@@ -150,27 +153,29 @@
             <Grid ColumnDefinitions="198,107,107,107,*"
                   Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=28}"
                   ToolTip.Tip="{Binding RowTooltip}">
-              <!-- Column 0: 18x18 App Tile Icon + App Name (198 DIP) -->
+              <!-- Column 0: 16x16 Native App Icon / Default Exe Fallback + App Name (198 DIP) -->
               <Border Grid.Column="0"
                       Padding="10,0,8,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                       BorderThickness="0,0,1,0"
                       ClipToBounds="True">
                 <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
-                  <Border Grid.Column="0"
-                          Width="18"
-                          Height="18"
-                          Margin="0,0,8,0"
-                          CornerRadius="2"
-                          Background="{DynamicResource CseColumnDividerBrush}"
-                          VerticalAlignment="Center">
-                    <PathIcon Data="{DynamicResource Icon.Processes.Regular}"
-                              Width="12"
-                              Height="12"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center"
-                              Foreground="{DynamicResource CseTextSecondaryBrush}" />
-                  </Border>
+                  <Panel Grid.Column="0"
+                         Width="16"
+                         Height="16"
+                         Margin="0,0,8,0"
+                         VerticalAlignment="Center">
+                    <Image Source="{Binding AppIcon}"
+                           Width="16"
+                           Height="16"
+                           Stretch="Uniform"
+                           IsVisible="{Binding HasAppIcon}" />
+                    <Image Source="{DynamicResource CseDefaultExeIcon}"
+                           Width="16"
+                           Height="16"
+                           Stretch="Uniform"
+                           IsVisible="{Binding !HasAppIcon}" />
+                  </Panel>
                   <TextBlock Grid.Column="1"
                              Text="{Binding Name}"
                              Classes="metric"

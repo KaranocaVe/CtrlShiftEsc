@@ -47,13 +47,13 @@ public sealed class MultiCoreGridControl : Control
         AvaloniaProperty.Register<MultiCoreGridControl, bool>(nameof(ShowKernelTimes), false);
 
     public static readonly StyledProperty<bool> ShowCoreLabelsProperty =
-        AvaloniaProperty.Register<MultiCoreGridControl, bool>(nameof(ShowCoreLabels), true);
+        AvaloniaProperty.Register<MultiCoreGridControl, bool>(nameof(ShowCoreLabels), false);
 
     public static readonly StyledProperty<bool> ShowGridProperty =
         AvaloniaProperty.Register<MultiCoreGridControl, bool>(nameof(ShowGrid), true);
 
     public static readonly StyledProperty<double> CellSpacingProperty =
-        AvaloniaProperty.Register<MultiCoreGridControl, double>(nameof(CellSpacing), 4.0);
+        AvaloniaProperty.Register<MultiCoreGridControl, double>(nameof(CellSpacing), 6.0);
 
     public static readonly StyledProperty<double> MaxValueProperty =
         AvaloniaProperty.Register<MultiCoreGridControl, double>(nameof(MaxValue), 100.0);

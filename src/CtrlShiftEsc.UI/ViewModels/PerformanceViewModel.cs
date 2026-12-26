@@ -164,7 +164,19 @@ public sealed partial class PerformanceViewModel : ObservableObject
     private bool _hideSidebarGraphs;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CpuChartTopLeftLabel))]
     private bool _showLogicalProcessors;
+
+    public string CpuChartTopLeftLabel
+    {
+        get
+        {
+            var loc = LocalizationService.Instance;
+            return ShowLogicalProcessors
+                ? loc.GetString("Str.Perf.PercentUtilization60s", "% Utilization over 60 seconds")
+                : loc.GetString("Str.Perf.PercentUtilization", "% Utilization");
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CpuSecondaryStyle))]
@@ -198,9 +210,11 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string _cpuHandlesLabel = "Open file descriptors";
     [ObservableProperty] private string _cpuHandlesText = "—";
     [ObservableProperty] private string? _cpuHandlesTooltip;
+    [ObservableProperty] private bool _showCpuHandles = true;
     [ObservableProperty] private string _cpuUptimeText = "—";
     [ObservableProperty] private string _cpuBaseSpeedText = "—";
     [ObservableProperty] private string? _cpuBaseSpeedTooltip;
+    [ObservableProperty] private bool _showCpuBaseSpeed = true;
     [ObservableProperty] private string _cpuSocketsText = "1";
     [ObservableProperty] private string _cpuCoresText = "—";
     [ObservableProperty] private string _cpuLogicalProcessorsText = "—";
@@ -212,6 +226,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string? _cpuL2Tooltip;
     [ObservableProperty] private string _cpuL3CacheText = "—";
     [ObservableProperty] private string? _cpuL3Tooltip;
+    [ObservableProperty] private bool _showCpuL3Cache = true;
     [ObservableProperty] private string _cpuTemperatureText = "—";
     [ObservableProperty] private string? _cpuTemperatureTooltip;
     [ObservableProperty] private string _cpuPowerText = "—";
@@ -247,6 +262,10 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string? _memorySlotsTooltip;
     [ObservableProperty] private string _memoryFormFactorText = "—";
     [ObservableProperty] private string? _memoryFormFactorTooltip;
+    [ObservableProperty] private bool _showMemorySpeed;
+    [ObservableProperty] private bool _showMemorySlots;
+    [ObservableProperty] private bool _showMemoryFormFactor;
+    [ObservableProperty] private bool _showMemoryPressure;
     [ObservableProperty] private bool _isUnifiedMemory;
     [ObservableProperty] private ulong _memoryInUseBytes;
     [ObservableProperty] private ulong _memoryModifiedBytes;
@@ -409,6 +428,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
     public void RefreshLocalization()
     {
         UpdateTimeWindowLabel();
+        OnPropertyChanged(nameof(CpuChartTopLeftLabel));
         if (_lastSnapshot is not null)
         {
             UpdateTileLabels(_lastSnapshot);
@@ -690,7 +710,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
             }
         }
 
-        if (SelectedTile is null && Tiles.Count > 0)
+        if ((SelectedTile is null || !idSet.Contains(SelectedTile.Id)) && Tiles.Count > 0)
         {
             SelectedTile = Tiles[0];
         }
@@ -854,13 +874,15 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
         (CpuSpeedText, CpuSpeedTooltip) = PlatformFormatter.FormatMetricFreqMhz(cpu.CurrentFrequencyMhz);
         (CpuBaseSpeedText, CpuBaseSpeedTooltip) = PlatformFormatter.FormatMetricFreqMhz(cpu.BaseFrequencyMhz);
-        CpuProcessesText = MetricFormatter.FormatCount(cpu.ProcessCount);
-        (CpuThreadsText, _) = PlatformFormatter.FormatMetricCount(cpu.ThreadCount);
+        ShowCpuBaseSpeed = cpu.BaseFrequencyMhz.IsAvailable;
+        CpuProcessesText = cpu.ProcessCount.ToString(CultureInfo.CurrentUICulture);
+        (CpuThreadsText, _) = FormatPlainMetricCount(cpu.ThreadCount);
 
         CpuHandlesLabel = snap.Host.Platform == PlatformId.Windows
             ? loc.GetString("Str.Perf.Handles", "Handles")
             : loc.GetString("Str.Perf.OpenFileDescriptors", "Open file descriptors");
-        (CpuHandlesText, CpuHandlesTooltip) = PlatformFormatter.FormatMetricCount(cpu.HandleOrFdCount);
+        (CpuHandlesText, CpuHandlesTooltip) = FormatPlainMetricCount(cpu.HandleOrFdCount);
+        ShowCpuHandles = snap.Host.Platform == PlatformId.Windows || cpu.HandleOrFdCount.IsAvailable;
 
         CpuUptimeText = MetricFormatter.FormatUptime(cpu.UptimeSecs);
         CpuSocketsText = Math.Max(1U, cpu.Sockets).ToString(CultureInfo.CurrentUICulture);
@@ -871,6 +893,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
         (CpuL1CacheText, CpuL1Tooltip) = PlatformFormatter.FormatMetricBytes(cpu.L1CacheBytes);
         (CpuL2CacheText, CpuL2Tooltip) = PlatformFormatter.FormatMetricBytes(cpu.L2CacheBytes);
         (CpuL3CacheText, CpuL3Tooltip) = PlatformFormatter.FormatMetricBytes(cpu.L3CacheBytes);
+        ShowCpuL3Cache = cpu.L3CacheBytes.IsAvailable;
 
         ShowCpuTemperature = cpu.TemperatureCelsius.IsAvailable;
         (CpuTemperatureText, CpuTemperatureTooltip) = PlatformFormatter.FormatMetricTempC(cpu.TemperatureCelsius);
@@ -919,14 +942,14 @@ public sealed partial class PerformanceViewModel : ObservableObject
         {
             MemoryCommittedLabel = loc.GetString("Str.Perf.SwapUsed", "Swap used");
             MemoryCommittedText = mem.SwapTotalBytes > 0
-                ? $"{MetricFormatter.FormatBytes(mem.SwapUsedBytes)} / {MetricFormatter.FormatBytes(mem.SwapTotalBytes)}"
+                ? FormatCompactByteRatio(mem.SwapUsedBytes, mem.SwapTotalBytes)
                 : MetricFormatter.FormatBytes(mem.SwapUsedBytes);
         }
         else
         {
             MemoryCommittedLabel = loc.GetString("Str.Perf.Committed", "Committed");
             MemoryCommittedText = mem.CommittedBytes.IsAvailable && mem.CommitLimitBytes.IsAvailable
-                ? $"{MetricFormatter.FormatBytes(mem.CommittedBytes.Value)} / {MetricFormatter.FormatBytes(mem.CommitLimitBytes.Value)}"
+                ? FormatCompactByteRatio(mem.CommittedBytes.Value, mem.CommitLimitBytes.Value)
                 : MetricFormatter.UnavailableDash;
         }
 
@@ -937,43 +960,64 @@ public sealed partial class PerformanceViewModel : ObservableObject
         if (isMac)
         {
             MemoryPool1Label = loc.GetString("Str.Perf.WiredMemory", "Wired memory");
-            (MemoryPool1Text, MemoryPool1Tooltip) = PlatformFormatter.FormatMetricBytes(mem.WiredBytes);
+            (MemoryPool1Text, MemoryPool1Tooltip) = FormatMetricPoolBytes(mem.WiredBytes);
             MemoryPool2Label = loc.GetString("Str.Perf.AppMemory", "App memory");
-            (MemoryPool2Text, MemoryPool2Tooltip) = PlatformFormatter.FormatMetricBytes(mem.ActiveBytes);
+            (MemoryPool2Text, MemoryPool2Tooltip) = FormatMetricPoolBytes(mem.ActiveBytes);
         }
         else if (isLinux)
         {
             MemoryPool1Label = loc.GetString("Str.Perf.Buffers", "Buffers");
-            (MemoryPool1Text, MemoryPool1Tooltip) = PlatformFormatter.FormatMetricBytes(mem.BuffersBytes);
+            (MemoryPool1Text, MemoryPool1Tooltip) = FormatMetricPoolBytes(mem.BuffersBytes);
             MemoryPool2Label = loc.GetString("Str.Perf.KernelSlab", "Kernel slab");
-            (MemoryPool2Text, MemoryPool2Tooltip) = PlatformFormatter.FormatMetricBytes(mem.ReclaimableBytes);
+            (MemoryPool2Text, MemoryPool2Tooltip) = FormatMetricPoolBytes(mem.ReclaimableBytes);
         }
         else
         {
             MemoryPool1Label = loc.GetString("Str.Perf.PagedPool", "Paged pool");
-            (MemoryPool1Text, MemoryPool1Tooltip) = PlatformFormatter.FormatMetricBytes(mem.PagedPoolBytes);
+            (MemoryPool1Text, MemoryPool1Tooltip) = FormatMetricPoolBytes(mem.PagedPoolBytes);
             MemoryPool2Label = loc.GetString("Str.Perf.NonPagedPool", "Non-paged pool");
-            (MemoryPool2Text, MemoryPool2Tooltip) = PlatformFormatter.FormatMetricBytes(mem.NonPagedPoolBytes);
+            (MemoryPool2Text, MemoryPool2Tooltip) = FormatMetricPoolBytes(mem.NonPagedPoolBytes);
         }
 
+        bool hasPressureLevel = mem.PressureLevel != MemoryPressureLevel.Unknown;
         string pressureLvl = PlatformFormatter.FormatMemoryPressureLevel(mem.PressureLevel);
-        MemoryPressureText = mem.PressurePct.IsAvailable
-            ? $"{MetricFormatter.FormatPercent(mem.PressurePct.Value, decimals: 0)} ({pressureLvl})"
-            : pressureLvl;
-
-        if (mem.SpeedMts.IsAvailable)
+        if (mem.PressurePct.IsAvailable && hasPressureLevel)
         {
+            ShowMemoryPressure = true;
+            MemoryPressureText = $"{MetricFormatter.FormatPercent(mem.PressurePct.Value, decimals: 0)} ({pressureLvl})";
+        }
+        else if (mem.PressurePct.IsAvailable)
+        {
+            ShowMemoryPressure = true;
+            MemoryPressureText = MetricFormatter.FormatPercent(mem.PressurePct.Value, decimals: 0);
+        }
+        else if (hasPressureLevel)
+        {
+            ShowMemoryPressure = true;
+            MemoryPressureText = pressureLvl;
+        }
+        else
+        {
+            ShowMemoryPressure = false;
+            MemoryPressureText = MetricFormatter.UnavailableDash;
+        }
+
+        if (mem.SpeedMts.IsAvailable && mem.SpeedMts.Value > 0)
+        {
+            ShowMemorySpeed = true;
             MemorySpeedText = MetricFormatter.FormatMemorySpeedMts(mem.SpeedMts.Value);
             MemorySpeedTooltip = null;
         }
         else
         {
+            ShowMemorySpeed = false;
             MemorySpeedText = MetricFormatter.UnavailableDash;
             MemorySpeedTooltip = MetricFormatter.FormatAvailabilityTooltip(mem.SpeedMts.Availability);
         }
 
-        if (mem.SlotsUsed.IsAvailable && mem.SlotsTotal.IsAvailable)
+        if (mem.SlotsUsed.IsAvailable && mem.SlotsTotal.IsAvailable && mem.SlotsTotal.Value > 0)
         {
+            ShowMemorySlots = true;
             MemorySlotsText = IsChineseUi()
                 ? $"{mem.SlotsUsed.Value} / {mem.SlotsTotal.Value}"
                 : $"{mem.SlotsUsed.Value} of {mem.SlotsTotal.Value}";
@@ -981,19 +1025,28 @@ public sealed partial class PerformanceViewModel : ObservableObject
         }
         else
         {
+            ShowMemorySlots = false;
             MemorySlotsText = MetricFormatter.UnavailableDash;
             MemorySlotsTooltip = MetricFormatter.FormatAvailabilityTooltip(mem.SlotsUsed.Availability);
         }
 
         if (mem.FormFactor.IsAvailable && !string.IsNullOrWhiteSpace(mem.FormFactor.Value))
         {
+            ShowMemoryFormFactor = true;
             MemoryFormFactorText = mem.FormFactor.Value;
+            MemoryFormFactorTooltip = null;
+        }
+        else if (IsUnifiedMemory)
+        {
+            ShowMemoryFormFactor = true;
+            MemoryFormFactorText = loc.GetString("Str.Perf.UnifiedMemory", "Unified memory");
             MemoryFormFactorTooltip = null;
         }
         else
         {
-            MemoryFormFactorText = IsUnifiedMemory ? loc.GetString("Str.Perf.UnifiedMemory", "Unified memory") : MetricFormatter.UnavailableDash;
-            MemoryFormFactorTooltip = IsUnifiedMemory ? null : MetricFormatter.FormatAvailabilityTooltip(mem.FormFactor.Availability);
+            ShowMemoryFormFactor = false;
+            MemoryFormFactorText = MetricFormatter.UnavailableDash;
+            MemoryFormFactorTooltip = MetricFormatter.FormatAvailabilityTooltip(mem.FormFactor.Availability);
         }
 
         // 4-segment Memory Composition Bar mapping (Win11 parity: In Use includes Compressed!)
@@ -1360,6 +1413,57 @@ public sealed partial class PerformanceViewModel : ObservableObject
         return string.Format(culture, "{0:F2} GB{1}", bytesPerSec / giB, perSec);
     }
 
+    private static (string Text, string? Tooltip) FormatPlainMetricCount(MetricValue<uint> metric) =>
+        metric.IsAvailable
+            ? (metric.Value.ToString(CultureInfo.CurrentUICulture), null)
+            : (MetricFormatter.UnavailableDash, MetricFormatter.FormatAvailabilityTooltip(metric.Availability));
+
+    private static (string Text, string? Tooltip) FormatPlainMetricCount(MetricValue<ulong> metric) =>
+        metric.IsAvailable
+            ? (metric.Value.ToString(CultureInfo.CurrentUICulture), null)
+            : (MetricFormatter.UnavailableDash, MetricFormatter.FormatAvailabilityTooltip(metric.Availability));
+
+    private static string FormatPoolBytes(ulong bytes)
+    {
+        const double miB = 1024.0 * 1024.0;
+        const double giB = 1024.0 * 1024.0 * 1024.0;
+        if (bytes >= miB && bytes < giB)
+        {
+            double mb = bytes / miB;
+            if (mb >= 100.0)
+            {
+                return string.Format(CultureInfo.CurrentUICulture, "{0:F0} MB", mb);
+            }
+        }
+
+        return MetricFormatter.FormatBytes(bytes);
+    }
+
+    private static (string Text, string? Tooltip) FormatMetricPoolBytes(MetricValue<ulong> metric) =>
+        metric.IsAvailable
+            ? (FormatPoolBytes(metric.Value), null)
+            : (MetricFormatter.UnavailableDash, MetricFormatter.FormatAvailabilityTooltip(metric.Availability));
+
+    private static string FormatCompactByteRatio(ulong usedBytes, ulong totalBytes)
+    {
+        string usedText = FormatPoolBytes(usedBytes);
+        string totalText = FormatPoolBytes(totalBytes);
+
+        int usedSpace = usedText.LastIndexOf(' ');
+        int totalSpace = totalText.LastIndexOf(' ');
+        if (usedSpace > 0 && totalSpace > 0)
+        {
+            string usedUnit = usedText[(usedSpace + 1)..];
+            string totalUnit = totalText[(totalSpace + 1)..];
+            if (string.Equals(usedUnit, totalUnit, StringComparison.Ordinal))
+            {
+                return $"{usedText[..usedSpace]}/{totalText[..totalSpace]} {totalUnit}";
+            }
+        }
+
+        return $"{usedText}/{totalText}";
+    }
+
     private static string FormatNetworkTileRates(double txBitsPerSec, double rxBitsPerSec, LocalizationService loc, bool isZh)
     {
         double safeTx = double.IsFinite(txBitsPerSec) && txBitsPerSec > 0 ? txBitsPerSec : 0.0;
@@ -1368,12 +1472,12 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
         double divisor;
         string unit;
-        if (peak >= 1_000_000_000.0)
+        if (peak >= 999_500_000.0)
         {
             divisor = 1_000_000_000.0;
             unit = "Gbps";
         }
-        else if (peak >= 1_000_000.0)
+        else if (peak >= 999_500.0)
         {
             divisor = 1_000_000.0;
             unit = "Mbps";
@@ -1389,12 +1493,14 @@ public sealed partial class PerformanceViewModel : ObservableObject
         string sendLabel = string.Equals(rawSend, "Send", StringComparison.OrdinalIgnoreCase) ? "S" : rawSend;
         string recvLabel = string.Equals(rawRecv, "Receive", StringComparison.OrdinalIgnoreCase) ? "R" : rawRecv;
 
-        string txText = FormatCompactTileRateNumber(safeTx / divisor);
-        string rxText = FormatCompactTileRateNumber(safeRx / divisor);
-        return $"{sendLabel}: {txText} {recvLabel}: {rxText} {unit}";
+        string txText = FormatCompactTileRateNumber(safeTx / divisor, compact: isZh);
+        string rxText = FormatCompactTileRateNumber(safeRx / divisor, compact: isZh);
+        return isZh
+            ? $"{sendLabel}:{txText} {recvLabel}:{rxText} {unit}"
+            : $"{sendLabel}: {txText} {recvLabel}: {rxText} {unit}";
     }
 
-    private static string FormatCompactTileRateNumber(double value)
+    private static string FormatCompactTileRateNumber(double value, bool compact)
     {
         if (!double.IsFinite(value) || value < 0.05)
         {
@@ -1402,9 +1508,12 @@ public sealed partial class PerformanceViewModel : ObservableObject
         }
 
         var culture = CultureInfo.CurrentUICulture;
-        return value >= 100.0
-            ? string.Format(culture, "{0:F0}", value)
-            : string.Format(culture, "{0:0.#}", value);
+        if (value >= 100.0 || (compact && value >= 10.0))
+        {
+            return string.Format(culture, "{0:F0}", value);
+        }
+
+        return string.Format(culture, "{0:0.#}", value);
     }
 
     private static string FormatCoreLabel(CpuCoreInfo core) => core.Tier switch
@@ -1490,10 +1599,74 @@ public sealed partial class PerformanceViewModel : ObservableObject
         };
     }
 
+    private static bool IsLoopbackName(string? rawName)
+    {
+        if (string.IsNullOrWhiteSpace(rawName))
+        {
+            return false;
+        }
+
+        string name = rawName.Trim();
+        return string.Equals(name, "lo", StringComparison.OrdinalIgnoreCase) ||
+               (name.Length > 2 &&
+                name.StartsWith("lo", StringComparison.OrdinalIgnoreCase) &&
+                char.IsAsciiDigit(name[2]));
+    }
+
+    private static bool IsVirtualOrTunnelInterface(NetworkInfo nic)
+    {
+        if (nic.InterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Virtual)
+        {
+            return true;
+        }
+
+        if (IsLoopbackName(nic.Name))
+        {
+            return true;
+        }
+
+        string name = nic.Name?.Trim() ?? string.Empty;
+        if (name.Length == 0)
+        {
+            return false;
+        }
+
+        if (name.StartsWith("utun", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("awdl", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("llw", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("bridge", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("gif", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("stf", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("anpi", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("vmenet", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("vmnet", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("feth", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("pktap", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("vboxnet", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("docker", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("veth", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("virbr", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("tailscale", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("xhc", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (name.StartsWith("ap", StringComparison.OrdinalIgnoreCase) &&
+            (nic.InterfaceType is not (NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wifi) ||
+             name.Length == 2 ||
+             char.IsAsciiDigit(name[2])))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
     private static List<NetworkInfo> SelectDisplayNetworks(IReadOnlyList<NetworkInfo> networks)
     {
-        var active = networks
-            .Where(n => n.InterfaceType != NetworkInterfaceType.Loopback &&
+        var physicalActive = networks
+            .Where(n => !IsVirtualOrTunnelInterface(n) &&
                         n.OperState == NetworkOperState.Up &&
                         (n.Ipv4Addresses.Count > 0 || n.RxTotalBytes > 0 || n.TxTotalBytes > 0))
             .OrderByDescending(n => n.InterfaceType is NetworkInterfaceType.Wifi or NetworkInterfaceType.Ethernet)
@@ -1502,21 +1675,39 @@ public sealed partial class PerformanceViewModel : ObservableObject
             .Take(2)
             .ToList();
 
-        if (active.Count == 0)
+        if (physicalActive.Count > 0)
         {
-            active = networks
-                .Where(n => n.InterfaceType != NetworkInterfaceType.Loopback)
-                .OrderByDescending(n => n.OperState == NetworkOperState.Up)
-                .Take(1)
-                .ToList();
+            return physicalActive;
         }
 
-        if (active.Count == 0 && networks.Count > 0)
+        var physicalFallback = networks
+            .Where(n => !IsVirtualOrTunnelInterface(n))
+            .OrderByDescending(n => n.OperState == NetworkOperState.Up)
+            .ThenByDescending(n => n.InterfaceType is NetworkInterfaceType.Wifi or NetworkInterfaceType.Ethernet)
+            .ThenByDescending(n => n.Ipv4Addresses.Count > 0)
+            .ThenByDescending(n => n.RxTotalBytes + n.TxTotalBytes)
+            .Take(1)
+            .ToList();
+
+        if (physicalFallback.Count > 0)
         {
-            active.Add(networks[0]);
+            return physicalFallback;
         }
 
-        return active;
+        var virtualFallback = networks
+            .Where(n => n.InterfaceType != NetworkInterfaceType.Loopback && !IsLoopbackName(n.Name))
+            .OrderByDescending(n => n.OperState == NetworkOperState.Up)
+            .ThenByDescending(n => n.Ipv4Addresses.Count > 0)
+            .ThenByDescending(n => n.RxTotalBytes + n.TxTotalBytes)
+            .Take(1)
+            .ToList();
+
+        if (virtualFallback.Count > 0)
+        {
+            return virtualFallback;
+        }
+
+        return networks.Count > 0 ? [networks[0]] : [];
     }
 
     private string BuildCopySummary(SystemSnapshot snap, PerformanceTileViewModel tile)

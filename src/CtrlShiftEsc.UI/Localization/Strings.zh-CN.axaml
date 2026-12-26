@@ -57,7 +57,7 @@
   <sys:String x:Key="Str.Cmd.GraphSummaryView">图形摘要视图</sys:String>
   <sys:String x:Key="Str.Cmd.HideGraphs">隐藏图形</sys:String>
   <sys:String x:Key="Str.Cmd.ShowGraphs">显示图形</sys:String>
-  <sys:String x:Key="Str.Cmd.DeleteUsageHistory">删除使用历史记录</sys:String>
+  <sys:String x:Key="Str.Cmd.DeleteUsageHistory">删除使用情况历史记录</sys:String>
   <sys:String x:Key="Str.Cmd.ShowAllProcessesHistory">显示所有进程的历史记录</sys:String>
   <sys:String x:Key="Str.Cmd.OpenApp">打开应用</sys:String>
   <sys:String x:Key="Str.Cmd.Enable">启用</sys:String>
@@ -163,6 +163,7 @@
   <sys:String x:Key="Str.Perf.Npu">NPU</sys:String>
 
   <sys:String x:Key="Str.Perf.PercentUtilization">利用率 (%)</sys:String>
+  <sys:String x:Key="Str.Perf.PercentUtilization60s">60 秒内的利用率 %</sys:String>
   <sys:String x:Key="Str.Perf.MemoryUsage">内存使用量</sys:String>
   <sys:String x:Key="Str.Perf.MemoryComposition">内存组合</sys:String>
   <sys:String x:Key="Str.Perf.ActiveTime">活动时间</sys:String>
@@ -191,7 +192,7 @@
   <sys:String x:Key="Str.Perf.SystemLevelCache">系统级缓存</sys:String>
 
   <sys:String x:Key="Str.Perf.InUse">使用中</sys:String>
-  <sys:String x:Key="Str.Perf.InUseCompressed">使用中 (已压缩)</sys:String>
+  <sys:String x:Key="Str.Perf.InUseCompressed">使用中(已压缩)</sys:String>
   <sys:String x:Key="Str.Perf.Modified">已修改</sys:String>
   <sys:String x:Key="Str.Perf.Standby">备用</sys:String>
   <sys:String x:Key="Str.Perf.Free">可用</sys:String>
@@ -289,9 +290,9 @@
   <sys:String x:Key="Str.Settings.About">关于</sys:String>
 
   <sys:String x:Key="Str.Settings.DefaultStartPage">默认起始页</sys:String>
-  <sys:String x:Key="Str.Settings.DefaultStartPageDesc">选择启动 CtrlShiftEsc 时默认打开的页面。</sys:String>
+  <sys:String x:Key="Str.Settings.DefaultStartPageDesc">指定启动任务管理器时显示的页面</sys:String>
   <sys:String x:Key="Str.Settings.UpdateSpeed">实时更新速度</sys:String>
-  <sys:String x:Key="Str.Settings.UpdateSpeedDesc">控制遥测图表与进程指标的刷新频率。</sys:String>
+  <sys:String x:Key="Str.Settings.UpdateSpeedDesc">选择更新系统资源使用情况报告的频率</sys:String>
 
   <sys:String x:Key="Str.Settings.AlwaysOnTop">置于顶层</sys:String>
   <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">保持 CtrlShiftEsc 窗口始终置顶于其他窗口之上。</sys:String>
@@ -301,7 +302,7 @@
   <sys:String x:Key="Str.Settings.HideWhenMinimizedDesc">最小化后隐藏到系统托盘或菜单栏状态图标。</sys:String>
 
   <sys:String x:Key="Str.Settings.AppTheme">应用主题</sys:String>
-  <sys:String x:Key="Str.Settings.AppThemeDesc">选择界面的明暗外观主题。</sys:String>
+  <sys:String x:Key="Str.Settings.AppThemeDesc">选择要显示的应用主题</sys:String>
   <sys:String x:Key="Str.Settings.ThemeSystem">使用系统设置</sys:String>
   <sys:String x:Key="Str.Settings.ThemeLight">浅色</sys:String>
   <sys:String x:Key="Str.Settings.ThemeDark">深色</sys:String>
