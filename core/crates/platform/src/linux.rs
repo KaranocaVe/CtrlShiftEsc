@@ -1896,21 +1896,19 @@ fn set_desktop_entry_enabled(content: &str, enable: bool) -> String {
             continue;
         }
 
-        if in_entry {
-            if let Some((k, _)) = trimmed.split_once('=') {
-                match k.trim() {
-                    "Hidden" => {
-                        out.push(format!("Hidden={hidden_val}"));
-                        replaced_hidden = true;
-                        continue;
-                    }
-                    "X-GNOME-Autostart-enabled" => {
-                        out.push(format!("X-GNOME-Autostart-enabled={gnome_val}"));
-                        replaced_gnome = true;
-                        continue;
-                    }
-                    _ => {}
+        if in_entry && let Some((k, _)) = trimmed.split_once('=') {
+            match k.trim() {
+                "Hidden" => {
+                    out.push(format!("Hidden={hidden_val}"));
+                    replaced_hidden = true;
+                    continue;
                 }
+                "X-GNOME-Autostart-enabled" => {
+                    out.push(format!("X-GNOME-Autostart-enabled={gnome_val}"));
+                    replaced_gnome = true;
+                    continue;
+                }
+                _ => {}
             }
         }
         out.push(line.to_string());
