@@ -1,0 +1,456 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    x:Class="CtrlShiftEsc.UI.Localization.StringsJaJp">
+
+  <!-- ===================== アプリ シェルとタイトル バー ===================== -->
+  <sys:String x:Key="Str.App.Title">タスク マネージャー</sys:String>
+  <sys:String x:Key="Str.App.Brand">CtrlShiftEsc</sys:String>
+  <sys:String x:Key="Str.App.SearchPlaceholder">検索する名前、発行元、または PID を入力します</sys:String>
+  <sys:String x:Key="Str.App.SearchUnavailable">このページでは検索を使用できません</sys:String>
+  <sys:String x:Key="Str.App.NoMatchingItems">一致する項目が見つかりません</sys:String>
+  <sys:String x:Key="Str.App.ClearSearch">検索をクリア</sys:String>
+  <sys:String x:Key="Str.App.ShowingCount">{1} 件中 {0} 件を表示</sys:String>
+  <sys:String x:Key="Str.App.PausedBadge">一時停止</sys:String>
+  <sys:String x:Key="Str.App.PausedCtrlBadge">一時停止 (Ctrl)</sys:String>
+  <sys:String x:Key="Str.App.ElevatedBadge">管理者権限</sys:String>
+  <sys:String x:Key="Str.App.ToggleNavigation">ナビゲーションの切り替え</sys:String>
+  <sys:String x:Key="Str.Window.Minimize">最小化</sys:String>
+  <sys:String x:Key="Str.Window.Maximize">最大化</sys:String>
+  <sys:String x:Key="Str.Window.Restore">元に戻す (縮小)</sys:String>
+  <sys:String x:Key="Str.Window.Close">閉じる</sys:String>
+
+  <!-- ===================== ナビゲーション項目 (8) ===================== -->
+  <sys:String x:Key="Str.Nav.Processes">プロセス</sys:String>
+  <sys:String x:Key="Str.Nav.Performance">パフォーマンス</sys:String>
+  <sys:String x:Key="Str.Nav.AppHistory">アプリの履歴</sys:String>
+  <sys:String x:Key="Str.Nav.StartupApps">スタートアップ アプリ</sys:String>
+  <sys:String x:Key="Str.Nav.Users">ユーザー</sys:String>
+  <sys:String x:Key="Str.Nav.Details">詳細</sys:String>
+  <sys:String x:Key="Str.Nav.Services">サービス</sys:String>
+  <sys:String x:Key="Str.Nav.Settings">設定</sys:String>
+
+  <!-- ===================== コマンド バーとコンテキスト アクション ===================== -->
+  <sys:String x:Key="Str.Cmd.RunNewTask">新しいタスクを実行する</sys:String>
+  <sys:String x:Key="Str.Cmd.EndTask">タスクの終了</sys:String>
+  <sys:String x:Key="Str.Cmd.RestartTask">タスクの再起動</sys:String>
+  <sys:String x:Key="Str.Cmd.EndProcessTree">プロセス ツリーの終了</sys:String>
+  <sys:String x:Key="Str.Cmd.EfficiencyMode">効率モード</sys:String>
+  <sys:String x:Key="Str.Cmd.SeeMore">さらに表示</sys:String>
+  <sys:String x:Key="Str.Cmd.View">表示</sys:String>
+  <sys:String x:Key="Str.Cmd.GroupByType">種類別にグループ化</sys:String>
+  <sys:String x:Key="Str.Cmd.Expand">展開</sys:String>
+  <sys:String x:Key="Str.Cmd.Collapse">折りたたみ</sys:String>
+  <sys:String x:Key="Str.Cmd.ExpandAll">すべて展開</sys:String>
+  <sys:String x:Key="Str.Cmd.CollapseAll">すべて折りたたむ</sys:String>
+  <sys:String x:Key="Str.Cmd.ResourceValues">リソース値</sys:String>
+  <sys:String x:Key="Str.Cmd.Values">値</sys:String>
+  <sys:String x:Key="Str.Cmd.Percents">パーセント</sys:String>
+  <sys:String x:Key="Str.Cmd.UpdateSpeed">更新の頻度</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedHigh">高 (0.5 秒)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedNormal">通常 (1.0 秒)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedLow">低 (4.0 秒)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedPaused">一時停止</sys:String>
+  <sys:String x:Key="Str.Cmd.RefreshNow">最新の情報に更新</sys:String>
+  <sys:String x:Key="Str.Cmd.Copy">コピー</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenResourceMonitor">リソース モニターを開く</sys:String>
+  <sys:String x:Key="Str.Cmd.SummaryView">概要ビュー</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphSummaryView">グラフの概要ビュー</sys:String>
+  <sys:String x:Key="Str.Cmd.HideGraphs">グラフを非表示にする</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowGraphs">グラフを表示する</sys:String>
+  <sys:String x:Key="Str.Cmd.DeleteUsageHistory">利用履歴の削除</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowAllProcessesHistory">すべてのプロセスの履歴を表示する</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenApp">アプリを開く</sys:String>
+  <sys:String x:Key="Str.Cmd.Enable">有効にする</sys:String>
+  <sys:String x:Key="Str.Cmd.Disable">無効にする</sys:String>
+  <sys:String x:Key="Str.Cmd.Disconnect">切断</sys:String>
+  <sys:String x:Key="Str.Cmd.SignOff">サインアウト</sys:String>
+  <sys:String x:Key="Str.Cmd.SelectColumns">列の選択…</sys:String>
+  <sys:String x:Key="Str.Cmd.Start">開始</sys:String>
+  <sys:String x:Key="Str.Cmd.Stop">停止</sys:String>
+  <sys:String x:Key="Str.Cmd.Restart">再起動</sys:String>
+  <sys:String x:Key="Str.Cmd.Reload">再読み込み</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenServices">サービスを開く</sys:String>
+  <sys:String x:Key="Str.Cmd.SwitchTo">切り替え</sys:String>
+  <sys:String x:Key="Str.Cmd.BringToFront">最前面に表示</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenFileLocation">ファイルの場所を開く</sys:String>
+  <sys:String x:Key="Str.Cmd.Properties">プロパティ</sys:String>
+  <sys:String x:Key="Str.Cmd.SearchOnline">オンラインで検索</sys:String>
+  <sys:String x:Key="Str.Cmd.GoToDetails">詳細の表示</sys:String>
+  <sys:String x:Key="Str.Cmd.GoToServices">サービスの表示</sys:String>
+  <sys:String x:Key="Str.Cmd.SetPriority">優先度の設定</sys:String>
+  <sys:String x:Key="Str.Cmd.SetAffinity">関係の設定</sys:String>
+  <sys:String x:Key="Str.Cmd.Suspend">中断</sys:String>
+  <sys:String x:Key="Str.Cmd.Resume">再開</sys:String>
+  <sys:String x:Key="Str.Cmd.AnalyzeWaitChain">待機チェーンの分析</sys:String>
+  <sys:String x:Key="Str.Cmd.CreateMemoryDump">メモリ ダンプ ファイルの作成</sys:String>
+  <sys:String x:Key="Str.Cmd.CreateKernelDump">ライブ カーネル メモリ ダンプ ファイルの作成</sys:String>
+  <sys:String x:Key="Str.Cmd.ChangeGraphTo">グラフの変更</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphOverall">全体の使用率</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphLogicalProcessors">論理プロセッサ</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphNumaNodes">NUMA ノード</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphMultipleEngines">複数のエンジン</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphSingleEngine">単一のエンジン</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowKernelTimes">カーネル時間を表示する</sys:String>
+  <sys:String x:Key="Str.Cmd.ManageUserAccounts">ユーザー アカウントの管理</sys:String>
+
+  <!-- ===================== プロセス グループ ===================== -->
+  <sys:String x:Key="Str.Group.Apps">アプリ</sys:String>
+  <sys:String x:Key="Str.Group.BackgroundProcesses">バックグラウンド プロセス</sys:String>
+  <sys:String x:Key="Str.Group.WindowsProcesses">Windows プロセス</sys:String>
+  <sys:String x:Key="Str.Group.SystemProcesses">システム プロセス</sys:String>
+  <sys:String x:Key="Str.Process.Bit32Suffix"> (32 ビット)</sys:String>
+
+  <!-- ===================== 列ヘッダー ===================== -->
+  <sys:String x:Key="Str.Col.Name">名前</sys:String>
+  <sys:String x:Key="Str.Col.Status">状態</sys:String>
+  <sys:String x:Key="Str.Col.Cpu">CPU</sys:String>
+  <sys:String x:Key="Str.Col.Memory">メモリ</sys:String>
+  <sys:String x:Key="Str.Col.Disk">ディスク</sys:String>
+  <sys:String x:Key="Str.Col.Network">ネットワーク</sys:String>
+  <sys:String x:Key="Str.Col.Gpu">GPU</sys:String>
+  <sys:String x:Key="Str.Col.GpuEngine">GPU エンジン</sys:String>
+  <sys:String x:Key="Str.Col.Npu">NPU</sys:String>
+  <sys:String x:Key="Str.Col.NpuEngine">NPU エンジン</sys:String>
+  <sys:String x:Key="Str.Col.PowerUsage">電源使用量</sys:String>
+  <sys:String x:Key="Str.Col.PowerUsageTrend">電源使用量の傾向</sys:String>
+  <sys:String x:Key="Str.Col.Pid">PID</sys:String>
+  <sys:String x:Key="Str.Col.ParentPid">親 PID</sys:String>
+  <sys:String x:Key="Str.Col.Type">種類</sys:String>
+  <sys:String x:Key="Str.Col.Publisher">発行元</sys:String>
+  <sys:String x:Key="Str.Col.ProcessName">プロセス名</sys:String>
+  <sys:String x:Key="Str.Col.CommandLine">コマンド ライン</sys:String>
+  <sys:String x:Key="Str.Col.Architecture">アーキテクチャ</sys:String>
+  <sys:String x:Key="Str.Col.UserName">ユーザー名</sys:String>
+  <sys:String x:Key="Str.Col.User">ユーザー</sys:String>
+  <sys:String x:Key="Str.Col.SessionId">ID</sys:String>
+  <sys:String x:Key="Str.Col.ClientName">クライアント名</sys:String>
+  <sys:String x:Key="Str.Col.Description">説明</sys:String>
+  <sys:String x:Key="Str.Col.CpuTime">CPU 時間</sys:String>
+  <sys:String x:Key="Str.Col.CpuUtility">CPU ユーティリティ</sys:String>
+  <sys:String x:Key="Str.Col.Threads">スレッド</sys:String>
+  <sys:String x:Key="Str.Col.Handles">ハンドル</sys:String>
+  <sys:String x:Key="Str.Col.FileDescriptors">ファイル記述子</sys:String>
+  <sys:String x:Key="Str.Col.BasePriority">基本優先度</sys:String>
+  <sys:String x:Key="Str.Col.Elevated">昇格済み</sys:String>
+  <sys:String x:Key="Str.Col.WorkingSet">ワーキング セット (メモリ)</sys:String>
+  <sys:String x:Key="Str.Col.PrivateMemory">メモリ (アクティブなプライベート ワーキング セット)</sys:String>
+  <sys:String x:Key="Str.Col.VirtualSize">仮想サイズ</sys:String>
+  <sys:String x:Key="Str.Col.DiskIo">ディスク I/O</sys:String>
+  <sys:String x:Key="Str.Col.DiskRead">ディスク読み取り</sys:String>
+  <sys:String x:Key="Str.Col.DiskWrite">ディスク書き込み</sys:String>
+  <sys:String x:Key="Str.Col.MeteredNetwork">従量制課金ネットワーク</sys:String>
+  <sys:String x:Key="Str.Col.TileUpdates">タイルの更新</sys:String>
+  <sys:String x:Key="Str.Col.Downloads">ダウンロード</sys:String>
+  <sys:String x:Key="Str.Col.Uploads">アップロード</sys:String>
+  <sys:String x:Key="Str.Col.StartupImpact">スタートアップへの負荷</sys:String>
+  <sys:String x:Key="Str.Col.StartupType">スタートアップの種類</sys:String>
+  <sys:String x:Key="Str.Col.RunningNow">実行中</sys:String>
+  <sys:String x:Key="Str.Col.Unit">ユニット</sys:String>
+  <sys:String x:Key="Str.Col.Label">ラベル</sys:String>
+  <sys:String x:Key="Str.Col.Domain">ドメイン</sys:String>
+  <sys:String x:Key="Str.Col.Group">グループ</sys:String>
+  <sys:String x:Key="Str.Col.Scope">スコープ</sys:String>
+  <sys:String x:Key="Str.Col.StartupMode">スタートアップ モード</sys:String>
+  <sys:String x:Key="Str.Col.BinaryPath">実行ファイル パス</sys:String>
+
+  <!-- ===================== パフォーマンス サブシステムと KPI ===================== -->
+  <sys:String x:Key="Str.Perf.Cpu">CPU</sys:String>
+  <sys:String x:Key="Str.Perf.Memory">メモリ</sys:String>
+  <sys:String x:Key="Str.Perf.Disk">ディスク</sys:String>
+  <sys:String x:Key="Str.Perf.Ethernet">イーサネット</sys:String>
+  <sys:String x:Key="Str.Perf.Wifi">Wi-Fi</sys:String>
+  <sys:String x:Key="Str.Perf.Network">ネットワーク</sys:String>
+  <sys:String x:Key="Str.Perf.Gpu">GPU</sys:String>
+  <sys:String x:Key="Str.Perf.Npu">NPU</sys:String>
+
+  <sys:String x:Key="Str.Perf.PercentUtilization">使用率 (%)</sys:String>
+  <sys:String x:Key="Str.Perf.PercentUtilization60s">60 秒間の使用率 (%)</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryUsage">メモリ使用量</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryComposition">メモリ構成</sys:String>
+  <sys:String x:Key="Str.Perf.ActiveTime">アクティブな時間</sys:String>
+  <sys:String x:Key="Str.Perf.DiskTransferRate">ディスク転送速度</sys:String>
+  <sys:String x:Key="Str.Perf.Throughput">スループット</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow60s">60 秒</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow30s">30 秒</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow4m">4 分</sys:String>
+  <sys:String x:Key="Str.Perf.Now">現在</sys:String>
+
+  <sys:String x:Key="Str.Perf.Utilization">使用率</sys:String>
+  <sys:String x:Key="Str.Perf.Speed">速度</sys:String>
+  <sys:String x:Key="Str.Perf.Processes">プロセス</sys:String>
+  <sys:String x:Key="Str.Perf.Threads">スレッド</sys:String>
+  <sys:String x:Key="Str.Perf.Handles">ハンドル</sys:String>
+  <sys:String x:Key="Str.Perf.OpenFileDescriptors">開いているファイル記述子</sys:String>
+  <sys:String x:Key="Str.Perf.UpTime">稼働時間</sys:String>
+  <sys:String x:Key="Str.Perf.BaseSpeed">基本速度</sys:String>
+  <sys:String x:Key="Str.Perf.Sockets">ソケット</sys:String>
+  <sys:String x:Key="Str.Perf.Cores">コア</sys:String>
+  <sys:String x:Key="Str.Perf.LogicalProcessors">論理プロセッサ</sys:String>
+  <sys:String x:Key="Str.Perf.Virtualization">仮想化</sys:String>
+  <sys:String x:Key="Str.Perf.L1Cache">L1 キャッシュ</sys:String>
+  <sys:String x:Key="Str.Perf.L2Cache">L2 キャッシュ</sys:String>
+  <sys:String x:Key="Str.Perf.L3Cache">L3 キャッシュ</sys:String>
+  <sys:String x:Key="Str.Perf.SystemLevelCache">システム レベル キャッシュ</sys:String>
+
+  <sys:String x:Key="Str.Perf.InUse">使用中</sys:String>
+  <sys:String x:Key="Str.Perf.InUseCompressed">使用中 (圧縮)</sys:String>
+  <sys:String x:Key="Str.Perf.Modified">変更済み</sys:String>
+  <sys:String x:Key="Str.Perf.Standby">スタンバイ</sys:String>
+  <sys:String x:Key="Str.Perf.Free">空き</sys:String>
+  <sys:String x:Key="Str.Perf.Available">利用可能</sys:String>
+  <sys:String x:Key="Str.Perf.Committed">コミット済み</sys:String>
+  <sys:String x:Key="Str.Perf.SwapUsed">使用済みスワップ</sys:String>
+  <sys:String x:Key="Str.Perf.Cached">キャッシュ済み</sys:String>
+  <sys:String x:Key="Str.Perf.PagedPool">ページ プール</sys:String>
+  <sys:String x:Key="Str.Perf.NonPagedPool">非ページ プール</sys:String>
+  <sys:String x:Key="Str.Perf.WiredMemory">確保済みメモリ</sys:String>
+  <sys:String x:Key="Str.Perf.AppMemory">アプリ メモリ</sys:String>
+  <sys:String x:Key="Str.Perf.Buffers">バッファー</sys:String>
+  <sys:String x:Key="Str.Perf.KernelSlab">カーネル スラブ</sys:String>
+  <sys:String x:Key="Str.Perf.MemorySpeed">速度</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryPressure">メモリ プレッシャー</sys:String>
+  <sys:String x:Key="Str.Perf.FileSystem">ファイル システム</sys:String>
+  <sys:String x:Key="Str.Perf.Mount">マウント</sys:String>
+  <sys:String x:Key="Str.Perf.SlotsUsed">使用中のスロット</sys:String>
+  <sys:String x:Key="Str.Perf.FormFactor">フォーム ファクター</sys:String>
+  <sys:String x:Key="Str.Perf.HardwareReserved">ハードウェア予約済み</sys:String>
+  <sys:String x:Key="Str.Perf.UnifiedMemory">ユニファイド メモリ</sys:String>
+
+  <sys:String x:Key="Str.Perf.MemComp.InUseDesc">プロセス、ドライバー、およびオペレーティング システム カーネルによって現在使用されているメモリ。</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.ModifiedDesc">再利用する前にストレージへ書き込む必要がある、変更されたメモリ ページ。</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.StandbyDesc">現在アクティブではなく、すぐに再利用できるキャッシュ済みのデータおよびコード ページ。</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.FreeDesc">新しい割り当てにすぐ使用できる未使用の物理メモリ。</sys:String>
+
+  <sys:String x:Key="Str.Perf.AverageResponseTime">平均応答時間</sys:String>
+  <sys:String x:Key="Str.Perf.ReadSpeed">読み取り速度</sys:String>
+  <sys:String x:Key="Str.Perf.WriteSpeed">書き込み速度</sys:String>
+  <sys:String x:Key="Str.Perf.Capacity">容量</sys:String>
+  <sys:String x:Key="Str.Perf.Formatted">フォーマット済み</sys:String>
+  <sys:String x:Key="Str.Perf.SystemDisk">システム ディスク</sys:String>
+  <sys:String x:Key="Str.Perf.PageFile">ページ ファイル</sys:String>
+  <sys:String x:Key="Str.Perf.SwapDevice">スワップ デバイス</sys:String>
+  <sys:String x:Key="Str.Perf.DiskType">種類</sys:String>
+
+  <sys:String x:Key="Str.Perf.Send">送信</sys:String>
+  <sys:String x:Key="Str.Perf.Receive">受信</sys:String>
+  <sys:String x:Key="Str.Perf.AdapterName">アダプター名</sys:String>
+  <sys:String x:Key="Str.Perf.Ssid">SSID</sys:String>
+  <sys:String x:Key="Str.Perf.ConnectionType">接続の種類</sys:String>
+  <sys:String x:Key="Str.Perf.SignalStrength">シグナルの強さ</sys:String>
+  <sys:String x:Key="Str.Perf.Ipv4Address">IPv4 アドレス</sys:String>
+  <sys:String x:Key="Str.Perf.Ipv6Address">IPv6 アドレス</sys:String>
+  <sys:String x:Key="Str.Perf.LinkSpeed">リンク速度</sys:String>
+  <sys:String x:Key="Str.Perf.MacAddress">MAC アドレス</sys:String>
+
+  <sys:String x:Key="Str.Perf.DedicatedGpuMemory">専用 GPU メモリ</sys:String>
+  <sys:String x:Key="Str.Perf.SharedGpuMemory">共有 GPU メモリ</sys:String>
+  <sys:String x:Key="Str.Perf.UnifiedGpuMemory">ユニファイド GPU メモリ</sys:String>
+  <sys:String x:Key="Str.Perf.GpuMemory">GPU メモリ</sys:String>
+  <sys:String x:Key="Str.Perf.Temperature">温度</sys:String>
+  <sys:String x:Key="Str.Perf.LoadAverage">ロード アベレージ</sys:String>
+  <sys:String x:Key="Str.Perf.GpuTemperature">GPU 温度</sys:String>
+  <sys:String x:Key="Str.Perf.Power">電力</sys:String>
+  <sys:String x:Key="Str.Perf.Clock">クロック</sys:String>
+  <sys:String x:Key="Str.Perf.DriverVersion">ドライバー バージョン</sys:String>
+  <sys:String x:Key="Str.Perf.DriverDate">ドライバーの日付</sys:String>
+  <sys:String x:Key="Str.Perf.GraphicsApi">グラフィックス API</sys:String>
+  <sys:String x:Key="Str.Perf.PhysicalLocation">物理的な場所</sys:String>
+  <sys:String x:Key="Str.Perf.SharedNpuMemory">共有 NPU メモリ</sys:String>
+  <sys:String x:Key="Str.Perf.Engine3D">3D</sys:String>
+  <sys:String x:Key="Str.Perf.EngineCopy">コピー</sys:String>
+  <sys:String x:Key="Str.Perf.EngineVideoDecode">ビデオ デコード</sys:String>
+  <sys:String x:Key="Str.Perf.EngineVideoEncode">ビデオ エンコード</sys:String>
+
+  <!-- ===================== アプリの履歴、スタートアップ、サービス ===================== -->
+  <sys:String x:Key="Str.AppHistory.BannerLocal">{0} 以降 CtrlShiftEsc で記録 (ローカル セッション履歴)</sys:String>
+  <sys:String x:Key="Str.AppHistory.BannerSystem">{0} 以降のリソース使用状況</sys:String>
+  <sys:String x:Key="Str.AppHistory.TooltipLocal">アプリケーションの実行中、使用状況は CtrlShiftEsc のローカル SQLite データベースに記録されます。</sys:String>
+
+  <sys:String x:Key="Str.Startup.LastBiosTime">最終 BIOS 時間: {0}</sys:String>
+  <sys:String x:Key="Str.Startup.LastBootTime">最終起動時間: {0}</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactHigh">高</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactMedium">中</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactLow">低</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactNone">なし</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactNotMeasured">未測定</sys:String>
+
+  <sys:String x:Key="Str.Services.ScopeAll">すべて</sys:String>
+  <sys:String x:Key="Str.Services.ScopeSystem">システム</sys:String>
+  <sys:String x:Key="Str.Services.ScopeUser">ユーザー</sys:String>
+  <sys:String x:Key="Str.Services.SipProtectedTooltip">macOS のシステム整合性保護 (SIP) により保護されているため、読み取り専用です。</sys:String>
+
+  <!-- ===================== 設定ページ ===================== -->
+  <sys:String x:Key="Str.Settings.General">全般</sys:String>
+  <sys:String x:Key="Str.Settings.WindowManagement">ウィンドウの管理</sys:String>
+  <sys:String x:Key="Str.Settings.WindowManagementDesc">タスク マネージャー ウィンドウの既定の動作を指定します</sys:String>
+  <sys:String x:Key="Str.Settings.Appearance">外観</sys:String>
+  <sys:String x:Key="Str.Settings.OtherOptions">その他のオプション</sys:String>
+  <sys:String x:Key="Str.Settings.OtherOptionsDesc">完全なアカウント名を表示する、すべてのプロセスの履歴を表示する、確認ダイアログ</sys:String>
+  <sys:String x:Key="Str.Settings.DisplayAndPlatform">表示とプラットフォーム</sys:String>
+  <sys:String x:Key="Str.Settings.DiagnosticsData">診断とデータ</sys:String>
+  <sys:String x:Key="Str.Settings.About">バージョン情報</sys:String>
+
+  <sys:String x:Key="Str.Settings.DefaultStartPage">既定のスタート ページ</sys:String>
+  <sys:String x:Key="Str.Settings.DefaultStartPageDesc">タスク マネージャーの起動時に表示するページを指定します</sys:String>
+  <sys:String x:Key="Str.Settings.UpdateSpeed">リアルタイムの更新速度</sys:String>
+  <sys:String x:Key="Str.Settings.UpdateSpeedDesc">システム リソース使用状況レポートを更新する頻度を選択します</sys:String>
+
+  <sys:String x:Key="Str.Settings.AlwaysOnTop">常に手前に表示</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">CtrlShiftEsc を他のウィンドウより常に手前に表示します。</sys:String>
+  <sys:String x:Key="Str.Settings.MinimizeOnUse">使用時に最小化</sys:String>
+  <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">別のアプリケーションに切り替えると自動的に最小化します。</sys:String>
+  <sys:String x:Key="Str.Settings.HideWhenMinimized">最小化時に隠す</sys:String>
+  <sys:String x:Key="Str.Settings.HideWhenMinimizedDesc">システム トレイまたはメニュー バーのステータス アイコンに最小化します。</sys:String>
+
+  <sys:String x:Key="Str.Settings.AppTheme">アプリ テーマ</sys:String>
+  <sys:String x:Key="Str.Settings.AppThemeDesc">表示するアプリ テーマを選択します</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeSystem">システム設定を使用する</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeLight">ライト</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeDark">ダーク</sys:String>
+
+  <sys:String x:Key="Str.Settings.Language">言語</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageDesc">表示言語と数値ロケールを即座に切り替えます。</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageSystem">システム言語を使用する</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageEnglish">English</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageZhCn">简体中文</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageZhTw">繁體中文</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageJaJp">日本語</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageKoKr">한국어</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageDeDe">Deutsch</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageFrFr">Français</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageEsEs">Español</sys:String>
+
+  <sys:String x:Key="Str.Settings.RowDensity">行の密度</sys:String>
+  <sys:String x:Key="Str.Settings.RowDensityDesc">プロセスおよびサービス テーブルの行の高さを調整します。</sys:String>
+  <sys:String x:Key="Str.Settings.DensityDefault">既定 (28px)</sys:String>
+  <sys:String x:Key="Str.Settings.DensityCompact">コンパクト (22px)</sys:String>
+
+  <sys:String x:Key="Str.Settings.HeatmapStyle">プロセス ヒートマップ スタイル</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapStyleDesc">プロセス ページのリソース セルの強度カラー パレットを選択します。</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapAmber">クラシック アンバー</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapAccent">システム アクセント (Win11)</sys:String>
+
+  <sys:String x:Key="Str.Settings.WindowChromeStyle">ウィンドウ タイトル バーのスタイル</sys:String>
+  <sys:String x:Key="Str.Settings.WindowChromeStyleDesc">Windows 11 のキャプション ボタンまたはプラットフォーム標準のウィンドウ コントロールを選択します。</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeWindows11">Windows 11</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeNative">プラットフォーム標準</sys:String>
+
+  <sys:String x:Key="Str.Settings.ShowFullAccountName">完全なアカウント名を表示する</sys:String>
+  <sys:String x:Key="Str.Settings.ShowFullAccountNameDesc">ユーザーおよび詳細ページに完全なドメインまたはアカウント ID を表示します。</sys:String>
+  <sys:String x:Key="Str.Settings.ShowHistoryAllProcesses">すべてのプロセスの履歴を表示する</sys:String>
+  <sys:String x:Key="Str.Settings.ShowHistoryAllProcessesDesc">バックグラウンド プロセスとコマンド ライン プロセスをアプリの履歴に含めます。</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEndCritical">重要なプロセスを終了する前に確認する</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEndCriticalDesc">システムの重要なプロセスやプロセス ツリーを終了する前に確認を求めます。</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEfficiencyMode">効率モードを有効にする前に確認する</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEfficiencyModeDesc">プロセスをスロットリングする前に説明付きの確認プロンプトを表示します。</sys:String>
+
+  <sys:String x:Key="Str.Settings.DiagnosticLogging">診断ログ</sys:String>
+  <sys:String x:Key="Str.Settings.DiagnosticLoggingDesc">ローカル診断ログとアプリの履歴ストレージを管理します。</sys:String>
+  <sys:String x:Key="Str.Settings.LogLevel">ログ レベル</sys:String>
+  <sys:String x:Key="Str.Settings.OpenLogsFolder">ログ フォルダーを開く</sys:String>
+  <sys:String x:Key="Str.Settings.ExportDiagnostics">診断情報をエクスポート</sys:String>
+  <sys:String x:Key="Str.Settings.ClearAppHistory">アプリの履歴データベースをクリア</sys:String>
+  <sys:String x:Key="Str.Settings.ResetSettings">設定をリセット</sys:String>
+  <sys:String x:Key="Str.Settings.ResetToDefault">既定値にリセット</sys:String>
+  <sys:String x:Key="Str.Settings.RestoreDefaults">既定値に戻す</sys:String>
+  <sys:String x:Key="Str.Settings.RestoreDefaultsDesc">環境設定、テーブル列レイアウト、およびウィンドウ サイズを初期設定にリセットします。</sys:String>
+  <sys:String x:Key="Str.Settings.AboutDesc">ネイティブ OS のテレメトリ セマンティクスを備えたクロスプラットフォームの Fluent 2 システム モニター。</sys:String>
+  <sys:String x:Key="Str.Settings.CopyVersionInfo">バージョン情報をコピー</sys:String>
+
+  <!-- ===================== 状態と優先度ラベル ===================== -->
+  <sys:String x:Key="Str.Status.Running">実行中</sys:String>
+  <sys:String x:Key="Str.Status.Suspended">中断</sys:String>
+  <sys:String x:Key="Str.Status.Stopped">停止</sys:String>
+  <sys:String x:Key="Str.Status.Zombie">ゾンビ</sys:String>
+  <sys:String x:Key="Str.Status.NotResponding">応答なし</sys:String>
+  <sys:String x:Key="Str.Status.EfficiencyMode">効率モード</sys:String>
+  <sys:String x:Key="Str.Status.Enabled">有効</sys:String>
+  <sys:String x:Key="Str.Status.Disabled">無効</sys:String>
+  <sys:String x:Key="Str.Status.Active">アクティブ</sys:String>
+  <sys:String x:Key="Str.Status.Connected">接続済み</sys:String>
+  <sys:String x:Key="Str.Status.Disconnected">切断</sys:String>
+  <sys:String x:Key="Str.Status.Failed">失敗</sys:String>
+  <sys:String x:Key="Str.Status.Pending">保留中</sys:String>
+  <sys:String x:Key="Str.Status.Paused">一時停止</sys:String>
+  <sys:String x:Key="Str.Status.LoadedIdle">読み込み済み (アイドル)</sys:String>
+  <sys:String x:Key="Str.Status.Yes">はい</sys:String>
+  <sys:String x:Key="Str.Status.No">いいえ</sys:String>
+  <sys:String x:Key="Str.Status.NotSupported">サポートされていません</sys:String>
+  <sys:String x:Key="Str.Status.VeryLow">非常に低い</sys:String>
+  <sys:String x:Key="Str.Status.Low">低</sys:String>
+  <sys:String x:Key="Str.Status.Moderate">中</sys:String>
+  <sys:String x:Key="Str.Status.High">高</sys:String>
+  <sys:String x:Key="Str.Status.VeryHigh">非常に高い</sys:String>
+
+  <sys:String x:Key="Str.Priority.Realtime">リアルタイム</sys:String>
+  <sys:String x:Key="Str.Priority.High">高</sys:String>
+  <sys:String x:Key="Str.Priority.AboveNormal">通常以上</sys:String>
+  <sys:String x:Key="Str.Priority.Normal">通常</sys:String>
+  <sys:String x:Key="Str.Priority.BelowNormal">通常以下</sys:String>
+  <sys:String x:Key="Str.Priority.Low">低</sys:String>
+
+  <sys:String x:Key="Str.Perf.VirtualProcessors">仮想プロセッサ</sys:String>
+  <sys:String x:Key="Str.Perf.VirtualMachine">仮想マシン</sys:String>
+  <sys:String x:Key="Str.Col.UacVirtualization">UAC 仮想化</sys:String>
+  <sys:String x:Key="Str.Uac.NotAllowed">許可されていません</sys:String>
+  <sys:String x:Key="Str.Startup.ReadOnlyTooltip">このスタートアップ項目を変更するには管理者権限が必要です。</sys:String>
+  <sys:String x:Key="Str.Services.ReadOnlyTooltip">このサービスを制御するには管理者権限が必要です。</sys:String>
+
+  <!-- ===================== ダイアログ ===================== -->
+  <sys:String x:Key="Str.Dialog.Ok">OK</sys:String>
+  <sys:String x:Key="Str.Dialog.Cancel">キャンセル</sys:String>
+  <sys:String x:Key="Str.Dialog.Close">閉じる</sys:String>
+  <sys:String x:Key="Str.Dialog.Browse">参照...</sys:String>
+  <sys:String x:Key="Str.Dialog.DoNotAskAgain">次回から確認しない</sys:String>
+
+  <sys:String x:Key="Str.Dialog.RunTask.Title">新しいタスクの作成</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">プログラム、フォルダー、ドキュメント、またはインターネット リソースの名前を入力すると、CtrlShiftEsc で開きます。</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">開く:</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.RunElevated">このタスクに管理者特権を付与して作成します。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.EndCritical.Title">{0} を終了しますか?</sys:String>
+  <sys:String x:Key="Str.Dialog.EndCritical.Body">このプロセス (PID {1}) を終了すると、システムが不安定になったり、未保存のデータが失われたりする可能性があります。</sys:String>
+  <sys:String x:Key="Str.Dialog.EndCritical.ConfirmCheck">未保存のデータを破棄してプロセスを終了する</sys:String>
+
+  <sys:String x:Key="Str.Dialog.EndTree.Title">{0} のプロセス ツリーを終了しますか?</sys:String>
+  <sys:String x:Key="Str.Dialog.EndTree.Body">これにより、{0} (PID {1}) と {2} 個の子プロセスが直ちに終了します。未保存のデータは失われます。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Efficiency.Title">{0} の効率モードをオンにしますか?</sys:String>
+  <sys:String x:Key="Str.Dialog.Efficiency.Body">効率モードではプロセスの優先度が下がりバックグラウンドの消費電力が削減されますが、このプロセスの動作が遅くなる可能性があります。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.ClearHistory.Title">利用履歴を削除しますか?</sys:String>
+  <sys:String x:Key="Str.Dialog.ClearHistory.Body">蓄積されたローカルのアプリ利用記録がすべて消去され、記録開始日がリセットされます。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.RestoreDefaults.Title">既定の設定に戻しますか?</sys:String>
+  <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">すべての環境設定、表示列、およびウィンドウ サイズが初期設定にリセットされます。OS のスタートアップ項目は変更されません。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.SelectColumns.Title">列の選択</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Reset">既定の列にリセット</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Affinity.Title">プロセッサの関係</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;すべてのプロセッサ&gt;</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">macOS XNU カーネルは、ユーザー空間プロセスに対するコア単位の確定的な CPU アフィニティ固定を公開していません。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Disconnect.Title">ユーザー セッションを切断しますか?</sys:String>
+  <sys:String x:Key="Str.Dialog.Disconnect.Body">{0} を切断しますか? アプリケーションはセッション内で引き続き実行されます。</sys:String>
+  <sys:String x:Key="Str.Dialog.SignOff.Title">ユーザー セッションをサインアウトしますか?</sys:String>
+  <sys:String x:Key="Str.Dialog.SignOff.Body">{0} をサインアウトすると、そのセッションで実行中のすべてのアプリケーションが閉じられ、未保存のデータが失われる可能性があります。</sys:String>
+
+  <!-- ===================== メトリック可用性ツールチップ ===================== -->
+  <sys:String x:Key="Str.Availability.Unsupported.Label">非対応</sys:String>
+  <sys:String x:Key="Str.Availability.Unsupported.Tooltip">このメトリックは現在のオペレーティング システムまたはハードウェアではサポートされていません。</sys:String>
+
+  <sys:String x:Key="Str.Availability.PermissionDenied.Label">権限不足</sys:String>
+  <sys:String x:Key="Str.Availability.PermissionDenied.Tooltip">このメトリックを読み取るには、昇格された権限 (管理者 / sudo) が必要です。</sys:String>
+
+  <sys:String x:Key="Str.Availability.TemporarilyUnavailable.Label">一時的に利用不可</sys:String>
+  <sys:String x:Key="Str.Availability.TemporarilyUnavailable.Tooltip">このメトリックは一時的に利用できません (次のサンプリング間隔を待機中、または対象プロセスが終了しました)。</sys:String>
+
+  <sys:String x:Key="Str.Availability.NotApplicable.Label">該当なし</sys:String>
+  <sys:String x:Key="Str.Availability.NotApplicable.Tooltip">このメトリックはこのデバイス、プロセス、またはシステム アーキテクチャには適用されません。</sys:String>
+
+  <sys:String x:Key="Str.Availability.CollectionFailed.Label">収集に失敗</sys:String>
+  <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">予期しない OS テレメトリ エラーにより、このメトリックの収集に失敗しました。</sys:String>
+
+</ResourceDictionary>

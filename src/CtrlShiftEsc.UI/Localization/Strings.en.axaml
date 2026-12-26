@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    x:Class="CtrlShiftEsc.UI.Localization.StringsEn">
 
   <!-- ===================== APP SHELL & TITLE BAR ===================== -->
   <sys:String x:Key="Str.App.Title">Task Manager</sys:String>
@@ -313,6 +314,12 @@
   <sys:String x:Key="Str.Settings.LanguageSystem">Use system language</sys:String>
   <sys:String x:Key="Str.Settings.LanguageEnglish">English</sys:String>
   <sys:String x:Key="Str.Settings.LanguageZhCn">简体中文</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageZhTw">繁體中文</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageJaJp">日本語</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageKoKr">한국어</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageDeDe">Deutsch</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageFrFr">Français</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageEsEs">Español</sys:String>
 
   <sys:String x:Key="Str.Settings.RowDensity">Row density</sys:String>
   <sys:String x:Key="Str.Settings.RowDensityDesc">Adjust vertical row height across process and service tables.</sys:String>

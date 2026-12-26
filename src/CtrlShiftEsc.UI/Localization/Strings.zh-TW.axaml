@@ -1,0 +1,456 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    x:Class="CtrlShiftEsc.UI.Localization.StringsZhTw">
+
+  <!-- ===================== 應用程式外殼與標題列 ===================== -->
+  <sys:String x:Key="Str.App.Title">工作管理員</sys:String>
+  <sys:String x:Key="Str.App.Brand">CtrlShiftEsc</sys:String>
+  <sys:String x:Key="Str.App.SearchPlaceholder">輸入要搜尋的名稱、發行者或 PID</sys:String>
+  <sys:String x:Key="Str.App.SearchUnavailable">此頁面無法使用搜尋</sys:String>
+  <sys:String x:Key="Str.App.NoMatchingItems">找不到符合的項目</sys:String>
+  <sys:String x:Key="Str.App.ClearSearch">清除搜尋</sys:String>
+  <sys:String x:Key="Str.App.ShowingCount">顯示 {0} / {1} 個項目</sys:String>
+  <sys:String x:Key="Str.App.PausedBadge">已暫停</sys:String>
+  <sys:String x:Key="Str.App.PausedCtrlBadge">已暫停 (Ctrl)</sys:String>
+  <sys:String x:Key="Str.App.ElevatedBadge">系統管理員</sys:String>
+  <sys:String x:Key="Str.App.ToggleNavigation">切換導覽</sys:String>
+  <sys:String x:Key="Str.Window.Minimize">最小化</sys:String>
+  <sys:String x:Key="Str.Window.Maximize">最大化</sys:String>
+  <sys:String x:Key="Str.Window.Restore">向下還原</sys:String>
+  <sys:String x:Key="Str.Window.Close">關閉</sys:String>
+
+  <!-- ===================== 導覽項目 (8) ===================== -->
+  <sys:String x:Key="Str.Nav.Processes">處理程序</sys:String>
+  <sys:String x:Key="Str.Nav.Performance">效能</sys:String>
+  <sys:String x:Key="Str.Nav.AppHistory">應用程式歷程記錄</sys:String>
+  <sys:String x:Key="Str.Nav.StartupApps">啟動應用程式</sys:String>
+  <sys:String x:Key="Str.Nav.Users">使用者</sys:String>
+  <sys:String x:Key="Str.Nav.Details">詳細資料</sys:String>
+  <sys:String x:Key="Str.Nav.Services">服務</sys:String>
+  <sys:String x:Key="Str.Nav.Settings">設定</sys:String>
+
+  <!-- ===================== 命令列與操作選單 ===================== -->
+  <sys:String x:Key="Str.Cmd.RunNewTask">執行新工作</sys:String>
+  <sys:String x:Key="Str.Cmd.EndTask">結束工作</sys:String>
+  <sys:String x:Key="Str.Cmd.RestartTask">重新啟動工作</sys:String>
+  <sys:String x:Key="Str.Cmd.EndProcessTree">結束處理程序樹狀目錄</sys:String>
+  <sys:String x:Key="Str.Cmd.EfficiencyMode">效率模式</sys:String>
+  <sys:String x:Key="Str.Cmd.SeeMore">查看更多</sys:String>
+  <sys:String x:Key="Str.Cmd.View">檢視</sys:String>
+  <sys:String x:Key="Str.Cmd.GroupByType">依類型分組</sys:String>
+  <sys:String x:Key="Str.Cmd.Expand">展開</sys:String>
+  <sys:String x:Key="Str.Cmd.Collapse">摺疊</sys:String>
+  <sys:String x:Key="Str.Cmd.ExpandAll">全部展開</sys:String>
+  <sys:String x:Key="Str.Cmd.CollapseAll">全部摺疊</sys:String>
+  <sys:String x:Key="Str.Cmd.ResourceValues">資源值</sys:String>
+  <sys:String x:Key="Str.Cmd.Values">值</sys:String>
+  <sys:String x:Key="Str.Cmd.Percents">百分比</sys:String>
+  <sys:String x:Key="Str.Cmd.UpdateSpeed">更新速度</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedHigh">高 (0.5 秒)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedNormal">標準 (1.0 秒)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedLow">低 (4.0 秒)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedPaused">已暫停</sys:String>
+  <sys:String x:Key="Str.Cmd.RefreshNow">立即重新整理</sys:String>
+  <sys:String x:Key="Str.Cmd.Copy">複製</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenResourceMonitor">開啟資源監視器</sys:String>
+  <sys:String x:Key="Str.Cmd.SummaryView">摘要檢視</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphSummaryView">圖形摘要檢視</sys:String>
+  <sys:String x:Key="Str.Cmd.HideGraphs">隱藏圖形</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowGraphs">顯示圖形</sys:String>
+  <sys:String x:Key="Str.Cmd.DeleteUsageHistory">刪除使用歷程記錄</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowAllProcessesHistory">顯示所有處理程序的歷程記錄</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenApp">開啟應用程式</sys:String>
+  <sys:String x:Key="Str.Cmd.Enable">啟用</sys:String>
+  <sys:String x:Key="Str.Cmd.Disable">停用</sys:String>
+  <sys:String x:Key="Str.Cmd.Disconnect">中斷連線</sys:String>
+  <sys:String x:Key="Str.Cmd.SignOff">登出</sys:String>
+  <sys:String x:Key="Str.Cmd.SelectColumns">選取欄位…</sys:String>
+  <sys:String x:Key="Str.Cmd.Start">啟動</sys:String>
+  <sys:String x:Key="Str.Cmd.Stop">停止</sys:String>
+  <sys:String x:Key="Str.Cmd.Restart">重新啟動</sys:String>
+  <sys:String x:Key="Str.Cmd.Reload">重新載入</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenServices">開啟服務</sys:String>
+  <sys:String x:Key="Str.Cmd.SwitchTo">切換至</sys:String>
+  <sys:String x:Key="Str.Cmd.BringToFront">移至最前面</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenFileLocation">開啟檔案位置</sys:String>
+  <sys:String x:Key="Str.Cmd.Properties">內容</sys:String>
+  <sys:String x:Key="Str.Cmd.SearchOnline">線上搜尋</sys:String>
+  <sys:String x:Key="Str.Cmd.GoToDetails">移至詳細資料</sys:String>
+  <sys:String x:Key="Str.Cmd.GoToServices">移至服務</sys:String>
+  <sys:String x:Key="Str.Cmd.SetPriority">設定優先順序</sys:String>
+  <sys:String x:Key="Str.Cmd.SetAffinity">設定親和性</sys:String>
+  <sys:String x:Key="Str.Cmd.Suspend">暫止</sys:String>
+  <sys:String x:Key="Str.Cmd.Resume">繼續</sys:String>
+  <sys:String x:Key="Str.Cmd.AnalyzeWaitChain">分析等候鏈結</sys:String>
+  <sys:String x:Key="Str.Cmd.CreateMemoryDump">建立記憶體傾印檔案</sys:String>
+  <sys:String x:Key="Str.Cmd.CreateKernelDump">建立即時核心記憶體傾印檔案</sys:String>
+  <sys:String x:Key="Str.Cmd.ChangeGraphTo">將圖形變更為</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphOverall">整體使用率</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphLogicalProcessors">邏輯處理器</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphNumaNodes">NUMA 節點</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphMultipleEngines">多個引擎</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphSingleEngine">單一引擎</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowKernelTimes">顯示核心時間</sys:String>
+  <sys:String x:Key="Str.Cmd.ManageUserAccounts">管理使用者帳戶</sys:String>
+
+  <!-- ===================== 處理程序群組 ===================== -->
+  <sys:String x:Key="Str.Group.Apps">應用程式</sys:String>
+  <sys:String x:Key="Str.Group.BackgroundProcesses">背景處理程序</sys:String>
+  <sys:String x:Key="Str.Group.WindowsProcesses">Windows 處理程序</sys:String>
+  <sys:String x:Key="Str.Group.SystemProcesses">系統處理程序</sys:String>
+  <sys:String x:Key="Str.Process.Bit32Suffix"> (32 位元)</sys:String>
+
+  <!-- ===================== 欄位標題 ===================== -->
+  <sys:String x:Key="Str.Col.Name">名稱</sys:String>
+  <sys:String x:Key="Str.Col.Status">狀態</sys:String>
+  <sys:String x:Key="Str.Col.Cpu">CPU</sys:String>
+  <sys:String x:Key="Str.Col.Memory">記憶體</sys:String>
+  <sys:String x:Key="Str.Col.Disk">磁碟</sys:String>
+  <sys:String x:Key="Str.Col.Network">網路</sys:String>
+  <sys:String x:Key="Str.Col.Gpu">GPU</sys:String>
+  <sys:String x:Key="Str.Col.GpuEngine">GPU 引擎</sys:String>
+  <sys:String x:Key="Str.Col.Npu">NPU</sys:String>
+  <sys:String x:Key="Str.Col.NpuEngine">NPU 引擎</sys:String>
+  <sys:String x:Key="Str.Col.PowerUsage">電力使用量</sys:String>
+  <sys:String x:Key="Str.Col.PowerUsageTrend">電力使用量趨勢</sys:String>
+  <sys:String x:Key="Str.Col.Pid">PID</sys:String>
+  <sys:String x:Key="Str.Col.ParentPid">父 PID</sys:String>
+  <sys:String x:Key="Str.Col.Type">類型</sys:String>
+  <sys:String x:Key="Str.Col.Publisher">發行者</sys:String>
+  <sys:String x:Key="Str.Col.ProcessName">處理程序名稱</sys:String>
+  <sys:String x:Key="Str.Col.CommandLine">命令列</sys:String>
+  <sys:String x:Key="Str.Col.Architecture">架構</sys:String>
+  <sys:String x:Key="Str.Col.UserName">使用者名稱</sys:String>
+  <sys:String x:Key="Str.Col.User">使用者</sys:String>
+  <sys:String x:Key="Str.Col.SessionId">ID</sys:String>
+  <sys:String x:Key="Str.Col.ClientName">用戶端名稱</sys:String>
+  <sys:String x:Key="Str.Col.Description">描述</sys:String>
+  <sys:String x:Key="Str.Col.CpuTime">CPU 時間</sys:String>
+  <sys:String x:Key="Str.Col.CpuUtility">CPU 實用率</sys:String>
+  <sys:String x:Key="Str.Col.Threads">執行緒</sys:String>
+  <sys:String x:Key="Str.Col.Handles">控制碼</sys:String>
+  <sys:String x:Key="Str.Col.FileDescriptors">檔案描述元</sys:String>
+  <sys:String x:Key="Str.Col.BasePriority">基本優先順序</sys:String>
+  <sys:String x:Key="Str.Col.Elevated">已提升權限</sys:String>
+  <sys:String x:Key="Str.Col.WorkingSet">工作集 (記憶體)</sys:String>
+  <sys:String x:Key="Str.Col.PrivateMemory">記憶體 (使用中私人工作集)</sys:String>
+  <sys:String x:Key="Str.Col.VirtualSize">虛擬大小</sys:String>
+  <sys:String x:Key="Str.Col.DiskIo">磁碟 I/O</sys:String>
+  <sys:String x:Key="Str.Col.DiskRead">磁碟讀取</sys:String>
+  <sys:String x:Key="Str.Col.DiskWrite">磁碟寫入</sys:String>
+  <sys:String x:Key="Str.Col.MeteredNetwork">計量付費網路</sys:String>
+  <sys:String x:Key="Str.Col.TileUpdates">動態磚更新</sys:String>
+  <sys:String x:Key="Str.Col.Downloads">下載</sys:String>
+  <sys:String x:Key="Str.Col.Uploads">上傳</sys:String>
+  <sys:String x:Key="Str.Col.StartupImpact">啟動影響</sys:String>
+  <sys:String x:Key="Str.Col.StartupType">啟動類型</sys:String>
+  <sys:String x:Key="Str.Col.RunningNow">正在執行</sys:String>
+  <sys:String x:Key="Str.Col.Unit">服務單元</sys:String>
+  <sys:String x:Key="Str.Col.Label">標籤</sys:String>
+  <sys:String x:Key="Str.Col.Domain">網域</sys:String>
+  <sys:String x:Key="Str.Col.Group">群組</sys:String>
+  <sys:String x:Key="Str.Col.Scope">範圍</sys:String>
+  <sys:String x:Key="Str.Col.StartupMode">啟動模式</sys:String>
+  <sys:String x:Key="Str.Col.BinaryPath">執行檔路徑</sys:String>
+
+  <!-- ===================== 效能子系統與指標 ===================== -->
+  <sys:String x:Key="Str.Perf.Cpu">CPU</sys:String>
+  <sys:String x:Key="Str.Perf.Memory">記憶體</sys:String>
+  <sys:String x:Key="Str.Perf.Disk">磁碟</sys:String>
+  <sys:String x:Key="Str.Perf.Ethernet">乙太網路</sys:String>
+  <sys:String x:Key="Str.Perf.Wifi">Wi-Fi</sys:String>
+  <sys:String x:Key="Str.Perf.Network">網路</sys:String>
+  <sys:String x:Key="Str.Perf.Gpu">GPU</sys:String>
+  <sys:String x:Key="Str.Perf.Npu">NPU</sys:String>
+
+  <sys:String x:Key="Str.Perf.PercentUtilization">% 使用率</sys:String>
+  <sys:String x:Key="Str.Perf.PercentUtilization60s">60 秒內的使用率 %</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryUsage">記憶體使用量</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryComposition">記憶體組成</sys:String>
+  <sys:String x:Key="Str.Perf.ActiveTime">活動時間</sys:String>
+  <sys:String x:Key="Str.Perf.DiskTransferRate">磁碟傳輸速率</sys:String>
+  <sys:String x:Key="Str.Perf.Throughput">輸送量</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow60s">60 秒</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow30s">30 秒</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow4m">4 分鐘</sys:String>
+  <sys:String x:Key="Str.Perf.Now">現在</sys:String>
+
+  <sys:String x:Key="Str.Perf.Utilization">使用率</sys:String>
+  <sys:String x:Key="Str.Perf.Speed">速度</sys:String>
+  <sys:String x:Key="Str.Perf.Processes">處理程序</sys:String>
+  <sys:String x:Key="Str.Perf.Threads">執行緒</sys:String>
+  <sys:String x:Key="Str.Perf.Handles">控制碼</sys:String>
+  <sys:String x:Key="Str.Perf.OpenFileDescriptors">開啟的檔案描述元</sys:String>
+  <sys:String x:Key="Str.Perf.UpTime">運作時間</sys:String>
+  <sys:String x:Key="Str.Perf.BaseSpeed">基本速度</sys:String>
+  <sys:String x:Key="Str.Perf.Sockets">通訊端</sys:String>
+  <sys:String x:Key="Str.Perf.Cores">核心</sys:String>
+  <sys:String x:Key="Str.Perf.LogicalProcessors">邏輯處理器</sys:String>
+  <sys:String x:Key="Str.Perf.Virtualization">虛擬化</sys:String>
+  <sys:String x:Key="Str.Perf.L1Cache">L1 快取</sys:String>
+  <sys:String x:Key="Str.Perf.L2Cache">L2 快取</sys:String>
+  <sys:String x:Key="Str.Perf.L3Cache">L3 快取</sys:String>
+  <sys:String x:Key="Str.Perf.SystemLevelCache">系統層級快取</sys:String>
+
+  <sys:String x:Key="Str.Perf.InUse">使用中</sys:String>
+  <sys:String x:Key="Str.Perf.InUseCompressed">使用中 (已壓縮)</sys:String>
+  <sys:String x:Key="Str.Perf.Modified">已修改</sys:String>
+  <sys:String x:Key="Str.Perf.Standby">待命</sys:String>
+  <sys:String x:Key="Str.Perf.Free">可用</sys:String>
+  <sys:String x:Key="Str.Perf.Available">可用</sys:String>
+  <sys:String x:Key="Str.Perf.Committed">已認可</sys:String>
+  <sys:String x:Key="Str.Perf.SwapUsed">已使用交換空間</sys:String>
+  <sys:String x:Key="Str.Perf.Cached">已快取</sys:String>
+  <sys:String x:Key="Str.Perf.PagedPool">分頁集區</sys:String>
+  <sys:String x:Key="Str.Perf.NonPagedPool">非分頁集區</sys:String>
+  <sys:String x:Key="Str.Perf.WiredMemory">固定記憶體</sys:String>
+  <sys:String x:Key="Str.Perf.AppMemory">應用程式記憶體</sys:String>
+  <sys:String x:Key="Str.Perf.Buffers">緩衝區</sys:String>
+  <sys:String x:Key="Str.Perf.KernelSlab">核心 Slab</sys:String>
+  <sys:String x:Key="Str.Perf.MemorySpeed">速度</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryPressure">記憶體壓力</sys:String>
+  <sys:String x:Key="Str.Perf.FileSystem">檔案系統</sys:String>
+  <sys:String x:Key="Str.Perf.Mount">掛載點</sys:String>
+  <sys:String x:Key="Str.Perf.SlotsUsed">已使用的插槽</sys:String>
+  <sys:String x:Key="Str.Perf.FormFactor">外型規格</sys:String>
+  <sys:String x:Key="Str.Perf.HardwareReserved">硬體保留</sys:String>
+  <sys:String x:Key="Str.Perf.UnifiedMemory">統一記憶體</sys:String>
+
+  <sys:String x:Key="Str.Perf.MemComp.InUseDesc">正由處理程序、驅動程式及作業系統核心主動使用的記憶體。</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.ModifiedDesc">內容已修改且在重複使用前必須寫入儲存空間的記憶體分頁。</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.StandbyDesc">目前未主動使用但已快取的資料與程式碼分頁，可立即回收。</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.FreeDesc">未使用的實體記憶體，可立即用於新的配置。</sys:String>
+
+  <sys:String x:Key="Str.Perf.AverageResponseTime">平均回應時間</sys:String>
+  <sys:String x:Key="Str.Perf.ReadSpeed">讀取速度</sys:String>
+  <sys:String x:Key="Str.Perf.WriteSpeed">寫入速度</sys:String>
+  <sys:String x:Key="Str.Perf.Capacity">容量</sys:String>
+  <sys:String x:Key="Str.Perf.Formatted">已格式化</sys:String>
+  <sys:String x:Key="Str.Perf.SystemDisk">系統磁碟</sys:String>
+  <sys:String x:Key="Str.Perf.PageFile">分頁檔</sys:String>
+  <sys:String x:Key="Str.Perf.SwapDevice">交換裝置</sys:String>
+  <sys:String x:Key="Str.Perf.DiskType">類型</sys:String>
+
+  <sys:String x:Key="Str.Perf.Send">傳送</sys:String>
+  <sys:String x:Key="Str.Perf.Receive">接收</sys:String>
+  <sys:String x:Key="Str.Perf.AdapterName">介面卡名稱</sys:String>
+  <sys:String x:Key="Str.Perf.Ssid">SSID</sys:String>
+  <sys:String x:Key="Str.Perf.ConnectionType">連線類型</sys:String>
+  <sys:String x:Key="Str.Perf.SignalStrength">訊號強度</sys:String>
+  <sys:String x:Key="Str.Perf.Ipv4Address">IPv4 位址</sys:String>
+  <sys:String x:Key="Str.Perf.Ipv6Address">IPv6 位址</sys:String>
+  <sys:String x:Key="Str.Perf.LinkSpeed">連線速度</sys:String>
+  <sys:String x:Key="Str.Perf.MacAddress">MAC 位址</sys:String>
+
+  <sys:String x:Key="Str.Perf.DedicatedGpuMemory">專用 GPU 記憶體</sys:String>
+  <sys:String x:Key="Str.Perf.SharedGpuMemory">共用 GPU 記憶體</sys:String>
+  <sys:String x:Key="Str.Perf.UnifiedGpuMemory">統一 GPU 記憶體</sys:String>
+  <sys:String x:Key="Str.Perf.GpuMemory">GPU 記憶體</sys:String>
+  <sys:String x:Key="Str.Perf.Temperature">溫度</sys:String>
+  <sys:String x:Key="Str.Perf.LoadAverage">平均負載</sys:String>
+  <sys:String x:Key="Str.Perf.GpuTemperature">GPU 溫度</sys:String>
+  <sys:String x:Key="Str.Perf.Power">功耗</sys:String>
+  <sys:String x:Key="Str.Perf.Clock">時脈</sys:String>
+  <sys:String x:Key="Str.Perf.DriverVersion">驅動程式版本</sys:String>
+  <sys:String x:Key="Str.Perf.DriverDate">驅動程式日期</sys:String>
+  <sys:String x:Key="Str.Perf.GraphicsApi">圖形 API</sys:String>
+  <sys:String x:Key="Str.Perf.PhysicalLocation">實體位置</sys:String>
+  <sys:String x:Key="Str.Perf.SharedNpuMemory">共用 NPU 記憶體</sys:String>
+  <sys:String x:Key="Str.Perf.Engine3D">3D</sys:String>
+  <sys:String x:Key="Str.Perf.EngineCopy">複製</sys:String>
+  <sys:String x:Key="Str.Perf.EngineVideoDecode">視訊解碼</sys:String>
+  <sys:String x:Key="Str.Perf.EngineVideoEncode">視訊編碼</sys:String>
+
+  <!-- ===================== 應用程式歷程記錄、啟動應用程式與服務 ===================== -->
+  <sys:String x:Key="Str.AppHistory.BannerLocal">由 CtrlShiftEsc 自 {0} 起追蹤（本機工作階段歷程記錄）</sys:String>
+  <sys:String x:Key="Str.AppHistory.BannerSystem">自 {0} 起的資源使用量</sys:String>
+  <sys:String x:Key="Str.AppHistory.TooltipLocal">資源使用量會在 CtrlShiftEsc 執行期間持續累計至本機 SQLite 資料庫。</sys:String>
+
+  <sys:String x:Key="Str.Startup.LastBiosTime">上次 BIOS 時間: {0}</sys:String>
+  <sys:String x:Key="Str.Startup.LastBootTime">上次開機時間: {0}</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactHigh">高</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactMedium">中</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactLow">低</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactNone">無</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactNotMeasured">未測量</sys:String>
+
+  <sys:String x:Key="Str.Services.ScopeAll">全部</sys:String>
+  <sys:String x:Key="Str.Services.ScopeSystem">系統</sys:String>
+  <sys:String x:Key="Str.Services.ScopeUser">使用者</sys:String>
+  <sys:String x:Key="Str.Services.SipProtectedTooltip">受 macOS 系統完整性保護 (SIP) 保護，僅供唯讀檢視。</sys:String>
+
+  <!-- ===================== 設定頁面 ===================== -->
+  <sys:String x:Key="Str.Settings.General">一般</sys:String>
+  <sys:String x:Key="Str.Settings.WindowManagement">視窗管理</sys:String>
+  <sys:String x:Key="Str.Settings.WindowManagementDesc">指定預設的工作管理員視窗行為</sys:String>
+  <sys:String x:Key="Str.Settings.Appearance">外觀</sys:String>
+  <sys:String x:Key="Str.Settings.OtherOptions">其他選項</sys:String>
+  <sys:String x:Key="Str.Settings.OtherOptionsDesc">顯示完整帳戶名稱、顯示所有處理程序的歷程記錄、確認對話方塊</sys:String>
+  <sys:String x:Key="Str.Settings.DisplayAndPlatform">顯示與平台</sys:String>
+  <sys:String x:Key="Str.Settings.DiagnosticsData">診斷與資料</sys:String>
+  <sys:String x:Key="Str.Settings.About">關於</sys:String>
+
+  <sys:String x:Key="Str.Settings.DefaultStartPage">預設起始頁</sys:String>
+  <sys:String x:Key="Str.Settings.DefaultStartPageDesc">指定啟動工作管理員時顯示的頁面</sys:String>
+  <sys:String x:Key="Str.Settings.UpdateSpeed">即時更新速度</sys:String>
+  <sys:String x:Key="Str.Settings.UpdateSpeedDesc">選擇更新系統資源使用量報告的頻率</sys:String>
+
+  <sys:String x:Key="Str.Settings.AlwaysOnTop">最上層顯示</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">讓 CtrlShiftEsc 視窗始終浮動於其他視窗之上。</sys:String>
+  <sys:String x:Key="Str.Settings.MinimizeOnUse">使用時最小化</sys:String>
+  <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">切換至其他應用程式時自動最小化。</sys:String>
+  <sys:String x:Key="Str.Settings.HideWhenMinimized">最小化時隱藏</sys:String>
+  <sys:String x:Key="Str.Settings.HideWhenMinimizedDesc">最小化至系統匣或選單列狀態圖示。</sys:String>
+
+  <sys:String x:Key="Str.Settings.AppTheme">應用程式佈景主題</sys:String>
+  <sys:String x:Key="Str.Settings.AppThemeDesc">選擇要顯示的應用程式佈景主題</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeSystem">使用系統設定</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeLight">淺色</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeDark">深色</sys:String>
+
+  <sys:String x:Key="Str.Settings.Language">語言</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageDesc">立即切換顯示語言與數字格式地區設定。</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageSystem">使用系統語言</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageEnglish">English</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageZhCn">简体中文</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageZhTw">繁體中文</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageJaJp">日本語</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageKoKr">한국어</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageDeDe">Deutsch</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageFrFr">Français</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageEsEs">Español</sys:String>
+
+  <sys:String x:Key="Str.Settings.RowDensity">資料列密度</sys:String>
+  <sys:String x:Key="Str.Settings.RowDensityDesc">調整處理程序與服務表格的垂直列高。</sys:String>
+  <sys:String x:Key="Str.Settings.DensityDefault">預設 (28px)</sys:String>
+  <sys:String x:Key="Str.Settings.DensityCompact">精簡 (22px)</sys:String>
+
+  <sys:String x:Key="Str.Settings.HeatmapStyle">處理程序熱圖樣式</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapStyleDesc">選擇處理程序頁面資源儲存格的強度色彩配置。</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapAmber">經典琥珀色</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapAccent">系統輔色 (Win11)</sys:String>
+
+  <sys:String x:Key="Str.Settings.WindowChromeStyle">視窗標題列樣式</sys:String>
+  <sys:String x:Key="Str.Settings.WindowChromeStyleDesc">選擇 Windows 11 標題按鈕或原生平台視窗控制項。</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeWindows11">Windows 11</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeNative">原生平台</sys:String>
+
+  <sys:String x:Key="Str.Settings.ShowFullAccountName">顯示完整帳戶名稱</sys:String>
+  <sys:String x:Key="Str.Settings.ShowFullAccountNameDesc">在使用者與詳細資料頁面顯示完整網域或帳戶識別。</sys:String>
+  <sys:String x:Key="Str.Settings.ShowHistoryAllProcesses">顯示所有處理程序的歷程記錄</sys:String>
+  <sys:String x:Key="Str.Settings.ShowHistoryAllProcessesDesc">在應用程式歷程記錄中包含背景處理程序與命令列處理程序。</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEndCritical">結束關鍵處理程序前確認</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEndCriticalDesc">終止系統關鍵處理程序或處理程序樹狀目錄前詢問確認。</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEfficiencyMode">啟用效率模式前確認</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEfficiencyModeDesc">節流處理程序前顯示說明確認提示。</sys:String>
+
+  <sys:String x:Key="Str.Settings.DiagnosticLogging">診斷記錄</sys:String>
+  <sys:String x:Key="Str.Settings.DiagnosticLoggingDesc">管理本機診斷記錄檔與應用程式歷程記錄儲存空間。</sys:String>
+  <sys:String x:Key="Str.Settings.LogLevel">記錄層級</sys:String>
+  <sys:String x:Key="Str.Settings.OpenLogsFolder">開啟記錄資料夾</sys:String>
+  <sys:String x:Key="Str.Settings.ExportDiagnostics">匯出診斷資訊</sys:String>
+  <sys:String x:Key="Str.Settings.ClearAppHistory">清除應用程式歷程記錄資料庫</sys:String>
+  <sys:String x:Key="Str.Settings.ResetSettings">重設設定</sys:String>
+  <sys:String x:Key="Str.Settings.ResetToDefault">重設為預設值</sys:String>
+  <sys:String x:Key="Str.Settings.RestoreDefaults">還原預設值</sys:String>
+  <sys:String x:Key="Str.Settings.RestoreDefaultsDesc">將偏好設定、表格欄位配置及視窗範圍重設為出廠預設值。</sys:String>
+  <sys:String x:Key="Str.Settings.AboutDesc">具備原生作業系統遙測語意的跨平台 Fluent 2 系統監視器。</sys:String>
+  <sys:String x:Key="Str.Settings.CopyVersionInfo">複製版本資訊</sys:String>
+
+  <!-- ===================== 狀態與優先順序標籤 ===================== -->
+  <sys:String x:Key="Str.Status.Running">執行中</sys:String>
+  <sys:String x:Key="Str.Status.Suspended">已暫止</sys:String>
+  <sys:String x:Key="Str.Status.Stopped">已停止</sys:String>
+  <sys:String x:Key="Str.Status.Zombie">殭屍處理程序</sys:String>
+  <sys:String x:Key="Str.Status.NotResponding">沒有回應</sys:String>
+  <sys:String x:Key="Str.Status.EfficiencyMode">效率模式</sys:String>
+  <sys:String x:Key="Str.Status.Enabled">已啟用</sys:String>
+  <sys:String x:Key="Str.Status.Disabled">已停用</sys:String>
+  <sys:String x:Key="Str.Status.Active">使用中</sys:String>
+  <sys:String x:Key="Str.Status.Connected">已連線</sys:String>
+  <sys:String x:Key="Str.Status.Disconnected">已中斷連線</sys:String>
+  <sys:String x:Key="Str.Status.Failed">失敗</sys:String>
+  <sys:String x:Key="Str.Status.Pending">擱置中</sys:String>
+  <sys:String x:Key="Str.Status.Paused">已暫停</sys:String>
+  <sys:String x:Key="Str.Status.LoadedIdle">已載入 (閒置)</sys:String>
+  <sys:String x:Key="Str.Status.Yes">是</sys:String>
+  <sys:String x:Key="Str.Status.No">否</sys:String>
+  <sys:String x:Key="Str.Status.NotSupported">不支援</sys:String>
+  <sys:String x:Key="Str.Status.VeryLow">非常低</sys:String>
+  <sys:String x:Key="Str.Status.Low">低</sys:String>
+  <sys:String x:Key="Str.Status.Moderate">中</sys:String>
+  <sys:String x:Key="Str.Status.High">高</sys:String>
+  <sys:String x:Key="Str.Status.VeryHigh">非常高</sys:String>
+
+  <sys:String x:Key="Str.Priority.Realtime">即時</sys:String>
+  <sys:String x:Key="Str.Priority.High">高</sys:String>
+  <sys:String x:Key="Str.Priority.AboveNormal">高於標準</sys:String>
+  <sys:String x:Key="Str.Priority.Normal">標準</sys:String>
+  <sys:String x:Key="Str.Priority.BelowNormal">低於標準</sys:String>
+  <sys:String x:Key="Str.Priority.Low">低</sys:String>
+
+  <sys:String x:Key="Str.Perf.VirtualProcessors">虛擬處理器</sys:String>
+  <sys:String x:Key="Str.Perf.VirtualMachine">虛擬機器</sys:String>
+  <sys:String x:Key="Str.Col.UacVirtualization">UAC 虛擬化</sys:String>
+  <sys:String x:Key="Str.Uac.NotAllowed">不允許</sys:String>
+  <sys:String x:Key="Str.Startup.ReadOnlyTooltip">需要系統管理員權限才能變更此啟動項目。</sys:String>
+  <sys:String x:Key="Str.Services.ReadOnlyTooltip">需要系統管理員權限才能控制此服務。</sys:String>
+
+  <!-- ===================== 對話方塊 ===================== -->
+  <sys:String x:Key="Str.Dialog.Ok">確定</sys:String>
+  <sys:String x:Key="Str.Dialog.Cancel">取消</sys:String>
+  <sys:String x:Key="Str.Dialog.Close">關閉</sys:String>
+  <sys:String x:Key="Str.Dialog.Browse">瀏覽...</sys:String>
+  <sys:String x:Key="Str.Dialog.DoNotAskAgain">不要再詢問我</sys:String>
+
+  <sys:String x:Key="Str.Dialog.RunTask.Title">建立新工作</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">輸入程式、資料夾、文件或網際網路資源名稱，CtrlShiftEsc 會為您開啟。</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">開啟:</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.RunElevated">以系統管理員權限建立此工作。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.EndCritical.Title">您要結束 {0} 嗎？</sys:String>
+  <sys:String x:Key="Str.Dialog.EndCritical.Body">結束此處理程序 (PID {1}) 可能會導致系統不穩定或遺失未儲存的資料。</sys:String>
+  <sys:String x:Key="Str.Dialog.EndCritical.ConfirmCheck">放棄未儲存的資料並結束處理程序</sys:String>
+
+  <sys:String x:Key="Str.Dialog.EndTree.Title">要結束 {0} 的處理程序樹狀目錄嗎？</sys:String>
+  <sys:String x:Key="Str.Dialog.EndTree.Body">這將會立即終止 {0} (PID {1}) 與 {2} 個子處理程序，未儲存的資料將會遺失。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Efficiency.Title">要為 {0} 開啟效率模式嗎？</sys:String>
+  <sys:String x:Key="Str.Dialog.Efficiency.Body">效率模式會降低處理程序優先順序並減少背景耗電量，這可能會使此處理程序變慢。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.ClearHistory.Title">要刪除使用歷程記錄嗎？</sys:String>
+  <sys:String x:Key="Str.Dialog.ClearHistory.Body">這將會清除所有累計的本機應用程式使用記錄，並重設追蹤開始日期。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.RestoreDefaults.Title">要還原預設設定嗎？</sys:String>
+  <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">所有偏好設定、顯示欄位及視窗範圍都會重設為出廠預設值。作業系統啟動項目不會受到修改。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.SelectColumns.Title">選取欄位</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Reset">重設為預設欄位</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Affinity.Title">處理器親和性</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;所有處理器&gt;</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">macOS XNU 核心未向使用者空間處理程序公開確定性的個別核心 CPU 親和性釘選機制。</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Disconnect.Title">要中斷使用者工作階段的連線嗎？</sys:String>
+  <sys:String x:Key="Str.Dialog.Disconnect.Body">要中斷 {0} 的連線嗎？應用程式仍會繼續在工作階段中執行。</sys:String>
+  <sys:String x:Key="Str.Dialog.SignOff.Title">要登出使用者工作階段嗎？</sys:String>
+  <sys:String x:Key="Str.Dialog.SignOff.Body">登出 {0} 會關閉該工作階段中所有執行中的應用程式，且可能會遺失未儲存的資料。</sys:String>
+
+  <!-- ===================== 指標可用性工具提示 ===================== -->
+  <sys:String x:Key="Str.Availability.Unsupported.Label">不支援</sys:String>
+  <sys:String x:Key="Str.Availability.Unsupported.Tooltip">目前的作業系統或硬體不支援此指標。</sys:String>
+
+  <sys:String x:Key="Str.Availability.PermissionDenied.Label">拒絕存取</sys:String>
+  <sys:String x:Key="Str.Availability.PermissionDenied.Tooltip">需要提升權限（系統管理員 / sudo）才能讀取此指標。</sys:String>
+
+  <sys:String x:Key="Str.Availability.TemporarilyUnavailable.Label">暫時無法使用</sys:String>
+  <sys:String x:Key="Str.Availability.TemporarilyUnavailable.Tooltip">此指標暫時無法使用（正在等待下一次取樣間隔，或目標處理程序已結束）。</sys:String>
+
+  <sys:String x:Key="Str.Availability.NotApplicable.Label">不適用</sys:String>
+  <sys:String x:Key="Str.Availability.NotApplicable.Tooltip">此指標不適用於此裝置、處理程序或系統架構。</sys:String>
+
+  <sys:String x:Key="Str.Availability.CollectionFailed.Label">收集失敗</sys:String>
+  <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">因非預期的作業系統遙測錯誤，收集此指標失敗。</sys:String>
+
+</ResourceDictionary>

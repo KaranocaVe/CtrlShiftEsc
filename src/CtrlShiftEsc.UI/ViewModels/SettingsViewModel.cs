@@ -138,6 +138,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             LanguageChoices.Add(new("system", loc.GetString("Str.Settings.LanguageSystem", "Use system language")));
             LanguageChoices.Add(new("en", loc.GetString("Str.Settings.LanguageEnglish", "English")));
             LanguageChoices.Add(new("zh-CN", loc.GetString("Str.Settings.LanguageZhCn", "简体中文")));
+            LanguageChoices.Add(new("zh-TW", loc.GetString("Str.Settings.LanguageZhTw", "繁體中文")));
+            LanguageChoices.Add(new("ja-JP", loc.GetString("Str.Settings.LanguageJaJp", "日本語")));
+            LanguageChoices.Add(new("ko-KR", loc.GetString("Str.Settings.LanguageKoKr", "한국어")));
+            LanguageChoices.Add(new("de-DE", loc.GetString("Str.Settings.LanguageDeDe", "Deutsch")));
+            LanguageChoices.Add(new("fr-FR", loc.GetString("Str.Settings.LanguageFrFr", "Français")));
+            LanguageChoices.Add(new("es-ES", loc.GetString("Str.Settings.LanguageEsEs", "Español")));
 
             DensityChoices.Clear();
             DensityChoices.Add(new(RowDensityOption.Default, loc.GetString("Str.Settings.DensityDefault", "Default (28px)")));
@@ -167,26 +173,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private SettingChoice<string>? ResolveLanguageChoice(string language)
     {
-        SettingChoice<string>? exact = LanguageChoices.FirstOrDefault(
-            c => string.Equals(c.Value, language, StringComparison.OrdinalIgnoreCase));
-        if (exact is not null)
-        {
-            return exact;
-        }
-
-        if (language.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
-        {
-            return LanguageChoices.FirstOrDefault(c => string.Equals(c.Value, "zh-CN", StringComparison.OrdinalIgnoreCase))
-                ?? LanguageChoices.FirstOrDefault();
-        }
-
-        if (language.StartsWith("en", StringComparison.OrdinalIgnoreCase))
-        {
-            return LanguageChoices.FirstOrDefault(c => string.Equals(c.Value, "en", StringComparison.OrdinalIgnoreCase))
-                ?? LanguageChoices.FirstOrDefault();
-        }
-
-        return LanguageChoices.FirstOrDefault();
+        string normalized = LocalizationService.NormalizePreference(language);
+        return LanguageChoices.FirstOrDefault(
+            c => string.Equals(c.Value, normalized, StringComparison.OrdinalIgnoreCase))
+            ?? LanguageChoices.FirstOrDefault();
     }
 
     partial void OnSelectedStartPageChanged(SettingChoice<string>? value) => Persist(s => { if (value is not null) s.DefaultStartPage = value.Value; });

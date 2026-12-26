@@ -8,17 +8,46 @@ using CtrlShiftEsc.Managed.Models;
 namespace CtrlShiftEsc.UI.Localization;
 
 /// <summary>
-/// Runtime localization manager supporting hot-swapping between <c>en</c>, <c>zh-CN</c>, and <c>system</c>
-/// by swapping the active merged <see cref="ResourceDictionary"/> on <see cref="Application.Current"/>.
+/// Runtime localization manager supporting hot-swapping across 8 languages
+/// (<c>en</c>, <c>zh-CN</c>, <c>zh-TW</c>, <c>ja-JP</c>, <c>ko-KR</c>, <c>de-DE</c>, <c>fr-FR</c>, <c>es-ES</c>)
+/// plus <c>system</c> auto-detection by swapping the active merged <see cref="ResourceDictionary"/>.
 /// </summary>
 public sealed class LocalizationService
 {
     public const string SystemLanguageCode = "system";
     public const string EnglishLanguageCode = "en";
     public const string SimplifiedChineseLanguageCode = "zh-CN";
+    public const string TraditionalChineseLanguageCode = "zh-TW";
+    public const string JapaneseLanguageCode = "ja-JP";
+    public const string KoreanLanguageCode = "ko-KR";
+    public const string GermanLanguageCode = "de-DE";
+    public const string FrenchLanguageCode = "fr-FR";
+    public const string SpanishLanguageCode = "es-ES";
 
-    private static readonly Uri EnglishUri = new("avares://CtrlShiftEsc.UI/Localization/Strings.en.axaml");
-    private static readonly Uri ChineseUri = new("avares://CtrlShiftEsc.UI/Localization/Strings.zh-CN.axaml");
+    public static IReadOnlyList<string> SupportedLanguageCodes { get; } =
+    [
+        EnglishLanguageCode,
+        SimplifiedChineseLanguageCode,
+        TraditionalChineseLanguageCode,
+        JapaneseLanguageCode,
+        KoreanLanguageCode,
+        GermanLanguageCode,
+        FrenchLanguageCode,
+        SpanishLanguageCode,
+    ];
+
+    private static readonly IReadOnlyDictionary<string, (string CultureName, Func<ResourceDictionary> Factory)> LanguageTable =
+        new Dictionary<string, (string, Func<ResourceDictionary>)>(StringComparer.OrdinalIgnoreCase)
+        {
+            [EnglishLanguageCode] = ("en-US", static () => new StringsEn()),
+            [SimplifiedChineseLanguageCode] = ("zh-CN", static () => new StringsZhCn()),
+            [TraditionalChineseLanguageCode] = ("zh-TW", static () => new StringsZhTw()),
+            [JapaneseLanguageCode] = ("ja-JP", static () => new StringsJaJp()),
+            [KoreanLanguageCode] = ("ko-KR", static () => new StringsKoKr()),
+            [GermanLanguageCode] = ("de-DE", static () => new StringsDeDe()),
+            [FrenchLanguageCode] = ("fr-FR", static () => new StringsFrFr()),
+            [SpanishLanguageCode] = ("es-ES", static () => new StringsEsEs()),
+        };
 
     private readonly Lock _sync = new();
     private IResourceProvider? _activeResourceProvider;
@@ -45,11 +74,10 @@ public sealed class LocalizationService
     {
         var normalizedPreference = NormalizePreference(languageCode);
         var resolvedCode = ResolveLanguageCode(normalizedPreference);
-        var culture = resolvedCode == SimplifiedChineseLanguageCode
-            ? CultureInfo.GetCultureInfo("zh-CN")
-            : CultureInfo.GetCultureInfo("en-US");
-
-        var uri = resolvedCode == SimplifiedChineseLanguageCode ? ChineseUri : EnglishUri;
+        var entry = LanguageTable.TryGetValue(resolvedCode, out var found)
+            ? found
+            : LanguageTable[EnglishLanguageCode];
+        var culture = CultureInfo.GetCultureInfo(entry.CultureName);
 
         lock (_sync)
         {
@@ -60,7 +88,7 @@ public sealed class LocalizationService
             CultureInfo.CurrentUICulture = culture;
             CultureInfo.DefaultThreadCurrentUICulture = culture;
 
-            SwapApplicationDictionary(uri);
+            SwapApplicationDictionary(entry.Factory);
         }
 
         LanguageChanged?.Invoke(this, culture);
@@ -152,47 +180,74 @@ public sealed class LocalizationService
             return SystemLanguageCode;
         }
 
-        var trimmed = languageCode.Trim();
+        var trimmed = languageCode.Trim().Replace('_', '-');
         if (trimmed.Equals(SystemLanguageCode, StringComparison.OrdinalIgnoreCase))
         {
             return SystemLanguageCode;
         }
 
-        if (trimmed.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
-        {
-            return SimplifiedChineseLanguageCode;
-        }
-
-        if (trimmed.StartsWith("en", StringComparison.OrdinalIgnoreCase))
-        {
-            return EnglishLanguageCode;
-        }
-
-        return EnglishLanguageCode;
+        return MatchSupportedLanguage(trimmed);
     }
 
     public static string ResolveLanguageCode(string normalizedPreference)
     {
         if (!string.Equals(normalizedPreference, SystemLanguageCode, StringComparison.OrdinalIgnoreCase))
         {
-            return normalizedPreference;
+            return MatchSupportedLanguage(normalizedPreference);
         }
 
-        var systemCulture = CultureInfo.InstalledUICulture;
-        if (systemCulture.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+        return MatchSupportedLanguage(CultureInfo.InstalledUICulture.Name);
+    }
+
+    private static string MatchSupportedLanguage(string tag)
+    {
+        if (tag.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
         {
+            if (tag.Contains("hant", StringComparison.OrdinalIgnoreCase) ||
+                tag.Contains("-tw", StringComparison.OrdinalIgnoreCase) ||
+                tag.Contains("-hk", StringComparison.OrdinalIgnoreCase) ||
+                tag.Contains("-mo", StringComparison.OrdinalIgnoreCase))
+            {
+                return TraditionalChineseLanguageCode;
+            }
+
             return SimplifiedChineseLanguageCode;
+        }
+
+        if (tag.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
+        {
+            return JapaneseLanguageCode;
+        }
+
+        if (tag.StartsWith("ko", StringComparison.OrdinalIgnoreCase))
+        {
+            return KoreanLanguageCode;
+        }
+
+        if (tag.StartsWith("de", StringComparison.OrdinalIgnoreCase))
+        {
+            return GermanLanguageCode;
+        }
+
+        if (tag.StartsWith("fr", StringComparison.OrdinalIgnoreCase))
+        {
+            return FrenchLanguageCode;
+        }
+
+        if (tag.StartsWith("es", StringComparison.OrdinalIgnoreCase))
+        {
+            return SpanishLanguageCode;
         }
 
         return EnglishLanguageCode;
     }
 
-    private void SwapApplicationDictionary(Uri uri)
+    private void SwapApplicationDictionary(Func<ResourceDictionary> factory)
     {
         IResourceDictionary? loaded = null;
         try
         {
-            loaded = AvaloniaXamlLoader.Load(uri) as IResourceDictionary;
+            loaded = factory();
         }
         catch (Exception)
         {
@@ -245,8 +300,8 @@ public sealed class LocalizationService
         if (provider is ResourceInclude include && include.Source is { } source)
         {
             var path = source.OriginalString;
-            if (path.EndsWith("Strings.en.axaml", StringComparison.OrdinalIgnoreCase) ||
-                path.EndsWith("Strings.zh-CN.axaml", StringComparison.OrdinalIgnoreCase))
+            if (path.Contains("/Localization/Strings.", StringComparison.OrdinalIgnoreCase) &&
+                path.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }

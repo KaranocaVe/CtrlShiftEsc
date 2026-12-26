@@ -434,6 +434,16 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         return resolved;
     }
 
+    private static string FormatSecondsUnit(string resolvedLang) => resolvedLang switch
+    {
+        LocalizationService.SimplifiedChineseLanguageCode or LocalizationService.TraditionalChineseLanguageCode or LocalizationService.JapaneseLanguageCode => "秒",
+        LocalizationService.KoreanLanguageCode => "초",
+        LocalizationService.GermanLanguageCode => "Sekunden",
+        LocalizationService.FrenchLanguageCode => "secondes",
+        LocalizationService.SpanishLanguageCode => "segundos",
+        _ => "seconds",
+    };
+
     private static string FormatBootMetadata(SystemSnapshot snapshot, LocalizationService loc)
     {
         if (snapshot.Host.Platform == PlatformId.Windows)
@@ -441,10 +451,8 @@ public sealed partial class StartupAppsViewModel : ObservableObject
             double? biosSeconds = TryReadWindowsBiosTimeSeconds();
             if (biosSeconds is double secs && secs > 0)
             {
-                string unit = loc.ResolvedLanguageCode == LocalizationService.SimplifiedChineseLanguageCode
-                    ? "秒"
-                    : "seconds";
-                string duration = string.Format(CultureInfo.InvariantCulture, "{0:F1} {1}", secs, unit);
+                string unit = FormatSecondsUnit(loc.ResolvedLanguageCode);
+                string duration = string.Format(loc.CurrentCulture, "{0:F1} {1}", secs, unit);
                 return loc.FormatString("Str.Startup.LastBiosTime", duration);
             }
 
@@ -463,9 +471,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject
             return loc.FormatString("Str.Startup.LastBootTime", MetricFormatter.FormatUptime(uptimeSecs));
         }
 
-        string fallbackDuration = loc.ResolvedLanguageCode == LocalizationService.SimplifiedChineseLanguageCode
-            ? "0.0 秒"
-            : "0.0 seconds";
+        string fallbackDuration = string.Format(loc.CurrentCulture, "{0:F1} {1}", 0.0, FormatSecondsUnit(loc.ResolvedLanguageCode));
         return loc.FormatString("Str.Startup.LastBiosTime", fallbackDuration);
     }
 

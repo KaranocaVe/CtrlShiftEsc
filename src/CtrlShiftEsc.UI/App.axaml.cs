@@ -53,7 +53,7 @@ public partial class App : Application
         // optical Display masters on Segoe UI Variable) and override Fluent2Theme's Inter fallback.
         if (OperatingSystem.IsWindows())
         {
-            var winUiFont = new FontFamily("Segoe UI, Microsoft YaHei UI");
+            var winUiFont = new FontFamily("Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic");
             Resources["CseUiFontFamily"] = winUiFont;
             Resources["CseDisplayFontFamily"] = winUiFont;
             Resources["CseSmallFontFamily"] = winUiFont;
@@ -62,7 +62,7 @@ public partial class App : Application
         }
         else if (OperatingSystem.IsMacOS())
         {
-            var macUiFont = new FontFamily("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, PingFang SC");
+            var macUiFont = new FontFamily("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, PingFang SC, PingFang TC, Hiragino Sans, Apple SD Gothic Neo");
             Resources["CseUiFontFamily"] = macUiFont;
             Resources["CseDisplayFontFamily"] = macUiFont;
             Resources["CseSmallFontFamily"] = macUiFont;
@@ -72,7 +72,7 @@ public partial class App : Application
         }
         else
         {
-            var linuxUiFont = new FontFamily("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, Noto Sans CJK SC, DejaVu Sans");
+            var linuxUiFont = new FontFamily("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK JP, Noto Sans CJK KR, DejaVu Sans");
             Resources["CseUiFontFamily"] = linuxUiFont;
             Resources["CseDisplayFontFamily"] = linuxUiFont;
             Resources["CseSmallFontFamily"] = linuxUiFont;

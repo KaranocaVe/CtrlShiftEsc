@@ -1,0 +1,456 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    x:Class="CtrlShiftEsc.UI.Localization.StringsEsEs">
+
+  <!-- ===================== APP SHELL & TITLE BAR ===================== -->
+  <sys:String x:Key="Str.App.Title">Administrador de tareas</sys:String>
+  <sys:String x:Key="Str.App.Brand">CtrlShiftEsc</sys:String>
+  <sys:String x:Key="Str.App.SearchPlaceholder">Escriba un nombre, un editor o un PID para buscar</sys:String>
+  <sys:String x:Key="Str.App.SearchUnavailable">La búsqueda no está disponible en esta página</sys:String>
+  <sys:String x:Key="Str.App.NoMatchingItems">No se encontraron elementos coincidentes</sys:String>
+  <sys:String x:Key="Str.App.ClearSearch">Borrar búsqueda</sys:String>
+  <sys:String x:Key="Str.App.ShowingCount">Mostrando {0} de {1}</sys:String>
+  <sys:String x:Key="Str.App.PausedBadge">En pausa</sys:String>
+  <sys:String x:Key="Str.App.PausedCtrlBadge">En pausa (Ctrl)</sys:String>
+  <sys:String x:Key="Str.App.ElevatedBadge">Elevado</sys:String>
+  <sys:String x:Key="Str.App.ToggleNavigation">Alternar navegación</sys:String>
+  <sys:String x:Key="Str.Window.Minimize">Minimizar</sys:String>
+  <sys:String x:Key="Str.Window.Maximize">Maximizar</sys:String>
+  <sys:String x:Key="Str.Window.Restore">Minimizar tamaño</sys:String>
+  <sys:String x:Key="Str.Window.Close">Cerrar</sys:String>
+
+  <!-- ===================== NAVIGATION ITEMS (8) ===================== -->
+  <sys:String x:Key="Str.Nav.Processes">Procesos</sys:String>
+  <sys:String x:Key="Str.Nav.Performance">Rendimiento</sys:String>
+  <sys:String x:Key="Str.Nav.AppHistory">Historial de aplicaciones</sys:String>
+  <sys:String x:Key="Str.Nav.StartupApps">Aplicaciones de arranque</sys:String>
+  <sys:String x:Key="Str.Nav.Users">Usuarios</sys:String>
+  <sys:String x:Key="Str.Nav.Details">Detalles</sys:String>
+  <sys:String x:Key="Str.Nav.Services">Servicios</sys:String>
+  <sys:String x:Key="Str.Nav.Settings">Configuración</sys:String>
+
+  <!-- ===================== COMMAND BAR & CONTEXT ACTIONS ===================== -->
+  <sys:String x:Key="Str.Cmd.RunNewTask">Ejecutar nueva tarea</sys:String>
+  <sys:String x:Key="Str.Cmd.EndTask">Finalizar tarea</sys:String>
+  <sys:String x:Key="Str.Cmd.RestartTask">Reiniciar tarea</sys:String>
+  <sys:String x:Key="Str.Cmd.EndProcessTree">Finalizar el árbol de procesos</sys:String>
+  <sys:String x:Key="Str.Cmd.EfficiencyMode">Modo de eficiencia</sys:String>
+  <sys:String x:Key="Str.Cmd.SeeMore">Ver más</sys:String>
+  <sys:String x:Key="Str.Cmd.View">Ver</sys:String>
+  <sys:String x:Key="Str.Cmd.GroupByType">Agrupar por tipo</sys:String>
+  <sys:String x:Key="Str.Cmd.Expand">Expandir</sys:String>
+  <sys:String x:Key="Str.Cmd.Collapse">Contraer</sys:String>
+  <sys:String x:Key="Str.Cmd.ExpandAll">Expandir todo</sys:String>
+  <sys:String x:Key="Str.Cmd.CollapseAll">Contraer todo</sys:String>
+  <sys:String x:Key="Str.Cmd.ResourceValues">Valores de recursos</sys:String>
+  <sys:String x:Key="Str.Cmd.Values">Valores</sys:String>
+  <sys:String x:Key="Str.Cmd.Percents">Porcentajes</sys:String>
+  <sys:String x:Key="Str.Cmd.UpdateSpeed">Velocidad de actualización</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedHigh">Alta (0,5 s)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedNormal">Normal (1,0 s)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedLow">Baja (4,0 s)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedPaused">En pausa</sys:String>
+  <sys:String x:Key="Str.Cmd.RefreshNow">Actualizar ahora</sys:String>
+  <sys:String x:Key="Str.Cmd.Copy">Copiar</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenResourceMonitor">Abrir el Monitor de recursos</sys:String>
+  <sys:String x:Key="Str.Cmd.SummaryView">Vista de resumen</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphSummaryView">Vista de resumen de gráficos</sys:String>
+  <sys:String x:Key="Str.Cmd.HideGraphs">Ocultar gráficos</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowGraphs">Mostrar gráficos</sys:String>
+  <sys:String x:Key="Str.Cmd.DeleteUsageHistory">Eliminar historial de uso</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowAllProcessesHistory">Mostrar historial para todos los procesos</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenApp">Abrir aplicación</sys:String>
+  <sys:String x:Key="Str.Cmd.Enable">Habilitar</sys:String>
+  <sys:String x:Key="Str.Cmd.Disable">Deshabilitar</sys:String>
+  <sys:String x:Key="Str.Cmd.Disconnect">Desconectar</sys:String>
+  <sys:String x:Key="Str.Cmd.SignOff">Cerrar sesión</sys:String>
+  <sys:String x:Key="Str.Cmd.SelectColumns">Seleccionar columnas…</sys:String>
+  <sys:String x:Key="Str.Cmd.Start">Iniciar</sys:String>
+  <sys:String x:Key="Str.Cmd.Stop">Detener</sys:String>
+  <sys:String x:Key="Str.Cmd.Restart">Reiniciar</sys:String>
+  <sys:String x:Key="Str.Cmd.Reload">Recargar</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenServices">Abrir Servicios</sys:String>
+  <sys:String x:Key="Str.Cmd.SwitchTo">Cambiar a</sys:String>
+  <sys:String x:Key="Str.Cmd.BringToFront">Traer al frente</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenFileLocation">Abrir ubicación del archivo</sys:String>
+  <sys:String x:Key="Str.Cmd.Properties">Propiedades</sys:String>
+  <sys:String x:Key="Str.Cmd.SearchOnline">Buscar en línea</sys:String>
+  <sys:String x:Key="Str.Cmd.GoToDetails">Ir a detalles</sys:String>
+  <sys:String x:Key="Str.Cmd.GoToServices">Ir a servicio(s)</sys:String>
+  <sys:String x:Key="Str.Cmd.SetPriority">Establecer prioridad</sys:String>
+  <sys:String x:Key="Str.Cmd.SetAffinity">Establecer afinidad</sys:String>
+  <sys:String x:Key="Str.Cmd.Suspend">Suspender</sys:String>
+  <sys:String x:Key="Str.Cmd.Resume">Reanudar</sys:String>
+  <sys:String x:Key="Str.Cmd.AnalyzeWaitChain">Analizar cadena de espera</sys:String>
+  <sys:String x:Key="Str.Cmd.CreateMemoryDump">Crear archivo de volcado de memoria</sys:String>
+  <sys:String x:Key="Str.Cmd.CreateKernelDump">Crear archivo de volcado de memoria del kernel en directo</sys:String>
+  <sys:String x:Key="Str.Cmd.ChangeGraphTo">Cambiar gráfico a</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphOverall">Uso general</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphLogicalProcessors">Procesadores lógicos</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphNumaNodes">Nodos NUMA</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphMultipleEngines">Varios motores</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphSingleEngine">Un solo motor</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowKernelTimes">Mostrar tiempos de kernel</sys:String>
+  <sys:String x:Key="Str.Cmd.ManageUserAccounts">Administrar cuentas de usuario</sys:String>
+
+  <!-- ===================== PROCESS TIER GROUPS ===================== -->
+  <sys:String x:Key="Str.Group.Apps">Aplicaciones</sys:String>
+  <sys:String x:Key="Str.Group.BackgroundProcesses">Procesos en segundo plano</sys:String>
+  <sys:String x:Key="Str.Group.WindowsProcesses">Procesos de Windows</sys:String>
+  <sys:String x:Key="Str.Group.SystemProcesses">Procesos del sistema</sys:String>
+  <sys:String x:Key="Str.Process.Bit32Suffix"> (32 bits)</sys:String>
+
+  <!-- ===================== COLUMN HEADERS ===================== -->
+  <sys:String x:Key="Str.Col.Name">Nombre</sys:String>
+  <sys:String x:Key="Str.Col.Status">Estado</sys:String>
+  <sys:String x:Key="Str.Col.Cpu">CPU</sys:String>
+  <sys:String x:Key="Str.Col.Memory">Memoria</sys:String>
+  <sys:String x:Key="Str.Col.Disk">Disco</sys:String>
+  <sys:String x:Key="Str.Col.Network">Red</sys:String>
+  <sys:String x:Key="Str.Col.Gpu">GPU</sys:String>
+  <sys:String x:Key="Str.Col.GpuEngine">Motor de GPU</sys:String>
+  <sys:String x:Key="Str.Col.Npu">NPU</sys:String>
+  <sys:String x:Key="Str.Col.NpuEngine">Motor de NPU</sys:String>
+  <sys:String x:Key="Str.Col.PowerUsage">Consumo de energía</sys:String>
+  <sys:String x:Key="Str.Col.PowerUsageTrend">Tendencia de consumo de energía</sys:String>
+  <sys:String x:Key="Str.Col.Pid">PID</sys:String>
+  <sys:String x:Key="Str.Col.ParentPid">PID primario</sys:String>
+  <sys:String x:Key="Str.Col.Type">Tipo</sys:String>
+  <sys:String x:Key="Str.Col.Publisher">Editor</sys:String>
+  <sys:String x:Key="Str.Col.ProcessName">Nombre de proceso</sys:String>
+  <sys:String x:Key="Str.Col.CommandLine">Línea de comandos</sys:String>
+  <sys:String x:Key="Str.Col.Architecture">Arquitectura</sys:String>
+  <sys:String x:Key="Str.Col.UserName">Nombre de usuario</sys:String>
+  <sys:String x:Key="Str.Col.User">Usuario</sys:String>
+  <sys:String x:Key="Str.Col.SessionId">ID</sys:String>
+  <sys:String x:Key="Str.Col.ClientName">Nombre de cliente</sys:String>
+  <sys:String x:Key="Str.Col.Description">Descripción</sys:String>
+  <sys:String x:Key="Str.Col.CpuTime">Tiempo de CPU</sys:String>
+  <sys:String x:Key="Str.Col.CpuUtility">Utilidad de CPU</sys:String>
+  <sys:String x:Key="Str.Col.Threads">Subprocesos</sys:String>
+  <sys:String x:Key="Str.Col.Handles">Identificadores</sys:String>
+  <sys:String x:Key="Str.Col.FileDescriptors">Descriptores de archivos</sys:String>
+  <sys:String x:Key="Str.Col.BasePriority">Prioridad base</sys:String>
+  <sys:String x:Key="Str.Col.Elevated">Elevado</sys:String>
+  <sys:String x:Key="Str.Col.WorkingSet">Espacio de trabajo (memoria)</sys:String>
+  <sys:String x:Key="Str.Col.PrivateMemory">Memoria (privada activa)</sys:String>
+  <sys:String x:Key="Str.Col.VirtualSize">Tamaño virtual</sys:String>
+  <sys:String x:Key="Str.Col.DiskIo">E/S de disco</sys:String>
+  <sys:String x:Key="Str.Col.DiskRead">Lectura de disco</sys:String>
+  <sys:String x:Key="Str.Col.DiskWrite">Escritura de disco</sys:String>
+  <sys:String x:Key="Str.Col.MeteredNetwork">Red de uso medido</sys:String>
+  <sys:String x:Key="Str.Col.TileUpdates">Actualizaciones de iconos</sys:String>
+  <sys:String x:Key="Str.Col.Downloads">Descargas</sys:String>
+  <sys:String x:Key="Str.Col.Uploads">Cargas</sys:String>
+  <sys:String x:Key="Str.Col.StartupImpact">Impacto de inicio</sys:String>
+  <sys:String x:Key="Str.Col.StartupType">Tipo de inicio</sys:String>
+  <sys:String x:Key="Str.Col.RunningNow">En ejecución</sys:String>
+  <sys:String x:Key="Str.Col.Unit">Unidad</sys:String>
+  <sys:String x:Key="Str.Col.Label">Etiqueta</sys:String>
+  <sys:String x:Key="Str.Col.Domain">Dominio</sys:String>
+  <sys:String x:Key="Str.Col.Group">Grupo</sys:String>
+  <sys:String x:Key="Str.Col.Scope">Ámbito</sys:String>
+  <sys:String x:Key="Str.Col.StartupMode">Modo de inicio</sys:String>
+  <sys:String x:Key="Str.Col.BinaryPath">Ruta del binario</sys:String>
+
+  <!-- ===================== PERFORMANCE SUBSYSTEMS & KPIS ===================== -->
+  <sys:String x:Key="Str.Perf.Cpu">CPU</sys:String>
+  <sys:String x:Key="Str.Perf.Memory">Memoria</sys:String>
+  <sys:String x:Key="Str.Perf.Disk">Disco</sys:String>
+  <sys:String x:Key="Str.Perf.Ethernet">Ethernet</sys:String>
+  <sys:String x:Key="Str.Perf.Wifi">Wi-Fi</sys:String>
+  <sys:String x:Key="Str.Perf.Network">Red</sys:String>
+  <sys:String x:Key="Str.Perf.Gpu">GPU</sys:String>
+  <sys:String x:Key="Str.Perf.Npu">NPU</sys:String>
+
+  <sys:String x:Key="Str.Perf.PercentUtilization">% de uso</sys:String>
+  <sys:String x:Key="Str.Perf.PercentUtilization60s">% de uso durante 60 segundos</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryUsage">Uso de memoria</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryComposition">Composición de la memoria</sys:String>
+  <sys:String x:Key="Str.Perf.ActiveTime">Tiempo de actividad</sys:String>
+  <sys:String x:Key="Str.Perf.DiskTransferRate">Velocidad de transferencia de disco</sys:String>
+  <sys:String x:Key="Str.Perf.Throughput">Rendimiento</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow60s">60 segundos</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow30s">30 segundos</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow4m">4 minutos</sys:String>
+  <sys:String x:Key="Str.Perf.Now">Ahora</sys:String>
+
+  <sys:String x:Key="Str.Perf.Utilization">Uso</sys:String>
+  <sys:String x:Key="Str.Perf.Speed">Velocidad</sys:String>
+  <sys:String x:Key="Str.Perf.Processes">Procesos</sys:String>
+  <sys:String x:Key="Str.Perf.Threads">Subprocesos</sys:String>
+  <sys:String x:Key="Str.Perf.Handles">Identificadores</sys:String>
+  <sys:String x:Key="Str.Perf.OpenFileDescriptors">Descriptores de archivos abiertos</sys:String>
+  <sys:String x:Key="Str.Perf.UpTime">Tiempo activo</sys:String>
+  <sys:String x:Key="Str.Perf.BaseSpeed">Velocidad de base</sys:String>
+  <sys:String x:Key="Str.Perf.Sockets">Sockets</sys:String>
+  <sys:String x:Key="Str.Perf.Cores">Núcleos</sys:String>
+  <sys:String x:Key="Str.Perf.LogicalProcessors">Procesadores lógicos</sys:String>
+  <sys:String x:Key="Str.Perf.Virtualization">Virtualización</sys:String>
+  <sys:String x:Key="Str.Perf.L1Cache">Caché L1</sys:String>
+  <sys:String x:Key="Str.Perf.L2Cache">Caché L2</sys:String>
+  <sys:String x:Key="Str.Perf.L3Cache">Caché L3</sys:String>
+  <sys:String x:Key="Str.Perf.SystemLevelCache">Caché de nivel del sistema</sys:String>
+
+  <sys:String x:Key="Str.Perf.InUse">En uso</sys:String>
+  <sys:String x:Key="Str.Perf.InUseCompressed">En uso (comprimida)</sys:String>
+  <sys:String x:Key="Str.Perf.Modified">Modificada</sys:String>
+  <sys:String x:Key="Str.Perf.Standby">En espera</sys:String>
+  <sys:String x:Key="Str.Perf.Free">Libre</sys:String>
+  <sys:String x:Key="Str.Perf.Available">Disponible</sys:String>
+  <sys:String x:Key="Str.Perf.Committed">Confirmada</sys:String>
+  <sys:String x:Key="Str.Perf.SwapUsed">Memoria de intercambio usada</sys:String>
+  <sys:String x:Key="Str.Perf.Cached">En caché</sys:String>
+  <sys:String x:Key="Str.Perf.PagedPool">Bloque paginado</sys:String>
+  <sys:String x:Key="Str.Perf.NonPagedPool">Bloque no paginado</sys:String>
+  <sys:String x:Key="Str.Perf.WiredMemory">Memoria residente</sys:String>
+  <sys:String x:Key="Str.Perf.AppMemory">Memoria de aplicaciones</sys:String>
+  <sys:String x:Key="Str.Perf.Buffers">Búferes</sys:String>
+  <sys:String x:Key="Str.Perf.KernelSlab">Slab del kernel</sys:String>
+  <sys:String x:Key="Str.Perf.MemorySpeed">Velocidad</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryPressure">Presión de memoria</sys:String>
+  <sys:String x:Key="Str.Perf.FileSystem">Sistema de archivos</sys:String>
+  <sys:String x:Key="Str.Perf.Mount">Punto de montaje</sys:String>
+  <sys:String x:Key="Str.Perf.SlotsUsed">Ranuras usadas</sys:String>
+  <sys:String x:Key="Str.Perf.FormFactor">Factor de forma</sys:String>
+  <sys:String x:Key="Str.Perf.HardwareReserved">Reservada para hardware</sys:String>
+  <sys:String x:Key="Str.Perf.UnifiedMemory">Memoria unificada</sys:String>
+
+  <sys:String x:Key="Str.Perf.MemComp.InUseDesc">Memoria usada activamente por procesos, controladores y el kernel del sistema operativo.</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.ModifiedDesc">Páginas modificadas cuyo contenido debe escribirse en el almacenamiento antes de reutilizarse.</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.StandbyDesc">Páginas de código y datos en caché que no están activas actualmente y se pueden recuperar de inmediato.</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.FreeDesc">Memoria física sin usar disponible de inmediato para nuevas asignaciones.</sys:String>
+
+  <sys:String x:Key="Str.Perf.AverageResponseTime">Tiempo promedio de respuesta</sys:String>
+  <sys:String x:Key="Str.Perf.ReadSpeed">Velocidad de lectura</sys:String>
+  <sys:String x:Key="Str.Perf.WriteSpeed">Velocidad de escritura</sys:String>
+  <sys:String x:Key="Str.Perf.Capacity">Capacidad</sys:String>
+  <sys:String x:Key="Str.Perf.Formatted">Con formato</sys:String>
+  <sys:String x:Key="Str.Perf.SystemDisk">Disco del sistema</sys:String>
+  <sys:String x:Key="Str.Perf.PageFile">Archivo de paginación</sys:String>
+  <sys:String x:Key="Str.Perf.SwapDevice">Dispositivo de intercambio</sys:String>
+  <sys:String x:Key="Str.Perf.DiskType">Tipo</sys:String>
+
+  <sys:String x:Key="Str.Perf.Send">Enviar</sys:String>
+  <sys:String x:Key="Str.Perf.Receive">Recibir</sys:String>
+  <sys:String x:Key="Str.Perf.AdapterName">Nombre de adaptador</sys:String>
+  <sys:String x:Key="Str.Perf.Ssid">SSID</sys:String>
+  <sys:String x:Key="Str.Perf.ConnectionType">Tipo de conexión</sys:String>
+  <sys:String x:Key="Str.Perf.SignalStrength">Intensidad de la señal</sys:String>
+  <sys:String x:Key="Str.Perf.Ipv4Address">Dirección IPv4</sys:String>
+  <sys:String x:Key="Str.Perf.Ipv6Address">Dirección IPv6</sys:String>
+  <sys:String x:Key="Str.Perf.LinkSpeed">Velocidad del vínculo</sys:String>
+  <sys:String x:Key="Str.Perf.MacAddress">Dirección MAC</sys:String>
+
+  <sys:String x:Key="Str.Perf.DedicatedGpuMemory">Memoria de GPU dedicada</sys:String>
+  <sys:String x:Key="Str.Perf.SharedGpuMemory">Memoria de GPU compartida</sys:String>
+  <sys:String x:Key="Str.Perf.UnifiedGpuMemory">Memoria de GPU unificada</sys:String>
+  <sys:String x:Key="Str.Perf.GpuMemory">Memoria de GPU</sys:String>
+  <sys:String x:Key="Str.Perf.Temperature">Temperatura</sys:String>
+  <sys:String x:Key="Str.Perf.LoadAverage">Carga promedio</sys:String>
+  <sys:String x:Key="Str.Perf.GpuTemperature">Temperatura de la GPU</sys:String>
+  <sys:String x:Key="Str.Perf.Power">Potencia</sys:String>
+  <sys:String x:Key="Str.Perf.Clock">Reloj</sys:String>
+  <sys:String x:Key="Str.Perf.DriverVersion">Versión de controlador</sys:String>
+  <sys:String x:Key="Str.Perf.DriverDate">Fecha del controlador</sys:String>
+  <sys:String x:Key="Str.Perf.GraphicsApi">API gráfica</sys:String>
+  <sys:String x:Key="Str.Perf.PhysicalLocation">Ubicación física</sys:String>
+  <sys:String x:Key="Str.Perf.SharedNpuMemory">Memoria de NPU compartida</sys:String>
+  <sys:String x:Key="Str.Perf.Engine3D">3D</sys:String>
+  <sys:String x:Key="Str.Perf.EngineCopy">Copia</sys:String>
+  <sys:String x:Key="Str.Perf.EngineVideoDecode">Decodificación de vídeo</sys:String>
+  <sys:String x:Key="Str.Perf.EngineVideoEncode">Codificación de vídeo</sys:String>
+
+  <!-- ===================== APP HISTORY, STARTUP & SERVICES ===================== -->
+  <sys:String x:Key="Str.AppHistory.BannerLocal">Registrado por CtrlShiftEsc desde {0} (historial de sesión local)</sys:String>
+  <sys:String x:Key="Str.AppHistory.BannerSystem">Uso de recursos desde {0}</sys:String>
+  <sys:String x:Key="Str.AppHistory.TooltipLocal">El uso se acumula en el registro SQLite local de CtrlShiftEsc mientras la aplicación está en ejecución.</sys:String>
+
+  <sys:String x:Key="Str.Startup.LastBiosTime">Último tiempo de BIOS: {0}</sys:String>
+  <sys:String x:Key="Str.Startup.LastBootTime">Último tiempo de arranque: {0}</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactHigh">Alto</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactMedium">Medio</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactLow">Bajo</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactNone">Ninguno</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactNotMeasured">No medido</sys:String>
+
+  <sys:String x:Key="Str.Services.ScopeAll">Todos</sys:String>
+  <sys:String x:Key="Str.Services.ScopeSystem">Sistema</sys:String>
+  <sys:String x:Key="Str.Services.ScopeUser">Usuario</sys:String>
+  <sys:String x:Key="Str.Services.SipProtectedTooltip">Protegido por la Protección de integridad del sistema (SIP) de macOS; solo lectura.</sys:String>
+
+  <!-- ===================== SETTINGS PAGE ===================== -->
+  <sys:String x:Key="Str.Settings.General">General</sys:String>
+  <sys:String x:Key="Str.Settings.WindowManagement">Administración de ventanas</sys:String>
+  <sys:String x:Key="Str.Settings.WindowManagementDesc">Especifique el comportamiento predeterminado de la ventana del Administrador de tareas</sys:String>
+  <sys:String x:Key="Str.Settings.Appearance">Apariencia</sys:String>
+  <sys:String x:Key="Str.Settings.OtherOptions">Otras opciones</sys:String>
+  <sys:String x:Key="Str.Settings.OtherOptionsDesc">Mostrar nombre completo de cuenta, mostrar historial para todos los procesos, cuadros de diálogo de confirmación</sys:String>
+  <sys:String x:Key="Str.Settings.DisplayAndPlatform">Pantalla y plataforma</sys:String>
+  <sys:String x:Key="Str.Settings.DiagnosticsData">Diagnóstico y datos</sys:String>
+  <sys:String x:Key="Str.Settings.About">Acerca de</sys:String>
+
+  <sys:String x:Key="Str.Settings.DefaultStartPage">Página de inicio predeterminada</sys:String>
+  <sys:String x:Key="Str.Settings.DefaultStartPageDesc">Especifique la página que se muestra al iniciar el Administrador de tareas</sys:String>
+  <sys:String x:Key="Str.Settings.UpdateSpeed">Velocidad de actualización en tiempo real</sys:String>
+  <sys:String x:Key="Str.Settings.UpdateSpeedDesc">Elija la frecuencia con la que se actualiza el informe de uso de recursos del sistema</sys:String>
+
+  <sys:String x:Key="Str.Settings.AlwaysOnTop">Siempre visible</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">Mantener CtrlShiftEsc por encima de otras ventanas.</sys:String>
+  <sys:String x:Key="Str.Settings.MinimizeOnUse">Minimizar al usarse</sys:String>
+  <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">Minimizar automáticamente al cambiar a otra aplicación.</sys:String>
+  <sys:String x:Key="Str.Settings.HideWhenMinimized">Ocultar al estar minimizado</sys:String>
+  <sys:String x:Key="Str.Settings.HideWhenMinimizedDesc">Minimizar en el área de notificación o en el icono de estado de la barra de menús.</sys:String>
+
+  <sys:String x:Key="Str.Settings.AppTheme">Tema de la aplicación</sys:String>
+  <sys:String x:Key="Str.Settings.AppThemeDesc">Seleccione el tema de la aplicación que desea mostrar</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeSystem">Usar configuración del sistema</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeLight">Claro</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeDark">Oscuro</sys:String>
+
+  <sys:String x:Key="Str.Settings.Language">Idioma</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageDesc">Cambiar inmediatamente el idioma de visualización y la configuración regional numérica.</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageSystem">Usar el idioma del sistema</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageEnglish">English</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageZhCn">简体中文</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageZhTw">繁體中文</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageJaJp">日本語</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageKoKr">한국어</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageDeDe">Deutsch</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageFrFr">Français</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageEsEs">Español</sys:String>
+
+  <sys:String x:Key="Str.Settings.RowDensity">Densidad de filas</sys:String>
+  <sys:String x:Key="Str.Settings.RowDensityDesc">Ajustar la altura vertical de las filas en las tablas de procesos y servicios.</sys:String>
+  <sys:String x:Key="Str.Settings.DensityDefault">Predeterminada (28 px)</sys:String>
+  <sys:String x:Key="Str.Settings.DensityCompact">Compacta (22 px)</sys:String>
+
+  <sys:String x:Key="Str.Settings.HeatmapStyle">Estilo del mapa de calor de procesos</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapStyleDesc">Elegir la paleta de colores de intensidad para las celdas de recursos de Procesos.</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapAmber">Ámbar clásico</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapAccent">Color de énfasis del sistema (Win11)</sys:String>
+
+  <sys:String x:Key="Str.Settings.WindowChromeStyle">Estilo de la barra de título de la ventana</sys:String>
+  <sys:String x:Key="Str.Settings.WindowChromeStyleDesc">Elegir los botones de título de Windows 11 o los controles de ventana nativos de la plataforma.</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeWindows11">Windows 11</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeNative">Plataforma nativa</sys:String>
+
+  <sys:String x:Key="Str.Settings.ShowFullAccountName">Mostrar nombre completo de cuenta</sys:String>
+  <sys:String x:Key="Str.Settings.ShowFullAccountNameDesc">Mostrar el dominio completo o la identidad de la cuenta en las páginas Usuarios y Detalles.</sys:String>
+  <sys:String x:Key="Str.Settings.ShowHistoryAllProcesses">Mostrar historial para todos los procesos</sys:String>
+  <sys:String x:Key="Str.Settings.ShowHistoryAllProcessesDesc">Incluir los procesos en segundo plano y de línea de comandos en el Historial de aplicaciones.</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEndCritical">Confirmar antes de finalizar procesos críticos</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEndCriticalDesc">Pedir confirmación antes de finalizar procesos críticos del sistema o árboles de procesos.</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEfficiencyMode">Confirmar antes de habilitar el Modo de eficiencia</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEfficiencyModeDesc">Mostrar un aviso de confirmación explicativo antes de limitar un proceso.</sys:String>
+
+  <sys:String x:Key="Str.Settings.DiagnosticLogging">Registro de diagnóstico</sys:String>
+  <sys:String x:Key="Str.Settings.DiagnosticLoggingDesc">Administrar los registros de diagnóstico locales y el almacenamiento del Historial de aplicaciones.</sys:String>
+  <sys:String x:Key="Str.Settings.LogLevel">Nivel de registro</sys:String>
+  <sys:String x:Key="Str.Settings.OpenLogsFolder">Abrir carpeta de registros</sys:String>
+  <sys:String x:Key="Str.Settings.ExportDiagnostics">Exportar diagnósticos</sys:String>
+  <sys:String x:Key="Str.Settings.ClearAppHistory">Borrar base de datos del Historial de aplicaciones</sys:String>
+  <sys:String x:Key="Str.Settings.ResetSettings">Restablecer configuración</sys:String>
+  <sys:String x:Key="Str.Settings.ResetToDefault">Restablecer a valores predeterminados</sys:String>
+  <sys:String x:Key="Str.Settings.RestoreDefaults">Restaurar valores predeterminados</sys:String>
+  <sys:String x:Key="Str.Settings.RestoreDefaultsDesc">Restablecer las preferencias, el diseño de columnas de las tablas y el tamaño de la ventana a los valores predeterminados de fábrica.</sys:String>
+  <sys:String x:Key="Str.Settings.AboutDesc">Monitor del sistema multiplataforma Fluent 2 con semántica de telemetría nativa del sistema operativo.</sys:String>
+  <sys:String x:Key="Str.Settings.CopyVersionInfo">Copiar información de versión</sys:String>
+
+  <!-- ===================== STATUS & PRIORITY LABELS ===================== -->
+  <sys:String x:Key="Str.Status.Running">En ejecución</sys:String>
+  <sys:String x:Key="Str.Status.Suspended">Suspendido</sys:String>
+  <sys:String x:Key="Str.Status.Stopped">Detenido</sys:String>
+  <sys:String x:Key="Str.Status.Zombie">Zombi</sys:String>
+  <sys:String x:Key="Str.Status.NotResponding">No responde</sys:String>
+  <sys:String x:Key="Str.Status.EfficiencyMode">Modo de eficiencia</sys:String>
+  <sys:String x:Key="Str.Status.Enabled">Habilitado</sys:String>
+  <sys:String x:Key="Str.Status.Disabled">Deshabilitado</sys:String>
+  <sys:String x:Key="Str.Status.Active">Activo</sys:String>
+  <sys:String x:Key="Str.Status.Connected">Conectado</sys:String>
+  <sys:String x:Key="Str.Status.Disconnected">Desconectado</sys:String>
+  <sys:String x:Key="Str.Status.Failed">Error</sys:String>
+  <sys:String x:Key="Str.Status.Pending">Pendiente</sys:String>
+  <sys:String x:Key="Str.Status.Paused">En pausa</sys:String>
+  <sys:String x:Key="Str.Status.LoadedIdle">Cargado (Inactivo)</sys:String>
+  <sys:String x:Key="Str.Status.Yes">Sí</sys:String>
+  <sys:String x:Key="Str.Status.No">No</sys:String>
+  <sys:String x:Key="Str.Status.NotSupported">No compatible</sys:String>
+  <sys:String x:Key="Str.Status.VeryLow">Muy bajo</sys:String>
+  <sys:String x:Key="Str.Status.Low">Bajo</sys:String>
+  <sys:String x:Key="Str.Status.Moderate">Moderado</sys:String>
+  <sys:String x:Key="Str.Status.High">Alto</sys:String>
+  <sys:String x:Key="Str.Status.VeryHigh">Muy alto</sys:String>
+
+  <sys:String x:Key="Str.Priority.Realtime">Tiempo real</sys:String>
+  <sys:String x:Key="Str.Priority.High">Alta</sys:String>
+  <sys:String x:Key="Str.Priority.AboveNormal">Por encima de lo normal</sys:String>
+  <sys:String x:Key="Str.Priority.Normal">Normal</sys:String>
+  <sys:String x:Key="Str.Priority.BelowNormal">Por debajo de lo normal</sys:String>
+  <sys:String x:Key="Str.Priority.Low">Baja</sys:String>
+
+  <sys:String x:Key="Str.Perf.VirtualProcessors">Procesadores virtuales</sys:String>
+  <sys:String x:Key="Str.Perf.VirtualMachine">Máquina virtual</sys:String>
+  <sys:String x:Key="Str.Col.UacVirtualization">Virtualización de UAC</sys:String>
+  <sys:String x:Key="Str.Uac.NotAllowed">No permitido</sys:String>
+  <sys:String x:Key="Str.Startup.ReadOnlyTooltip">Se requieren privilegios de administrador para cambiar este elemento de inicio.</sys:String>
+  <sys:String x:Key="Str.Services.ReadOnlyTooltip">Se requieren privilegios de administrador para controlar este servicio.</sys:String>
+
+  <!-- ===================== DIALOGS ===================== -->
+  <sys:String x:Key="Str.Dialog.Ok">Aceptar</sys:String>
+  <sys:String x:Key="Str.Dialog.Cancel">Cancelar</sys:String>
+  <sys:String x:Key="Str.Dialog.Close">Cerrar</sys:String>
+  <sys:String x:Key="Str.Dialog.Browse">Examinar...</sys:String>
+  <sys:String x:Key="Str.Dialog.DoNotAskAgain">No volver a preguntar</sys:String>
+
+  <sys:String x:Key="Str.Dialog.RunTask.Title">Crear nueva tarea</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">Escriba el nombre del programa, carpeta, documento o recurso de Internet que desea que CtrlShiftEsc abra.</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">Abrir:</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.RunElevated">Crear esta tarea con privilegios administrativos.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.EndCritical.Title">¿Desea finalizar {0}?</sys:String>
+  <sys:String x:Key="Str.Dialog.EndCritical.Body">Finalizar este proceso (PID {1}) puede hacer que el sistema se vuelva inestable o provocar la pérdida de datos no guardados.</sys:String>
+  <sys:String x:Key="Str.Dialog.EndCritical.ConfirmCheck">Abandonar datos no guardados y finalizar proceso</sys:String>
+
+  <sys:String x:Key="Str.Dialog.EndTree.Title">¿Finalizar el árbol de procesos de {0}?</sys:String>
+  <sys:String x:Key="Str.Dialog.EndTree.Body">Esto finalizará inmediatamente {0} (PID {1}) y {2} proceso(s) secundario(s). Se perderán los datos no guardados.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Efficiency.Title">¿Activar el Modo de eficiencia para {0}?</sys:String>
+  <sys:String x:Key="Str.Dialog.Efficiency.Body">El Modo de eficiencia reduce la prioridad del proceso y el consumo de energía en segundo plano, lo que puede ralentizar este proceso.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.ClearHistory.Title">¿Eliminar historial de uso?</sys:String>
+  <sys:String x:Key="Str.Dialog.ClearHistory.Body">Esto borrará todos los registros locales acumulados de uso de aplicaciones y restablecerá la fecha de inicio del seguimiento.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.RestoreDefaults.Title">¿Restaurar la configuración predeterminada?</sys:String>
+  <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">Todas las preferencias, columnas visibles y dimensiones de la ventana se restablecerán a los valores predeterminados de fábrica. No se modificarán los elementos de inicio del sistema operativo.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.SelectColumns.Title">Seleccionar columnas</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Reset">Restablecer columnas predeterminadas</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Affinity.Title">Afinidad del procesador</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;Todos los procesadores&gt;</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">El kernel XNU de macOS no expone un anclaje determinista de afinidad de CPU por núcleo a los procesos del espacio de usuario.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Disconnect.Title">¿Desconectar sesión de usuario?</sys:String>
+  <sys:String x:Key="Str.Dialog.Disconnect.Body">¿Desconectar a {0}? Las aplicaciones seguirán ejecutándose en la sesión.</sys:String>
+  <sys:String x:Key="Str.Dialog.SignOff.Title">¿Cerrar sesión de usuario?</sys:String>
+  <sys:String x:Key="Str.Dialog.SignOff.Body">Cerrar la sesión de {0} cerrará todas las aplicaciones en ejecución en esa sesión y es posible que se pierdan los datos no guardados.</sys:String>
+
+  <!-- ===================== METRIC AVAILABILITY TOOLTIPS ===================== -->
+  <sys:String x:Key="Str.Availability.Unsupported.Label">No compatible</sys:String>
+  <sys:String x:Key="Str.Availability.Unsupported.Tooltip">Esta métrica no es compatible con el sistema operativo o el hardware actual.</sys:String>
+
+  <sys:String x:Key="Str.Availability.PermissionDenied.Label">Permiso denegado</sys:String>
+  <sys:String x:Key="Str.Availability.PermissionDenied.Tooltip">Se requieren privilegios elevados (Administrador / sudo) para leer esta métrica.</sys:String>
+
+  <sys:String x:Key="Str.Availability.TemporarilyUnavailable.Label">Temporalmente no disponible</sys:String>
+  <sys:String x:Key="Str.Availability.TemporarilyUnavailable.Tooltip">Esta métrica no está disponible temporalmente (a la espera del siguiente intervalo de muestreo o el proceso de destino finalizó).</sys:String>
+
+  <sys:String x:Key="Str.Availability.NotApplicable.Label">No aplicable</sys:String>
+  <sys:String x:Key="Str.Availability.NotApplicable.Tooltip">Esta métrica no se aplica a este dispositivo, proceso o arquitectura del sistema.</sys:String>
+
+  <sys:String x:Key="Str.Availability.CollectionFailed.Label">Error de recopilación</sys:String>
+  <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">La recopilación de esta métrica falló debido a un error inesperado de telemetría del sistema operativo.</sys:String>
+
+</ResourceDictionary>

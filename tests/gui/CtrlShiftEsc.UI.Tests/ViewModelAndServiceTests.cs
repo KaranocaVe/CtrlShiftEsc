@@ -760,6 +760,49 @@ public sealed class ViewModelAndServiceTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void LocalizationService_AllEightLanguages_HotSwapCleanlyWithExpectedTitles()
+    {
+        (string Code, string ExpectedTitle, string ExpectedPerf)[] locales =
+        [
+            ("en", "Task Manager", "Performance"),
+            ("zh-CN", "任务管理器", "性能"),
+            ("zh-TW", "工作管理員", "效能"),
+            ("ja-JP", "タスク マネージャー", "パフォーマンス"),
+            ("ko-KR", "작업 관리자", "성능"),
+            ("de-DE", "Task-Manager", "Leistung"),
+            ("fr-FR", "Gestionnaire des tâches", "Performance"),
+            ("es-ES", "Administrador de tareas", "Rendimiento"),
+        ];
+
+        try
+        {
+            foreach ((string code, string expectedTitle, string expectedPerf) in locales)
+            {
+                LocalizationService.Instance.SetLanguage(code);
+                DispatcherPump.Flush();
+
+                Assert.Equal(code, LocalizationService.Instance.ResolvedLanguageCode);
+                Assert.Equal(expectedTitle, LocalizationService.Instance.GetString("Str.App.Title"));
+                Assert.Equal(expectedPerf, LocalizationService.Instance.GetString("Str.Nav.Performance"));
+                Assert.Equal("CtrlShiftEsc", LocalizationService.Instance.GetString("Str.App.Brand"));
+            }
+
+            Assert.Equal("zh-TW", LocalizationService.NormalizePreference("zh-Hant-HK"));
+            Assert.Equal("zh-CN", LocalizationService.NormalizePreference("zh_Hans_SG"));
+            Assert.Equal("ja-JP", LocalizationService.NormalizePreference("ja"));
+            Assert.Equal("ko-KR", LocalizationService.NormalizePreference("ko"));
+            Assert.Equal("de-DE", LocalizationService.NormalizePreference("de-AT"));
+            Assert.Equal("fr-FR", LocalizationService.NormalizePreference("fr-CA"));
+            Assert.Equal("es-ES", LocalizationService.NormalizePreference("es-MX"));
+        }
+        finally
+        {
+            LocalizationService.Instance.SetLanguage("en");
+            DispatcherPump.Flush();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task WindowChromeStyle_AndColumnResizers_WorkAndClampCleanly()
     {
         using var temp = new TempTestDirectory("winui3-chrome-cols");

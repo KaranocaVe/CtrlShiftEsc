@@ -1,0 +1,456 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    x:Class="CtrlShiftEsc.UI.Localization.StringsKoKr">
+
+  <!-- ===================== 앱 셸 및 제목 표시줄 ===================== -->
+  <sys:String x:Key="Str.App.Title">작업 관리자</sys:String>
+  <sys:String x:Key="Str.App.Brand">CtrlShiftEsc</sys:String>
+  <sys:String x:Key="Str.App.SearchPlaceholder">검색할 이름, 게시자 또는 PID 입력</sys:String>
+  <sys:String x:Key="Str.App.SearchUnavailable">이 페이지에서는 검색을 사용할 수 없습니다</sys:String>
+  <sys:String x:Key="Str.App.NoMatchingItems">일치하는 항목을 찾을 수 없습니다</sys:String>
+  <sys:String x:Key="Str.App.ClearSearch">검색 지우기</sys:String>
+  <sys:String x:Key="Str.App.ShowingCount">{1}개 중 {0}개 표시</sys:String>
+  <sys:String x:Key="Str.App.PausedBadge">일시 중지됨</sys:String>
+  <sys:String x:Key="Str.App.PausedCtrlBadge">일시 중지됨 (Ctrl)</sys:String>
+  <sys:String x:Key="Str.App.ElevatedBadge">관리자 권한</sys:String>
+  <sys:String x:Key="Str.App.ToggleNavigation">탐색 전환</sys:String>
+  <sys:String x:Key="Str.Window.Minimize">최소화</sys:String>
+  <sys:String x:Key="Str.Window.Maximize">최대화</sys:String>
+  <sys:String x:Key="Str.Window.Restore">이전 크기로 복원</sys:String>
+  <sys:String x:Key="Str.Window.Close">닫기</sys:String>
+
+  <!-- ===================== 탐색 항목 (8) ===================== -->
+  <sys:String x:Key="Str.Nav.Processes">프로세스</sys:String>
+  <sys:String x:Key="Str.Nav.Performance">성능</sys:String>
+  <sys:String x:Key="Str.Nav.AppHistory">앱 기록</sys:String>
+  <sys:String x:Key="Str.Nav.StartupApps">시작 앱</sys:String>
+  <sys:String x:Key="Str.Nav.Users">사용자</sys:String>
+  <sys:String x:Key="Str.Nav.Details">세부 정보</sys:String>
+  <sys:String x:Key="Str.Nav.Services">서비스</sys:String>
+  <sys:String x:Key="Str.Nav.Settings">설정</sys:String>
+
+  <!-- ===================== 명령 모음 및 상황에 맞는 작업 ===================== -->
+  <sys:String x:Key="Str.Cmd.RunNewTask">새 작업 실행</sys:String>
+  <sys:String x:Key="Str.Cmd.EndTask">작업 끝내기</sys:String>
+  <sys:String x:Key="Str.Cmd.RestartTask">작업 다시 시작</sys:String>
+  <sys:String x:Key="Str.Cmd.EndProcessTree">프로세스 트리 끝내기</sys:String>
+  <sys:String x:Key="Str.Cmd.EfficiencyMode">효율성 모드</sys:String>
+  <sys:String x:Key="Str.Cmd.SeeMore">자세히 보기</sys:String>
+  <sys:String x:Key="Str.Cmd.View">보기</sys:String>
+  <sys:String x:Key="Str.Cmd.GroupByType">유형별 그룹화</sys:String>
+  <sys:String x:Key="Str.Cmd.Expand">확장</sys:String>
+  <sys:String x:Key="Str.Cmd.Collapse">축소</sys:String>
+  <sys:String x:Key="Str.Cmd.ExpandAll">모두 확장</sys:String>
+  <sys:String x:Key="Str.Cmd.CollapseAll">모두 축소</sys:String>
+  <sys:String x:Key="Str.Cmd.ResourceValues">리소스 값</sys:String>
+  <sys:String x:Key="Str.Cmd.Values">값</sys:String>
+  <sys:String x:Key="Str.Cmd.Percents">백분율</sys:String>
+  <sys:String x:Key="Str.Cmd.UpdateSpeed">업데이트 속도</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedHigh">높음 (0.5초)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedNormal">보통 (1.0초)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedLow">낮음 (4.0초)</sys:String>
+  <sys:String x:Key="Str.Cmd.SpeedPaused">일시 중지됨</sys:String>
+  <sys:String x:Key="Str.Cmd.RefreshNow">지금 새로 고침</sys:String>
+  <sys:String x:Key="Str.Cmd.Copy">복사</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenResourceMonitor">리소스 모니터 열기</sys:String>
+  <sys:String x:Key="Str.Cmd.SummaryView">요약 보기</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphSummaryView">그래프 요약 보기</sys:String>
+  <sys:String x:Key="Str.Cmd.HideGraphs">그래프 숨기기</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowGraphs">그래프 표시</sys:String>
+  <sys:String x:Key="Str.Cmd.DeleteUsageHistory">사용 기록 삭제</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowAllProcessesHistory">모든 프로세스의 기록 표시</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenApp">앱 열기</sys:String>
+  <sys:String x:Key="Str.Cmd.Enable">사용</sys:String>
+  <sys:String x:Key="Str.Cmd.Disable">사용 안 함</sys:String>
+  <sys:String x:Key="Str.Cmd.Disconnect">연결 끊기</sys:String>
+  <sys:String x:Key="Str.Cmd.SignOff">로그오프</sys:String>
+  <sys:String x:Key="Str.Cmd.SelectColumns">열 선택…</sys:String>
+  <sys:String x:Key="Str.Cmd.Start">시작</sys:String>
+  <sys:String x:Key="Str.Cmd.Stop">중지</sys:String>
+  <sys:String x:Key="Str.Cmd.Restart">다시 시작</sys:String>
+  <sys:String x:Key="Str.Cmd.Reload">다시 로드</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenServices">서비스 열기</sys:String>
+  <sys:String x:Key="Str.Cmd.SwitchTo">전환</sys:String>
+  <sys:String x:Key="Str.Cmd.BringToFront">맨 앞으로 가져오기</sys:String>
+  <sys:String x:Key="Str.Cmd.OpenFileLocation">파일 위치 열기</sys:String>
+  <sys:String x:Key="Str.Cmd.Properties">속성</sys:String>
+  <sys:String x:Key="Str.Cmd.SearchOnline">온라인 검색</sys:String>
+  <sys:String x:Key="Str.Cmd.GoToDetails">세부 정보로 이동</sys:String>
+  <sys:String x:Key="Str.Cmd.GoToServices">서비스로 이동</sys:String>
+  <sys:String x:Key="Str.Cmd.SetPriority">우선 순위 설정</sys:String>
+  <sys:String x:Key="Str.Cmd.SetAffinity">선호도 설정</sys:String>
+  <sys:String x:Key="Str.Cmd.Suspend">일시 중단</sys:String>
+  <sys:String x:Key="Str.Cmd.Resume">재개</sys:String>
+  <sys:String x:Key="Str.Cmd.AnalyzeWaitChain">대기 체인 분석</sys:String>
+  <sys:String x:Key="Str.Cmd.CreateMemoryDump">메모리 덤프 파일 만들기</sys:String>
+  <sys:String x:Key="Str.Cmd.CreateKernelDump">라이브 커널 메모리 덤프 파일 만들기</sys:String>
+  <sys:String x:Key="Str.Cmd.ChangeGraphTo">그래프 변경</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphOverall">전체 이용률</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphLogicalProcessors">논리 프로세서</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphNumaNodes">NUMA 노드</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphMultipleEngines">다중 엔진</sys:String>
+  <sys:String x:Key="Str.Cmd.GraphSingleEngine">단일 엔진</sys:String>
+  <sys:String x:Key="Str.Cmd.ShowKernelTimes">커널 시간 표시</sys:String>
+  <sys:String x:Key="Str.Cmd.ManageUserAccounts">사용자 계정 관리</sys:String>
+
+  <!-- ===================== 프로세스 계층 그룹 ===================== -->
+  <sys:String x:Key="Str.Group.Apps">앱</sys:String>
+  <sys:String x:Key="Str.Group.BackgroundProcesses">백그라운드 프로세스</sys:String>
+  <sys:String x:Key="Str.Group.WindowsProcesses">Windows 프로세스</sys:String>
+  <sys:String x:Key="Str.Group.SystemProcesses">시스템 프로세스</sys:String>
+  <sys:String x:Key="Str.Process.Bit32Suffix"> (32비트)</sys:String>
+
+  <!-- ===================== 열 머리글 ===================== -->
+  <sys:String x:Key="Str.Col.Name">이름</sys:String>
+  <sys:String x:Key="Str.Col.Status">상태</sys:String>
+  <sys:String x:Key="Str.Col.Cpu">CPU</sys:String>
+  <sys:String x:Key="Str.Col.Memory">메모리</sys:String>
+  <sys:String x:Key="Str.Col.Disk">디스크</sys:String>
+  <sys:String x:Key="Str.Col.Network">네트워크</sys:String>
+  <sys:String x:Key="Str.Col.Gpu">GPU</sys:String>
+  <sys:String x:Key="Str.Col.GpuEngine">GPU 엔진</sys:String>
+  <sys:String x:Key="Str.Col.Npu">NPU</sys:String>
+  <sys:String x:Key="Str.Col.NpuEngine">NPU 엔진</sys:String>
+  <sys:String x:Key="Str.Col.PowerUsage">전원 사용량</sys:String>
+  <sys:String x:Key="Str.Col.PowerUsageTrend">전원 사용량 추세</sys:String>
+  <sys:String x:Key="Str.Col.Pid">PID</sys:String>
+  <sys:String x:Key="Str.Col.ParentPid">상위 PID</sys:String>
+  <sys:String x:Key="Str.Col.Type">유형</sys:String>
+  <sys:String x:Key="Str.Col.Publisher">게시자</sys:String>
+  <sys:String x:Key="Str.Col.ProcessName">프로세스 이름</sys:String>
+  <sys:String x:Key="Str.Col.CommandLine">명령줄</sys:String>
+  <sys:String x:Key="Str.Col.Architecture">아키텍처</sys:String>
+  <sys:String x:Key="Str.Col.UserName">사용자 이름</sys:String>
+  <sys:String x:Key="Str.Col.User">사용자</sys:String>
+  <sys:String x:Key="Str.Col.SessionId">ID</sys:String>
+  <sys:String x:Key="Str.Col.ClientName">클라이언트 이름</sys:String>
+  <sys:String x:Key="Str.Col.Description">설명</sys:String>
+  <sys:String x:Key="Str.Col.CpuTime">CPU 시간</sys:String>
+  <sys:String x:Key="Str.Col.CpuUtility">CPU 유틸리티</sys:String>
+  <sys:String x:Key="Str.Col.Threads">스레드</sys:String>
+  <sys:String x:Key="Str.Col.Handles">핸들</sys:String>
+  <sys:String x:Key="Str.Col.FileDescriptors">파일 설명자</sys:String>
+  <sys:String x:Key="Str.Col.BasePriority">기본 우선 순위</sys:String>
+  <sys:String x:Key="Str.Col.Elevated">권한 상승</sys:String>
+  <sys:String x:Key="Str.Col.WorkingSet">작업 집합(메모리)</sys:String>
+  <sys:String x:Key="Str.Col.PrivateMemory">메모리(활성 개인)</sys:String>
+  <sys:String x:Key="Str.Col.VirtualSize">가상 크기</sys:String>
+  <sys:String x:Key="Str.Col.DiskIo">디스크 I/O</sys:String>
+  <sys:String x:Key="Str.Col.DiskRead">디스크 읽기</sys:String>
+  <sys:String x:Key="Str.Col.DiskWrite">디스크 쓰기</sys:String>
+  <sys:String x:Key="Str.Col.MeteredNetwork">데이터 통신 연결 네트워크</sys:String>
+  <sys:String x:Key="Str.Col.TileUpdates">타일 업데이트</sys:String>
+  <sys:String x:Key="Str.Col.Downloads">다운로드</sys:String>
+  <sys:String x:Key="Str.Col.Uploads">업로드</sys:String>
+  <sys:String x:Key="Str.Col.StartupImpact">시작 시 영향</sys:String>
+  <sys:String x:Key="Str.Col.StartupType">시작 유형</sys:String>
+  <sys:String x:Key="Str.Col.RunningNow">현재 실행 중</sys:String>
+  <sys:String x:Key="Str.Col.Unit">유닛</sys:String>
+  <sys:String x:Key="Str.Col.Label">레이블</sys:String>
+  <sys:String x:Key="Str.Col.Domain">도메인</sys:String>
+  <sys:String x:Key="Str.Col.Group">그룹</sys:String>
+  <sys:String x:Key="Str.Col.Scope">범위</sys:String>
+  <sys:String x:Key="Str.Col.StartupMode">시작 모드</sys:String>
+  <sys:String x:Key="Str.Col.BinaryPath">실행 파일 경로</sys:String>
+
+  <!-- ===================== 성능 하위 시스템 및 지표 ===================== -->
+  <sys:String x:Key="Str.Perf.Cpu">CPU</sys:String>
+  <sys:String x:Key="Str.Perf.Memory">메모리</sys:String>
+  <sys:String x:Key="Str.Perf.Disk">디스크</sys:String>
+  <sys:String x:Key="Str.Perf.Ethernet">이더넷</sys:String>
+  <sys:String x:Key="Str.Perf.Wifi">Wi-Fi</sys:String>
+  <sys:String x:Key="Str.Perf.Network">네트워크</sys:String>
+  <sys:String x:Key="Str.Perf.Gpu">GPU</sys:String>
+  <sys:String x:Key="Str.Perf.Npu">NPU</sys:String>
+
+  <sys:String x:Key="Str.Perf.PercentUtilization">% 이용률</sys:String>
+  <sys:String x:Key="Str.Perf.PercentUtilization60s">60초 동안의 % 이용률</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryUsage">메모리 사용량</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryComposition">메모리 구성</sys:String>
+  <sys:String x:Key="Str.Perf.ActiveTime">활성 시간</sys:String>
+  <sys:String x:Key="Str.Perf.DiskTransferRate">디스크 전송 속도</sys:String>
+  <sys:String x:Key="Str.Perf.Throughput">처리량</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow60s">60초</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow30s">30초</sys:String>
+  <sys:String x:Key="Str.Perf.TimeWindow4m">4분</sys:String>
+  <sys:String x:Key="Str.Perf.Now">현재</sys:String>
+
+  <sys:String x:Key="Str.Perf.Utilization">이용률</sys:String>
+  <sys:String x:Key="Str.Perf.Speed">속도</sys:String>
+  <sys:String x:Key="Str.Perf.Processes">프로세스</sys:String>
+  <sys:String x:Key="Str.Perf.Threads">스레드</sys:String>
+  <sys:String x:Key="Str.Perf.Handles">핸들</sys:String>
+  <sys:String x:Key="Str.Perf.OpenFileDescriptors">열린 파일 설명자</sys:String>
+  <sys:String x:Key="Str.Perf.UpTime">작동 시간</sys:String>
+  <sys:String x:Key="Str.Perf.BaseSpeed">기본 속도</sys:String>
+  <sys:String x:Key="Str.Perf.Sockets">소켓</sys:String>
+  <sys:String x:Key="Str.Perf.Cores">코어</sys:String>
+  <sys:String x:Key="Str.Perf.LogicalProcessors">논리 프로세서</sys:String>
+  <sys:String x:Key="Str.Perf.Virtualization">가상화</sys:String>
+  <sys:String x:Key="Str.Perf.L1Cache">L1 캐시</sys:String>
+  <sys:String x:Key="Str.Perf.L2Cache">L2 캐시</sys:String>
+  <sys:String x:Key="Str.Perf.L3Cache">L3 캐시</sys:String>
+  <sys:String x:Key="Str.Perf.SystemLevelCache">시스템 수준 캐시</sys:String>
+
+  <sys:String x:Key="Str.Perf.InUse">사용 중</sys:String>
+  <sys:String x:Key="Str.Perf.InUseCompressed">사용 중(압축됨)</sys:String>
+  <sys:String x:Key="Str.Perf.Modified">수정됨</sys:String>
+  <sys:String x:Key="Str.Perf.Standby">대기 모드</sys:String>
+  <sys:String x:Key="Str.Perf.Free">여유</sys:String>
+  <sys:String x:Key="Str.Perf.Available">사용 가능</sys:String>
+  <sys:String x:Key="Str.Perf.Committed">커밋됨</sys:String>
+  <sys:String x:Key="Str.Perf.SwapUsed">사용된 스왑</sys:String>
+  <sys:String x:Key="Str.Perf.Cached">캐시됨</sys:String>
+  <sys:String x:Key="Str.Perf.PagedPool">페이징 풀</sys:String>
+  <sys:String x:Key="Str.Perf.NonPagedPool">비페이징 풀</sys:String>
+  <sys:String x:Key="Str.Perf.WiredMemory">와이어드 메모리</sys:String>
+  <sys:String x:Key="Str.Perf.AppMemory">앱 메모리</sys:String>
+  <sys:String x:Key="Str.Perf.Buffers">버퍼</sys:String>
+  <sys:String x:Key="Str.Perf.KernelSlab">커널 슬랩</sys:String>
+  <sys:String x:Key="Str.Perf.MemorySpeed">속도</sys:String>
+  <sys:String x:Key="Str.Perf.MemoryPressure">메모리 압력</sys:String>
+  <sys:String x:Key="Str.Perf.FileSystem">파일 시스템</sys:String>
+  <sys:String x:Key="Str.Perf.Mount">마운트</sys:String>
+  <sys:String x:Key="Str.Perf.SlotsUsed">사용된 슬롯</sys:String>
+  <sys:String x:Key="Str.Perf.FormFactor">폼 팩터</sys:String>
+  <sys:String x:Key="Str.Perf.HardwareReserved">하드웨어 예약</sys:String>
+  <sys:String x:Key="Str.Perf.UnifiedMemory">통합 메모리</sys:String>
+
+  <sys:String x:Key="Str.Perf.MemComp.InUseDesc">프로세스, 드라이버 및 운영 체제 커널에서 활발하게 사용 중인 메모리입니다.</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.ModifiedDesc">다시 사용하기 전에 내용을 스토리지에 기록해야 하는 수정된 페이지입니다.</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.StandbyDesc">현재 활성 상태가 아니며 즉시 회수할 수 있는 캐시된 데이터 및 코드 페이지입니다.</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.FreeDesc">새 할당에 즉시 사용할 수 있는 미사용 물리적 메모리입니다.</sys:String>
+
+  <sys:String x:Key="Str.Perf.AverageResponseTime">평균 응답 시간</sys:String>
+  <sys:String x:Key="Str.Perf.ReadSpeed">읽기 속도</sys:String>
+  <sys:String x:Key="Str.Perf.WriteSpeed">쓰기 속도</sys:String>
+  <sys:String x:Key="Str.Perf.Capacity">용량</sys:String>
+  <sys:String x:Key="Str.Perf.Formatted">포맷됨</sys:String>
+  <sys:String x:Key="Str.Perf.SystemDisk">시스템 디스크</sys:String>
+  <sys:String x:Key="Str.Perf.PageFile">페이지 파일</sys:String>
+  <sys:String x:Key="Str.Perf.SwapDevice">스왑 장치</sys:String>
+  <sys:String x:Key="Str.Perf.DiskType">종류</sys:String>
+
+  <sys:String x:Key="Str.Perf.Send">보내기</sys:String>
+  <sys:String x:Key="Str.Perf.Receive">받기</sys:String>
+  <sys:String x:Key="Str.Perf.AdapterName">어댑터 이름</sys:String>
+  <sys:String x:Key="Str.Perf.Ssid">SSID</sys:String>
+  <sys:String x:Key="Str.Perf.ConnectionType">연결 유형</sys:String>
+  <sys:String x:Key="Str.Perf.SignalStrength">신호 강도</sys:String>
+  <sys:String x:Key="Str.Perf.Ipv4Address">IPv4 주소</sys:String>
+  <sys:String x:Key="Str.Perf.Ipv6Address">IPv6 주소</sys:String>
+  <sys:String x:Key="Str.Perf.LinkSpeed">링크 속도</sys:String>
+  <sys:String x:Key="Str.Perf.MacAddress">MAC 주소</sys:String>
+
+  <sys:String x:Key="Str.Perf.DedicatedGpuMemory">전용 GPU 메모리</sys:String>
+  <sys:String x:Key="Str.Perf.SharedGpuMemory">공유 GPU 메모리</sys:String>
+  <sys:String x:Key="Str.Perf.UnifiedGpuMemory">통합 GPU 메모리</sys:String>
+  <sys:String x:Key="Str.Perf.GpuMemory">GPU 메모리</sys:String>
+  <sys:String x:Key="Str.Perf.Temperature">온도</sys:String>
+  <sys:String x:Key="Str.Perf.LoadAverage">평균 부하</sys:String>
+  <sys:String x:Key="Str.Perf.GpuTemperature">GPU 온도</sys:String>
+  <sys:String x:Key="Str.Perf.Power">전력</sys:String>
+  <sys:String x:Key="Str.Perf.Clock">클럭</sys:String>
+  <sys:String x:Key="Str.Perf.DriverVersion">드라이버 버전</sys:String>
+  <sys:String x:Key="Str.Perf.DriverDate">드라이버 날짜</sys:String>
+  <sys:String x:Key="Str.Perf.GraphicsApi">그래픽 API</sys:String>
+  <sys:String x:Key="Str.Perf.PhysicalLocation">물리적 위치</sys:String>
+  <sys:String x:Key="Str.Perf.SharedNpuMemory">공유 NPU 메모리</sys:String>
+  <sys:String x:Key="Str.Perf.Engine3D">3D</sys:String>
+  <sys:String x:Key="Str.Perf.EngineCopy">복사</sys:String>
+  <sys:String x:Key="Str.Perf.EngineVideoDecode">비디오 디코딩</sys:String>
+  <sys:String x:Key="Str.Perf.EngineVideoEncode">비디오 인코딩</sys:String>
+
+  <!-- ===================== 앱 기록, 시작 앱 및 서비스 ===================== -->
+  <sys:String x:Key="Str.AppHistory.BannerLocal">{0}부터 CtrlShiftEsc에서 추적됨 (로컬 세션 기록)</sys:String>
+  <sys:String x:Key="Str.AppHistory.BannerSystem">{0} 이후의 리소스 사용량</sys:String>
+  <sys:String x:Key="Str.AppHistory.TooltipLocal">애플리케이션이 실행되는 동안 사용량이 CtrlShiftEsc의 로컬 SQLite 데이터베이스에 누적됩니다.</sys:String>
+
+  <sys:String x:Key="Str.Startup.LastBiosTime">마지막 BIOS 시간: {0}</sys:String>
+  <sys:String x:Key="Str.Startup.LastBootTime">마지막 부팅 시간: {0}</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactHigh">높음</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactMedium">보통</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactLow">낮음</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactNone">없음</sys:String>
+  <sys:String x:Key="Str.Startup.ImpactNotMeasured">측정되지 않음</sys:String>
+
+  <sys:String x:Key="Str.Services.ScopeAll">모두</sys:String>
+  <sys:String x:Key="Str.Services.ScopeSystem">시스템</sys:String>
+  <sys:String x:Key="Str.Services.ScopeUser">사용자</sys:String>
+  <sys:String x:Key="Str.Services.SipProtectedTooltip">macOS 시스템 무결성 보호(SIP)로 보호되어 읽기 전용입니다.</sys:String>
+
+  <!-- ===================== 설정 페이지 ===================== -->
+  <sys:String x:Key="Str.Settings.General">일반</sys:String>
+  <sys:String x:Key="Str.Settings.WindowManagement">창 관리</sys:String>
+  <sys:String x:Key="Str.Settings.WindowManagementDesc">기본 작업 관리자 창 동작 지정</sys:String>
+  <sys:String x:Key="Str.Settings.Appearance">모양</sys:String>
+  <sys:String x:Key="Str.Settings.OtherOptions">기타 옵션</sys:String>
+  <sys:String x:Key="Str.Settings.OtherOptionsDesc">전체 계정 이름 표시, 모든 프로세스의 기록 표시, 확인 대화 상자</sys:String>
+  <sys:String x:Key="Str.Settings.DisplayAndPlatform">디스플레이 및 플랫폼</sys:String>
+  <sys:String x:Key="Str.Settings.DiagnosticsData">진단 및 데이터</sys:String>
+  <sys:String x:Key="Str.Settings.About">정보</sys:String>
+
+  <sys:String x:Key="Str.Settings.DefaultStartPage">기본 시작 페이지</sys:String>
+  <sys:String x:Key="Str.Settings.DefaultStartPageDesc">작업 관리자가 시작될 때 표시할 페이지 지정</sys:String>
+  <sys:String x:Key="Str.Settings.UpdateSpeed">실시간 업데이트 속도</sys:String>
+  <sys:String x:Key="Str.Settings.UpdateSpeedDesc">시스템 리소스 사용량 보고서를 업데이트할 빈도 선택</sys:String>
+
+  <sys:String x:Key="Str.Settings.AlwaysOnTop">항상 위</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">CtrlShiftEsc를 항상 다른 창 위에 표시합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.MinimizeOnUse">사용 시 최소화</sys:String>
+  <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">다른 애플리케이션으로 전환할 때 자동으로 최소화합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.HideWhenMinimized">최소화할 때 숨기기</sys:String>
+  <sys:String x:Key="Str.Settings.HideWhenMinimizedDesc">시스템 트레이 또는 메뉴 막대 상태 아이콘으로 최소화합니다.</sys:String>
+
+  <sys:String x:Key="Str.Settings.AppTheme">앱 테마</sys:String>
+  <sys:String x:Key="Str.Settings.AppThemeDesc">표시할 앱 테마 선택</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeSystem">시스템 설정 사용</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeLight">밝게</sys:String>
+  <sys:String x:Key="Str.Settings.ThemeDark">어둡게</sys:String>
+
+  <sys:String x:Key="Str.Settings.Language">언어</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageDesc">표시 언어와 숫자 로캘을 즉시 전환합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageSystem">시스템 언어 사용</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageEnglish">English</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageZhCn">简体中文</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageZhTw">繁體中文</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageJaJp">日本語</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageKoKr">한국어</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageDeDe">Deutsch</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageFrFr">Français</sys:String>
+  <sys:String x:Key="Str.Settings.LanguageEsEs">Español</sys:String>
+
+  <sys:String x:Key="Str.Settings.RowDensity">행 밀도</sys:String>
+  <sys:String x:Key="Str.Settings.RowDensityDesc">프로세스 및 서비스 테이블의 세로 행 높이를 조정합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.DensityDefault">기본값 (28px)</sys:String>
+  <sys:String x:Key="Str.Settings.DensityCompact">좁게 (22px)</sys:String>
+
+  <sys:String x:Key="Str.Settings.HeatmapStyle">프로세스 히트맵 스타일</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapStyleDesc">프로세스 리소스 셀의 강도 색상 팔레트를 선택합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapAmber">클래식 앰버</sys:String>
+  <sys:String x:Key="Str.Settings.HeatmapAccent">시스템 강조 색 (Win11)</sys:String>
+
+  <sys:String x:Key="Str.Settings.WindowChromeStyle">창 제목 표시줄 스타일</sys:String>
+  <sys:String x:Key="Str.Settings.WindowChromeStyleDesc">Windows 11 캡션 버튼 또는 기본 플랫폼 창 컨트롤을 선택합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeWindows11">Windows 11</sys:String>
+  <sys:String x:Key="Str.Settings.ChromeNative">기본 플랫폼</sys:String>
+
+  <sys:String x:Key="Str.Settings.ShowFullAccountName">전체 계정 이름 표시</sys:String>
+  <sys:String x:Key="Str.Settings.ShowFullAccountNameDesc">사용자 및 세부 정보 페이지에 전체 도메인 또는 계정 ID를 표시합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.ShowHistoryAllProcesses">모든 프로세스의 기록 표시</sys:String>
+  <sys:String x:Key="Str.Settings.ShowHistoryAllProcessesDesc">앱 기록에 백그라운드 및 명령줄 프로세스를 포함합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEndCritical">중요 프로세스 끝내기 전 확인</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEndCriticalDesc">시스템 중요 프로세스 또는 프로세스 트리를 종료하기 전에 확인을 요청합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEfficiencyMode">효율성 모드 사용 전 확인</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEfficiencyModeDesc">프로세스를 제한하기 전에 설명이 포함된 확인 메시지를 표시합니다.</sys:String>
+
+  <sys:String x:Key="Str.Settings.DiagnosticLogging">진단 로깅</sys:String>
+  <sys:String x:Key="Str.Settings.DiagnosticLoggingDesc">로컬 진단 로그 및 앱 기록 저장소를 관리합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.LogLevel">로그 수준</sys:String>
+  <sys:String x:Key="Str.Settings.OpenLogsFolder">로그 폴더 열기</sys:String>
+  <sys:String x:Key="Str.Settings.ExportDiagnostics">진단 정보 내보내기</sys:String>
+  <sys:String x:Key="Str.Settings.ClearAppHistory">앱 기록 데이터베이스 지우기</sys:String>
+  <sys:String x:Key="Str.Settings.ResetSettings">설정 초기화</sys:String>
+  <sys:String x:Key="Str.Settings.ResetToDefault">기본값으로 초기화</sys:String>
+  <sys:String x:Key="Str.Settings.RestoreDefaults">기본값 복원</sys:String>
+  <sys:String x:Key="Str.Settings.RestoreDefaultsDesc">기본 설정, 테이블 열 레이아웃 및 창 크기를 초기 기본값으로 재설정합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.AboutDesc">기본 OS 원격 분석 의미 체계를 갖춘 크로스 플랫폼 Fluent 2 시스템 모니터입니다.</sys:String>
+  <sys:String x:Key="Str.Settings.CopyVersionInfo">버전 정보 복사</sys:String>
+
+  <!-- ===================== 상태 및 우선 순위 레이블 ===================== -->
+  <sys:String x:Key="Str.Status.Running">실행 중</sys:String>
+  <sys:String x:Key="Str.Status.Suspended">일시 중단됨</sys:String>
+  <sys:String x:Key="Str.Status.Stopped">중지됨</sys:String>
+  <sys:String x:Key="Str.Status.Zombie">좀비</sys:String>
+  <sys:String x:Key="Str.Status.NotResponding">응답 없음</sys:String>
+  <sys:String x:Key="Str.Status.EfficiencyMode">효율성 모드</sys:String>
+  <sys:String x:Key="Str.Status.Enabled">사용</sys:String>
+  <sys:String x:Key="Str.Status.Disabled">사용 안 함</sys:String>
+  <sys:String x:Key="Str.Status.Active">활성</sys:String>
+  <sys:String x:Key="Str.Status.Connected">연결됨</sys:String>
+  <sys:String x:Key="Str.Status.Disconnected">연결 끊김</sys:String>
+  <sys:String x:Key="Str.Status.Failed">실패</sys:String>
+  <sys:String x:Key="Str.Status.Pending">보류 중</sys:String>
+  <sys:String x:Key="Str.Status.Paused">일시 중지됨</sys:String>
+  <sys:String x:Key="Str.Status.LoadedIdle">로드됨 (유휴)</sys:String>
+  <sys:String x:Key="Str.Status.Yes">예</sys:String>
+  <sys:String x:Key="Str.Status.No">아니요</sys:String>
+  <sys:String x:Key="Str.Status.NotSupported">지원되지 않음</sys:String>
+  <sys:String x:Key="Str.Status.VeryLow">매우 낮음</sys:String>
+  <sys:String x:Key="Str.Status.Low">낮음</sys:String>
+  <sys:String x:Key="Str.Status.Moderate">보통</sys:String>
+  <sys:String x:Key="Str.Status.High">높음</sys:String>
+  <sys:String x:Key="Str.Status.VeryHigh">매우 높음</sys:String>
+
+  <sys:String x:Key="Str.Priority.Realtime">실시간</sys:String>
+  <sys:String x:Key="Str.Priority.High">높음</sys:String>
+  <sys:String x:Key="Str.Priority.AboveNormal">높은 우선 순위</sys:String>
+  <sys:String x:Key="Str.Priority.Normal">보통</sys:String>
+  <sys:String x:Key="Str.Priority.BelowNormal">낮은 우선 순위</sys:String>
+  <sys:String x:Key="Str.Priority.Low">낮음</sys:String>
+
+  <sys:String x:Key="Str.Perf.VirtualProcessors">가상 프로세서</sys:String>
+  <sys:String x:Key="Str.Perf.VirtualMachine">가상 머신</sys:String>
+  <sys:String x:Key="Str.Col.UacVirtualization">UAC 가상화</sys:String>
+  <sys:String x:Key="Str.Uac.NotAllowed">허용되지 않음</sys:String>
+  <sys:String x:Key="Str.Startup.ReadOnlyTooltip">이 시작 항목을 변경하려면 관리자 권한이 필요합니다.</sys:String>
+  <sys:String x:Key="Str.Services.ReadOnlyTooltip">이 서비스를 제어하려면 관리자 권한이 필요합니다.</sys:String>
+
+  <!-- ===================== 대화 상자 ===================== -->
+  <sys:String x:Key="Str.Dialog.Ok">확인</sys:String>
+  <sys:String x:Key="Str.Dialog.Cancel">취소</sys:String>
+  <sys:String x:Key="Str.Dialog.Close">닫기</sys:String>
+  <sys:String x:Key="Str.Dialog.Browse">찾아보기...</sys:String>
+  <sys:String x:Key="Str.Dialog.DoNotAskAgain">다시 묻지 않음</sys:String>
+
+  <sys:String x:Key="Str.Dialog.RunTask.Title">새 작업 만들기</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">열려는 프로그램, 폴더, 문서 또는 인터넷 리소스 이름을 입력하면 CtrlShiftEsc에서 엽니다.</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">열기:</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.RunElevated">관리자 권한으로 이 작업 만들기</sys:String>
+
+  <sys:String x:Key="Str.Dialog.EndCritical.Title">{0}을(를) 끝내시겠습니까?</sys:String>
+  <sys:String x:Key="Str.Dialog.EndCritical.Body">이 프로세스(PID {1})를 끝내면 시스템이 불안정해지거나 저장하지 않은 데이터가 손실될 수 있습니다.</sys:String>
+  <sys:String x:Key="Str.Dialog.EndCritical.ConfirmCheck">저장하지 않은 데이터를 버리고 프로세스 끝내기</sys:String>
+
+  <sys:String x:Key="Str.Dialog.EndTree.Title">{0}의 프로세스 트리를 끝내시겠습니까?</sys:String>
+  <sys:String x:Key="Str.Dialog.EndTree.Body">{0}(PID {1}) 및 하위 프로세스 {2}개가 즉시 종료됩니다. 저장하지 않은 데이터는 손실됩니다.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Efficiency.Title">{0}에 효율성 모드를 켜시겠습니까?</sys:String>
+  <sys:String x:Key="Str.Dialog.Efficiency.Body">효율성 모드는 프로세스 우선 순위를 낮추고 백그라운드 전력 소비를 줄이므로 이 프로세스의 속도가 느려질 수 있습니다.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.ClearHistory.Title">사용 기록을 삭제하시겠습니까?</sys:String>
+  <sys:String x:Key="Str.Dialog.ClearHistory.Body">누적된 모든 로컬 애플리케이션 사용 기록이 지워지고 추적 시작 날짜가 재설정됩니다.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.RestoreDefaults.Title">기본 설정을 복원하시겠습니까?</sys:String>
+  <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">모든 기본 설정, 표시되는 열 및 창 크기가 초기 기본값으로 재설정됩니다. OS 시작 항목은 수정되지 않습니다.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.SelectColumns.Title">열 선택</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Reset">기본 열로 재설정</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Affinity.Title">프로세서 선호도</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;모든 프로세서&gt;</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">macOS XNU 커널은 사용자 공간 프로세스에 결정적 코어별 CPU 선호도 고정 기능을 제공하지 않습니다.</sys:String>
+
+  <sys:String x:Key="Str.Dialog.Disconnect.Title">사용자 세션의 연결을 끊으시겠습니까?</sys:String>
+  <sys:String x:Key="Str.Dialog.Disconnect.Body">{0}의 연결을 끊으시겠습니까? 세션에서 애플리케이션이 계속 실행됩니다.</sys:String>
+  <sys:String x:Key="Str.Dialog.SignOff.Title">사용자 세션을 로그오프하시겠습니까?</sys:String>
+  <sys:String x:Key="Str.Dialog.SignOff.Body">{0}을(를) 로그오프하면 해당 세션에서 실행 중인 모든 애플리케이션이 닫히고 저장하지 않은 데이터가 손실될 수 있습니다.</sys:String>
+
+  <!-- ===================== 메트릭 가용성 도구 설명 ===================== -->
+  <sys:String x:Key="Str.Availability.Unsupported.Label">지원되지 않음</sys:String>
+  <sys:String x:Key="Str.Availability.Unsupported.Tooltip">이 메트릭은 현재 운영 체제 또는 하드웨어에서 지원되지 않습니다.</sys:String>
+
+  <sys:String x:Key="Str.Availability.PermissionDenied.Label">권한 거부됨</sys:String>
+  <sys:String x:Key="Str.Availability.PermissionDenied.Tooltip">이 메트릭을 읽으려면 관리자 권한(Administrator / sudo)이 필요합니다.</sys:String>
+
+  <sys:String x:Key="Str.Availability.TemporarilyUnavailable.Label">일시적으로 사용할 수 없음</sys:String>
+  <sys:String x:Key="Str.Availability.TemporarilyUnavailable.Tooltip">이 메트릭을 일시적으로 사용할 수 없습니다(다음 샘플링 간격을 대기 중이거나 대상 프로세스가 종료됨).</sys:String>
+
+  <sys:String x:Key="Str.Availability.NotApplicable.Label">해당 없음</sys:String>
+  <sys:String x:Key="Str.Availability.NotApplicable.Tooltip">이 메트릭은 이 장치, 프로세스 또는 시스템 아키텍처에 적용되지 않습니다.</sys:String>
+
+  <sys:String x:Key="Str.Availability.CollectionFailed.Label">수집 실패</sys:String>
+  <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">예기치 않은 OS 원격 분석 오류로 인해 이 메트릭을 수집하지 못했습니다.</sys:String>
+
+</ResourceDictionary>
