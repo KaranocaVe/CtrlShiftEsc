@@ -28,28 +28,45 @@ env:
   DOTNET_NOLOGO: 1
 
 jobs:
-  rust-lint-and-audit:
-    name: Rust Lint, Deny & Audit
+  lint-and-audit:
+    name: Lint, Format & Security Audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: core -> target
-      - name: Check formatting
-        working-directory: core
-        run: cargo fmt --all -- --check
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: Install just and cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just,cargo-deny
+
+      - name: Restore .NET packages & enforce NuGetAudit
+        run: just restore-dotnet
+
+      - name: Check formatting (justfile, Rust, .NET)
+        run: just fmt-check
+
       - name: Clippy (strict)
-        working-directory: core
-        run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Install cargo-deny
-        uses: taiki-e/install-action@cargo-deny
+        run: just clippy-host
+
       - name: License & advisory policy (cargo-deny)
-        working-directory: core
-        run: cargo deny --config deny.toml check licenses advisories bans sources
+        run: just deny
+
+      - name: Report .NET vulnerable packages
+        run: just audit-dotnet
 
   build-and-test:
     name: Build & Test (${{ matrix.name }})
@@ -95,13 +112,16 @@ jobs:
             run_tests: true
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libdbus-1-dev libx11-6 libice6 libsm6 libfontconfig1 libfreetype6
+        run: just install-linux-deps
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -113,48 +133,39 @@ jobs:
           workspaces: core -> target
           key: ${{ matrix.rust_target }}
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
           cache: true
           cache-dependency-path: Directory.Packages.props
 
-      - name: Build Rust Core, FFI & CLI
-        working-directory: core
-        run: |
-          cargo clippy --workspace --all-targets --target ${{ matrix.rust_target }} -- -D warnings
-          cargo build --release --target ${{ matrix.rust_target }} -p ctrlshiftesc-ffi -p cse-cli
+      - name: Clippy (target)
+        run: just clippy ${{ matrix.rust_target }}
 
-      - name: Run Rust Core Tests & CLI Smoke Check
+      - name: Build Rust Core, FFI & CLI
+        run: just build-rust ${{ matrix.rust_target }}
+
+      - name: Run Rust Core Tests
         if: matrix.run_tests
-        working-directory: core
-        shell: bash
-        run: |
-          cargo test --workspace --target ${{ matrix.rust_target }}
-          ./target/${{ matrix.rust_target }}/release/cse-cli capabilities
-          ./target/${{ matrix.rust_target }}/release/cse-cli info
-          ./target/${{ matrix.rust_target }}/release/cse-cli snapshot --top 5
+        run: just test-rust ${{ matrix.rust_target }}
+
+      - name: Run cse-cli Smoke Check
+        if: matrix.run_tests
+        run: just smoke-cli ${{ matrix.rust_target }}
 
       - name: Stage native FFI binary
-        shell: bash
-        run: |
-          mkdir -p "src/CtrlShiftEsc.Managed/runtimes/${{ matrix.rid }}/native"
-          cp "core/target/${{ matrix.rust_target }}/release/${{ matrix.lib_name }}" "src/CtrlShiftEsc.Managed/runtimes/${{ matrix.rid }}/native/"
+        run: just stage ${{ matrix.rid }} ${{ matrix.rust_target }} ${{ matrix.lib_name }}
 
       - name: Build .NET Solution
-        run: dotnet build CtrlShiftEsc.sln -c Release
+        run: just build-dotnet
 
       - name: Run .NET FFI & Avalonia Headless Tests
         if: matrix.run_tests
-        run: dotnet test CtrlShiftEsc.sln -c Release --no-build --logger "trx;LogFileName=test-results.trx"
-
-      - name: Check .NET Vulnerable Packages
-        if: matrix.name == 'Linux x64'
-        run: dotnet list CtrlShiftEsc.sln package --vulnerable --include-transitive
+        run: just test-dotnet
 
       - name: Upload Native Core Binary (Windows ARM64)
         if: matrix.rid == 'win-arm64'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: native-core-win-arm64
           path: core/target/aarch64-pc-windows-msvc/release/ctrlshiftesc_core.dll
@@ -162,7 +173,7 @@ jobs:
 
       - name: Upload Visual Regression Artifacts on Failure
         if: failure() && matrix.run_tests
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-artifacts-${{ matrix.rid }}
           path: |

@@ -7,22 +7,44 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.1.0)"
+        description: "Release tag (e.g. v0.10.0)"
         required: true
         type: string
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
 
 jobs:
+  verify-tag:
+    name: Verify Release Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - name: Verify SemVer tag and manifests
+        id: ver
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          just verify-version "${RELEASE_TAG}"
+          echo "tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+
   build-packages:
     name: Package (${{ matrix.name }})
+    needs: verify-tag
     strategy:
       fail-fast: false
       matrix:
@@ -32,54 +54,43 @@ jobs:
             rust_target: aarch64-apple-darwin
             rid: osx-arm64
             lib_name: libctrlshiftesc_core.dylib
-            kind: macos
           - name: macOS x64
             os: macos-15
             rust_target: x86_64-apple-darwin
             rid: osx-x64
             lib_name: libctrlshiftesc_core.dylib
-            kind: macos
           - name: Windows x64
             os: windows-latest
             rust_target: x86_64-pc-windows-msvc
             rid: win-x64
             lib_name: ctrlshiftesc_core.dll
-            kind: windows
           - name: Windows ARM64
             os: windows-11-arm
             rust_target: aarch64-pc-windows-msvc
             rid: win-arm64
             lib_name: ctrlshiftesc_core.dll
-            kind: windows
           - name: Linux x64
             os: ubuntu-latest
             rust_target: x86_64-unknown-linux-gnu
             rid: linux-x64
             lib_name: libctrlshiftesc_core.so
-            kind: linux
           - name: Linux ARM64
             os: ubuntu-24.04-arm
             rust_target: aarch64-unknown-linux-gnu
             rid: linux-arm64
             lib_name: libctrlshiftesc_core.so
-            kind: linux
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Determine release version
-        id: ver
-        shell: bash
-        run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
 
-      - name: Install Linux deps
+      - name: Install Linux dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libdbus-1-dev libx11-6 libice6 libsm6 libfontconfig1 libfreetype6
+        run: just install-linux-deps
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -90,76 +101,54 @@ jobs:
           workspaces: core -> target
           key: release-${{ matrix.rust_target }}
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
           cache: true
           cache-dependency-path: Directory.Packages.props
 
-      - name: Build Rust FFI & CLI
-        working-directory: core
-        run: cargo build --release --target ${{ matrix.rust_target }} -p ctrlshiftesc-ffi -p cse-cli
+      - name: Build, stage, publish & package
+        run: just release-package ${{ needs.verify-tag.outputs.version }} ${{ matrix.rid }} ${{ matrix.rust_target }} ${{ matrix.lib_name }}
 
-      - name: Stage native library
-        shell: bash
-        run: |
-          mkdir -p "src/CtrlShiftEsc.Managed/runtimes/${{ matrix.rid }}/native"
-          cp "core/target/${{ matrix.rust_target }}/release/${{ matrix.lib_name }}" "src/CtrlShiftEsc.Managed/runtimes/${{ matrix.rid }}/native/"
-
-      - name: Publish self-contained .NET App
-        run: >
-          dotnet publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj
-          -c Release
-          -r ${{ matrix.rid }}
-          --self-contained true
-          -p:PublishSingleFile=false
-          -p:Version=${{ steps.ver.outputs.version }}
-          -o dist/publish-${{ matrix.rid }}
-
-      - name: Package macOS (.app + .dmg)
-        if: matrix.kind == 'macos'
-        shell: bash
-        run: bash packaging/macos/bundle.sh "${{ steps.ver.outputs.version }}" "${{ matrix.rid }}" "dist/publish-${{ matrix.rid }}" "dist/release"
-
-      - name: Package Windows (Portable ZIP)
-        if: matrix.kind == 'windows'
-        shell: pwsh
-        run: ./packaging/windows/package.ps1 -Version "${{ steps.ver.outputs.version }}" -Rid "${{ matrix.rid }}" -PublishDir "dist/publish-${{ matrix.rid }}" -OutDir "dist/release"
-
-      - name: Package Linux (tar.gz + .deb)
-        if: matrix.kind == 'linux'
-        shell: bash
-        run: bash packaging/linux/package.sh "${{ steps.ver.outputs.version }}" "${{ matrix.rid }}" "dist/publish-${{ matrix.rid }}" "dist/release"
-
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.rid }}
           path: dist/release/*
 
   publish-release:
     name: Publish GitHub Release & Checksums
-    needs: build-packages
+    needs: [verify-tag, build-packages]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - uses: actions/download-artifact@v8
         with:
           path: dist/all
           merge-multiple: true
+
       - name: Generate SHA-256 checksums
-        working-directory: dist/all
-        run: |
-          sha256sum * > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+        run: just checksums dist/all
+
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: "dist/all/*"
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify-tag.outputs.tag }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          gh release create "${TAG}" dist/all/* \
-            --title "CtrlShiftEsc ${TAG}" \
+          gh release create "${RELEASE_TAG}" dist/all/* \
+            --title "CtrlShiftEsc ${RELEASE_TAG}" \
             --generate-notes
