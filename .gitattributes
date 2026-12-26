@@ -26,6 +26,7 @@ src/CtrlShiftEsc.Managed/Interop/NativeMethods.g.cs linguist-generated=true
 *.webp binary
 *.ico binary
 *.icns binary
+*.car binary
 *.ttf binary
 *.otf binary
 *.csesnap binary

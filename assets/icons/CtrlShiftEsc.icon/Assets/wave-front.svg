@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="front-wave" x1="0" y1="0.42" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D2F2FF" />
+      <stop offset="48%" stop-color="#96DDFF" />
+      <stop offset="100%" stop-color="#58C2F8" />
+    </linearGradient>
+  </defs>
+  <!-- Foreground double-peak telemetry waveform mapped from app-icon.svg onto 1024x1024 macOS canvas -->
+  <path d="M -32,684 L 138,684 C 186,684 208,434 272,434 C 336,434 450,756 534,756 C 612,756 638,426 712,426 C 786,426 812,606 862,606 L 1056,606 L 1056,1056 L -32,1056 Z" fill="url(#front-wave)" />
+</svg>

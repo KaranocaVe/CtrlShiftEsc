@@ -1,0 +1,109 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.03922,0.44314,0.78824,1.00000",
+      "srgb:0.01569,0.28235,0.58039,1.00000"
+    ]
+  },
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.03922,0.44314,0.78824,1.00000",
+          "srgb:0.01569,0.28235,0.58039,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.03922,0.12941,0.25882,1.00000",
+          "srgb:0.01961,0.06275,0.13725,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "FrontWave",
+      "layers": [
+        {
+          "name": "FrontTelemetryWave",
+          "image-name": "wave-front.svg",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.74510,0.92941,1.00000,1.00000",
+                  "srgb:0.35294,0.76863,0.98824,1.00000"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.40
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.22
+      },
+      "specular": true
+    },
+    {
+      "name": "MiddleWave",
+      "layers": [
+        {
+          "name": "MiddleTelemetryWave",
+          "image-name": "wave-mid.svg",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.16863,0.70196,0.96863,1.00000",
+                  "srgb:0.06275,0.43137,0.81176,1.00000"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.44
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.26
+      },
+      "specular": true
+    },
+    {
+      "name": "TelemetryGrid",
+      "layers": [
+        {
+          "name": "Grid",
+          "image-name": "telemetry-grid.svg",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.0
+      },
+      "specular": false
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}
