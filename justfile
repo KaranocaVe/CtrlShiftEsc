@@ -424,6 +424,7 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     ls -lh "${OUT_DIR}"
 
 # Package Windows release artifact (portable .zip)
+[extension('.ps1')]
 [group('release')]
 [windows]
 package version rid=default_rid publish_dir="" out_dir="dist/release":
@@ -482,6 +483,7 @@ clean:
     find src tests -type d \( -name bin -o -name obj -o -name TestResults \) -prune -exec rm -rf {} +
 
 # Clean Rust, .NET, staged native binaries, and dist outputs
+[extension('.ps1')]
 [group('dev')]
 [windows]
 clean:
