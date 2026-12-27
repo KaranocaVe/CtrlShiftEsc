@@ -21,6 +21,13 @@ public static class MotionPolicy
     /// </summary>
     public static bool ForceDisabled { get; set; }
 
+    /// <summary>
+    /// Optional override used by tests to exercise enabled or disabled motion paths
+    /// deterministically regardless of host OS accessibility settings (e.g. Windows Server
+    /// runners where <c>SPI_GETCLIENTAREAANIMATION</c> defaults to disabled).
+    /// </summary>
+    public static bool? OverrideEnabled { get; set; }
+
     /// <summary>WinUI 3 Fluent 2 Decelerate / FastOutSlowIn curve: cubic-bezier(0.1, 0.9, 0.2, 1.0).</summary>
     public static readonly SplineEasing DecelerateEasing = new(0.1, 0.9, 0.2, 1.0);
 
@@ -42,6 +49,11 @@ public static class MotionPolicy
             if (ForceDisabled || Design.IsDesignMode)
             {
                 return false;
+            }
+
+            if (OverrideEnabled.HasValue)
+            {
+                return OverrideEnabled.Value;
             }
 
             if (Application.Current is App { IsAutomationRun: true })

@@ -390,6 +390,7 @@ public sealed class PerformanceAndAnimationTests
         // 1. FrameAnimator commits Frame-0 start state synchronously when motion is enabled (zero 1-frame flash)
         //    and snaps synchronously to 1.0 when MotionPolicy.ForceDisabled is true.
         bool prevForceDisabled = MotionPolicy.ForceDisabled;
+        bool? prevOverrideEnabled = MotionPolicy.OverrideEnabled;
         var hostWindow = new Window { Width = 240, Height = 160 };
         var box = new Border { Width = 40, Height = 40 };
         hostWindow.Content = box;
@@ -403,6 +404,7 @@ public sealed class PerformanceAndAnimationTests
             bool completed = false;
 
             MotionPolicy.ForceDisabled = false;
+            MotionPolicy.OverrideEnabled = true;
             animator.Run(
                 box,
                 TimeSpan.FromMilliseconds(180),
@@ -434,6 +436,7 @@ public sealed class PerformanceAndAnimationTests
         }
         finally
         {
+            MotionPolicy.OverrideEnabled = prevOverrideEnabled;
             MotionPolicy.ForceDisabled = prevForceDisabled;
             hostWindow.Close();
             DispatcherPump.Flush();
