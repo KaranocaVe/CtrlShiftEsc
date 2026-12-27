@@ -42,6 +42,8 @@
             </StackPanel>
           </Button>
 
+          <Border Classes="commandbar-sep" />
+
           <Button Classes="command-btn"
                   Command="{Binding StartServiceCommand}"
                   IsEnabled="{Binding CanStartSelected}"
@@ -137,7 +139,7 @@
                 CommandParameter="Name"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
-                Padding="16,0,6,2">
+                Padding="10,0,6,2">
           <Grid RowDefinitions="9,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByName}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
@@ -162,7 +164,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Pid}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Pid}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
         <Thumb Grid.Column="1" Classes="col-resizer" Tag="Pid" ZIndex="2" />
@@ -221,7 +223,6 @@
             <TextBlock Grid.Row="1" Text="{Binding GroupColumnHeader}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="4" Classes="col-resizer" Tag="Group" ZIndex="2" />
       </Grid>
     </Border>
 
@@ -256,15 +257,15 @@
             <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto"
                   Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=22}"
                   ToolTip.Tip="{Binding ReadOnlyTooltip}">
-              <!-- Name + Win11 14x14 interlocking gear icon -->
+              <!-- Name + subtle Win11 12x12 monochrome interlocking gear icon -->
               <Border Grid.Column="0"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).NameColWidth, FallbackValue=168}"
                       Padding="10,0,6,0"
                       ClipToBounds="True">
-                <Grid ColumnDefinitions="14,*" ColumnSpacing="6">
+                <Grid ColumnDefinitions="12,*" ColumnSpacing="6">
                   <Image Grid.Column="0"
                          Source="{DynamicResource CseServiceGearIcon}"
-                         Width="14" Height="14"
+                         Width="12" Height="12"
                          Stretch="Uniform"
                          VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1"
@@ -272,18 +273,19 @@
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="12"
                              FontWeight="Normal"
+                             LineHeight="16"
                              Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                              VerticalAlignment="Center"
                              TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding Name}" />
                 </Grid>
               </Border>
-              <!-- PID -->
+              <!-- PID (left-aligned matching live Win11 Services) -->
               <Border Grid.Column="1"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).PidColWidth, FallbackValue=56}"
-                      Padding="4,0,6,0"
+                      Padding="6,0,6,0"
                       ClipToBounds="True">
-                <TextBlock Text="{Binding PidText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding PidText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Description -->
               <Border Grid.Column="2"
@@ -293,10 +295,10 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
+                           LineHeight="16"
                            Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                            VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"
-                           ToolTip.Tip="{Binding Description}" />
+                           TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Status (clean plain 12px Regular text, NO dot) -->
               <Border Grid.Column="3"
@@ -307,6 +309,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
+                           LineHeight="16"
                            Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
@@ -320,6 +323,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
+                           LineHeight="16"
                            Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"

@@ -24,22 +24,63 @@ public static class UiConverters
         s => !string.IsNullOrWhiteSpace(s));
 
     public static readonly IValueConverter SeverityAccentBrush = new FuncValueConverter<string?, IBrush>(severity =>
-        severity?.ToLowerInvariant() switch
+    {
+        string key = severity?.ToLowerInvariant() switch
+        {
+            "success" => "CseSuccessBrush",
+            "warning" => "CseCautionBrush",
+            "error" => "CseCriticalBrush",
+            _ => "CseAccentBrush",
+        };
+        if (Application.Current is { } app &&
+            app.TryGetResource(key, app.ActualThemeVariant, out object? val) &&
+            val is IBrush brush)
+        {
+            return brush;
+        }
+
+        return severity?.ToLowerInvariant() switch
         {
             "success" => SuccessAccentBrush,
             "warning" => WarningAccentBrush,
             "error" => ErrorAccentBrush,
             _ => InfoAccentBrush,
-        });
+        };
+    });
 
     public static readonly IValueConverter SeverityBackgroundBrush = new FuncValueConverter<string?, IBrush>(severity =>
-        severity?.ToLowerInvariant() switch
+    {
+        string key = severity?.ToLowerInvariant() switch
+        {
+            "success" => "CseBannerSuccessBgBrush",
+            "warning" => "CseBannerWarningBgBrush",
+            "error" => "CseBannerErrorBgBrush",
+            _ => "CseBannerInfoBgBrush",
+        };
+        if (Application.Current is { } app &&
+            app.TryGetResource(key, app.ActualThemeVariant, out object? val) &&
+            val is IBrush brush)
+        {
+            return brush;
+        }
+
+        return severity?.ToLowerInvariant() switch
         {
             "success" => SuccessBackgroundBrush,
             "warning" => WarningBackgroundBrush,
             "error" => ErrorBackgroundBrush,
             _ => InfoBackgroundBrush,
-        });
+        };
+    });
+
+    public static readonly IValueConverter SeverityIconGeometry = new FuncValueConverter<string?, StreamGeometry?>(severity =>
+        LookupIcon(severity?.ToLowerInvariant() switch
+        {
+            "success" => "Icon.Checkmark.Filled",
+            "warning" => "Icon.Warning.Filled",
+            "error" => "Icon.Dismiss.Filled",
+            _ => "Icon.Info.Filled",
+        }));
 
     public static StreamGeometry? LookupIcon(string key)
     {

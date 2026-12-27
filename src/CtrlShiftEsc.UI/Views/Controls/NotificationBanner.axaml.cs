@@ -14,6 +14,9 @@ public partial class NotificationBanner : UserControl
     public static readonly StyledProperty<Thickness> BannerMarginProperty =
         AvaloniaProperty.Register<NotificationBanner, Thickness>(nameof(BannerMargin), new Thickness(12, 10, 12, 0));
 
+    public static readonly StyledProperty<string?> BannerSeverityProperty =
+        AvaloniaProperty.Register<NotificationBanner, string?>(nameof(BannerSeverity), "info");
+
     private readonly TranslateTransform _bannerTranslate = new(0.0, 0.0);
     private readonly FrameAnimator _bannerAnimator = new();
 
@@ -21,6 +24,7 @@ public partial class NotificationBanner : UserControl
     {
         InitializeComponent();
         BannerCard.RenderTransform = _bannerTranslate;
+        ApplySeverityClasses(BannerSeverity);
     }
 
     public Thickness BannerMargin
@@ -29,10 +33,20 @@ public partial class NotificationBanner : UserControl
         set => SetValue(BannerMarginProperty, value);
     }
 
+    public string? BannerSeverity
+    {
+        get => GetValue(BannerSeverityProperty);
+        set => SetValue(BannerSeverityProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsVisibleProperty && BannerCard is not null)
+        if (change.Property == BannerSeverityProperty && BannerCard is not null)
+        {
+            ApplySeverityClasses(change.GetNewValue<string?>());
+        }
+        else if (change.Property == IsVisibleProperty && BannerCard is not null)
         {
             if (change.GetNewValue<bool>() && MotionPolicy.IsEnabled)
             {
@@ -45,6 +59,14 @@ public partial class NotificationBanner : UserControl
                 BannerCard.Opacity = 1.0;
             }
         }
+    }
+
+    private void ApplySeverityClasses(string? severity)
+    {
+        string normalized = severity?.ToLowerInvariant() ?? "info";
+        BannerCard.Classes.Set("severity-success", normalized == "success");
+        BannerCard.Classes.Set("severity-warning", normalized == "warning");
+        BannerCard.Classes.Set("severity-error", normalized == "error");
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

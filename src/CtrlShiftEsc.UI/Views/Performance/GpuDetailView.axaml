@@ -40,7 +40,7 @@
                                         PrimarySeries="{Binding ActiveGpuOverallSeries}"
                                         StrokeColor="{Binding GpuStrokeColor}"
                                         FillColor="{Binding GpuFillColor}"
-                                        BorderColor="#FF757575"
+                                        BorderColor="{DynamicResource CseChartBorderColor}"
                                         GridColor="{DynamicResource CseChartGridColor}"
                                         MaxValue="100"
                                         SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
@@ -71,8 +71,8 @@
                                             MinHeight="80"
                                             PrimarySeries="{Binding ActiveGpu3dSeries}"
                                             StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                            BorderColor="#FF757575" GridColor="{DynamicResource CseChartGridColor}"
-                                            MaxValue="100" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.Engine3D}" />
+                                            BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
+                                            MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.Engine3D}" />
           </Grid>
           <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,*">
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
@@ -84,8 +84,8 @@
                                             MinHeight="80"
                                             PrimarySeries="{Binding ActiveGpuCopySeries}"
                                             StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                            BorderColor="#FF757575" GridColor="{DynamicResource CseChartGridColor}"
-                                            MaxValue="100" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineCopy}" />
+                                            BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
+                                            MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineCopy}" />
           </Grid>
           <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,*">
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
@@ -97,8 +97,8 @@
                                             MinHeight="80"
                                             PrimarySeries="{Binding ActiveGpuDecodeSeries}"
                                             StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                            BorderColor="#FF757575" GridColor="{DynamicResource CseChartGridColor}"
-                                            MaxValue="100" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineVideoDecode}" />
+                                            BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
+                                            MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineVideoDecode}" />
           </Grid>
           <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*">
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
@@ -110,8 +110,8 @@
                                             MinHeight="80"
                                             PrimarySeries="{Binding ActiveGpuEncodeSeries}"
                                             StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                            BorderColor="#FF757575" GridColor="{DynamicResource CseChartGridColor}"
-                                            MaxValue="100" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineVideoEncode}" />
+                                            BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
+                                            MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineVideoEncode}" />
           </Grid>
         </Grid>
 
@@ -133,7 +133,7 @@
                                       PrimarySeries="{Binding ActiveGpuMemorySeries}"
                                       StrokeColor="{Binding GpuStrokeColor}"
                                       FillColor="{Binding GpuFillColor}"
-                                      BorderColor="#FF757575"
+                                      BorderColor="{DynamicResource CseChartBorderColor}"
                                       GridColor="{DynamicResource CseChartGridColor}"
                                       MaxValue="100"
                                       SampleIntervalSeconds="{Binding SampleIntervalSeconds}"

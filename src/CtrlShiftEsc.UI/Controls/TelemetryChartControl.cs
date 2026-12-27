@@ -1105,7 +1105,7 @@ public sealed class TelemetryChartControl : Control
                     return string.Format(culture, "{0:0.#} MB{1}", value, perSec);
                 }
 
-                return string.Format(culture, "{0:0} KB{1}", Math.Round(value * 1000.0), perSec);
+                return string.Format(culture, "{0:0} KB{1}", Math.Round(value * 1024.0), perSec);
             }
 
             if (trimmedUnit.Equals("Kbps", StringComparison.OrdinalIgnoreCase))
@@ -1212,7 +1212,7 @@ public sealed class TelemetryChartControl : Control
 
                 var drawTopScaleLine = renderParams.ShowTopScaleLine && plotHeight >= 16.0;
                 var topScaleY = drawTopScaleLine
-                    ? Math.Floor(plotTop + (plotHeight * 0.20)) + 0.5
+                    ? Math.Floor(plotTop + (plotHeight * 0.10)) + 0.5
                     : 0.0;
 
                 // 1. Crisp 1px pixel-aligned neutral gray gridlines
@@ -1248,11 +1248,11 @@ public sealed class TelemetryChartControl : Control
                     }
                 }
 
-                // 1b. Subtle horizontal dashed scale reference line near the top of auto-scaling throughput charts
+                // 1b. Subtle horizontal scale reference line near top of auto-scaling throughput charts (90% line matching Win11)
                 if (drawTopScaleLine)
                 {
-                    var scaleColor = Color.FromArgb(0x66, renderParams.BorderColor.R, renderParams.BorderColor.G, renderParams.BorderColor.B);
-                    var scalePen = new ImmutablePen(new ImmutableSolidColorBrush(scaleColor), 1.0, SecondaryDashStyle);
+                    var scaleColor = Color.FromArgb(0x55, renderParams.BorderColor.R, renderParams.BorderColor.G, renderParams.BorderColor.B);
+                    var scalePen = new ImmutablePen(new ImmutableSolidColorBrush(scaleColor), 1.0);
                     context.DrawLine(scalePen, new Point(plotLeft + 1.0, topScaleY), new Point(plotRight - 1.0, topScaleY));
                 }
 

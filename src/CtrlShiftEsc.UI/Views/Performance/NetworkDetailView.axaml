@@ -37,7 +37,7 @@
                                     SecondaryStyle="DashedLine"
                                     StrokeColor="{Binding NetStrokeColor}"
                                     FillColor="{Binding NetFillColor}"
-                                    BorderColor="#FF757575"
+                                    BorderColor="{DynamicResource CseChartBorderColor}"
                                     GridColor="{DynamicResource CseChartGridColor}"
                                     MaxValue="100"
                                     AutoScale="True"
@@ -56,8 +56,8 @@
       <StackPanel Grid.Column="0" MinWidth="148" Spacing="8" VerticalAlignment="Top">
         <!-- Send: crisp 1.5x32 fine-dashed vertical legend bar -->
         <StackPanel Orientation="Horizontal">
-          <Line StartPoint="1,0" EndPoint="1,32"
-                Width="2" Height="32"
+          <Line StartPoint="0.75,0" EndPoint="0.75,32"
+                Width="1.5" Height="32"
                 Stroke="{DynamicResource CseChartNetworkBrush}"
                 StrokeThickness="1.5"
                 StrokeDashArray="1.2,1.2"
@@ -69,9 +69,9 @@
           </StackPanel>
         </StackPanel>
 
-        <!-- Receive: crisp 2x32 solid vertical legend bar -->
+        <!-- Receive: crisp 1.5x32 solid vertical legend bar -->
         <StackPanel Orientation="Horizontal">
-          <Border Width="2" Height="32"
+          <Border Width="1.5" Height="32"
                   Background="{DynamicResource CseChartNetworkBrush}"
                   VerticalAlignment="Center"
                   Margin="0,2,8,0" />

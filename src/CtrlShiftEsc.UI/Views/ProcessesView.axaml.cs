@@ -19,6 +19,28 @@ public partial class ProcessesView : UserControl
         VirtualizedChevronBehavior.Attach(ProcessListBox);
         TableScrollAnchorBehavior.Attach(ProcessListBox);
         ColumnResizeHelper.Attach(this, key => DataContext is ProcessesViewModel vm ? vm.BeginColumnResize(key) : null);
+        ProcessListBox.ContainerPrepared += OnProcessContainerPrepared;
+        ProcessListBox.ContainerClearing += OnProcessContainerClearing;
+        ProcessListBox.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    private static void OnProcessContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container is ListBoxItem item)
+        {
+            bool isTier = item.DataContext is ProcessRowViewModel { IsTierHeader: true };
+            item.Classes.Set("tier-header", isTier);
+            item.Focusable = !isTier;
+        }
+    }
+
+    private static void OnProcessContainerClearing(object? sender, ContainerClearingEventArgs e)
+    {
+        if (e.Container is ListBoxItem item)
+        {
+            item.Classes.Remove("tier-header");
+            item.Focusable = true;
+        }
     }
 
     private void OnRunNewTaskClick(object? sender, RoutedEventArgs e)
@@ -84,6 +106,33 @@ public partial class ProcessesView : UserControl
         {
             vm.ToggleRowExpandedCommand.Execute(row);
             e.Handled = true;
+        }
+        else if (e.Key is Key.Down or Key.Up)
+        {
+            int idx = vm.Rows.IndexOf(row);
+            int dir = e.Key == Key.Down ? 1 : -1;
+            int next = idx + dir;
+            if (idx >= 0 && next >= 0 && next < vm.Rows.Count && vm.Rows[next].IsTierHeader)
+            {
+                int skipTo = next + dir;
+                while (skipTo >= 0 && skipTo < vm.Rows.Count && vm.Rows[skipTo].IsTierHeader)
+                {
+                    skipTo += dir;
+                }
+
+                if (skipTo >= 0 && skipTo < vm.Rows.Count)
+                {
+                    vm.SelectedRow = vm.Rows[skipTo];
+                    ProcessListBox.ScrollIntoView(vm.Rows[skipTo]);
+                    ProcessListBox.UpdateLayout();
+                    if (ProcessListBox.ContainerFromIndex(skipTo) is Control nextContainer)
+                    {
+                        nextContainer.Focus();
+                    }
+                }
+
+                e.Handled = true;
+            }
         }
     }
 }

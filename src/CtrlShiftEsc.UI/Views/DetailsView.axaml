@@ -34,6 +34,8 @@
             </StackPanel>
           </Button>
 
+          <Border Classes="commandbar-sep" />
+
           <Button Classes="command-btn"
                   Command="{Binding EndTaskCommand}"
                   IsEnabled="{Binding HasSelection}"
@@ -115,7 +117,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="7" Height="7" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Pid}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Pid}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
         <Thumb Grid.Column="1" Classes="col-resizer" Tag="Pid" ZIndex="2" />
@@ -296,6 +298,7 @@
 
         <!-- Description -->
         <Button Grid.Column="11"
+                MinWidth="180"
                 Classes="col-header borderless"
                 Command="{Binding SortByCommand}"
                 CommandParameter="Description"
@@ -377,18 +380,19 @@
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="12"
                              FontWeight="Normal"
+                             LineHeight="16"
                              Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                              VerticalAlignment="Center"
                              TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding Name}" />
                 </Grid>
               </Border>
-              <!-- PID -->
+              <!-- PID (left-aligned matching live Win11 Details) -->
               <Border Grid.Column="1"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).PidColWidth, FallbackValue=56}"
-                      Padding="4,0,6,0"
+                      Padding="6,0,6,0"
                       ClipToBounds="True">
-                <TextBlock Text="{Binding PidText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding PidText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Status -->
               <Border Grid.Column="2"
@@ -399,6 +403,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
+                           LineHeight="16"
                            Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
@@ -412,6 +417,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
+                           LineHeight="16"
                            Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />

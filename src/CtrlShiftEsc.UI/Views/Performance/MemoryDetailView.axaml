@@ -36,7 +36,7 @@
                                     PrimarySeries="{Binding MemorySeries}"
                                     StrokeColor="{Binding MemoryStrokeColor}"
                                     FillColor="{Binding MemoryFillColor}"
-                                    BorderColor="#FF757575"
+                                    BorderColor="{DynamicResource CseChartBorderColor}"
                                     GridColor="{DynamicResource CseChartGridColor}"
                                     MaxValue="100"
                                     SampleIntervalSeconds="{Binding SampleIntervalSeconds}"

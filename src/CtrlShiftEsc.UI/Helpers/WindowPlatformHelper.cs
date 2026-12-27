@@ -15,6 +15,9 @@ public static class WindowPlatformHelper
 {
     private const double EdgeGripThickness = 5.0;
     private const double CornerGripSize = 10.0;
+    private const double CaptionButtonsWidth = 138.0;
+    private const double CaptionButtonsHeight = 32.0;
+    private const double TopRightCornerGripSize = 3.0;
 
     /// <summary>
     /// Enables pixel-snapped layout rounding globally and applies the optimal platform-native
@@ -93,15 +96,15 @@ public static class WindowPlatformHelper
             return grip;
         }
 
-        // 4 straight edges (leave corners clear for corner grips)
-        CreateGrip(WindowEdge.North, StandardCursorType.SizeNorthSouth, HorizontalAlignment.Stretch, VerticalAlignment.Top, double.NaN, EdgeGripThickness, new Thickness(CornerGripSize, 0, CornerGripSize, 0), 90);
+        // 4 straight edges (leave corners and top-right 3x46 Win11 caption buttons clear)
+        CreateGrip(WindowEdge.North, StandardCursorType.SizeNorthSouth, HorizontalAlignment.Stretch, VerticalAlignment.Top, double.NaN, EdgeGripThickness, new Thickness(CornerGripSize, 0, CaptionButtonsWidth, 0), 90);
         CreateGrip(WindowEdge.South, StandardCursorType.SizeNorthSouth, HorizontalAlignment.Stretch, VerticalAlignment.Bottom, double.NaN, EdgeGripThickness, new Thickness(CornerGripSize, 0, CornerGripSize, 0), 90);
         CreateGrip(WindowEdge.West, StandardCursorType.SizeWestEast, HorizontalAlignment.Left, VerticalAlignment.Stretch, EdgeGripThickness, double.NaN, new Thickness(0, CornerGripSize, 0, CornerGripSize), 90);
-        CreateGrip(WindowEdge.East, StandardCursorType.SizeWestEast, HorizontalAlignment.Right, VerticalAlignment.Stretch, EdgeGripThickness, double.NaN, new Thickness(0, CornerGripSize, 0, CornerGripSize), 90);
+        CreateGrip(WindowEdge.East, StandardCursorType.SizeWestEast, HorizontalAlignment.Right, VerticalAlignment.Stretch, EdgeGripThickness, double.NaN, new Thickness(0, CaptionButtonsHeight, 0, CornerGripSize), 90);
 
-        // 4 corners
+        // 4 corners (keep NorthEast minimal so it never steals Close button clicks)
         CreateGrip(WindowEdge.NorthWest, StandardCursorType.TopLeftCorner, HorizontalAlignment.Left, VerticalAlignment.Top, CornerGripSize, CornerGripSize, default, 91);
-        CreateGrip(WindowEdge.NorthEast, StandardCursorType.TopRightCorner, HorizontalAlignment.Right, VerticalAlignment.Top, CornerGripSize, CornerGripSize, default, 91);
+        CreateGrip(WindowEdge.NorthEast, StandardCursorType.TopRightCorner, HorizontalAlignment.Right, VerticalAlignment.Top, TopRightCornerGripSize, TopRightCornerGripSize, default, 91);
         CreateGrip(WindowEdge.SouthWest, StandardCursorType.BottomLeftCorner, HorizontalAlignment.Left, VerticalAlignment.Bottom, CornerGripSize, CornerGripSize, default, 91);
         CreateGrip(WindowEdge.SouthEast, StandardCursorType.BottomRightCorner, HorizontalAlignment.Right, VerticalAlignment.Bottom, CornerGripSize, CornerGripSize, default, 91);
 

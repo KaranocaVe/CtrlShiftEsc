@@ -53,8 +53,10 @@
                     Click="OnBrowseClick" />
           </Grid>
 
-          <CheckBox x:Name="RunElevatedCheckBox"
-                    Content="{DynamicResource Str.Dialog.RunTask.RunElevated}" />
+          <CheckBox x:Name="RunElevatedCheckBox">
+            <TextBlock Text="{DynamicResource Str.Dialog.RunTask.RunElevated}"
+                       TextWrapping="Wrap" />
+          </CheckBox>
         </StackPanel>
       </Border>
 

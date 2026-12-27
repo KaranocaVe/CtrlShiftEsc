@@ -24,6 +24,7 @@ public partial class PerformanceView : UserControl
     {
         InitializeComponent();
         DetailViewportHost.RenderTransform = _detailTranslate;
+        TableRightClickHelper.Attach(SidebarListBox);
         DataContextChanged += OnDataContextChanged;
     }
 

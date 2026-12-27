@@ -37,7 +37,7 @@
                                       SecondaryStyle="{Binding CpuSecondaryStyle}"
                                       StrokeColor="{Binding CpuStrokeColor}"
                                       FillColor="{Binding CpuFillColor}"
-                                      BorderColor="#FF757575"
+                                      BorderColor="{DynamicResource CseChartBorderColor}"
                                       GridColor="{DynamicResource CseChartGridColor}"
                                       MaxValue="100"
                                       SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
@@ -52,7 +52,7 @@
                                      ShowKernelTimes="{Binding ShowKernelTimes}"
                                      StrokeColor="{Binding CpuStrokeColor}"
                                      FillColor="{Binding CpuFillColor}"
-                                     BorderColor="#FF757575"
+                                     BorderColor="{DynamicResource CseChartBorderColor}"
                                      GridColor="{DynamicResource CseChartGridColor}" />
     </Panel>
 

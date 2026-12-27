@@ -103,7 +103,7 @@
     </Setter>
   </Style>
 
-  <Style Selector="Window.motion-enabled Button.caption-btn /template/ ContentPresenter">
+  <Style Selector="Window.motion-enabled Button.caption-btn /template/ Border#PART_CaptionBg">
     <Setter Property="Transitions">
       <Transitions>
         <BrushTransition Property="Background" Duration="0:0:0.083" />
@@ -127,10 +127,10 @@
     </Setter>
   </Style>
 
-  <Style Selector="Window.motion-enabled Thumb.col-resizer">
+  <Style Selector="Window.motion-enabled Thumb.col-resizer /template/ Border#PART_ResizerIndicator">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.083" />
+        <DoubleTransition Property="Opacity" Duration="0:0:0.083" />
       </Transitions>
     </Setter>
   </Style>

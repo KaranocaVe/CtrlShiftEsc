@@ -35,7 +35,7 @@ public partial class UsersView : UserControl
     private void OnContextMenuOpening(object? sender, CancelEventArgs e)
     {
         if (DataContext is not UsersViewModel vm ||
-            TableRightClickHelper.ShouldCancelContextMenu(UsersListBox, vm.SelectedRow is not null))
+            TableRightClickHelper.ShouldCancelContextMenu(UsersListBox, vm.SelectedRow is { IsProcessRow: true }))
         {
             e.Cancel = true;
         }

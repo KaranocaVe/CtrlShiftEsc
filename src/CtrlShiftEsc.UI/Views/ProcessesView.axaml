@@ -32,6 +32,8 @@
             </StackPanel>
           </Button>
 
+          <Border Classes="commandbar-sep" />
+
           <Button Classes="command-btn"
                   Command="{Binding EndTaskCommand}"
                   IsEnabled="{Binding CanEndSelectedTask}"
@@ -196,7 +198,7 @@
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch"
                     Padding="6,0,6,2">
-              <Grid RowDefinitions="12,*,Auto">
+              <Grid RowDefinitions="9,*,Auto">
                 <Panel Grid.Row="0"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
@@ -239,7 +241,7 @@
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch"
                     Padding="6,0,6,2">
-              <Grid RowDefinitions="12,*,Auto">
+              <Grid RowDefinitions="9,*,Auto">
                 <Panel Grid.Row="0"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
@@ -282,7 +284,7 @@
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch"
                     Padding="6,0,6,2">
-              <Grid RowDefinitions="12,*,Auto">
+              <Grid RowDefinitions="9,*,Auto">
                 <Panel Grid.Row="0"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
@@ -325,7 +327,7 @@
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch"
                     Padding="6,0,6,2">
-              <Grid RowDefinitions="12,*,Auto">
+              <Grid RowDefinitions="9,*,Auto">
                 <Panel Grid.Row="0"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
@@ -369,7 +371,7 @@
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch"
                     Padding="6,0,6,2">
-              <Grid RowDefinitions="12,*,Auto">
+              <Grid RowDefinitions="9,*,Auto">
                 <Panel Grid.Row="0"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
@@ -451,8 +453,7 @@
                    Classes="cse-table"
                    ItemsSource="{Binding Rows}"
                    SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
-                   DoubleTapped="OnRowDoubleTapped"
-                   KeyDown="OnListKeyDown">
+                   DoubleTapped="OnRowDoubleTapped">
             <ListBox.ItemsPanel>
               <ItemsPanelTemplate>
                 <VirtualizingStackPanel />

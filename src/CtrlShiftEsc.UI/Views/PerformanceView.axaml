@@ -135,7 +135,7 @@
                                                   ShowGrid="False"
                                                   ShowHoverCrosshair="False"
                                                   Background="{DynamicResource CseSidebarChartBackgroundBrush}"
-                                                  BorderColor="#FF757575"
+                                                  BorderColor="{DynamicResource CseChartBorderColor}"
                                                   PrimarySeries="{Binding SparklineSeries}"
                                                   SecondarySeries="{Binding SecondarySparklineSeries}"
                                                   SecondaryStyle="{Binding SecondaryStyle}"

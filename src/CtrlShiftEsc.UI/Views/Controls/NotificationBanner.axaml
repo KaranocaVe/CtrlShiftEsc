@@ -1,35 +1,72 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
-             xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
              xmlns:controls="using:CtrlShiftEsc.UI.Views.Controls"
              x:Class="CtrlShiftEsc.UI.Views.Controls.NotificationBanner"
              x:DataType="vm:MainWindowViewModel"
-             IsVisible="{Binding BannerVisible}">
+             IsVisible="{Binding BannerVisible}"
+             BannerSeverity="{Binding BannerSeverity}">
+
+  <UserControl.Styles>
+    <Style Selector="Border#BannerCard">
+      <Setter Property="Background" Value="{DynamicResource CseBannerInfoBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CseAccentBrush}" />
+    </Style>
+    <Style Selector="Border#BannerCard PathIcon#SeverityIcon">
+      <Setter Property="Data" Value="{DynamicResource Icon.Info.Filled}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseAccentBrush}" />
+    </Style>
+
+    <Style Selector="Border#BannerCard.severity-success">
+      <Setter Property="Background" Value="{DynamicResource CseBannerSuccessBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CseSuccessBrush}" />
+    </Style>
+    <Style Selector="Border#BannerCard.severity-success PathIcon#SeverityIcon">
+      <Setter Property="Data" Value="{DynamicResource Icon.Checkmark.Filled}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseSuccessBrush}" />
+    </Style>
+
+    <Style Selector="Border#BannerCard.severity-warning">
+      <Setter Property="Background" Value="{DynamicResource CseBannerWarningBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CseCautionBrush}" />
+    </Style>
+    <Style Selector="Border#BannerCard.severity-warning PathIcon#SeverityIcon">
+      <Setter Property="Data" Value="{DynamicResource Icon.Warning.Filled}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseCautionBrush}" />
+    </Style>
+
+    <Style Selector="Border#BannerCard.severity-error">
+      <Setter Property="Background" Value="{DynamicResource CseBannerErrorBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CseCriticalBrush}" />
+    </Style>
+    <Style Selector="Border#BannerCard.severity-error PathIcon#SeverityIcon">
+      <Setter Property="Data" Value="{DynamicResource Icon.Dismiss.Filled}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseCriticalBrush}" />
+    </Style>
+  </UserControl.Styles>
 
   <Border x:Name="BannerCard"
           Margin="{Binding BannerMargin, RelativeSource={RelativeSource AncestorType=controls:NotificationBanner}}"
           CornerRadius="4"
-          Background="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityBackgroundBrush}}"
-          BorderBrush="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
           BorderThickness="1"
           Padding="12,8">
     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-      <PathIcon Grid.Column="0"
-                Data="{DynamicResource Icon.Info.Filled}"
+      <PathIcon x:Name="SeverityIcon"
+                Grid.Column="0"
                 Width="16" Height="16"
-                Foreground="{Binding BannerSeverity, Converter={x:Static helpers:UiConverters.SeverityAccentBrush}}"
                 VerticalAlignment="Center" />
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <TextBlock Text="{Binding BannerTitle}"
+      <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
+        <TextBlock Grid.Column="0"
+                   Text="{Binding BannerTitle}"
                    FontSize="13"
                    FontWeight="SemiBold"
                    Foreground="{DynamicResource CseTextPrimaryBrush}" />
-        <TextBlock Text="{Binding BannerMessage}"
+        <TextBlock Grid.Column="1"
+                   Text="{Binding BannerMessage}"
                    FontSize="13"
                    Foreground="{DynamicResource CseTextSecondaryBrush}"
                    TextTrimming="CharacterEllipsis" />
-      </StackPanel>
+      </Grid>
       <Button Grid.Column="2"
               Classes="icon-btn"
               Width="24" Height="24"

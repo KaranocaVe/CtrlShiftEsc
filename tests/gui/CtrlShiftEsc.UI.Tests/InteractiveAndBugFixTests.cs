@@ -2,9 +2,11 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -16,6 +18,7 @@ using CtrlShiftEsc.UI.Localization;
 using CtrlShiftEsc.UI.Services;
 using CtrlShiftEsc.UI.ViewModels;
 using CtrlShiftEsc.UI.Views;
+using CtrlShiftEsc.UI.Views.Controls;
 using CtrlShiftEsc.UI.Views.Dialogs;
 using Xunit;
 
@@ -907,6 +910,214 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             finally
             {
                 propDialog.Close();
+            }
+        }
+        finally
+        {
+            window.Close();
+            DispatcherPump.Flush();
+        }
+    }
+
+    // =========================================================================
+    // 8. Tile-by-Tile Win11 Fidelity & Avalonia 12 Control Micro-Audit Regressions
+    // =========================================================================
+
+    [AvaloniaFact]
+    public async Task TileAudit_Typography_Controls_Navigation_AndThemeReactivity()
+    {
+        LocalizationService.Instance.SetLanguage("en");
+        if (Application.Current is App app)
+        {
+            app.ApplyTheme(AppThemeOption.Dark);
+        }
+
+        using var client = FixtureLocator.CreateSyntheticFixtureClient();
+        SettingsService settings = _temp.CreateSettingsService();
+        settings.Current.Theme = AppThemeOption.Dark;
+        settings.Current.Language = "en";
+        using AppHistoryStore history = _temp.CreateAppHistoryStore();
+        using var vm = new MainWindowViewModel(client, settings, history, NavPage.Processes, AppThemeOption.Dark, "en");
+        var window = new MainWindow { DataContext = vm, Width = 1100, Height = 760 };
+        window.Show();
+
+        try
+        {
+            await vm.RequestImmediateRefreshAsync();
+            Settle(window);
+
+            // 8a. NavRail active indicator pill sits flush at Canvas.Left = 4 (matching Win11 NavigationView)
+            NavRailView navRail = window.GetVisualDescendants().OfType<NavRailView>().First();
+            Border pill = navRail.FindControl<Border>("ActiveIndicatorPill")!;
+            Assert.NotNull(pill);
+            Assert.Equal(4.0, Canvas.GetLeft(pill));
+
+            // 8b. ProcessesView typography, TierHeader non-focusability & keyboard Down skip
+            ProcessesView procView = window.GetVisualDescendants().OfType<ProcessesView>().First();
+            TextBlock pageTitle = procView.GetVisualDescendants().OfType<TextBlock>()
+                .First(t => t.Classes.Contains("page-title"));
+            Assert.Equal(16.0, pageTitle.FontSize);
+            Assert.Equal(FontWeight.Normal, pageTitle.FontWeight);
+
+            TextBlock headerSummary = procView.GetVisualDescendants().OfType<TextBlock>()
+                .First(t => t.Classes.Contains("header-summary"));
+            Assert.Equal(16.0, headerSummary.FontSize);
+            Assert.Equal(FontWeight.Normal, headerSummary.FontWeight);
+            Assert.Equal(19.0, headerSummary.LineHeight);
+
+            ListBox procList = procView.FindControl<ListBox>("ProcessListBox")!;
+            ListBoxItem? tierItem = procList.GetVisualDescendants().OfType<ListBoxItem>()
+                .FirstOrDefault(i => i.DataContext is ProcessRowViewModel { IsTierHeader: true });
+            Assert.NotNull(tierItem);
+            Assert.Contains("tier-header", tierItem.Classes);
+            Assert.False(tierItem.Focusable);
+
+            // Find the last process immediately before a TierHeader and press Down — must skip the TierHeader
+            int secondTierIdx = -1;
+            for (int i = 1; i < vm.ProcessesVm.Rows.Count - 1; i++)
+            {
+                if (vm.ProcessesVm.Rows[i].IsTierHeader && !vm.ProcessesVm.Rows[i - 1].IsTierHeader && !vm.ProcessesVm.Rows[i + 1].IsTierHeader)
+                {
+                    secondTierIdx = i;
+                    break;
+                }
+            }
+
+            if (secondTierIdx > 0)
+            {
+                vm.ProcessesVm.SelectedRow = vm.ProcessesVm.Rows[secondTierIdx - 1];
+                procList.ScrollIntoView(vm.ProcessesVm.Rows[secondTierIdx - 1]);
+                Settle(window);
+                Control? rowContainer = procList.ContainerFromIndex(secondTierIdx - 1);
+                Assert.NotNull(rowContainer);
+                Assert.True(rowContainer.Focus());
+                Settle(window);
+
+                window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+                Settle(window);
+                Assert.NotNull(vm.ProcessesVm.SelectedRow);
+                Assert.False(vm.ProcessesVm.SelectedRow.IsTierHeader);
+                Assert.Equal(vm.ProcessesVm.Rows[secondTierIdx + 1], vm.ProcessesVm.SelectedRow);
+
+                window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+                Settle(window);
+                Assert.Equal(vm.ProcessesVm.Rows[secondTierIdx - 1], vm.ProcessesVm.SelectedRow);
+            }
+
+            // 8c. NotificationBanner: distinct icons per severity, live theme reactivity, Grid ellipsis host
+            NotificationBanner banner = window.GetVisualDescendants().OfType<NotificationBanner>()
+                .First(b => b.IsEffectivelyVisible || b.BannerMargin.Left == 12);
+            Border bannerCard = banner.FindControl<Border>("BannerCard")!;
+            PathIcon severityIcon = banner.FindControl<PathIcon>("SeverityIcon")!;
+            Assert.NotNull(bannerCard);
+            Assert.NotNull(severityIcon);
+
+            vm.ShowNotification("warning", "Warn", "A very long notification message that should ellipsize inside a Grid column");
+            Settle(window);
+            Assert.Contains("severity-warning", bannerCard.Classes);
+            StreamGeometry? warningGeom = severityIcon.Data as StreamGeometry;
+            Assert.NotNull(warningGeom);
+            IBrush? darkWarnBg = bannerCard.Background;
+
+            if (Application.Current is App liveApp)
+            {
+                liveApp.ApplyTheme(AppThemeOption.Light);
+                Settle(window);
+                Assert.NotEqual(darkWarnBg, bannerCard.Background);
+                liveApp.ApplyTheme(AppThemeOption.Dark);
+                Settle(window);
+            }
+
+            vm.ShowNotification("error", "Err", "Failure details");
+            Settle(window);
+            Assert.Contains("severity-error", bannerCard.Classes);
+            Assert.NotEqual(warningGeom, severityIcon.Data);
+
+            // Ensure message TextBlock is hosted in a Grid (not horizontal StackPanel) so TextTrimming works
+            TextBlock msgTb = bannerCard.GetVisualDescendants().OfType<TextBlock>()
+                .First(t => t.TextTrimming == TextTrimming.CharacterEllipsis);
+            Assert.IsType<Grid>(msgTb.Parent);
+            vm.DismissNotificationCommand.Execute(null);
+            Settle(window);
+
+            // 8d. Details & Services: vertical column header dividers + left-aligned PID
+            vm.NavigateToPage(NavPage.Details);
+            await vm.RequestImmediateRefreshAsync();
+            Settle(window);
+            DetailsView detailsView = window.GetVisualDescendants().OfType<DetailsView>().First();
+            Button detailsPidBtn = detailsView.GetVisualDescendants().OfType<Button>()
+                .First(b => b.Classes.Contains("col-header") && Equals(b.CommandParameter, "Pid"));
+            Assert.Equal(new Thickness(0, 0, 1, 0), detailsPidBtn.BorderThickness);
+            TextBlock detailsPidLabel = detailsPidBtn.GetVisualDescendants().OfType<TextBlock>().First();
+            Assert.Equal(HorizontalAlignment.Left, detailsPidLabel.HorizontalAlignment);
+
+            vm.NavigateToPage(NavPage.Services);
+            await vm.RequestImmediateRefreshAsync();
+            Settle(window);
+            ServicesView servicesView = window.GetVisualDescendants().OfType<ServicesView>().First();
+            Button servicesPidBtn = servicesView.GetVisualDescendants().OfType<Button>()
+                .First(b => b.Classes.Contains("col-header") && Equals(b.CommandParameter, "Pid"));
+            Assert.Equal(new Thickness(0, 0, 1, 0), servicesPidBtn.BorderThickness);
+            TextBlock servicesPidLabel = servicesPidBtn.GetVisualDescendants().OfType<TextBlock>().First();
+            Assert.Equal(HorizontalAlignment.Left, servicesPidLabel.HorizontalAlignment);
+
+            // 8e. Settings: 20px Normal title + ComboBox zero right padding (no double right padding)
+            vm.NavigateToPage(NavPage.Settings);
+            Settle(window);
+            SettingsView settingsView = window.GetVisualDescendants().OfType<SettingsView>().First();
+            TextBlock settingsTitle = settingsView.GetVisualDescendants().OfType<TextBlock>()
+                .First(t => t.Classes.Contains("settings-title"));
+            Assert.Equal(20.0, settingsTitle.FontSize);
+            Assert.Equal(FontWeight.Normal, settingsTitle.FontWeight);
+
+            ComboBox settingsCombo = settingsView.GetVisualDescendants().OfType<ComboBox>().First();
+            Assert.Equal(0.0, settingsCombo.Padding.Right);
+
+            // 8f. Dialogs: Button.accent rest & disabled presenter brushes, wrapping CheckBox, SelectableTextBlock.mono
+            var confirmDlg = new ConfirmActionDialog(new ConfirmDialogRequest(
+                "Confirm",
+                "Body",
+                "Delete",
+                IsDestructive: true,
+                CheckBoxText: "A long localized confirmation checkbox string that must wrap cleanly",
+                RequireCheckBoxToConfirm: true));
+            confirmDlg.Show();
+            try
+            {
+                Settle(confirmDlg);
+                CheckBox cb = confirmDlg.FindControl<CheckBox>("ConfirmCheckBox")!;
+                TextBlock wrappedText = Assert.IsType<TextBlock>(cb.Content);
+                Assert.Equal(TextWrapping.Wrap, wrappedText.TextWrapping);
+
+                Button accentBtn = confirmDlg.FindControl<Button>("ConfirmButton")!;
+                ContentPresenter? presenter = accentBtn.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault();
+                Assert.NotNull(presenter);
+                Assert.False(accentBtn.IsEnabled);
+                IBrush? disabledBg = presenter.Background;
+
+                cb.IsChecked = true;
+                Settle(confirmDlg);
+                Assert.True(accentBtn.IsEnabled);
+                Assert.NotEqual(disabledBg, presenter.Background);
+            }
+            finally
+            {
+                confirmDlg.Close();
+            }
+
+            ProcessInfo sampleProc = (await client.SampleAsync(SamplingMask.Processes)).Processes[0];
+            var propDlg = new ProcessPropertiesDialog(sampleProc, PlatformId.MacOs);
+            propDlg.Show();
+            try
+            {
+                Settle(propDlg);
+                SelectableTextBlock monoTb = propDlg.GetVisualDescendants().OfType<SelectableTextBlock>()
+                    .First(t => t.Classes.Contains("mono"));
+                Assert.Contains("Mono", monoTb.FontFamily.Name, StringComparison.OrdinalIgnoreCase);
+            }
+            finally
+            {
+                propDlg.Close();
             }
         }
         finally

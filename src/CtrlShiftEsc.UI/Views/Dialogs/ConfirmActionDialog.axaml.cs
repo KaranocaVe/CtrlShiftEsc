@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.ViewModels;
 
@@ -31,7 +32,11 @@ public partial class ConfirmActionDialog : Window
 
         if (!string.IsNullOrWhiteSpace(request.CheckBoxText))
         {
-            ConfirmCheckBox.Content = request.CheckBoxText;
+            ConfirmCheckBox.Content = new TextBlock
+            {
+                Text = request.CheckBoxText,
+                TextWrapping = TextWrapping.Wrap,
+            };
             ConfirmCheckBox.IsVisible = true;
             if (_requireCheck)
             {

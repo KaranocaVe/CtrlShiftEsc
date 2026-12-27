@@ -25,6 +25,8 @@
             </StackPanel>
           </Button>
 
+          <Border Classes="commandbar-sep" />
+
           <Button Classes="command-btn"
                   Command="{Binding DisconnectSessionCommand}"
                   IsEnabled="{Binding CanDisconnect}"
@@ -143,7 +145,7 @@
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
                 Padding="6,0,6,2">
-          <Grid RowDefinitions="12,*,Auto">
+          <Grid RowDefinitions="9,*,Auto">
             <Panel Grid.Row="0"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"
@@ -179,7 +181,7 @@
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
                 Padding="6,0,6,2">
-          <Grid RowDefinitions="12,*,Auto">
+          <Grid RowDefinitions="9,*,Auto">
             <Panel Grid.Row="0"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"
@@ -215,7 +217,7 @@
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
                 Padding="6,0,6,2">
-          <Grid RowDefinitions="12,*,Auto">
+          <Grid RowDefinitions="9,*,Auto">
             <Panel Grid.Row="0"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"
@@ -251,7 +253,7 @@
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
                 Padding="6,0,6,2">
-          <Grid RowDefinitions="12,*,Auto">
+          <Grid RowDefinitions="9,*,Auto">
             <Panel Grid.Row="0"
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"

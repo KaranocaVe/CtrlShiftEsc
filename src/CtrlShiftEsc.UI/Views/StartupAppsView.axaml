@@ -25,6 +25,8 @@
             </StackPanel>
           </Button>
 
+          <Border Classes="commandbar-sep" />
+
           <Button Classes="command-btn"
                   Command="{Binding EnableSelectedCommand}"
                   IsEnabled="{Binding CanEnableSelected}"
@@ -92,11 +94,11 @@
     <Panel Grid.Row="2">
       <ScrollViewer HorizontalScrollBarVisibility="Auto"
                     VerticalScrollBarVisibility="Disabled">
-        <Grid RowDefinitions="34,*" MinWidth="565">
-          <!-- ===================== COLUMN HEADERS (34 DIP) ===================== -->
+        <Grid RowDefinitions="36,*" MinWidth="565">
+          <!-- ===================== COLUMN HEADERS (36 DIP) ===================== -->
           <Border Grid.Row="0" Classes="table-header-bar">
       <Grid ColumnDefinitions="215,150,100,100,*">
-        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="10,2,6,5">
+        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="10,2,6,4">
           <Grid RowDefinitions="11,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByName}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
@@ -105,7 +107,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Name}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Publisher" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,5">
+        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Publisher" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,4">
           <Grid RowDefinitions="11,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByPublisher}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
@@ -114,7 +116,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Publisher}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Status" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,5">
+        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Status" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,4">
           <Grid RowDefinitions="11,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByStatus}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
@@ -123,7 +125,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Status}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Impact" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,5">
+        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Impact" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,4">
           <Grid RowDefinitions="11,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByImpact}">
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
@@ -200,6 +202,7 @@
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="12"
                              FontWeight="Normal"
+                             LineHeight="16"
                              Foreground="{DynamicResource CseTextPrimaryBrush}"
                              VerticalAlignment="Center"
                              TextTrimming="CharacterEllipsis" />
@@ -215,6 +218,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
+                           LineHeight="16"
                            Foreground="{DynamicResource CseTextSecondaryBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
@@ -229,6 +233,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
+                           LineHeight="16"
                            Foreground="{DynamicResource CseTextPrimaryBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
@@ -243,6 +248,7 @@
                            FontFamily="{DynamicResource CseUiFontFamily}"
                            FontSize="12"
                            FontWeight="Normal"
+                           LineHeight="16"
                            Foreground="{DynamicResource CseTextPrimaryBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />

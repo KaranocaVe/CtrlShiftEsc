@@ -96,7 +96,7 @@
             IsHitTestVisible="False"
             ClipToBounds="True">
       <Border x:Name="ActiveIndicatorPill"
-              Canvas.Left="7"
+              Canvas.Left="4"
               Canvas.Top="0"
               Width="3"
               Height="16"

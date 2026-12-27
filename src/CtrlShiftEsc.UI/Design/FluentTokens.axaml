@@ -66,7 +66,7 @@
   <sys:Double x:Key="CseNavPaneCompactWidth">48</sys:Double>
   <sys:Double x:Key="CseNavPaneExpandedWidth">240</sys:Double>
   <sys:Double x:Key="CseRowHeightDefault">28</sys:Double>
-  <sys:Double x:Key="CseRowHeightChild">22</sys:Double>
+  <sys:Double x:Key="CseRowHeightChild">28</sys:Double>
   <sys:Double x:Key="CseRowHeightDetails">24</sys:Double>
   <sys:Double x:Key="CseRowHeightCompact">22</sys:Double>
   <sys:Double x:Key="CseRowHeightDetailsCompact">20</sys:Double>
@@ -116,23 +116,23 @@
             <GeometryDrawing Geometry="M 8.21,5.68 L 9.14,6.3 L 8.76,7.23 L 7.65,7.01 L 6.91,7.75 L 7.13,8.86 L 6.2,9.24 L 5.58,8.31 L 4.52,8.31 L 3.9,9.24 L 2.97,8.86 L 3.19,7.75 L 2.45,7.01 L 1.34,7.23 L 0.96,6.3 L 1.89,5.68 L 1.89,4.62 L 0.96,4 L 1.34,3.07 L 2.45,3.29 L 3.19,2.55 L 2.97,1.44 L 3.9,1.06 L 4.52,1.99 L 5.58,1.99 L 6.2,1.06 L 7.13,1.44 L 6.91,2.55 L 7.65,3.29 L 8.76,3.07 L 9.14,4 L 8.21,4.62 Z M 5.05,3.65 A 1.5,1.5 0 1 0 5.05,6.65 A 1.5,1.5 0 1 0 5.05,3.65 Z">
               <GeometryDrawing.Brush>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                  <GradientStop Color="#FFD4EAFC" Offset="0.0" />
-                  <GradientStop Color="#FF90BEE4" Offset="1.0" />
+                  <GradientStop Color="#FFB8B8B8" Offset="0.0" />
+                  <GradientStop Color="#FF8A8A8A" Offset="1.0" />
                 </LinearGradientBrush>
               </GeometryDrawing.Brush>
               <GeometryDrawing.Pen>
-                <Pen Brush="#FF5D87AD" Thickness="0.7" LineJoin="Round" />
+                <Pen Brush="#FF686868" Thickness="0.65" LineJoin="Round" />
               </GeometryDrawing.Pen>
             </GeometryDrawing>
             <GeometryDrawing Geometry="M 12.3,11.47 L 12.82,12.24 L 12.14,12.92 L 11.37,12.4 L 10.44,12.65 L 10.03,13.48 L 9.11,13.24 L 9.17,12.31 L 8.49,11.63 L 7.56,11.69 L 7.32,10.77 L 8.15,10.36 L 8.4,9.43 L 7.88,8.66 L 8.56,7.98 L 9.33,8.5 L 10.26,8.25 L 10.67,7.42 L 11.59,7.66 L 11.53,8.59 L 12.21,9.27 L 13.14,9.21 L 13.38,10.13 L 12.55,10.54 Z M 10.35,9.47 A 0.98,0.98 0 1 0 10.35,11.43 A 0.98,0.98 0 1 0 10.35,9.47 Z">
               <GeometryDrawing.Brush>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                  <GradientStop Color="#FFD4EAFC" Offset="0.0" />
-                  <GradientStop Color="#FF90BEE4" Offset="1.0" />
+                  <GradientStop Color="#FFB8B8B8" Offset="0.0" />
+                  <GradientStop Color="#FF8A8A8A" Offset="1.0" />
                 </LinearGradientBrush>
               </GeometryDrawing.Brush>
               <GeometryDrawing.Pen>
-                <Pen Brush="#FF5D87AD" Thickness="0.7" LineJoin="Round" />
+                <Pen Brush="#FF686868" Thickness="0.65" LineJoin="Round" />
               </GeometryDrawing.Pen>
             </GeometryDrawing>
           </DrawingGroup>
@@ -144,7 +144,7 @@
       <Color x:Key="CseLayerColor">#FFFFFFFF</Color>
       <Color x:Key="CseSidebarChartBackgroundColor">#FFFFFFFF</Color>
       <Color x:Key="CseCardColor">#B3FFFFFF</Color>
-      <Color x:Key="CseCardSecondaryColor">#B3FFFFFF</Color>
+      <Color x:Key="CseCardSecondaryColor">#80F6F6F6</Color>
       <Color x:Key="CseControlColor">#B3FFFFFF</Color>
       <Color x:Key="CseControlHoverColor">#80F9F9F9</Color>
       <Color x:Key="CseControlPressedColor">#4DF9F9F9</Color>
@@ -193,7 +193,8 @@
       <SolidColorBrush x:Key="CseSearchPlaceholderBrush" Color="#FF606060" />
       <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FFF6F6F6" />
       <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FFEFEFEF" />
-      <SolidColorBrush x:Key="CseChartBorderBrush" Color="#FF757575" />
+      <Color x:Key="CseChartBorderColor">#FF757575</Color>
+      <SolidColorBrush x:Key="CseChartBorderBrush" Color="{StaticResource CseChartBorderColor}" />
       <SolidColorBrush x:Key="CseHeatmapColDividerBrush" Color="#FFB3D7E9" />
       <SolidColorBrush x:Key="CseSubtleRowDividerBrush" Color="#FFEFEFEF" />
 
@@ -208,6 +209,18 @@
         <GradientStop Color="#14FFFFFF" Offset="0.90" />
         <GradientStop Color="#66000000" Offset="1.0" />
       </LinearGradientBrush>
+      <LinearGradientBrush x:Key="CseTextBoxFocusBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#0F000000" Offset="0.0" />
+        <GradientStop Color="#0F000000" Offset="0.91" />
+        <GradientStop Color="#FF0067C0" Offset="0.92" />
+        <GradientStop Color="#FF0067C0" Offset="1.0" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="CseAccentDisabledBrush" Color="#37000000" />
+      <SolidColorBrush x:Key="CseTextOnAccentDisabledBrush" Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="CseBannerSuccessBgBrush" Color="#1F107C10" />
+      <SolidColorBrush x:Key="CseBannerWarningBgBrush" Color="#22D9961A" />
+      <SolidColorBrush x:Key="CseBannerErrorBgBrush" Color="#24C42B1C" />
+      <SolidColorBrush x:Key="CseBannerInfoBgBrush" Color="#1E0078D4" />
 
       <Color x:Key="CseControlStrokeColor">#0F000000</Color>
       <Color x:Key="CseControlStrokeSecondaryColor">#29000000</Color>
@@ -384,23 +397,23 @@
             <GeometryDrawing Geometry="M 8.21,5.68 L 9.14,6.3 L 8.76,7.23 L 7.65,7.01 L 6.91,7.75 L 7.13,8.86 L 6.2,9.24 L 5.58,8.31 L 4.52,8.31 L 3.9,9.24 L 2.97,8.86 L 3.19,7.75 L 2.45,7.01 L 1.34,7.23 L 0.96,6.3 L 1.89,5.68 L 1.89,4.62 L 0.96,4 L 1.34,3.07 L 2.45,3.29 L 3.19,2.55 L 2.97,1.44 L 3.9,1.06 L 4.52,1.99 L 5.58,1.99 L 6.2,1.06 L 7.13,1.44 L 6.91,2.55 L 7.65,3.29 L 8.76,3.07 L 9.14,4 L 8.21,4.62 Z M 5.05,3.65 A 1.5,1.5 0 1 0 5.05,6.65 A 1.5,1.5 0 1 0 5.05,3.65 Z">
               <GeometryDrawing.Brush>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                  <GradientStop Color="#FFCEE8FD" Offset="0.0" />
-                  <GradientStop Color="#FF8BBBE2" Offset="1.0" />
+                  <GradientStop Color="#FFB8B8B8" Offset="0.0" />
+                  <GradientStop Color="#FF8F8F8F" Offset="1.0" />
                 </LinearGradientBrush>
               </GeometryDrawing.Brush>
               <GeometryDrawing.Pen>
-                <Pen Brush="#FF79A5CA" Thickness="0.7" LineJoin="Round" />
+                <Pen Brush="#FF7A7A7A" Thickness="0.65" LineJoin="Round" />
               </GeometryDrawing.Pen>
             </GeometryDrawing>
             <GeometryDrawing Geometry="M 12.3,11.47 L 12.82,12.24 L 12.14,12.92 L 11.37,12.4 L 10.44,12.65 L 10.03,13.48 L 9.11,13.24 L 9.17,12.31 L 8.49,11.63 L 7.56,11.69 L 7.32,10.77 L 8.15,10.36 L 8.4,9.43 L 7.88,8.66 L 8.56,7.98 L 9.33,8.5 L 10.26,8.25 L 10.67,7.42 L 11.59,7.66 L 11.53,8.59 L 12.21,9.27 L 13.14,9.21 L 13.38,10.13 L 12.55,10.54 Z M 10.35,9.47 A 0.98,0.98 0 1 0 10.35,11.43 A 0.98,0.98 0 1 0 10.35,9.47 Z">
               <GeometryDrawing.Brush>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                  <GradientStop Color="#FFCEE8FD" Offset="0.0" />
-                  <GradientStop Color="#FF8BBBE2" Offset="1.0" />
+                  <GradientStop Color="#FFB8B8B8" Offset="0.0" />
+                  <GradientStop Color="#FF8F8F8F" Offset="1.0" />
                 </LinearGradientBrush>
               </GeometryDrawing.Brush>
               <GeometryDrawing.Pen>
-                <Pen Brush="#FF79A5CA" Thickness="0.7" LineJoin="Round" />
+                <Pen Brush="#FF7A7A7A" Thickness="0.65" LineJoin="Round" />
               </GeometryDrawing.Pen>
             </GeometryDrawing>
           </DrawingGroup>
@@ -410,9 +423,9 @@
       <!-- Surfaces & Simulated Win11 Dark Mica Backdrop -->
       <Color x:Key="CseBackdropColor">#FF202020</Color>
       <Color x:Key="CseLayerColor">#FF191919</Color>
-      <Color x:Key="CseSidebarChartBackgroundColor">#FF292929</Color>
+      <Color x:Key="CseSidebarChartBackgroundColor">#FF212121</Color>
       <Color x:Key="CseCardColor">#0DFFFFFF</Color>
-      <Color x:Key="CseCardSecondaryColor">#0DFFFFFF</Color>
+      <Color x:Key="CseCardSecondaryColor">#08FFFFFF</Color>
       <Color x:Key="CseControlColor">#0FFFFFFF</Color>
       <Color x:Key="CseControlHoverColor">#15FFFFFF</Color>
       <Color x:Key="CseControlPressedColor">#08FFFFFF</Color>
@@ -456,12 +469,13 @@
       <SolidColorBrush x:Key="CseDialogFooterBackgroundBrush" Color="#FF202020" />
       <SolidColorBrush x:Key="CseSearchBoxFillBrush" Color="#FF2C2C2C" />
       <SolidColorBrush x:Key="CseSearchBoxHoverFillBrush" Color="#FF323232" />
-      <SolidColorBrush x:Key="CseSearchBoxBorderBrush" Color="#16FFFFFF" />
-      <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#2AFFFFFF" />
-      <SolidColorBrush x:Key="CseSearchPlaceholderBrush" Color="#FFA0A0A0" />
+      <SolidColorBrush x:Key="CseSearchBoxBorderBrush" Color="#12FFFFFF" />
+      <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#0EFFFFFF" />
+      <SolidColorBrush x:Key="CseSearchPlaceholderBrush" Color="#FFCCCCCC" />
       <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FF272727" />
       <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FF222222" />
-      <SolidColorBrush x:Key="CseChartBorderBrush" Color="#FF757575" />
+      <Color x:Key="CseChartBorderColor">#FF5C5C5C</Color>
+      <SolidColorBrush x:Key="CseChartBorderBrush" Color="{StaticResource CseChartBorderColor}" />
       <SolidColorBrush x:Key="CseHeatmapColDividerBrush" Color="#FF233C5F" />
       <SolidColorBrush x:Key="CseSubtleRowDividerBrush" Color="#FF282828" />
 
@@ -476,6 +490,18 @@
         <GradientStop Color="#14FFFFFF" Offset="0.90" />
         <GradientStop Color="#24000000" Offset="1.0" />
       </LinearGradientBrush>
+      <LinearGradientBrush x:Key="CseTextBoxFocusBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#16FFFFFF" Offset="0.0" />
+        <GradientStop Color="#16FFFFFF" Offset="0.91" />
+        <GradientStop Color="#FF60CDFF" Offset="0.92" />
+        <GradientStop Color="#FF60CDFF" Offset="1.0" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="CseAccentDisabledBrush" Color="#28FFFFFF" />
+      <SolidColorBrush x:Key="CseTextOnAccentDisabledBrush" Color="#87FFFFFF" />
+      <SolidColorBrush x:Key="CseBannerSuccessBgBrush" Color="#226CCB5F" />
+      <SolidColorBrush x:Key="CseBannerWarningBgBrush" Color="#22FCE100" />
+      <SolidColorBrush x:Key="CseBannerErrorBgBrush" Color="#26FF99A4" />
+      <SolidColorBrush x:Key="CseBannerInfoBgBrush" Color="#2260CDFF" />
 
       <Color x:Key="CseControlStrokeColor">#12FFFFFF</Color>
       <Color x:Key="CseControlStrokeSecondaryColor">#18FFFFFF</Color>

@@ -3,22 +3,22 @@
 
   <!-- ===================== TYPOGRAPHY CLASSES (Win11 25H2) ===================== -->
 
-  <!-- Win11 25H2 CommandBar Page Title: 18px Regular matching live Taskmgr.exe -->
+  <!-- Win11 25H2 CommandBar Page Title: 16px Regular matching live Taskmgr.exe -->
   <Style Selector="TextBlock.page-title">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="18" />
+    <Setter Property="FontSize" Value="16" />
     <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="LineHeight" Value="24" />
+    <Setter Property="LineHeight" Value="22" />
     <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- Win11 25H2 Settings page header: 22px SemiBold/Medium -->
+  <!-- Win11 25H2 Settings page header: 20px Regular matching live Taskmgr.exe -->
   <Style Selector="TextBlock.settings-title">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="22" />
-    <Setter Property="FontWeight" Value="{DynamicResource CseSectionFontWeight}" />
-    <Setter Property="LineHeight" Value="30" />
+    <Setter Property="FontSize" Value="20" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="28" />
     <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -44,7 +44,7 @@
   <Style Selector="TextBlock.section-title">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="14" />
-    <Setter Property="FontWeight" Value="{DynamicResource CseSectionFontWeight}" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="20" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
@@ -77,12 +77,12 @@
     <Setter Property="Foreground" Value="{DynamicResource CseChartTextBrush}" />
   </Style>
 
-  <!-- TEXTSTYLE part 1: 17px SemiBold/Medium high-contrast summary KPI in table headers -->
+  <!-- TEXTSTYLE part 1: 16px Regular high-contrast summary KPI in table headers (fits cleanly inside 48 DIP header) -->
   <Style Selector="TextBlock.header-summary">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="17" />
-    <Setter Property="FontWeight" Value="{DynamicResource CseSectionFontWeight}" />
-    <Setter Property="LineHeight" Value="21" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LineHeight" Value="19" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
   </Style>
@@ -140,7 +140,7 @@
     <Setter Property="Foreground" Value="{DynamicResource CseLinkTextBrush}" />
   </Style>
 
-  <Style Selector="TextBlock.mono">
+  <Style Selector=":is(TextBlock).mono">
     <Setter Property="FontFamily" Value="{DynamicResource CseMonoFontFamily}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="LineHeight" Value="16" />
@@ -190,8 +190,8 @@
 
   <Style Selector="Border.settings-expander-row">
     <Setter Property="MinHeight" Value="49" />
-    <Setter Property="Padding" Value="64,8,16,8" />
-    <Setter Property="Background" Value="{DynamicResource CseCardBrush}" />
+    <Setter Property="Padding" Value="62,8,16,8" />
+    <Setter Property="Background" Value="{DynamicResource CseCardSecondaryBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1,0,1,1" />
   </Style>
@@ -373,9 +373,34 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
   </Style>
 
+  <Style Selector="Border.commandbar-sep">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Margin" Value="4,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource CseDividerBrush}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+
   <Style Selector="Button.command-btn.active /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+  </Style>
+
+  <Style Selector="Button.command-btn.active:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+  </Style>
+
+  <Style Selector="Button.command-btn.active:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
+  </Style>
+
+  <Style Selector="Button.command-btn.active:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
   </Style>
 
   <Style Selector="Button.icon-btn">
@@ -401,11 +426,11 @@
 
   <Style Selector="Button.icon-btn:disabled">
     <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
-    <Setter Property="Opacity" Value="0.45" />
   </Style>
 
   <Style Selector="Button.icon-btn:disabled /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
   </Style>
 
   <!-- NavigationView Hamburger Toggle Button (40x36) -->
@@ -434,7 +459,11 @@
 
   <Style Selector="Button.nav-toggle:disabled">
     <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
-    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <Style Selector="Button.nav-toggle:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
   </Style>
 
   <!-- ===================== TABLE COLUMN HEADER BUTTONS ===================== -->
@@ -454,14 +483,29 @@
 
   <Style Selector="Button.col-header:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnDividerBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseColumnHeaderTextBrush}" />
   </Style>
 
   <Style Selector="Button.col-header:pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnDividerBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseColumnHeaderTextBrush}" />
   </Style>
 
   <Style Selector="Button.col-header.borderless">
-    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnDividerBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
+  </Style>
+
+  <Style Selector="Button.col-header.borderless:pointerover /template/ ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnDividerBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
+  </Style>
+
+  <Style Selector="Button.col-header.borderless:pressed /template/ ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnDividerBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
   </Style>
 
@@ -571,11 +615,19 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
+  <Style Selector="ListBox.cse-table ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
   <Style Selector="ListBox.cse-table ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
   <Style Selector="ListBox.cse-table ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
@@ -595,9 +647,8 @@
     <Setter Property="Background" Value="{DynamicResource CseRowSelectedHoverOverlayBrush}" />
   </Style>
 
-  <Style Selector="ListBox.cse-table ListBoxItem:focus-visible /template/ Border#PART_SelectionOverlay">
-    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+  <Style Selector="ListBox.cse-table ListBoxItem.tier-header:pointerover /template/ Border#PART_SelectionOverlay, ListBox.cse-table ListBoxItem.tier-header:selected /template/ Border#PART_SelectionOverlay, ListBox.cse-table ListBoxItem.tier-header:selected:pointerover /template/ Border#PART_SelectionOverlay">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
 
   <!-- ===================== PERFORMANCE SIDEBAR TILES ===================== -->
@@ -635,11 +686,19 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
   <Style Selector="ListBox.perf-sidebar ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
@@ -691,6 +750,10 @@
 
   <Style Selector="Button.tree-chevron:disabled">
     <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <Style Selector="Button.tree-chevron:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
 
   <!-- Single-chevron smooth rotation targets (50%,50% relative center; 0deg -> 90deg for trees, 0deg -> 180deg for SettingsExpander) -->
