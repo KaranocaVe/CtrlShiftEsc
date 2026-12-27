@@ -4,6 +4,15 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.2](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.12.1...v0.12.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **i18n:** default to English when minimal POSIX C.UTF-8 host reports empty languages ([444b6a1](https://github.com/KaranocaVe/CtrlShiftEsc/commit/444b6a153b6a57c075cd422e576498059c56a958))
+* **ui:** fix clipped tree chevrons, align Win11 tree geometry, and eliminate scroll drift on expand ([626e188](https://github.com/KaranocaVe/CtrlShiftEsc/commit/626e18803fd1d54cf2a42bed8f551034e7b3b675))
+* **ui:** tile-by-tile Win11 fidelity & Avalonia 12 template micro-audit ([7f89f6e](https://github.com/KaranocaVe/CtrlShiftEsc/commit/7f89f6ef71869f13db9d9c91831e1aa1ecc331ee))
+
 ## [0.12.1] - 2026-12-27
 
 ### Fixed
