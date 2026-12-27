@@ -22,7 +22,7 @@ public sealed partial class ProcessesViewModel
         bool isDark = _host.IsDarkTheme;
         bool compact = _host.Settings.Current.Density == RowDensityOption.Compact;
         double parentRowHeight = compact ? 22 : 28;
-        double childRowHeight = compact ? 20 : 22;
+        double childRowHeight = parentRowHeight;
         ulong totalRam = Math.Max(1UL, snap.Memory.TotalBytes);
 
         // Preserve selection identity
@@ -255,15 +255,39 @@ public sealed partial class ProcessesViewModel
         row.IsExpandable = true;
         row.IsExpanded = isExpanded;
 
-        string? iconPath = members.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.ExePath))?.ExePath;
+        // Pick icon and display title deterministically by lowest PID so group identity
+        // never flickers if snapshot process ordering changes between ticks.
+        ProcessInfo? iconMember = null;
+        ProcessInfo? friendlyMember = null;
+        ProcessInfo? namedMember = null;
+        for (int i = 0; i < members.Count; i++)
+        {
+            ProcessInfo m = members[i];
+            if (!string.IsNullOrWhiteSpace(m.ExePath) && (iconMember is null || m.Pid < iconMember.Pid))
+            {
+                iconMember = m;
+            }
+
+            if (!string.IsNullOrWhiteSpace(m.DisplayName))
+            {
+                if (namedMember is null || m.Pid < namedMember.Pid)
+                {
+                    namedMember = m;
+                }
+
+                if (!string.Equals(m.DisplayName, m.Name, StringComparison.OrdinalIgnoreCase) &&
+                    (friendlyMember is null || m.Pid < friendlyMember.Pid))
+                {
+                    friendlyMember = m;
+                }
+            }
+        }
+
+        string? iconPath = iconMember?.ExePath;
         row.IconExePath = iconPath;
         row.AppIcon = NativeIconProvider.TryGetIcon(iconPath);
 
-        string displayTitle = members.FirstOrDefault(m =>
-                !string.IsNullOrWhiteSpace(m.DisplayName) &&
-                !string.Equals(m.DisplayName, m.Name, StringComparison.OrdinalIgnoreCase))?.DisplayName
-            ?? members.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.DisplayName))?.DisplayName
-            ?? groupKey;
+        string displayTitle = friendlyMember?.DisplayName ?? namedMember?.DisplayName ?? groupKey;
 
         if (snap.Host.Platform == PlatformId.Windows &&
             snap.Host.Arch != ArchId.X86 &&
@@ -583,7 +607,31 @@ public sealed partial class ProcessesViewModel
 
     private void ReconcileCollection(List<ProcessRowViewModel> desired)
     {
-        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+        bool alreadyIdentical = Rows.Count == desired.Count;
+        if (alreadyIdentical)
+        {
+            for (int i = 0; i < desired.Count; i++)
+            {
+                if (!ReferenceEquals(Rows[i], desired[i]))
+                {
+                    alreadyIdentical = false;
+                    break;
+                }
+            }
+        }
+
+        if (!alreadyIdentical)
+        {
+            BeforeRowsReconciled?.Invoke(_pendingAnchorRow);
+            try
+            {
+                CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+            }
+            finally
+            {
+                AfterRowsReconciled?.Invoke(_pendingAnchorRow);
+            }
+        }
 
         // Periodically prune stale cache keys
         if (_rowCache.Count > Math.Max(1024, desired.Count * 3))

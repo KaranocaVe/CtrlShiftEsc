@@ -11,7 +11,7 @@ using CtrlShiftEsc.UI.Services;
 
 namespace CtrlShiftEsc.UI.ViewModels;
 
-public sealed partial class ProcessesViewModel : ObservableObject
+public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAnchorSource
 {
     private const double MinNameColumnWidth = 140;
     private const double MaxNameColumnWidth = 720;
@@ -31,6 +31,16 @@ public sealed partial class ProcessesViewModel : ObservableObject
     private string _searchQuery = string.Empty;
     private bool _hasUserToggledGpuColumn;
     private bool _suppressSettingsSync;
+    private bool _suppressScrollAnchor;
+    private ProcessRowViewModel? _pendingAnchorRow;
+
+    public event Action<object?>? BeforeRowsReconciled;
+    public event Action<object?>? AfterRowsReconciled;
+
+    public bool ShouldAnchorBackgroundTick => !_suppressScrollAnchor && SortColumn is "Name" or "Status";
+
+    public double GetRowHeight(object row) =>
+        row is ProcessRowViewModel r ? r.EffectiveRowHeight : 28.0;
 
     public ProcessesViewModel(IUiInteractionHost host)
     {
@@ -129,7 +139,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
             _host.Settings.Save();
         }
 
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
     }
 
     partial void OnShowMemoryAsPercentChanged(bool value)
@@ -265,7 +275,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
         GpuColWidth = 73;
         PowerColWidth = 92;
         SyncSettingsFromHost();
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
     }
 
     public void SetSearchQuery(string query)
@@ -277,7 +287,7 @@ public sealed partial class ProcessesViewModel : ObservableObject
         }
 
         _searchQuery = normalized;
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
     }
 
     public void RefreshVisualThemeOrLocalization() => RebuildRows();
@@ -373,7 +383,20 @@ public sealed partial class ProcessesViewModel : ObservableObject
         }
 
         NotifySortProperties();
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
+    }
+
+    private void RebuildRowsWithoutScrollAnchor()
+    {
+        _suppressScrollAnchor = true;
+        try
+        {
+            RebuildRows();
+        }
+        finally
+        {
+            _suppressScrollAnchor = false;
+        }
     }
 
     [RelayCommand]
@@ -395,7 +418,15 @@ public sealed partial class ProcessesViewModel : ObservableObject
             row.IsExpanded = true;
         }
 
-        RebuildRows();
+        _pendingAnchorRow = row;
+        try
+        {
+            RebuildRows();
+        }
+        finally
+        {
+            _pendingAnchorRow = null;
+        }
     }
 
     [RelayCommand]

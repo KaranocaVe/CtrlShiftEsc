@@ -318,7 +318,7 @@
 
               <!-- Column 0: User / Child Process Name + Avatar/Icon + Chevron -->
               <Border Grid.Column="0"
-                      Padding="6,0,6,0"
+                      Padding="10,0,6,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                       BorderThickness="0,0,1,0"
                       ClipToBounds="True">
@@ -330,15 +330,15 @@
                           IsVisible="{Binding IsExpandable}"
                           Command="{Binding $parent[UserControl].((vm:UsersViewModel)DataContext).ToggleExpandCommand}"
                           CommandParameter="{Binding}"
-                          Margin="4,0,4,0"
+                          Margin="0,0,2,0"
                           VerticalAlignment="Center">
                     <PathIcon Classes="tree-chevron-icon"
                               Classes.expanded="{Binding IsExpanded}"
-                              Data="{DynamicResource Icon.ChevronRight.Regular}"
-                              Width="8" Height="8"
+                              Data="{DynamicResource Icon.ChevronRight.Filled}"
+                              Width="9" Height="9"
                               Foreground="{DynamicResource CseTextSecondaryBrush}" />
                   </Button>
-                  <Border Grid.Column="0" Width="24" IsVisible="{Binding !IsExpandable}" />
+                  <Border Grid.Column="0" Width="26" IsVisible="{Binding !IsExpandable}" />
 
                   <!-- 16x16 Win11 Square User Avatar Tile (User Session) OR 16x16 Native App Icon / Default Exe Fallback (Child Process) -->
                   <Panel Grid.Column="1"

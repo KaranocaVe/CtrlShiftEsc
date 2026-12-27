@@ -70,13 +70,23 @@ public sealed partial class UserTreeRowViewModel : ObservableObject
     public ProcessInfo? RawProcess { get; set; }
 }
 
-public sealed partial class UsersViewModel : ObservableObject
+public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchorSource
 {
     private readonly IUiInteractionHost _host;
     private readonly Dictionary<string, UserTreeRowViewModel> _cache = new(StringComparer.Ordinal);
     private readonly HashSet<string> _expandedUserKeys = new(StringComparer.Ordinal);
     private SystemSnapshot? _lastSnapshot;
     private string _searchQuery = string.Empty;
+    private bool _suppressScrollAnchor;
+    private UserTreeRowViewModel? _pendingAnchorRow;
+
+    public event Action<object?>? BeforeRowsReconciled;
+    public event Action<object?>? AfterRowsReconciled;
+
+    public bool ShouldAnchorBackgroundTick => !_suppressScrollAnchor && SortColumn is "User" or "SessionId" or "Status";
+
+    public double GetRowHeight(object row) =>
+        row is UserTreeRowViewModel r ? r.EffectiveRowHeight : 28.0;
 
     public UsersViewModel(IUiInteractionHost host)
     {
@@ -132,7 +142,7 @@ public sealed partial class UsersViewModel : ObservableObject
         }
 
         _searchQuery = normalized;
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
     }
 
     public void UpdateSnapshot(SystemSnapshot snapshot)
@@ -193,7 +203,20 @@ public sealed partial class UsersViewModel : ObservableObject
         }
 
         NotifySortProperties();
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
+    }
+
+    private void RebuildRowsWithoutScrollAnchor()
+    {
+        _suppressScrollAnchor = true;
+        try
+        {
+            RebuildRows();
+        }
+        finally
+        {
+            _suppressScrollAnchor = false;
+        }
     }
 
     [RelayCommand]
@@ -209,7 +232,15 @@ public sealed partial class UsersViewModel : ObservableObject
             _expandedUserKeys.Add(row.RowKey);
         }
 
-        RebuildRows();
+        _pendingAnchorRow = row;
+        try
+        {
+            RebuildRows();
+        }
+        finally
+        {
+            _pendingAnchorRow = null;
+        }
     }
 
     [RelayCommand]
@@ -312,7 +343,7 @@ public sealed partial class UsersViewModel : ObservableObject
         bool isDark = _host.IsDarkTheme;
         bool compact = _host.Settings.Current.Density == RowDensityOption.Compact;
         double userRowHeight = compact ? 22 : 28;
-        double childRowHeight = compact ? 20 : 22;
+        double childRowHeight = userRowHeight;
         ulong totalRam = Math.Max(1UL, snap.Memory.TotalBytes);
 
         string? prevKey = SelectedRow?.RowKey;
@@ -425,7 +456,31 @@ public sealed partial class UsersViewModel : ObservableObject
 
     private void ReconcileCollection(List<UserTreeRowViewModel> desired)
     {
-        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+        bool alreadyIdentical = Rows.Count == desired.Count;
+        if (alreadyIdentical)
+        {
+            for (int i = 0; i < desired.Count; i++)
+            {
+                if (!ReferenceEquals(Rows[i], desired[i]))
+                {
+                    alreadyIdentical = false;
+                    break;
+                }
+            }
+        }
+
+        if (!alreadyIdentical)
+        {
+            BeforeRowsReconciled?.Invoke(_pendingAnchorRow);
+            try
+            {
+                CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+            }
+            finally
+            {
+                AfterRowsReconciled?.Invoke(_pendingAnchorRow);
+            }
+        }
 
         if (_cache.Count > Math.Max(512, desired.Count * 3))
         {

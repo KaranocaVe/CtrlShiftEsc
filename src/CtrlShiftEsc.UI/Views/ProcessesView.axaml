@@ -138,7 +138,7 @@
                 <TextBlock Grid.Row="1"
                            Text="{DynamicResource Str.Col.Name}"
                            Classes="col-label"
-                           Margin="8,0,0,0"
+                           Margin="10,0,0,0"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Bottom" />
               </Grid>
@@ -533,7 +533,7 @@
                               BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                               BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuCellBorderThickness}" />
                     </Grid>
-                    <Border Padding="14,0,12,0"
+                    <Border Padding="16,0,12,0"
                             Background="Transparent">
                       <TextBlock Text="{Binding TierHeaderDisplayText}"
                                  Classes="group-header"
@@ -543,34 +543,34 @@
                     </Border>
                   </Panel>
 
-                  <!-- Metric Row (AppGroup / Process / Child): 28 DIP parent, 22 DIP child, 12px Regular -->
+                  <!-- Metric Row (AppGroup / Process / Child): uniform 28 DIP (22 DIP compact) matching Win11 Task Manager -->
                   <Grid IsVisible="{Binding IsMetricRow}"
                         ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
 
                     <!-- Column 0: Chevron + Native Icon + Name + Count (360 DIP fixed, resizable) -->
                     <Border Grid.Column="0"
                             Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NameColWidth}"
-                            Padding="6,0,6,0"
+                            Padding="10,0,6,0"
                             BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                             BorderThickness="0,0,1,0"
                             ClipToBounds="True">
                       <Grid ColumnDefinitions="Auto,Auto,*"
                             Margin="{Binding Depth, Converter={x:Static helpers:UiConverters.IndentToMargin}}">
-                        <!-- Expand/Collapse Chevron Slot -->
+                        <!-- Expand/Collapse Chevron Slot (center at 22 DIP, icon left at 36 DIP, child indent +24 DIP = 60 DIP) -->
                         <Button Grid.Column="0"
                                 Classes="tree-chevron"
                                 IsVisible="{Binding IsExpandable}"
                                 Command="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ToggleRowExpandedCommand}"
                                 CommandParameter="{Binding}"
-                                Margin="4,0,4,0"
+                                Margin="0,0,2,0"
                                 VerticalAlignment="Center">
                           <PathIcon Classes="tree-chevron-icon"
                                     Classes.expanded="{Binding IsExpanded}"
-                                    Data="{DynamicResource Icon.ChevronRight.Regular}"
-                                    Width="8" Height="8"
+                                    Data="{DynamicResource Icon.ChevronRight.Filled}"
+                                    Width="9" Height="9"
                                     Foreground="{DynamicResource CseTextSecondaryBrush}" />
                         </Button>
-                        <Border Grid.Column="0" Width="24" IsVisible="{Binding !IsExpandable}" />
+                        <Border Grid.Column="0" Width="26" IsVisible="{Binding !IsExpandable}" />
 
                         <!-- 16x16 Native App Icon or Win11 Default Executable Icon -->
                         <Panel Grid.Column="1"

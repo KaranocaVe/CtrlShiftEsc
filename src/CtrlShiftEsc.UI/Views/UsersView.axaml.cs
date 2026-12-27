@@ -17,6 +17,7 @@ public partial class UsersView : UserControl
         InitializeComponent();
         TableRightClickHelper.Attach(UsersListBox);
         VirtualizedChevronBehavior.Attach(UsersListBox);
+        TableScrollAnchorBehavior.Attach(UsersListBox);
     }
 
     private void OnRunNewTaskClick(object? sender, RoutedEventArgs e)

@@ -269,7 +269,7 @@
     <Setter Property="Background" Value="{DynamicResource CseAccentBrush}" />
     <Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="Opacity" Value="0" />
-    <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
     <Setter Property="RenderTransform" Value="scaleX(0)" />
   </Style>
 
@@ -527,6 +527,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="0" />
+    <Setter Property="AutoScrollToSelectedItem" Value="False" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
   </Style>
@@ -658,30 +659,43 @@
     <Setter Property="Background" Value="{DynamicResource CsePerfSelectedTileBrush}" />
   </Style>
 
-  <!-- ===================== TREE CHEVRON BUTTON ===================== -->
+  <!-- ===================== TREE CHEVRON BUTTON (WIN11 TASKMGR: TRANSPARENT HIT TARGET, NO HOVER BOX) ===================== -->
 
   <Style Selector="Button.tree-chevron">
-    <Setter Property="Width" Value="16" />
-    <Setter Property="Height" Value="16" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
     <Setter Property="Padding" Value="0" />
+    <Setter Property="Focusable" Value="False" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="CornerRadius" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Button.tree-chevron:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Button.tree-chevron:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Button.tree-chevron:pointerover PathIcon.tree-chevron-icon">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.tree-chevron:pressed PathIcon.tree-chevron-icon">
+    <Setter Property="Opacity" Value="0.72" />
   </Style>
 
   <Style Selector="Button.tree-chevron:disabled">
     <Setter Property="Opacity" Value="0.45" />
   </Style>
 
-  <!-- Single-chevron smooth rotation targets (0deg collapsed -> 90deg expanded for trees; 0deg -> 180deg for SettingsExpander) -->
+  <!-- Single-chevron smooth rotation targets (50%,50% relative center; 0deg -> 90deg for trees, 0deg -> 180deg for SettingsExpander) -->
   <Style Selector="PathIcon.tree-chevron-icon">
-    <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
   </Style>
 
@@ -690,7 +704,7 @@
   </Style>
 
   <Style Selector="PathIcon.expander-chevron">
-    <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
   </Style>
 

@@ -154,6 +154,8 @@ public sealed partial class DetailsViewModel : ObservableObject
         RebuildRows();
     }
 
+    public event Action<DetailRowViewModel>? ScrollToRowRequested;
+
     public void SelectProcessByPid(uint pid)
     {
         _pendingSelectPid = pid;
@@ -162,6 +164,7 @@ public sealed partial class DetailsViewModel : ObservableObject
         {
             SelectedRow = match;
             _pendingSelectPid = null;
+            ScrollToRowRequested?.Invoke(match);
         }
     }
 
@@ -631,12 +634,17 @@ public sealed partial class DetailsViewModel : ObservableObject
 
         if (prevPid != 0)
         {
+            bool wasPendingSelect = _pendingSelectPid.HasValue;
             DetailRowViewModel? restored = Rows.FirstOrDefault(r =>
                 r.Pid == prevPid && (prevStart == 0 || r.StartTimeNs == prevStart));
             if (restored is not null)
             {
                 SelectedRow = restored;
                 _pendingSelectPid = null;
+                if (wasPendingSelect)
+                {
+                    ScrollToRowRequested?.Invoke(restored);
+                }
             }
         }
 

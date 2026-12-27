@@ -17,6 +17,7 @@ public partial class ProcessesView : UserControl
         InitializeComponent();
         TableRightClickHelper.Attach(ProcessListBox, item => item is ProcessRowViewModel { IsMetricRow: true });
         VirtualizedChevronBehavior.Attach(ProcessListBox);
+        TableScrollAnchorBehavior.Attach(ProcessListBox);
         ColumnResizeHelper.Attach(this, key => DataContext is ProcessesViewModel vm ? vm.BeginColumnResize(key) : null);
     }
 

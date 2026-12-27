@@ -18,7 +18,7 @@ public static class UiConverters
     private static readonly IBrush InfoBackgroundBrush = new ImmutableSolidColorBrush(Color.Parse("#1F0078D4"));
 
     public static readonly IValueConverter IndentToMargin = new FuncValueConverter<int, Thickness>(
-        depth => new Thickness(Math.Max(0, depth) * 18.0, 0, 0, 0));
+        depth => new Thickness(Math.Max(0, depth) * 24.0, 0, 0, 0));
 
     public static readonly IValueConverter StringNotEmpty = new FuncValueConverter<string?, bool>(
         s => !string.IsNullOrWhiteSpace(s));
