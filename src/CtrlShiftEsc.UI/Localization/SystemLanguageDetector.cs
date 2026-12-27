@@ -51,6 +51,13 @@ internal static class SystemLanguageDetector
 
         AppendIfUseful(results, InitialProcessUiCultureName);
         AppendIfUseful(results, CultureInfo.InstalledUICulture.Name);
+        if (results.Count == 0)
+        {
+            // Minimal POSIX C / C.UTF-8 environments (e.g. headless Linux containers/CI) expose
+            // InvariantCulture ("") and C.UTF-8; the POSIX default display language is English.
+            results.Add("en");
+        }
+
         return results;
     }
 
