@@ -7,9 +7,25 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.10.0)"
+        description: "Release tag (e.g. v0.12.2)"
         required: true
         type: string
+      ref:
+        description: "Optional git ref or commit SHA to build (defaults to current ref)"
+        required: false
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.12.2)"
+        required: true
+        type: string
+      ref:
+        description: "Git ref or commit SHA to build"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -25,8 +41,11 @@ jobs:
     outputs:
       tag: ${{ steps.ver.outputs.tag }}
       version: ${{ steps.ver.outputs.version }}
+      checkout_ref: ${{ steps.ver.outputs.checkout_ref }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Install just
         uses: taiki-e/install-action@v2
@@ -36,11 +55,13 @@ jobs:
       - name: Verify SemVer tag and manifests
         id: ver
         env:
-          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          CHECKOUT_REF: ${{ inputs.ref || github.sha }}
         run: |
           just verify-version "${RELEASE_TAG}"
           echo "tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "checkout_ref=${CHECKOUT_REF}" >> "$GITHUB_OUTPUT"
 
   build-packages:
     name: Package (${{ matrix.name }})
@@ -82,6 +103,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify-tag.outputs.checkout_ref }}
 
       - name: Install just
         uses: taiki-e/install-action@v2
@@ -125,6 +148,8 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify-tag.outputs.checkout_ref }}
 
       - name: Install just
         uses: taiki-e/install-action@v2
@@ -144,26 +169,46 @@ jobs:
         with:
           subject-path: "dist/all/*"
 
-      - name: Create GitHub Release
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.verify-tag.outputs.tag }}
           RELEASE_VERSION: ${{ needs.verify-tag.outputs.version }}
+          RELEASE_REF: ${{ needs.verify-tag.outputs.checkout_ref }}
         run: |
-          awk -v ver="${RELEASE_VERSION}" '
-            $0 ~ "^## \\[" ver "\\]" { found=1; next }
-            found && /^## \[/ { exit }
-            found { print }
-          ' CHANGELOG.md > dist/release-notes.md
-          if [ -s dist/release-notes.md ]; then
-            gh release create "${RELEASE_TAG}" dist/all/* \
+          # If release-please created a Draft release (required for Immutable Releases),
+          # upload all assets into the draft first and then publish atomically.
+          IS_DRAFT="$(gh release view "${RELEASE_TAG}" --json isDraft --jq '.isDraft' 2>/dev/null || echo "")"
+          if [ "${IS_DRAFT}" = "true" ]; then
+            echo "Uploading release assets to draft release ${RELEASE_TAG}..."
+            gh release upload "${RELEASE_TAG}" dist/all/* --clobber
+            gh release edit "${RELEASE_TAG}" \
+              --draft=false \
               --title "CtrlShiftEsc ${RELEASE_TAG}" \
-              --notes-file dist/release-notes.md \
-              --generate-notes
+              --target "${RELEASE_REF}"
           else
-            gh release create "${RELEASE_TAG}" dist/all/* \
-              --title "CtrlShiftEsc ${RELEASE_TAG}" \
-              --generate-notes
+            awk -v ver="${RELEASE_VERSION}" '
+              BEGIN {
+                escaped = ver
+                gsub(/\./, "\\.", escaped)
+                hdr = "^## (\\[" escaped "\\]|" escaped "([^0-9A-Za-z.-]|$))"
+              }
+              $0 ~ hdr { found=1; next }
+              found && /^## / { exit }
+              found { print }
+            ' CHANGELOG.md > dist/release-notes.md
+            if [ -s dist/release-notes.md ]; then
+              gh release create "${RELEASE_TAG}" dist/all/* \
+                --title "CtrlShiftEsc ${RELEASE_TAG}" \
+                --target "${RELEASE_REF}" \
+                --notes-file dist/release-notes.md \
+                --generate-notes
+            else
+              gh release create "${RELEASE_TAG}" dist/all/* \
+                --title "CtrlShiftEsc ${RELEASE_TAG}" \
+                --target "${RELEASE_REF}" \
+                --generate-notes
+            fi
           fi
 
       - name: Update Homebrew Tap Cask (when HOMEBREW_TAP_TOKEN is configured)

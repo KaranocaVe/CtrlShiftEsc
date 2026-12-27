@@ -21,6 +21,14 @@ Thank you for your interest in contributing to **CtrlShiftEsc**!
    - Optional Linux container verification: `just docker-test`
 6. Include screenshots for GUI changes (`just screenshots` regenerates docs captures) and `just bench` numbers for performance changes in your PR description.
 
+## Automated Releases
+
+Releases are automated via [Release Please](https://github.com/googleapis/release-please) (`.github/workflows/release-please.yml`, `release-please-config.json`, `.release-please-manifest.json`):
+
+1. Merge Conventional Commits (`feat:`, `fix:`, `perf:`, `revert:`) into `main`.
+2. Release Please maintains a rolling Release PR (`chore(release): release X.Y.Z`) that bumps `core/Cargo.toml`, `Directory.Build.props`, `.release-please-manifest.json`, and `CHANGELOG.md`.
+3. Merging the Release PR creates a draft GitHub Release and automatically invokes `.github/workflows/release.yml` to build all 6 platform packages, generate `SHA256SUMS.txt` and SLSA provenance attestations, upload artifacts into the draft, publish & seal the immutable release, and sync `KaranocaVe/homebrew-tap`.
+
 ## Development Setup
 
 See [docs/development/environment.md](docs/development/environment.md), [AGENTS.md](AGENTS.md), and the root [justfile](justfile) for toolchain versions, local recipes, Docker Linux testing, and cross-platform validation requirements.

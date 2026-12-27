@@ -209,8 +209,17 @@ verify-version tag:
       echo "ERROR: Directory.Build.props Version (${DOTNET_VER}) != tag version (${VERSION})" >&2
       exit 1
     fi
-    if ! grep -q "^## \[${VERSION}\]" CHANGELOG.md; then
-      echo "ERROR: CHANGELOG.md is missing section '## [${VERSION}]'" >&2
+    if [ -f .release-please-manifest.json ]; then
+      MANIFEST_VER="$(sed -n 's/.*"\." *: *"\([^"]*\)".*/\1/p' .release-please-manifest.json | head -n 1)"
+      echo "RP manifest:    ${MANIFEST_VER}"
+      if [ "${MANIFEST_VER}" != "${VERSION}" ]; then
+        echo "ERROR: .release-please-manifest.json version (${MANIFEST_VER}) != tag version (${VERSION})" >&2
+        exit 1
+      fi
+    fi
+    VERSION_RE="${VERSION//./\\.}"
+    if ! grep -Eq "^## (\[${VERSION_RE}\]|${VERSION_RE}([^0-9A-Za-z.-]|$))" CHANGELOG.md; then
+      echo "ERROR: CHANGELOG.md is missing section for '${VERSION}'" >&2
       exit 1
     fi
     echo "Version metadata verified cleanly for ${TAG}."
