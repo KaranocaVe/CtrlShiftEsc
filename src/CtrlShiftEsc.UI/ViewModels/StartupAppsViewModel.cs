@@ -76,6 +76,12 @@ public sealed partial class StartupAppsViewModel : ObservableObject
     private string _lastBiosTimeText = string.Empty;
 
     [ObservableProperty]
+    private string _lastBiosLabelText = string.Empty;
+
+    [ObservableProperty]
+    private string _lastBiosDurationText = string.Empty;
+
+    [ObservableProperty]
     private bool _isEmptyState;
 
     public bool IsSortedByName => SortColumn == "Name";
@@ -356,6 +362,9 @@ public sealed partial class StartupAppsViewModel : ObservableObject
             ? loc.FormatString("Str.App.ShowingCount", desired.Count, items.Count)
             : string.Empty;
         LastBiosTimeText = FormatBootMetadata(_lastSnapshot, loc);
+        SplitBootMetadata(LastBiosTimeText, out string biosLabel, out string biosDuration);
+        LastBiosLabelText = biosLabel;
+        LastBiosDurationText = biosDuration;
         IsEmptyState = Rows.Count == 0;
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(CanEnableSelected));
@@ -443,6 +452,27 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         LocalizationService.SpanishLanguageCode => "segundos",
         _ => "seconds",
     };
+
+    private static void SplitBootMetadata(string fullText, out string label, out string duration)
+    {
+        if (string.IsNullOrWhiteSpace(fullText))
+        {
+            label = string.Empty;
+            duration = string.Empty;
+            return;
+        }
+
+        int colonIdx = fullText.IndexOfAny([':', '：']);
+        if (colonIdx > 0 && colonIdx + 1 < fullText.Length)
+        {
+            label = fullText[..(colonIdx + 1)].TrimEnd();
+            duration = fullText[(colonIdx + 1)..].TrimStart();
+            return;
+        }
+
+        label = fullText;
+        duration = string.Empty;
+    }
 
     private static string FormatBootMetadata(SystemSnapshot snapshot, LocalizationService loc)
     {

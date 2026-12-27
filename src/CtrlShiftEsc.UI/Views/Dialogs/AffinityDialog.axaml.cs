@@ -34,6 +34,12 @@ public partial class AffinityDialog : Window
         }
     }
 
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        WindowPlatformHelper.DisableMinimizeMaximizeButtons(this);
+    }
+
     private void OnAllCheckChanged(object? sender, RoutedEventArgs e)
     {
         if (_syncing)

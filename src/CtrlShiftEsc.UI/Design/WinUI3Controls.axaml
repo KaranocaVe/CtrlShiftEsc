@@ -99,13 +99,13 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextOnAccentDisabledBrush}" />
   </Style>
 
-  <!-- ===================== 2. WIN11 CAPTION CHROME BUTTONS (46x32, TOP-ALIGNED) ===================== -->
+  <!-- ===================== 2. WIN11 CAPTION CHROME BUTTONS (46x38, TOP-ALIGNED IN 48px TITLEBAR) ===================== -->
 
   <Style Selector="Button.caption-btn">
     <Setter Property="Width" Value="46" />
-    <Setter Property="Height" Value="32" />
+    <Setter Property="Height" Value="38" />
     <Setter Property="MinWidth" Value="46" />
-    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="MinHeight" Value="38" />
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="0" />
@@ -113,7 +113,7 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource CseCaptionButtonForegroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
     <Setter Property="UseLayoutRounding" Value="True" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -160,7 +160,7 @@
   <Style Selector="ComboBox">
     <Setter Property="MinHeight" Value="32" />
     <!-- Fluent2Theme ComboBox template already reserves Column 1 (32px) for DropDownGlyph -->
-    <Setter Property="Padding" Value="11,4,0,5" />
+    <Setter Property="Padding" Value="12,4,0,5" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="14" />
@@ -170,6 +170,14 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="ComboBox /template/ :is(Control)#DropDownGlyph">
+    <Setter Property="Margin" Value="0,0,14,0" />
+  </Style>
+
+  <Style Selector="ComboBox /template/ Border#Pill">
+    <Setter Property="IsVisible" Value="False" />
   </Style>
 
   <Style Selector="ComboBox:pointerover /template/ Border#Background">
@@ -182,6 +190,11 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
   </Style>
 
+  <Style Selector="ComboBox:focus-within /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource CseControlInputActiveBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseTextBoxFocusBorderBrush}" />
+  </Style>
+
   <Style Selector="ComboBox:disabled">
     <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
   </Style>
@@ -192,7 +205,7 @@
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="11,4,4,5" />
+    <Setter Property="Padding" Value="11,3,4,5" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
@@ -207,7 +220,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="0" />
+    <Setter Property="Padding" Value="4,3" />
   </Style>
 
   <Style Selector="ComboBoxItem">
@@ -282,7 +295,7 @@
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="MinHeight" Value="32" />
-    <Setter Property="Padding" Value="10,0,0,0" />
+    <Setter Property="Padding" Value="8,0,0,2" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Template">
@@ -301,8 +314,8 @@
             <Panel>
               <PathIcon x:Name="PART_CheckGlyph"
                         Data="{DynamicResource Icon.CheckmarkTick.Filled}"
-                        Width="12"
-                        Height="12"
+                        Width="11"
+                        Height="11"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Foreground="{DynamicResource CseTextOnAccentBrush}"
@@ -419,10 +432,10 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="0,2" />
+    <Setter Property="Padding" Value="0,3" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="14" />
-    <Setter Property="MinWidth" Value="160" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinWidth" Value="152" />
   </Style>
 
   <Style Selector="ContextMenu">
@@ -430,25 +443,25 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="0,2" />
+    <Setter Property="Padding" Value="0,3" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="14" />
-    <Setter Property="MinWidth" Value="176" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinWidth" Value="168" />
   </Style>
 
   <Style Selector="MenuItem">
-    <Setter Property="MinHeight" Value="30" />
-    <Setter Property="Padding" Value="11,4,11,5" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Padding" Value="11,4,11,4" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
   <Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator">
     <Setter Property="Height" Value="1" />
-    <Setter Property="Margin" Value="0,4" />
+    <Setter Property="Margin" Value="0,3" />
     <Setter Property="Background" Value="{DynamicResource CseDividerBrush}" />
   </Style>
 
@@ -493,10 +506,11 @@
                   <ControlTemplate>
                     <Border Background="Transparent">
                       <Border x:Name="PART_ThumbPill"
-                              Width="3"
-                              CornerRadius="1.5"
+                              Width="2.5"
+                              CornerRadius="1.25"
                               Opacity="1.0"
-                              HorizontalAlignment="Center"
+                              Margin="0,0,4,0"
+                              HorizontalAlignment="Right"
                               Background="{DynamicResource CseScrollBarThumbBrush}" />
                     </Border>
                   </ControlTemplate>
@@ -512,6 +526,7 @@
   <Style Selector="ScrollBar:vertical:pointerover /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill, ScrollBar:vertical /template/ Thumb#PART_Thumb:pressed /template/ Border#PART_ThumbPill">
     <Setter Property="Width" Value="6" />
     <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Margin" Value="0,0,3,0" />
     <Setter Property="Opacity" Value="1.0" />
     <Setter Property="Background" Value="{DynamicResource CseScrollBarThumbHoverBrush}" />
   </Style>

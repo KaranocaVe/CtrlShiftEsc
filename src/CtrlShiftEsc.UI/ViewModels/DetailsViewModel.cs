@@ -90,17 +90,17 @@ public sealed partial class DetailsViewModel : ObservableObject
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private bool _isEmptyState;
 
-    [ObservableProperty] private double _nameColWidth = 154;
+    [ObservableProperty] private double _nameColWidth = 145;
     [ObservableProperty] private double _pidColWidth = 50;
     [ObservableProperty] private double _statusColWidth = 76;
-    [ObservableProperty] private double _userColWidth = 84;
-    [ObservableProperty] private double _cpuColWidth = 44;
-    [ObservableProperty] private double _memoryColWidth = 98;
-    [ObservableProperty] private double _threadsColWidth = 58;
-    [ObservableProperty] private double _handlesColWidth = 100;
-    [ObservableProperty] private double _priorityColWidth = 96;
-    [ObservableProperty] private double _archColWidth = 84;
-    [ObservableProperty] private double _uacColWidth = 92;
+    [ObservableProperty] private double _userColWidth = 80;
+    [ObservableProperty] private double _cpuColWidth = 40;
+    [ObservableProperty] private double _memoryColWidth = 86;
+    [ObservableProperty] private double _threadsColWidth = 54;
+    [ObservableProperty] private double _handlesColWidth = 74;
+    [ObservableProperty] private double _priorityColWidth = 74;
+    [ObservableProperty] private double _archColWidth = 64;
+    [ObservableProperty] private double _uacColWidth = 88;
 
     public bool IsSortedByName => SortColumn == "Name";
     public bool IsSortedByPid => SortColumn == "Pid";
@@ -251,17 +251,17 @@ public sealed partial class DetailsViewModel : ObservableObject
 
     public void ResetViewState()
     {
-        NameColWidth = 154;
+        NameColWidth = 145;
         PidColWidth = 50;
         StatusColWidth = 76;
-        UserColWidth = 84;
-        CpuColWidth = 44;
-        MemoryColWidth = 98;
-        ThreadsColWidth = 58;
-        HandlesColWidth = 100;
-        PriorityColWidth = 96;
-        ArchColWidth = 84;
-        UacColWidth = 92;
+        UserColWidth = 80;
+        CpuColWidth = 40;
+        MemoryColWidth = 86;
+        ThreadsColWidth = 54;
+        HandlesColWidth = 74;
+        PriorityColWidth = 74;
+        ArchColWidth = 64;
+        UacColWidth = 88;
     }
 
     [RelayCommand]

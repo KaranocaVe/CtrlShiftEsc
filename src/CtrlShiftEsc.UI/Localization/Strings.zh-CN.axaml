@@ -37,7 +37,7 @@
   <sys:String x:Key="Str.Cmd.EndProcessTree">结束进程树</sys:String>
   <sys:String x:Key="Str.Cmd.EfficiencyMode">效率模式</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">查看更多</sys:String>
-  <sys:String x:Key="Str.Cmd.View">查看</sys:String>
+  <sys:String x:Key="Str.Cmd.View">视图</sys:String>
   <sys:String x:Key="Str.Cmd.GroupByType">按类型分组</sys:String>
   <sys:String x:Key="Str.Cmd.Expand">展开</sys:String>
   <sys:String x:Key="Str.Cmd.Collapse">折叠</sys:String>
@@ -75,7 +75,7 @@
   <sys:String x:Key="Str.Cmd.BringToFront">置于顶层</sys:String>
   <sys:String x:Key="Str.Cmd.OpenFileLocation">打开文件所在的位置</sys:String>
   <sys:String x:Key="Str.Cmd.Properties">属性</sys:String>
-  <sys:String x:Key="Str.Cmd.SearchOnline">联机搜索</sys:String>
+  <sys:String x:Key="Str.Cmd.SearchOnline">在线搜索</sys:String>
   <sys:String x:Key="Str.Cmd.GoToDetails">转到详细信息</sys:String>
   <sys:String x:Key="Str.Cmd.GoToServices">转到服务</sys:String>
   <sys:String x:Key="Str.Cmd.SetPriority">设置优先级</sys:String>
@@ -405,9 +405,9 @@
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">不再询问</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">新建任务</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.Body">输入程序、文件夹、文档或网络资源名称，CtrlShiftEsc 将为你打开。</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">打开:</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.RunElevated">以管理员权限创建此任务。</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">键入程序、文件夹、文档或 Internet 资源的名称，CtrlShiftEsc 将为你打开它。</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">打开(O):</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.RunElevated">以系统管理权限创建此任务。</sys:String>
 
   <sys:String x:Key="Str.Dialog.EndCritical.Title">确定要结束 {0} 吗？</sys:String>
   <sys:String x:Key="Str.Dialog.EndCritical.Body">结束此进程 (PID {1}) 可能会导致系统不稳定或丢失未保存的数据。</sys:String>

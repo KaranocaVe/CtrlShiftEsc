@@ -56,6 +56,12 @@ public partial class ProcessPropertiesDialog : Window
         FilePropertiesBtn.IsEnabled = hasPath;
     }
 
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        WindowPlatformHelper.DisableMinimizeMaximizeButtons(this);
+    }
+
     private void OnFilePropertiesClick(object? sender, RoutedEventArgs e)
     {
         (bool ok, string msg) = ShellLauncher.OpenFileProperties(_exePath);

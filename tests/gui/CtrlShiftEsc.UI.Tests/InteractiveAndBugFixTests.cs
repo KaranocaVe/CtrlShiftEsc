@@ -577,7 +577,8 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             vm.Settings.Current.Density = RowDensityOption.Compact;
             vm.NotifySettingsApplied();
             Assert.Equal(22.0, vm.RowHeight);
-            Assert.Equal(19.0, vm.DetailsRowHeight);
+            Assert.Equal(16.0, vm.DetailsRowHeight);
+            Assert.Equal(18.0, vm.ServicesRowHeight);
 
             vm.NavigateToPage(NavPage.StartupApps);
             await vm.RequestImmediateRefreshAsync();
@@ -615,8 +616,8 @@ public sealed class InteractiveAndBugFixTests : IDisposable
 
             Assert.True(vm.ProcessesVm.GroupByType);
             Assert.Equal(360.0, vm.ProcessesVm.NameColWidth);
-            Assert.Equal(44.0, vm.DetailsVm.CpuColWidth);
-            Assert.Equal(168.0, vm.ServicesVm.NameColWidth);
+            Assert.Equal(40.0, vm.DetailsVm.CpuColWidth);
+            Assert.Equal(180.0, vm.ServicesVm.NameColWidth);
             Assert.False(vm.PerformanceVm.ShowLogicalProcessors);
             Assert.Equal(RowDensityOption.Default, vm.Settings.Current.Density);
             Assert.Equal(28.0, vm.RowHeight);
@@ -961,9 +962,24 @@ public sealed class InteractiveAndBugFixTests : IDisposable
 
             TextBlock headerSummary = procView.GetVisualDescendants().OfType<TextBlock>()
                 .First(t => t.Classes.Contains("header-summary"));
-            Assert.Equal(16.0, headerSummary.FontSize);
+            Assert.Equal(18.0, headerSummary.FontSize);
             Assert.Equal(FontWeight.Normal, headerSummary.FontWeight);
-            Assert.Equal(19.0, headerSummary.LineHeight);
+            Assert.Equal(22.0, headerSummary.LineHeight);
+
+            // Command bar Win11 25H2 micro-tile parity (50 DIP bar, 12px buttons, 32px sep, 40x36 overflow)
+            Border cmdBar = procView.GetVisualDescendants().OfType<Border>()
+                .First(b => b.Classes.Contains("page-commandbar"));
+            Assert.Equal(50.0, cmdBar.Height);
+            Button cmdBtn = cmdBar.GetVisualDescendants().OfType<Button>()
+                .First(b => b.Classes.Contains("command-btn"));
+            Assert.Equal(12.0, cmdBtn.FontSize);
+            Border cmdSep = cmdBar.GetVisualDescendants().OfType<Border>()
+                .First(b => b.Classes.Contains("commandbar-sep"));
+            Assert.Equal(32.0, cmdSep.Height);
+            Button cmdMoreBtn = cmdBar.GetVisualDescendants().OfType<Button>()
+                .First(b => b.Classes.Contains("command-more-btn"));
+            Assert.Equal(40.0, cmdMoreBtn.Width);
+            Assert.Equal(36.0, cmdMoreBtn.Height);
 
             ListBox procList = procView.FindControl<ListBox>("ProcessListBox")!;
             ListBoxItem? tierItem = procList.GetVisualDescendants().OfType<ListBoxItem>()
@@ -1040,11 +1056,15 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             vm.DismissNotificationCommand.Execute(null);
             Settle(window);
 
-            // 8d. Details & Services: vertical column header dividers + left-aligned PID
+            // 8d. Details & Services: classic-grid selection, split row heights, vertical column dividers + left-aligned PID
+            Assert.Equal(18.0, vm.DetailsRowHeight);
+            Assert.Equal(20.0, vm.ServicesRowHeight);
             vm.NavigateToPage(NavPage.Details);
             await vm.RequestImmediateRefreshAsync();
             Settle(window);
             DetailsView detailsView = window.GetVisualDescendants().OfType<DetailsView>().First();
+            ListBox detailsList = detailsView.FindControl<ListBox>("DetailsListBox")!;
+            Assert.Contains("classic-grid", detailsList.Classes);
             Button detailsPidBtn = detailsView.GetVisualDescendants().OfType<Button>()
                 .First(b => b.Classes.Contains("col-header") && Equals(b.CommandParameter, "Pid"));
             Assert.Equal(new Thickness(0, 0, 1, 0), detailsPidBtn.BorderThickness);
@@ -1055,13 +1075,21 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             await vm.RequestImmediateRefreshAsync();
             Settle(window);
             ServicesView servicesView = window.GetVisualDescendants().OfType<ServicesView>().First();
+            ListBox servicesList = servicesView.FindControl<ListBox>("ServicesListBox")!;
+            Assert.Contains("classic-grid", servicesList.Classes);
             Button servicesPidBtn = servicesView.GetVisualDescendants().OfType<Button>()
                 .First(b => b.Classes.Contains("col-header") && Equals(b.CommandParameter, "Pid"));
             Assert.Equal(new Thickness(0, 0, 1, 0), servicesPidBtn.BorderThickness);
             TextBlock servicesPidLabel = servicesPidBtn.GetVisualDescendants().OfType<TextBlock>().First();
             Assert.Equal(HorizontalAlignment.Left, servicesPidLabel.HorizontalAlignment);
 
-            // 8e. Settings: 20px Normal title + ComboBox zero right padding (no double right padding)
+            // 8d-2. Performance chart defaults: 15-col grid, 4 DIP multi-core gap, 52 DIP MemoryCompositionBar
+            Assert.Equal(15, TelemetryChartControl.GridColumnsProperty.GetDefaultValue(typeof(TelemetryChartControl)));
+            Assert.Equal(4.0, MultiCoreGridControl.CellSpacingProperty.GetDefaultValue(typeof(MultiCoreGridControl)));
+            var memBar = new MemoryCompositionBar();
+            Assert.Equal(52.0, memBar.MinHeight);
+
+            // 8e. Settings: 20px Normal title, 32px right card padding, 130px ComboBox, 8,0,0,2 CheckBox padding
             vm.NavigateToPage(NavPage.Settings);
             Settle(window);
             SettingsView settingsView = window.GetVisualDescendants().OfType<SettingsView>().First();
@@ -1070,8 +1098,30 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Equal(20.0, settingsTitle.FontSize);
             Assert.Equal(FontWeight.Normal, settingsTitle.FontWeight);
 
+            Border settingsCard = settingsView.GetVisualDescendants().OfType<Border>()
+                .First(b => b.Classes.Contains("settings-card"));
+            Assert.Equal(32.0, settingsCard.Padding.Right);
             ComboBox settingsCombo = settingsView.GetVisualDescendants().OfType<ComboBox>().First();
+            Assert.Equal(130.0, settingsCombo.MinWidth);
             Assert.Equal(0.0, settingsCombo.Padding.Right);
+            CheckBox settingsCheck = settingsView.GetVisualDescendants().OfType<CheckBox>().First();
+            Assert.Equal(new Thickness(8, 0, 0, 2), settingsCheck.Padding);
+
+            // 8e-2. RunNewTaskDialog: compact 416 DIP width + 3 right-aligned footer buttons
+            var runDlg = new RunNewTaskDialog();
+            runDlg.Show();
+            try
+            {
+                Settle(runDlg);
+                Assert.Equal(416.0, runDlg.Width);
+                Button browseBtn = runDlg.FindControl<Button>("BrowseButton")!;
+                Button okBtn = runDlg.FindControl<Button>("OkButton")!;
+                Assert.Same(okBtn.Parent, browseBtn.Parent);
+            }
+            finally
+            {
+                runDlg.Close();
+            }
 
             // 8f. Dialogs: Button.accent rest & disabled presenter brushes, wrapping CheckBox, SelectableTextBlock.mono
             var confirmDlg = new ConfirmActionDialog(new ConfirmDialogRequest(

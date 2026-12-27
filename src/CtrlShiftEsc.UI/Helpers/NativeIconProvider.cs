@@ -60,7 +60,7 @@ public static partial class NativeIconProvider
     /// user's own <c>System32\Taskmgr.exe</c> at runtime. Returns <c>null</c> on other OSes.
     /// </summary>
     public static Bitmap? TryGetSystemServiceGearIcon() =>
-        OperatingSystem.IsWindows() ? TryExtractWindowsTaskmgrResourceIcon(2) : null;
+        OperatingSystem.IsWindows() ? TryExtractWindowsTaskmgrResourceIcon(2, preferSmall: true) : null;
 
     /// <summary>
     /// On Windows, dynamically extracts the OS's native Task Manager application icon from the

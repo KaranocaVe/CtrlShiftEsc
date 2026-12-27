@@ -32,7 +32,7 @@
                   IsEnabled="{Binding CanEnableSelected}"
                   ToolTip.Tip="{Binding SelectedToggleTooltip}">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <PathIcon Data="{DynamicResource Icon.CheckmarkTick.Regular}" Width="14" Height="14" />
+              <PathIcon Data="{DynamicResource Icon.CheckmarkTick.Filled}" Width="14" Height="14" />
               <TextBlock Text="{DynamicResource Str.Cmd.Enable}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -52,12 +52,12 @@
                   IsEnabled="{Binding HasSelection}"
                   ToolTip.Tip="{DynamicResource Str.Cmd.Properties}">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <PathIcon Data="{DynamicResource Icon.Properties.Regular}" Width="14" Height="15" />
+              <PathIcon Data="{DynamicResource Icon.Properties.Regular}" Width="16" Height="16" />
               <TextBlock Text="{DynamicResource Str.Cmd.Properties}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
 
-          <Button Classes="icon-btn"
+          <Button Classes="command-more-btn"
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
             <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
             <Button.Flyout>
@@ -78,60 +78,70 @@
     <!-- ===================== LAST BIOS / BOOT TIME STRIP (48 DIP) ===================== -->
     <Border Grid.Row="1"
             Height="48"
-            Padding="0,0,18,0"
+            Padding="0,0,19,0"
             Background="Transparent">
-      <TextBlock Text="{Binding LastBiosTimeText}"
-                 FontFamily="{DynamicResource CseUiFontFamily}"
-                 FontSize="12"
-                 FontWeight="Normal"
-                 FontFeatures="+tnum"
-                 Foreground="{DynamicResource CseTextPrimaryBrush}"
-                 HorizontalAlignment="Right"
-                 VerticalAlignment="Center" />
+      <StackPanel Orientation="Horizontal"
+                  Spacing="16"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Center"
+                  IsVisible="{Binding LastBiosTimeText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
+        <TextBlock Text="{Binding LastBiosLabelText}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="12"
+                   FontWeight="Normal"
+                   Foreground="{DynamicResource CseTextPrimaryBrush}" />
+        <TextBlock Text="{Binding LastBiosDurationText}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="12"
+                   FontWeight="Normal"
+                   FontFeatures="+tnum"
+                   Foreground="{DynamicResource CseTextPrimaryBrush}"
+                   IsVisible="{Binding LastBiosDurationText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}" />
+      </StackPanel>
     </Border>
 
     <!-- ===================== HORIZONTALLY SCROLLABLE STARTUP TABLE ===================== -->
     <Panel Grid.Row="2">
       <ScrollViewer HorizontalScrollBarVisibility="Auto"
                     VerticalScrollBarVisibility="Disabled">
-        <Grid RowDefinitions="36,*" MinWidth="565">
-          <!-- ===================== COLUMN HEADERS (36 DIP) ===================== -->
+        <Grid RowDefinitions="34,*" MinWidth="565">
+          <!-- ===================== COLUMN HEADERS (34 DIP) ===================== -->
           <Border Grid.Row="0" Classes="table-header-bar">
       <Grid ColumnDefinitions="215,150,100,100,*">
-        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="10,2,6,4">
-          <Grid RowDefinitions="11,*">
-            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByName}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+        <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0,0,0,6">
+          <Grid RowDefinitions="14,*">
+            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsVisible="{Binding IsSortedByName}">
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="10" Height="10" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="10" Height="10" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Name}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Name}" Classes="col-label" Margin="15,0,6,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Publisher" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,4">
-          <Grid RowDefinitions="11,*">
-            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByPublisher}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+        <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Publisher" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0,0,0,6">
+          <Grid RowDefinitions="14,*">
+            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsVisible="{Binding IsSortedByPublisher}">
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="10" Height="10" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="10" Height="10" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Publisher}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Publisher}" Classes="col-label" Margin="6,0,6,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Status" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,4">
-          <Grid RowDefinitions="11,*">
-            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByStatus}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+        <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Status" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0,0,0,6">
+          <Grid RowDefinitions="14,*">
+            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsVisible="{Binding IsSortedByStatus}">
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="10" Height="10" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="10" Height="10" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Status}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Status}" Classes="col-label" Margin="6,0,6,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Impact" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="8,2,8,4">
-          <Grid RowDefinitions="11,*">
-            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsSortedByImpact}">
-              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
-              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8" Height="8" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
+        <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Impact" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0,0,0,6">
+          <Grid RowDefinitions="14,*">
+            <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsVisible="{Binding IsSortedByImpact}">
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="10" Height="10" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
+              <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="10" Height="10" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.StartupImpact}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.StartupImpact}" Classes="col-label" Margin="6,0,6,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
       </Grid>
@@ -180,13 +190,13 @@
                              IsVisible="{Binding CommandText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}" />
                 </StackPanel>
               </ToolTip.Tip>
-              <!-- Name + 16x16 Native AppIcon -->
+              <!-- Name + 16x16 Native AppIcon (Win11 36 DIP icon indent) -->
               <Border Grid.Column="0"
-                      Padding="10,0,8,0"
+                      Padding="36,0,8,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                       BorderThickness="0,0,1,0"
                       ClipToBounds="True">
-                <Grid ColumnDefinitions="16,*" ColumnSpacing="8">
+                <Grid ColumnDefinitions="16,*" ColumnSpacing="6">
                   <Panel Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
                     <Image Source="{Binding AppIcon}"
                            Width="16" Height="16"
@@ -208,9 +218,9 @@
                              TextTrimming="CharacterEllipsis" />
                 </Grid>
               </Border>
-              <!-- Publisher -->
+              <!-- Publisher (primary foreground matching Win11) -->
               <Border Grid.Column="1"
-                      Padding="8,0"
+                      Padding="6,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                       BorderThickness="0,0,1,0"
                       ClipToBounds="True">
@@ -219,13 +229,13 @@
                            FontSize="12"
                            FontWeight="Normal"
                            LineHeight="16"
-                           Foreground="{DynamicResource CseTextSecondaryBrush}"
+                           Foreground="{DynamicResource CseTextPrimaryBrush}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Status (clean plain 12px Regular text, NO dot) -->
               <Border Grid.Column="2"
-                      Padding="8,0"
+                      Padding="6,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                       BorderThickness="0,0,1,0"
                       ClipToBounds="True">
@@ -240,7 +250,7 @@
               </Border>
               <!-- Startup impact -->
               <Border Grid.Column="3"
-                      Padding="8,0"
+                      Padding="6,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                       BorderThickness="0,0,1,0"
                       ClipToBounds="True">

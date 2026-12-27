@@ -38,6 +38,7 @@ public partial class RunNewTaskDialog : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        WindowPlatformHelper.DisableMinimizeMaximizeButtons(this);
         CommandInput.Focus();
         UpdateOkState();
     }

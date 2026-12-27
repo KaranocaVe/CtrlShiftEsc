@@ -14,23 +14,23 @@ namespace CtrlShiftEsc.UI.ViewModels;
 public sealed partial class PerformanceViewModel : ObservableObject
 {
     // Windows 11 25H2 (Build 26200) live-measured ChartView / DarkMode::ChartView palette
-    private static readonly Color CpuLightStroke = Color.Parse("#FF117DBB");
-    private static readonly Color CpuLightFill = Color.Parse("#3838BFEF");
+    private static readonly Color CpuLightStroke = Color.Parse("#FF006F91");
+    private static readonly Color CpuLightFill = Color.Parse("#4D38BFEF");
     private static readonly Color CpuDarkStroke = Color.Parse("#FF39B8E3");
     private static readonly Color CpuDarkFill = Color.Parse("#6600566E");
 
     private static readonly Color MemoryLightStroke = Color.Parse("#FF095BDE");
-    private static readonly Color MemoryLightFill = Color.Parse("#404C9AFF");
+    private static readonly Color MemoryLightFill = Color.Parse("#4D4C9AFF");
     private static readonly Color MemoryDarkStroke = Color.Parse("#FF5C9EFA");
     private static readonly Color MemoryDarkFill = Color.Parse("#6600225C");
 
     private static readonly Color DiskLightStroke = Color.Parse("#FF4D8217");
-    private static readonly Color DiskLightFill = Color.Parse("#367DDB0A");
+    private static readonly Color DiskLightFill = Color.Parse("#4D7DDB0A");
     private static readonly Color DiskDarkStroke = Color.Parse("#FF84C718");
     private static readonly Color DiskDarkFill = Color.Parse("#664B7500");
 
-    private static readonly Color NetLightStroke = Color.Parse("#FFB4285F");
-    private static readonly Color NetLightFill = Color.Parse("#38F36D92");
+    private static readonly Color NetLightStroke = Color.Parse("#FFBF174F");
+    private static readonly Color NetLightFill = Color.Parse("#4DF36D92");
     private static readonly Color NetDarkStroke = Color.Parse("#FFF5628E");
     private static readonly Color NetDarkFill = Color.Parse("#6682002F");
 

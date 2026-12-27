@@ -53,7 +53,7 @@ public sealed class MultiCoreGridControl : Control
         AvaloniaProperty.Register<MultiCoreGridControl, bool>(nameof(ShowGrid), true);
 
     public static readonly StyledProperty<double> CellSpacingProperty =
-        AvaloniaProperty.Register<MultiCoreGridControl, double>(nameof(CellSpacing), 6.0);
+        AvaloniaProperty.Register<MultiCoreGridControl, double>(nameof(CellSpacing), 4.0);
 
     public static readonly StyledProperty<double> MaxValueProperty =
         AvaloniaProperty.Register<MultiCoreGridControl, double>(nameof(MaxValue), 100.0);
@@ -454,7 +454,7 @@ public sealed class MultiCoreGridControl : Control
         public readonly SKPaint KernelFillPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
         public readonly SKPaint KernelStrokePaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 0.85f, StrokeCap = SKStrokeCap.Butt };
         public readonly SKPaint LabelPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
-        public readonly SKPathEffect KernelDashEffect = SKPathEffect.CreateDash([2f, 2f], 0f);
+        public readonly SKPathEffect KernelDashEffect = SKPathEffect.CreateDash([1.25f, 0.75f], 0f);
 
         public readonly SKFont LabelFont = new(SkiaChartPrimitives.LatinTypeface, 10f) { Subpixel = true };
 
@@ -662,7 +662,7 @@ public sealed class MultiCoreGridControl : Control
                 resources.BackgroundPaint.Color = renderParams.IsDarkTheme ? DarkCanvasSkColor : LightCanvasSkColor;
                 resources.GridPaint.Color = gridSk;
                 resources.GridPaint.StrokeWidth = onePx;
-                var seriesStroke = MathF.Max(onePx, count > 32 ? 0.65f : 0.85f);
+                var seriesStroke = onePx;
                 resources.FillPaint.Color = fillSk;
                 resources.StrokePaint.Color = strokeSk;
                 resources.StrokePaint.StrokeWidth = seriesStroke;
@@ -714,8 +714,8 @@ public sealed class MultiCoreGridControl : Control
                         var series = seriesList[i];
                         var capacity = series.Capacity;
                         var tickIndex = series.TickIndex;
-                        const int hDivs = 4;
-                        const int vDivs = 10;
+                        const int hDivs = 10;
+                        const int vDivs = 6;
                         for (var r = 1; r < hDivs; r++)
                         {
                             var y = SkiaChartPrimitives.SnapCenter(top + (tileH * r / hDivs), scaleY, invScaleY, transY);
@@ -902,8 +902,8 @@ public sealed class MultiCoreGridControl : Control
                     // 1. Neutral gray interior gridlines (4x10 divisions per core cell)
                     if (drawInteriorGrid)
                     {
-                        const int hDivs = 4;
-                        const int vDivs = 10;
+                        const int hDivs = 10;
+                        const int vDivs = 6;
                         for (var r = 1; r < hDivs; r++)
                         {
                             var y = Math.Floor(plotTop + (tileH * r / hDivs)) + 0.5;

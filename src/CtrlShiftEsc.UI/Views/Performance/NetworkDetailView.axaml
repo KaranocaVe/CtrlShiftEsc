@@ -19,12 +19,12 @@
       <TextBlock Grid.Column="1" Text="{Binding NetAdapterSubtitle}"
                  Classes="perf-subtitle"
                  HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                 Margin="15,0,0,3"
+                 Margin="15,0,0,0"
                  TextTrimming="CharacterEllipsis"
                  ToolTip.Tip="{Binding NetAdapterSubtitle}" />
     </Grid>
 
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,5,0,3">
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,7,0,4">
       <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.Throughput}" Classes="chart-axis" />
       <TextBlock Grid.Column="1" Text="{Binding NetThroughputMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
     </Grid>
@@ -46,35 +46,35 @@
                                     UnitSuffix=" Kbps"
                                     SeriesTitle="{DynamicResource Str.Perf.Network}" />
 
-    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,12">
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,20">
       <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
       <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
     </Grid>
 
-    <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="24" VerticalAlignment="Bottom">
-      <!-- Left Dynamic KPIs with authentic 2x32 TmLegendElement vertical bars -->
-      <StackPanel Grid.Column="0" MinWidth="148" Spacing="8" VerticalAlignment="Top">
-        <!-- Send: crisp 1.5x32 fine-dashed vertical legend bar -->
+    <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="16" VerticalAlignment="Bottom">
+      <!-- Left Dynamic KPIs with authentic 1x40 TmLegendElement vertical bars -->
+      <StackPanel Grid.Column="0" MinWidth="76" Spacing="7" VerticalAlignment="Top">
+        <!-- Send: crisp 1x40 integer-aligned dashed vertical legend bar -->
         <StackPanel Orientation="Horizontal">
-          <Line StartPoint="0.75,0" EndPoint="0.75,32"
-                Width="1.5" Height="32"
-                Stroke="{DynamicResource CseChartNetworkBrush}"
-                StrokeThickness="1.5"
-                StrokeDashArray="1.2,1.2"
+          <Line StartPoint="0.5,0" EndPoint="0.5,40"
+                Width="1" Height="40"
+                Stroke="{DynamicResource CseChartNetworkLegendBrush}"
+                StrokeThickness="1"
+                StrokeDashArray="1.5,1.5"
                 VerticalAlignment="Center"
-                Margin="0,2,8,0" />
+                Margin="0,2,7,0" />
           <StackPanel>
             <TextBlock Text="{DynamicResource Str.Perf.Send}" Classes="kpi-label" />
             <TextBlock Text="{Binding NetSendText}" Classes="kpi-value" />
           </StackPanel>
         </StackPanel>
 
-        <!-- Receive: crisp 1.5x32 solid vertical legend bar -->
+        <!-- Receive: crisp 1x40 solid vertical legend bar -->
         <StackPanel Orientation="Horizontal">
-          <Border Width="1.5" Height="32"
-                  Background="{DynamicResource CseChartNetworkBrush}"
+          <Border Width="1" Height="40"
+                  Background="{DynamicResource CseChartNetworkLegendBrush}"
                   VerticalAlignment="Center"
-                  Margin="0,2,8,0" />
+                  Margin="0,2,7,0" />
           <StackPanel>
             <TextBlock Text="{DynamicResource Str.Perf.Receive}" Classes="kpi-label" />
             <TextBlock Text="{Binding NetReceiveText}" Classes="kpi-value" />
@@ -92,43 +92,43 @@
           <TextBlock Text="{DynamicResource Str.Perf.AdapterName}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding NetAdapterNameText}" Classes="metric" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding NetAdapterNameText}" Classes="perf-meta-value" TextTrimming="CharacterEllipsis" />
 
         <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource Str.Perf.ConnectionType}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NetConnectionTypeText}" Classes="metric" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NetConnectionTypeText}" Classes="perf-meta-value" />
 
-        <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding !IsWindows}">
           <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding NetOperStateText}" Classes="metric" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding NetOperStateText}" Classes="perf-meta-value" IsVisible="{Binding !IsWindows}" />
 
         <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource Str.Perf.Ipv4Address}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding NetIpv4Text}" Classes="metric" />
+        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding NetIpv4Text}" Classes="perf-meta-value" />
 
         <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource Str.Perf.Ipv6Address}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding NetIpv6Text}" Classes="metric" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding NetIpv6Text}" Classes="perf-meta-value" TextTrimming="CharacterEllipsis" />
 
-        <StackPanel Grid.Row="5" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Grid.Row="5" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding !IsWindows}">
           <TextBlock Text="{DynamicResource Str.Perf.MacAddress}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding NetMacText}" Classes="metric" />
+        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding NetMacText}" Classes="perf-meta-value" IsVisible="{Binding !IsWindows}" />
 
-        <StackPanel Grid.Row="6" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Grid.Row="6" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding !IsWindows}">
           <TextBlock Text="{DynamicResource Str.Perf.LinkSpeed}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding NetLinkSpeedText}" Classes="metric" ToolTip.Tip="{Binding NetLinkSpeedTooltip}" />
+        <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding NetLinkSpeedText}" Classes="perf-meta-value" ToolTip.Tip="{Binding NetLinkSpeedTooltip}" IsVisible="{Binding !IsWindows}" />
       </Grid>
     </Grid>
   </Grid>

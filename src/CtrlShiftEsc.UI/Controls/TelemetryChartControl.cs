@@ -80,7 +80,7 @@ public sealed class TelemetryChartControl : Control
         AvaloniaProperty.Register<TelemetryChartControl, bool>(nameof(ShowTopScaleLine), false);
 
     public static readonly StyledProperty<int> GridColumnsProperty =
-        AvaloniaProperty.Register<TelemetryChartControl, int>(nameof(GridColumns), 20);
+        AvaloniaProperty.Register<TelemetryChartControl, int>(nameof(GridColumns), 15);
 
     public static readonly StyledProperty<int> GridRowsProperty =
         AvaloniaProperty.Register<TelemetryChartControl, int>(nameof(GridRows), 10);
@@ -410,6 +410,7 @@ public sealed class TelemetryChartControl : Control
         }
 
         var resources = EnsureResources();
+        var configuredMax = double.IsFinite(MaxValue) && MaxValue > 0 ? MaxValue : 100.0;
         var effectiveMax = UpdateEffectiveMaxValue();
         var isDark = ActualThemeVariant == ThemeVariant.Dark;
         var effectiveBackground = ResolveBackgroundColor(isDark);
@@ -429,7 +430,7 @@ public sealed class TelemetryChartControl : Control
             effectiveBackground,
             SecondaryStyle,
             effectiveMax,
-            ShowTopScaleLine && AutoScale && !IsSparkline,
+            ShowTopScaleLine && AutoScale && effectiveMax > configuredMax * 1.001,
             effectiveColumns,
             effectiveRows,
             ShowGrid && !IsSparkline,
@@ -596,7 +597,7 @@ public sealed class TelemetryChartControl : Control
         public readonly SKPaint BadgeBorderPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 1f };
         public readonly SKPaint BadgeTextPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
 
-        public readonly SKPathEffect DashEffect = SKPathEffect.CreateDash([2f, 2f], 0f);
+        public readonly SKPathEffect DashEffect = SKPathEffect.CreateDash([1.25f, 0.75f], 0f);
         public readonly SKFont BadgeFontLatin = new(SkiaChartPrimitives.LatinTypeface, 11f) { Subpixel = true };
         public readonly SKFont BadgeFontCjk = new(SkiaChartPrimitives.CjkTypeface, 11f) { Subpixel = true };
 
@@ -664,7 +665,7 @@ public sealed class TelemetryChartControl : Control
         RingSeries? secondarySeries,
         ChartRenderParams renderParams) : ICustomDrawOperation
     {
-        private static readonly ImmutableDashStyle SecondaryDashStyle = new([2.0, 2.0], 0.0);
+        private static readonly ImmutableDashStyle SecondaryDashStyle = new([1.25, 0.75], 0.0);
 
         private readonly ulong _primaryTick = primarySeries?.TickIndex ?? 0;
         private readonly ulong _secondaryTick = secondarySeries?.TickIndex ?? 0;
@@ -776,7 +777,7 @@ public sealed class TelemetryChartControl : Control
 
                 var drawTopScaleLine = renderParams.ShowTopScaleLine && plotHeight >= 16f;
                 var topScaleY = drawTopScaleLine
-                    ? SkiaChartPrimitives.SnapCenter(plotTop + (plotHeight * 0.10f), scaleY, invScaleY, transY)
+                    ? SkiaChartPrimitives.SnapCenter(plotTop + (plotHeight * 0.10f) - invScaleY, scaleY, invScaleY, transY)
                     : 0f;
 
                 // 1. Batched crisp 1px physical-pixel-aligned neutral gray gridlines
@@ -822,19 +823,17 @@ public sealed class TelemetryChartControl : Control
                     canvas.DrawPath(resources.GridPath, resources.GridPaint);
                 }
 
-                // 1b. Subtle horizontal scale reference line near top of auto-scaling throughput charts (90% line matching Win11)
+                // 1b. Horizontal scale reference line at 90% when auto-scaling above baseline floor (100% opaque accent hairline matching Win11)
                 if (drawTopScaleLine)
                 {
                     resources.ScaleLinePaint.PathEffect = null;
-                    resources.ScaleLinePaint.Color = new SKColor(borderSk.Red, borderSk.Green, borderSk.Blue, 0x55);
+                    resources.ScaleLinePaint.Color = strokeSk;
                     resources.ScaleLinePaint.StrokeWidth = onePx;
                     canvas.DrawLine(plotLeft + onePx, topScaleY, plotRight - onePx, topScaleY, resources.ScaleLinePaint);
                 }
 
-                // Crisp Win11 ~1px hairline curves (avoids 2.5px bloat at 200% DPI).
-                var seriesStrokeWidth = renderParams.IsSparkline
-                    ? MathF.Max(onePx, 0.75f)
-                    : MathF.Max(onePx, 0.85f);
+                // Crisp Win11 1 physical-pixel hairline curves on both 1x and 2x DPI.
+                var seriesStrokeWidth = onePx;
 
                 // 2. Primary flat translucent area fill + crisp opaque stroke (gap-aware for float.NaN)
                 if (primaryCount > 0 && SkiaChartPrimitives.BuildSeriesPaths(
@@ -888,25 +887,24 @@ public sealed class TelemetryChartControl : Control
                     }
                 }
 
-                // 3b. Top-right scale reference label drawn cleanly above series with subtle canvas halo
-                if (drawTopScaleLine && plotWidth > 120f && plotHeight >= 48f)
+                // 3b. Top-right scale reference label (above the 90% line on tall charts like Network, below on short Disk transfer charts; no halo box)
+                if (drawTopScaleLine && !renderParams.IsSparkline && plotWidth > 120f && plotHeight >= 48f)
                 {
                     var refValue = effectiveMax * 0.9;
                     var refLabel = FormatScaleReferenceValue(refValue, renderParams.UnitSuffix);
                     var refFont = SkiaChartPrimitives.SelectFont(refLabel, resources.BadgeFontLatin, resources.BadgeFontCjk);
                     var labelWidth = refFont.MeasureText(refLabel);
                     var fm = refFont.Metrics;
-                    var labelX = plotRight - labelWidth - 5f;
-                    var labelBaseline = topScaleY - fm.Ascent + 2f;
-
-                    resources.BadgeBgPaint.Color = bgSk.WithAlpha(0xD8);
-                    canvas.DrawRect(
-                        new SKRect(labelX - 3f, topScaleY + onePx, plotRight - 2f, labelBaseline + fm.Descent + 1f),
-                        resources.BadgeBgPaint);
+                    var labelHeight = fm.Descent - fm.Ascent;
+                    var labelX = plotRight - labelWidth - 2.5f;
+                    var placeAbove = (topScaleY - plotTop) >= (labelHeight + 4f);
+                    var labelBaseline = placeAbove
+                        ? topScaleY - 2.5f - fm.Descent
+                        : topScaleY - fm.Ascent + 2f;
 
                     resources.BadgeTextPaint.Color = renderParams.IsDarkTheme
-                        ? new SKColor(0xB8, 0xB8, 0xB8, 0xFF)
-                        : new SKColor(0x5C, 0x5C, 0x5C, 0xFF);
+                        ? new SKColor(0xCD, 0xCD, 0xCD, 0xFF)
+                        : new SKColor(0x64, 0x64, 0x64, 0xFF);
                     canvas.DrawText(
                         refLabel,
                         labelX,
@@ -1248,11 +1246,10 @@ public sealed class TelemetryChartControl : Control
                     }
                 }
 
-                // 1b. Subtle horizontal scale reference line near top of auto-scaling throughput charts (90% line matching Win11)
+                // 1b. Horizontal scale reference line at 90% when auto-scaling above baseline floor
                 if (drawTopScaleLine)
                 {
-                    var scaleColor = Color.FromArgb(0x55, renderParams.BorderColor.R, renderParams.BorderColor.G, renderParams.BorderColor.B);
-                    var scalePen = new ImmutablePen(new ImmutableSolidColorBrush(scaleColor), 1.0);
+                    var scalePen = new ImmutablePen(strokeBrush, 1.0);
                     context.DrawLine(scalePen, new Point(plotLeft + 1.0, topScaleY), new Point(plotRight - 1.0, topScaleY));
                 }
 

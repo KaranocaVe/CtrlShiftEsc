@@ -58,7 +58,7 @@ public static class HeatmapHelper
         new ImmutableSolidColorBrush(Color.Parse("#FF0078F0")),
     ];
 
-    private static readonly IBrush LightHeatmapText = new ImmutableSolidColorBrush(Color.Parse("#FF1A1A1A"));
+    private static readonly IBrush LightHeatmapText = new ImmutableSolidColorBrush(Color.Parse("#FF000000"));
     private static readonly IBrush WhiteText = new ImmutableSolidColorBrush(Color.Parse("#FFFFFFFF"));
     private static readonly IBrush LightNormalText = new ImmutableSolidColorBrush(Color.Parse("#E4000000"));
     private static readonly IBrush LightMutedText = new ImmutableSolidColorBrush(Color.Parse("#9E000000"));

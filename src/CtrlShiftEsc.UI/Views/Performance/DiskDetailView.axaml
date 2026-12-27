@@ -22,12 +22,12 @@
       <TextBlock Grid.Column="1" Text="{Binding DiskModelSubtitle}"
                  Classes="perf-subtitle"
                  HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                 Margin="15,0,0,3"
+                 Margin="15,0,0,0"
                  TextTrimming="CharacterEllipsis"
                  ToolTip.Tip="{Binding DiskModelSubtitle}" />
     </Grid>
 
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,5,0,3">
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,7,0,4">
       <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.ActiveTime}" Classes="chart-axis" />
       <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
     </Grid>
@@ -54,8 +54,8 @@
     </Grid>
     <controls:TelemetryChartControl x:Name="DiskTransferChart"
                                     Grid.Row="5"
-                                    Height="92"
-                                    GridRows="5"
+                                    Height="78"
+                                    GridRows="10"
                                     PrimarySeries="{Binding ActiveDiskReadSeries}"
                                     SecondarySeries="{Binding ActiveDiskWriteSeries}"
                                     SecondaryStyle="DashedLine"
@@ -69,47 +69,47 @@
                                     SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
                                     UnitSuffix="{Binding DiskTransferRateUnitSuffix}"
                                     SeriesTitle="{DynamicResource Str.Perf.DiskTransferRate}" />
-    <Grid Grid.Row="6" ColumnDefinitions="*,Auto" Margin="0,2,0,12">
+    <Grid Grid.Row="6" ColumnDefinitions="*,Auto" Margin="0,2,0,16">
       <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
       <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
     </Grid>
 
-    <Grid Grid.Row="7" ColumnDefinitions="Auto,*" ColumnSpacing="24" VerticalAlignment="Bottom">
-      <!-- Left Dynamic KPIs with authentic 2x32 TmLegendElement vertical bars (stable MinWidths prevent 1s horizontal jitter) -->
-      <StackPanel Grid.Column="0" MinWidth="276" Spacing="8" VerticalAlignment="Top">
-        <StackPanel Orientation="Horizontal" Spacing="20">
-          <StackPanel MinWidth="128">
+    <Grid Grid.Row="7" ColumnDefinitions="Auto,*" ColumnSpacing="16" VerticalAlignment="Bottom">
+      <!-- Left Dynamic KPIs with authentic 1x40 TmLegendElement vertical bars -->
+      <StackPanel Grid.Column="0" Spacing="7" VerticalAlignment="Top">
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <StackPanel MinWidth="88">
             <TextBlock Text="{DynamicResource Str.Perf.ActiveTime}" Classes="kpi-label" />
             <TextBlock Text="{Binding DiskActiveTimeText}" Classes="kpi-value" />
           </StackPanel>
-          <StackPanel MinWidth="128" ToolTip.Tip="{Binding DiskAvgResponseTooltip}">
+          <StackPanel MinWidth="104" ToolTip.Tip="{Binding DiskAvgResponseTooltip}">
             <TextBlock Text="{DynamicResource Str.Perf.AverageResponseTime}" Classes="kpi-label" />
             <TextBlock Text="{Binding DiskAvgResponseText}" Classes="kpi-value" />
           </StackPanel>
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal" Spacing="20">
-          <!-- Read speed: crisp 1.5x32 solid vertical legend bar -->
-          <StackPanel Orientation="Horizontal" MinWidth="128">
-            <Border Width="1.5" Height="32"
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <!-- Read speed: crisp 1x40 solid vertical legend bar -->
+          <StackPanel Orientation="Horizontal" MinWidth="88">
+            <Border Width="1" Height="40"
                     Background="{DynamicResource CseChartDiskBrush}"
                     VerticalAlignment="Center"
-                    Margin="0,2,8,0" />
+                    Margin="0,2,7,0" />
             <StackPanel>
               <TextBlock Text="{DynamicResource Str.Perf.ReadSpeed}" Classes="kpi-label" />
               <TextBlock Text="{Binding DiskReadSpeedText}" Classes="kpi-value" />
             </StackPanel>
           </StackPanel>
 
-          <!-- Write speed: crisp 1.5x32 fine-dashed vertical legend bar (matching Win11 dense dashes) -->
-          <StackPanel Orientation="Horizontal" MinWidth="128">
-            <Line StartPoint="0.75,0" EndPoint="0.75,32"
-                  Width="1.5" Height="32"
+          <!-- Write speed: crisp 1x40 integer-aligned dashed vertical legend bar (zero moiré at 2x) -->
+          <StackPanel Orientation="Horizontal" MinWidth="104">
+            <Line StartPoint="0.5,0" EndPoint="0.5,40"
+                  Width="1" Height="40"
                   Stroke="{DynamicResource CseChartDiskBrush}"
-                  StrokeThickness="1.5"
-                  StrokeDashArray="1.2,1.2"
+                  StrokeThickness="1"
+                  StrokeDashArray="1.5,1.5"
                   VerticalAlignment="Center"
-                  Margin="0,2,8,0" />
+                  Margin="0,2,7,0" />
             <StackPanel>
               <TextBlock Text="{DynamicResource Str.Perf.WriteSpeed}" Classes="kpi-label" />
               <TextBlock Text="{Binding DiskWriteSpeedText}" Classes="kpi-value" />
@@ -127,49 +127,49 @@
           <TextBlock Text="{DynamicResource Str.Perf.Capacity}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DiskCapacityText}" Classes="metric" Margin="0,0,0,3" />
+        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding DiskCapacityText}" Classes="perf-meta-value" Margin="0,0,0,3" />
 
         <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowDiskFormatted}">
           <TextBlock Text="{DynamicResource Str.Perf.Formatted}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DiskFormattedText}" Classes="metric" Margin="0,0,0,3" IsVisible="{Binding ShowDiskFormatted}" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DiskFormattedText}" Classes="perf-meta-value" Margin="0,0,0,3" IsVisible="{Binding ShowDiskFormatted}" />
 
         <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
           <TextBlock Text="{DynamicResource Str.Perf.SystemDisk}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DiskSystemDiskText}" Classes="metric" Margin="0,0,0,3" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DiskSystemDiskText}" Classes="perf-meta-value" Margin="0,0,0,3" />
 
         <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowDiskPageFile}">
           <TextBlock Text="{DynamicResource Str.Perf.PageFile}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DiskPageFileText}" Classes="metric" Margin="0,0,0,3" IsVisible="{Binding ShowDiskPageFile}" />
+        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DiskPageFileText}" Classes="perf-meta-value" Margin="0,0,0,3" IsVisible="{Binding ShowDiskPageFile}" />
 
         <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
           <TextBlock Text="{DynamicResource Str.Perf.DiskType}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DiskTypeText}" Classes="metric" Margin="0,0,0,3" />
+        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DiskTypeText}" Classes="perf-meta-value" Margin="0,0,0,3" />
 
         <StackPanel Grid.Row="5" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding !ShowDiskFormatted}">
           <TextBlock Text="{DynamicResource Str.Perf.Available}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding DiskAvailableText}" Classes="metric" Margin="0,0,0,3" IsVisible="{Binding !ShowDiskFormatted}" />
+        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding DiskAvailableText}" Classes="perf-meta-value" Margin="0,0,0,3" IsVisible="{Binding !ShowDiskFormatted}" />
 
         <StackPanel Grid.Row="6" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding !ShowDiskPageFile}">
           <TextBlock Text="{DynamicResource Str.Perf.FileSystem}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding DiskFileSystemText}" Classes="metric" Margin="0,0,0,3" IsVisible="{Binding !ShowDiskPageFile}" />
+        <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding DiskFileSystemText}" Classes="perf-meta-value" Margin="0,0,0,3" IsVisible="{Binding !ShowDiskPageFile}" />
 
         <StackPanel Grid.Row="7" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding !ShowDiskPageFile}">
           <TextBlock Text="{DynamicResource Str.Perf.Mount}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding DiskMountPointsText}" Classes="metric" TextTrimming="CharacterEllipsis" IsVisible="{Binding !ShowDiskPageFile}" />
+        <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding DiskMountPointsText}" Classes="perf-meta-value" TextTrimming="CharacterEllipsis" IsVisible="{Binding !ShowDiskPageFile}" />
       </Grid>
     </Grid>
   </Grid>

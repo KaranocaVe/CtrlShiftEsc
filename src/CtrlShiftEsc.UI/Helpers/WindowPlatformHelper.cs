@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -20,19 +21,67 @@ public static class WindowPlatformHelper
     private const double TopRightCornerGripSize = 3.0;
 
     /// <summary>
-    /// Enables pixel-snapped layout rounding globally and applies the optimal platform-native
-    /// Skia/DirectWrite text antialiasing mode on <paramref name="window"/>.
+    /// Enables pixel-snapped layout rounding globally and applies grayscale antialiasing matching
+    /// modern WinUI 3 / DirectWrite on Mica surfaces (eliminating LCD ClearType RGB color fringing
+    /// on Windows and keeping identical glyph crispness across Windows, macOS, and Linux).
     /// </summary>
     public static void ApplyPlatformRenderingDefaults(Window window)
     {
         window.UseLayoutRounding = true;
-        if (OperatingSystem.IsWindows())
+        TextOptions.SetTextRenderingMode(window, TextRenderingMode.Antialias);
+    }
+
+    private const int GwlStyle = -16;
+    private const nint WsMaximizeBox = 0x00010000;
+    private const nint WsMinimizeBox = 0x00020000;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoZOrder = 0x0004;
+    private const uint SwpFrameChanged = 0x0020;
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+    private static extern nint GetWindowLongPtr64(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static extern nint SetWindowLongPtr64(nint hWnd, int nIndex, nint dwNewLong);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
+    /// <summary>
+    /// Strips Win32 minimize and maximize caption buttons from modal dialogs on Windows so the
+    /// native title bar displays only the Close button, matching Windows 11 Task Manager dialogs.
+    /// Safe to invoke either during construction or from <see cref="Window.OnOpened"/>.
+    /// </summary>
+    public static void DisableMinimizeMaximizeButtons(Window window)
+    {
+        if (!OperatingSystem.IsWindows())
         {
-            TextOptions.SetTextRenderingMode(window, TextRenderingMode.SubpixelAntialias);
+            return;
         }
-        else
+
+        static bool TryStrip(Window w)
         {
-            TextOptions.SetTextRenderingMode(window, TextRenderingMode.Antialias);
+            if (w.TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != nint.Zero)
+            {
+                nint style = GetWindowLongPtr64(hwnd, GwlStyle);
+                nint updated = style & ~(WsMinimizeBox | WsMaximizeBox);
+                if (updated != style)
+                {
+                    _ = SetWindowLongPtr64(hwnd, GwlStyle, updated);
+                    _ = SetWindowPos(hwnd, nint.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpFrameChanged);
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        if (!TryStrip(window))
+        {
+            window.Opened += (_, _) => _ = TryStrip(window);
         }
     }
 

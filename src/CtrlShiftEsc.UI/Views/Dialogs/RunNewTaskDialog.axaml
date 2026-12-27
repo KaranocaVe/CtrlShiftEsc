@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="CtrlShiftEsc.UI.Views.Dialogs.RunNewTaskDialog"
         Title="{DynamicResource Str.Dialog.RunTask.Title}"
-        Width="460"
+        Width="416"
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
@@ -10,73 +10,77 @@
 
   <Border Classes="winui-dialog-shell">
     <Grid RowDefinitions="*,Auto">
-      <!-- Top Surface: WinUI 3 ContentDialog Body -->
-      <Border Grid.Row="0" Classes="winui-dialog-body">
+      <!-- Top Surface: Native Win11 Run New Task Dialog Body (icon beside copy, input + indented checkbox) -->
+      <Border Grid.Row="0" Classes="winui-dialog-body" Padding="20,18,20,18">
         <StackPanel Spacing="16">
-          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-            <PathIcon Data="{DynamicResource Icon.RunNewTask.Filled}"
-                      Width="20" Height="20"
-                      VerticalAlignment="Center"
-                      Foreground="{DynamicResource CseAccentBrush}" />
-            <TextBlock Text="{DynamicResource Str.Dialog.RunTask.Title}"
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+            <Image Grid.Column="0"
+                   Source="{DynamicResource CseAppIconImage}"
+                   Width="32" Height="24"
+                   Stretch="Uniform"
+                   VerticalAlignment="Top"
+                   Margin="0,2,0,0" />
+            <TextBlock Grid.Column="1"
+                       Text="{DynamicResource Str.Dialog.RunTask.Body}"
+                       TextWrapping="Wrap"
                        FontFamily="{DynamicResource CseUiFontFamily}"
-                       FontSize="20"
-                       FontWeight="SemiBold"
-                       LineHeight="28"
-                       Foreground="{DynamicResource CseTextPrimaryBrush}"
-                       VerticalAlignment="Center" />
-          </StackPanel>
+                       FontSize="14"
+                       LineHeight="20"
+                       Foreground="{DynamicResource CseTextPrimaryBrush}" />
+          </Grid>
 
-          <TextBlock Text="{DynamicResource Str.Dialog.RunTask.Body}"
-                     TextWrapping="Wrap"
-                     FontFamily="{DynamicResource CseUiFontFamily}"
-                     FontSize="14"
-                     LineHeight="20"
-                     Foreground="{DynamicResource CseTextSecondaryBrush}" />
-
-          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-            <TextBlock Grid.Column="0"
+          <Grid ColumnDefinitions="Auto,*"
+                RowDefinitions="Auto,Auto"
+                ColumnSpacing="12"
+                RowSpacing="14">
+            <TextBlock Grid.Row="0"
+                       Grid.Column="0"
                        Text="{DynamicResource Str.Dialog.RunTask.OpenLabel}"
                        VerticalAlignment="Center"
                        FontFamily="{DynamicResource CseUiFontFamily}"
                        FontSize="14"
                        Foreground="{DynamicResource CseTextPrimaryBrush}" />
-            <ComboBox Grid.Column="1"
+            <ComboBox Grid.Row="0"
+                      Grid.Column="1"
                       x:Name="CommandInput"
                       IsEditable="True"
                       HorizontalAlignment="Stretch"
                       PropertyChanged="OnCommandInputPropertyChanged" />
-            <Button Grid.Column="2"
-                    x:Name="BrowseButton"
-                    Content="{DynamicResource Str.Dialog.Browse}"
-                    MinHeight="32"
-                    Click="OnBrowseClick" />
-          </Grid>
 
-          <CheckBox x:Name="RunElevatedCheckBox">
-            <TextBlock Text="{DynamicResource Str.Dialog.RunTask.RunElevated}"
-                       TextWrapping="Wrap" />
-          </CheckBox>
+            <CheckBox Grid.Row="1"
+                      Grid.Column="1"
+                      x:Name="RunElevatedCheckBox">
+              <TextBlock Text="{DynamicResource Str.Dialog.RunTask.RunElevated}"
+                         TextWrapping="Wrap" />
+            </CheckBox>
+          </Grid>
         </StackPanel>
       </Border>
 
-      <!-- Bottom Surface: WinUI 3 Two-Tone ContentDialog Footer -->
-      <Border Grid.Row="1" Classes="winui-dialog-footer">
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-          <Button Grid.Column="0"
-                  x:Name="OkButton"
+      <!-- Bottom Surface: Right-Aligned 3-Button Footer (OK, Cancel, Browse...) matching Win11 -->
+      <Border Grid.Row="1" Classes="winui-dialog-footer" Padding="20,14,20,14">
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+          <Button x:Name="OkButton"
                   Content="{DynamicResource Str.Dialog.Ok}"
-                  HorizontalAlignment="Stretch"
+                  MinWidth="86"
+                  Height="30"
                   Classes="accent"
                   IsDefault="True"
                   Click="OnOkClick" />
-          <Button Grid.Column="1"
-                  x:Name="CancelButton"
+          <Button x:Name="CancelButton"
                   Content="{DynamicResource Str.Dialog.Cancel}"
-                  HorizontalAlignment="Stretch"
+                  MinWidth="86"
+                  Height="30"
                   IsCancel="True"
                   Click="OnCancelClick" />
-        </Grid>
+          <Button x:Name="BrowseButton"
+                  Content="{DynamicResource Str.Dialog.Browse}"
+                  MinWidth="86"
+                  Height="30"
+                  Click="OnBrowseClick" />
+        </StackPanel>
       </Border>
     </Grid>
   </Border>

@@ -44,9 +44,9 @@
           Classes="window-frame"
           Classes.win11-chrome="{Binding UseCustomWin11Chrome}"
           Classes.maximized="{Binding IsMaximized}">
-    <Grid RowDefinitions="52,*">
+    <Grid RowDefinitions="48,*">
 
-    <!-- ===================== INTEGRATED WIN11 25H2 TITLE BAR (52 DIP) ===================== -->
+    <!-- ===================== INTEGRATED WIN11 25H2 TITLE BAR (48 DIP) ===================== -->
     <Panel Grid.Row="0"
            x:Name="TitleBarGrid"
            Background="Transparent"
@@ -94,7 +94,7 @@
                 x:Name="SearchShellBorder"
                 Classes="search-shell"
                 IsVisible="{Binding IsSearchEnabled}"
-                MaxWidth="360"
+                MaxWidth="368"
                 MinWidth="80"
                 Height="32"
                 HorizontalAlignment="Stretch"
@@ -104,8 +104,8 @@
             <Grid ColumnDefinitions="Auto,*,Auto">
               <PathIcon Grid.Column="0"
                         Data="{DynamicResource Icon.Search.Regular}"
-                        Width="12" Height="12"
-                        Margin="15,0,11,0"
+                        Width="11" Height="11"
+                        Margin="14,0,16,0"
                         VerticalAlignment="Center"
                         Foreground="{DynamicResource CseTextSecondaryBrush}"
                         IsHitTestVisible="False" />

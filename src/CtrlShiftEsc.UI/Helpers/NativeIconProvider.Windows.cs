@@ -190,7 +190,7 @@ public static partial class NativeIconProvider
     }
 
     [SupportedOSPlatform("windows")]
-    private static Bitmap? TryExtractWindowsTaskmgrResourceIcon(int iconIndex)
+    private static Bitmap? TryExtractWindowsTaskmgrResourceIcon(int iconIndex, bool preferSmall = false)
     {
         try
         {
@@ -205,6 +205,16 @@ public static partial class NativeIconProvider
             if (extracted == 0)
             {
                 return null;
+            }
+
+            if (preferSmall && hSmall != 0)
+            {
+                if (hLarge != 0)
+                {
+                    DestroyIcon(hLarge);
+                }
+
+                return ConvertHIconToBitmapAndDestroy(hSmall);
             }
 
             if (hLarge != 0)
@@ -440,6 +450,13 @@ public static partial class NativeIconProvider
             }
 
             string exeName = Path.GetFileName(exePath);
+            // Headless SystemApps hosts like AppActions.exe ship only a blank VS "X" placeholder
+            // Square44x44Logo in their manifest; native Win11 Task Manager shows the stock .exe icon.
+            if (string.Equals(exeName, "AppActions.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
             XDocument doc = XDocument.Load(Path.Combine(pkgRoot, "AppxManifest.xml"));
             string? relLogo = doc.Descendants()
                 .Where(e => e.Name.LocalName == "Application")

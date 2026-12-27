@@ -241,7 +241,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     [ObservableProperty] private bool _alwaysOnTop;
     [ObservableProperty] private double _rowHeight = 28;
     [ObservableProperty] private double _childRowHeight = 22;
-    [ObservableProperty] private double _detailsRowHeight = 24;
+    [ObservableProperty] private double _detailsRowHeight = 18;
+    [ObservableProperty] private double _servicesRowHeight = 20;
     [ObservableProperty] private bool _bannerVisible;
     [ObservableProperty] private string _bannerSeverity = "info";
     [ObservableProperty] private string _bannerTitle = string.Empty;
@@ -692,7 +693,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         bool compact = _settings.Current.Density == RowDensityOption.Compact;
         RowHeight = compact ? 22 : 28;
         ChildRowHeight = compact ? 20 : 22;
-        DetailsRowHeight = compact ? 19 : 22;
+        DetailsRowHeight = compact ? 16 : 18;
+        ServicesRowHeight = compact ? 18 : 20;
     }
 
     private void PropagateSearchToActivePage(string query)

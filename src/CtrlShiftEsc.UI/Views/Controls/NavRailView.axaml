@@ -8,10 +8,10 @@
 
   <Grid RowDefinitions="Auto,*,Auto">
 
-    <!-- Hamburger Toggle Button at TOP of NavigationView Rail (x=4..44, y=56..92) -->
+    <!-- Hamburger Toggle Button at TOP of NavigationView Rail -->
     <Button Grid.Row="0"
             Classes="nav-toggle"
-            Margin="4,4,4,2"
+            Margin="4,6,4,2"
             HorizontalAlignment="Left"
             IsVisible="{Binding ShowHamburger, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}"
             Command="{Binding ToggleNavPaneCommand}"
@@ -59,8 +59,8 @@
       </ItemsControl>
     </ScrollViewer>
 
-    <!-- Footer: Settings (Win11 25H2 parity, no separator or elevated badge) -->
-    <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,7">
+    <!-- Footer: Settings (Win11 25H2 parity, ~10 DIP bottom clearance) -->
+    <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,10">
       <Button x:Name="SettingsNavButton"
               Classes="nav-item"
               Margin="4,2,4,0"

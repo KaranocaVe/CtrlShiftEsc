@@ -35,8 +35,8 @@
 
   <Grid RowDefinitions="Auto,*" Background="Transparent">
 
-    <!-- ===================== HEADER ROW (Win11 25H2 SettingsPage.xaml: x=74, y=58..110) ===================== -->
-    <Border Grid.Row="0" Height="58" Padding="26,6,25,0" Background="Transparent">
+    <!-- ===================== HEADER ROW (Win11 25H2 SettingsPage.xaml: x=74, y=59..110) ===================== -->
+    <Border Grid.Row="0" Height="59" Padding="25,6,25,0" Background="Transparent">
       <Grid MaxWidth="1081" HorizontalAlignment="Stretch">
         <TextBlock Text="{DynamicResource Str.Nav.Settings}"
                    Classes="settings-title"
@@ -49,7 +49,7 @@
                   HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto"
                   Background="Transparent">
-      <Border Padding="26,0,25,32" Background="Transparent">
+      <Border Padding="25,0,25,32" Background="Transparent">
         <StackPanel MaxWidth="1081"
                     HorizontalAlignment="Stretch"
                     Spacing="0">
@@ -59,20 +59,22 @@
                      Classes="section-title"
                      Margin="0,0,0,8" />
 
-          <StackPanel Spacing="6">
+          <StackPanel Spacing="8">
             <!-- App theme -->
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Palette.Regular}"
-                          Width="18" Height="18"
-                          Margin="0,0,20,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.Palette.Regular}"
+                            Width="20" Height="20"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                   <TextBlock Text="{DynamicResource Str.Settings.AppTheme}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
+                             LineHeight="19"
                              FontWeight="Normal"
                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
                   <TextBlock Text="{DynamicResource Str.Settings.AppThemeDesc}"
@@ -80,7 +82,7 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="136"
+                          MinWidth="130"
                           Height="32"
                           MinHeight="32"
                           Margin="24,0,0,0"
@@ -97,25 +99,27 @@
             </Border>
           </StackPanel>
 
-          <!-- ==================== 2. GENERAL (Win11 25H2 Second Section: y=230, cards y=259/336/413/638) ==================== -->
+          <!-- ==================== 2. GENERAL (Win11 25H2 Second Section: y=234, cards y=259/336/413/638) ==================== -->
           <TextBlock Text="{DynamicResource Str.Settings.General}"
                      Classes="section-title"
-                     Margin="0,20,0,8" />
+                     Margin="0,23,0,8" />
 
-          <StackPanel Spacing="6">
+          <StackPanel Spacing="8">
             <!-- Default start page -->
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.DefaultStartPage.Regular}"
-                          Width="18" Height="18"
-                          Margin="0,0,20,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.DefaultStartPage.Regular}"
+                            Width="18" Height="18"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                   <TextBlock Text="{DynamicResource Str.Settings.DefaultStartPage}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
+                             LineHeight="19"
                              FontWeight="Normal"
                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
                   <TextBlock Text="{DynamicResource Str.Settings.DefaultStartPageDesc}"
@@ -123,7 +127,7 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="136"
+                          MinWidth="130"
                           Height="32"
                           MinHeight="32"
                           Margin="24,0,0,0"
@@ -142,16 +146,18 @@
             <!-- Real-time update speed -->
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.UpdateSpeed.Regular}"
-                          Width="20" Height="14"
-                          Margin="0,0,18,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.UpdateSpeed.Regular}"
+                            Width="20" Height="14"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                   <TextBlock Text="{DynamicResource Str.Settings.UpdateSpeed}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
+                             LineHeight="19"
                              FontWeight="Normal"
                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
                   <TextBlock Text="{DynamicResource Str.Settings.UpdateSpeedDesc}"
@@ -159,7 +165,7 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="136"
+                          MinWidth="130"
                           Height="32"
                           MinHeight="32"
                           Margin="24,0,0,0"
@@ -182,27 +188,29 @@
                 <Border Classes="settings-expander-header"
                         Classes.expanded="{Binding IsWindowManagementExpanded}">
                   <Grid ColumnDefinitions="Auto,*,Auto">
-                    <PathIcon Grid.Column="0"
-                              Data="{DynamicResource Icon.WindowMultiple.Regular}"
-                              Width="18" Height="18"
-                              Margin="0,0,20,0"
-                              VerticalAlignment="Center"
-                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                      <PathIcon Data="{DynamicResource Icon.WindowMultiple.Regular}"
+                                Width="20" Height="18"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                    </Panel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                       <TextBlock Text="{DynamicResource Str.Settings.WindowManagement}"
                                  FontFamily="{DynamicResource CseUiFontFamily}"
                                  FontSize="14"
+                                 LineHeight="19"
                                  FontWeight="Normal"
                                  Foreground="{DynamicResource CseTextPrimaryBrush}" />
                       <TextBlock Text="{DynamicResource Str.Settings.WindowManagementDesc}"
                                  Classes="caption"
                                  TextWrapping="Wrap" />
                     </StackPanel>
-                    <Panel Grid.Column="2" Width="32" Height="32" Margin="8,0,4,0" VerticalAlignment="Center">
+                    <Panel Grid.Column="2" Width="32" Height="32" Margin="8,0,0,0" VerticalAlignment="Center">
                       <PathIcon Classes="expander-chevron"
                                 Classes.expanded="{Binding IsWindowManagementExpanded}"
                                 Data="{DynamicResource Icon.ChevronDown.Regular}"
-                                Width="12" Height="12"
+                                Width="11" Height="11"
                                 Foreground="{DynamicResource CseTextPrimaryBrush}"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center" />
@@ -246,27 +254,29 @@
                 <Border Classes="settings-expander-header"
                         Classes.expanded="{Binding IsOtherOptionsExpanded}">
                   <Grid ColumnDefinitions="Auto,*,Auto">
-                    <PathIcon Grid.Column="0"
-                              Data="{DynamicResource Icon.Options.Regular}"
-                              Width="18" Height="18"
-                              Margin="0,0,20,0"
-                              VerticalAlignment="Center"
-                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                      <PathIcon Data="{DynamicResource Icon.OtherOptions.Regular}"
+                                Width="18" Height="18"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                    </Panel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                       <TextBlock Text="{DynamicResource Str.Settings.OtherOptions}"
                                  FontFamily="{DynamicResource CseUiFontFamily}"
                                  FontSize="14"
+                                 LineHeight="19"
                                  FontWeight="Normal"
                                  Foreground="{DynamicResource CseTextPrimaryBrush}" />
                       <TextBlock Text="{DynamicResource Str.Settings.OtherOptionsDesc}"
                                  Classes="caption"
                                  TextWrapping="Wrap" />
                     </StackPanel>
-                    <Panel Grid.Column="2" Width="32" Height="32" Margin="8,0,4,0" VerticalAlignment="Center">
+                    <Panel Grid.Column="2" Width="32" Height="32" Margin="8,0,0,0" VerticalAlignment="Center">
                       <PathIcon Classes="expander-chevron"
                                 Classes.expanded="{Binding IsOtherOptionsExpanded}"
                                 Data="{DynamicResource Icon.ChevronDown.Regular}"
-                                Width="12" Height="12"
+                                Width="11" Height="11"
                                 Foreground="{DynamicResource CseTextPrimaryBrush}"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center" />
@@ -315,22 +325,24 @@
           <!-- ==================== 3. DISPLAY & PLATFORM (Cross-Platform Power Controls) ==================== -->
           <TextBlock Text="{DynamicResource Str.Settings.DisplayAndPlatform}"
                      Classes="section-title"
-                     Margin="0,20,0,8" />
+                     Margin="0,23,0,8" />
 
-          <StackPanel Spacing="6">
+          <StackPanel Spacing="8">
             <!-- Language -->
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Network.Regular}"
-                          Width="18" Height="18"
-                          Margin="0,0,20,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.Network.Regular}"
+                            Width="18" Height="18"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                   <TextBlock Text="{DynamicResource Str.Settings.Language}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
+                             LineHeight="19"
                              FontWeight="Normal"
                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
                   <TextBlock Text="{DynamicResource Str.Settings.LanguageDesc}"
@@ -338,7 +350,7 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="136"
+                          MinWidth="130"
                           Height="32"
                           MinHeight="32"
                           Margin="24,0,0,0"
@@ -357,16 +369,18 @@
             <!-- Row density -->
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Details.Regular}"
-                          Width="18" Height="18"
-                          Margin="0,0,20,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.Details.Regular}"
+                            Width="18" Height="18"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                   <TextBlock Text="{DynamicResource Str.Settings.RowDensity}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
+                             LineHeight="19"
                              FontWeight="Normal"
                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
                   <TextBlock Text="{DynamicResource Str.Settings.RowDensityDesc}"
@@ -374,7 +388,7 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="136"
+                          MinWidth="130"
                           Height="32"
                           MinHeight="32"
                           Margin="24,0,0,0"
@@ -393,16 +407,18 @@
             <!-- Processes heatmap style -->
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Heatmap.Regular}"
-                          Width="18" Height="18"
-                          Margin="0,0,20,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.Heatmap.Regular}"
+                            Width="18" Height="18"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                   <TextBlock Text="{DynamicResource Str.Settings.HeatmapStyle}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
+                             LineHeight="19"
                              FontWeight="Normal"
                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
                   <TextBlock Text="{DynamicResource Str.Settings.HeatmapStyleDesc}"
@@ -410,7 +426,7 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="136"
+                          MinWidth="130"
                           Height="32"
                           MinHeight="32"
                           Margin="24,0,0,0"
@@ -430,16 +446,18 @@
             <Border Classes="settings-card"
                     IsVisible="{Binding ShowWindowChromeOption}">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Window.Regular}"
-                          Width="18" Height="18"
-                          Margin="0,0,20,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.Window.Regular}"
+                            Width="18" Height="18"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                   <TextBlock Text="{DynamicResource Str.Settings.WindowChromeStyle}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
+                             LineHeight="19"
                              FontWeight="Normal"
                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
                   <TextBlock Text="{DynamicResource Str.Settings.WindowChromeStyleDesc}"
@@ -447,7 +465,7 @@
                              TextWrapping="Wrap" />
                 </StackPanel>
                 <ComboBox Grid.Column="2"
-                          MinWidth="136"
+                          MinWidth="130"
                           Height="32"
                           MinHeight="32"
                           Margin="24,0,0,0"
@@ -467,21 +485,23 @@
           <!-- ==================== 4. DIAGNOSTICS & DATA ==================== -->
           <TextBlock Text="{DynamicResource Str.Settings.DiagnosticsData}"
                      Classes="section-title"
-                     Margin="0,20,0,8" />
+                     Margin="0,23,0,8" />
 
-          <StackPanel Spacing="6">
+          <StackPanel Spacing="8">
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="12">
-                <PathIcon Grid.Row="0" Grid.Column="0"
-                          Data="{DynamicResource Icon.Performance.Regular}"
-                          Width="18" Height="18"
-                          Margin="0,0,20,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <Panel Grid.Row="0" Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.Performance.Regular}"
+                            Width="18" Height="18"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                </Panel>
+                <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                   <TextBlock Text="{DynamicResource Str.Settings.DiagnosticLogging}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
+                             LineHeight="19"
                              FontWeight="Normal"
                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
                   <TextBlock Text="{DynamicResource Str.Settings.DiagnosticLoggingDesc}"
@@ -509,21 +529,23 @@
           <!-- ==================== 5. RESET SETTINGS ==================== -->
           <TextBlock Text="{DynamicResource Str.Settings.ResetSettings}"
                      Classes="section-title"
-                     Margin="0,20,0,8" />
+                     Margin="0,23,0,8" />
 
-          <StackPanel Spacing="6">
+          <StackPanel Spacing="8">
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Refresh.Regular}"
-                          Width="18" Height="18"
-                          Margin="0,0,20,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.Refresh.Regular}"
+                            Width="18" Height="18"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                   <TextBlock Text="{DynamicResource Str.Settings.RestoreDefaults}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
+                             LineHeight="19"
                              FontWeight="Normal"
                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
                   <TextBlock Text="{DynamicResource Str.Settings.RestoreDefaultsDesc}"
@@ -543,21 +565,23 @@
           <!-- ==================== 6. ABOUT ==================== -->
           <TextBlock Text="{DynamicResource Str.Settings.About}"
                      Classes="section-title"
-                     Margin="0,20,0,8" />
+                     Margin="0,23,0,8" />
 
-          <StackPanel Spacing="6">
+          <StackPanel Spacing="8">
             <Border Classes="settings-card">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <PathIcon Grid.Column="0"
-                          Data="{DynamicResource Icon.Info.Regular}"
-                          Width="18" Height="18"
-                          Margin="0,0,20,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource CseTextPrimaryBrush}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <Panel Grid.Column="0" Width="20" Height="20" Margin="0,0,23,0" VerticalAlignment="Center">
+                  <PathIcon Data="{DynamicResource Icon.Info.Regular}"
+                            Width="18" Height="18"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource CseTextPrimaryBrush}" />
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
                   <TextBlock Text="{Binding VersionText}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="14"
+                             LineHeight="19"
                              FontWeight="SemiBold"
                              Foreground="{DynamicResource CseTextPrimaryBrush}" />
                   <TextBlock Text="{DynamicResource Str.Settings.AboutDesc}"

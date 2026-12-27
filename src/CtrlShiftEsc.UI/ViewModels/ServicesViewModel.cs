@@ -78,8 +78,8 @@ public sealed partial class ServicesViewModel : ObservableObject
     [ObservableProperty] private bool _hasPidFilter;
     [ObservableProperty] private string _activePidFilterText = string.Empty;
 
-    [ObservableProperty] private double _nameColWidth = 168;
-    [ObservableProperty] private double _pidColWidth = 56;
+    [ObservableProperty] private double _nameColWidth = 180;
+    [ObservableProperty] private double _pidColWidth = 50;
     [ObservableProperty] private double _statusColWidth = 82;
     [ObservableProperty] private double _groupColWidth = 132;
 
@@ -90,6 +90,7 @@ public sealed partial class ServicesViewModel : ObservableObject
     public bool IsSortedByGroup => SortColumn == "Group";
 
     public bool ShowScopeFilter => _host.Capabilities.ServicesBackend != ServicesBackendKind.WindowsScm;
+    public bool ShowOpenServicesButton => _host.Capabilities.ServicesBackend == ServicesBackendKind.WindowsScm;
     public bool HasSelection => SelectedRow?.Raw is not null;
     public bool IsScopeAll => SelectedScope == "all";
     public bool IsScopeSystem => SelectedScope == "system";
@@ -121,6 +122,7 @@ public sealed partial class ServicesViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(ShowScopeFilter));
+        OnPropertyChanged(nameof(ShowOpenServicesButton));
     }
 
     public void SetSearchQuery(string query)
@@ -159,8 +161,8 @@ public sealed partial class ServicesViewModel : ObservableObject
 
     public void ResetViewState()
     {
-        NameColWidth = 168;
-        PidColWidth = 56;
+        NameColWidth = 180;
+        PidColWidth = 50;
         StatusColWidth = 82;
         GroupColWidth = 132;
         _filterPid = null;

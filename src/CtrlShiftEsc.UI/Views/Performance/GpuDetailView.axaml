@@ -21,7 +21,7 @@
       <TextBlock Grid.Column="2" Text="{Binding GpuModelSubtitle}"
                  Classes="perf-subtitle"
                  HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                 Margin="15,0,0,3"
+                 Margin="15,0,0,0"
                  TextTrimming="CharacterEllipsis"
                  ToolTip.Tip="{Binding GpuModelSubtitle}" />
     </Grid>
@@ -29,7 +29,7 @@
     <Panel Grid.Row="1" MinHeight="190">
       <!-- Single Overall GPU Chart (when per-engine counters are unavailable) -->
       <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding !GpuHasEngines}">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,5,0,3">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,7,0,4">
           <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.PercentUtilization}" Classes="chart-axis" />
           <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
         </Grid>
@@ -145,10 +145,10 @@
       </Grid>
     </StackPanel>
 
-    <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="32" Margin="0,2,0,0" VerticalAlignment="Bottom">
+    <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,2,0,0" VerticalAlignment="Bottom">
       <Grid Grid.Column="0"
             ColumnSpacing="20"
-            RowSpacing="8"
+            RowSpacing="7"
             VerticalAlignment="Top">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" MinWidth="112" />
@@ -197,19 +197,19 @@
           <TextBlock Text="{DynamicResource Str.Perf.Cores}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding GpuCoreCountText}" Classes="metric" />
+        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding GpuCoreCountText}" Classes="perf-meta-value" />
 
         <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource Str.Perf.GraphicsApi}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding GpuGraphicsApiText}" Classes="metric" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding GpuGraphicsApiText}" Classes="perf-meta-value" />
 
         <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource Str.Perf.DriverVersion}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding GpuDriverVersionText}" Classes="metric" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding GpuDriverVersionText}" Classes="perf-meta-value" TextTrimming="CharacterEllipsis" />
       </Grid>
     </Grid>
   </Grid>

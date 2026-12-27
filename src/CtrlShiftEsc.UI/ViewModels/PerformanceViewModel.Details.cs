@@ -118,7 +118,7 @@ public sealed partial class PerformanceViewModel
             : MemoryGraphTopLabel;
 
         string compressedPart = mem.CompressedBytes.IsAvailable && mem.CompressedBytes.Value > 0
-            ? $" ({MetricFormatter.FormatBytes(mem.CompressedBytes.Value)})"
+            ? $" ({FormatPoolBytes(mem.CompressedBytes.Value)})"
             : string.Empty;
         MemoryInUseText = $"{MetricFormatter.FormatBytes(mem.UsedBytes)}{compressedPart}";
         MemoryAvailableText = MetricFormatter.FormatBytes(mem.AvailableBytes);

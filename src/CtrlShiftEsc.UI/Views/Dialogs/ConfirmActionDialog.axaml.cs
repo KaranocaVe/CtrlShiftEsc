@@ -45,6 +45,12 @@ public partial class ConfirmActionDialog : Window
         }
     }
 
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        WindowPlatformHelper.DisableMinimizeMaximizeButtons(this);
+    }
+
     private void OnCheckChanged(object? sender, RoutedEventArgs e)
     {
         if (_requireCheck)
