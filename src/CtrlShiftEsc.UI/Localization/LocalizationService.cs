@@ -95,6 +95,35 @@ public sealed class LocalizationService
     }
 
     /// <summary>
+    /// Re-evaluates the OS preferred language list when the user's preference is <c>"system"</c>,
+    /// hot-swapping immediately if the OS display language changed since startup or last activation.
+    /// </summary>
+    public bool RefreshSystemLanguageIfNeeded()
+    {
+        string pref;
+        string currentResolved;
+        lock (_sync)
+        {
+            pref = LanguagePreference;
+            currentResolved = ResolvedLanguageCode;
+        }
+
+        if (!string.Equals(pref, SystemLanguageCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string nextResolved = ResolveLanguageCode(SystemLanguageCode);
+        if (string.Equals(nextResolved, currentResolved, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        SetLanguage(SystemLanguageCode);
+        return true;
+    }
+
+    /// <summary>
     /// Retrieves a localized string by resource key from the active dictionary or Application resources.
     /// </summary>
     public string GetString(string key, string? fallback = null)
@@ -189,58 +218,129 @@ public sealed class LocalizationService
         return MatchSupportedLanguage(trimmed);
     }
 
-    public static string ResolveLanguageCode(string normalizedPreference)
+    public static string ResolveLanguageCode(
+        string normalizedPreference,
+        IReadOnlyList<string>? preferredSystemLanguages = null)
     {
         if (!string.Equals(normalizedPreference, SystemLanguageCode, StringComparison.OrdinalIgnoreCase))
         {
             return MatchSupportedLanguage(normalizedPreference);
         }
 
-        return MatchSupportedLanguage(CultureInfo.InstalledUICulture.Name);
-    }
-
-    private static string MatchSupportedLanguage(string tag)
-    {
-        if (tag.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+        IReadOnlyList<string> candidates = preferredSystemLanguages ?? SystemLanguageDetector.GetPreferredSystemLanguages();
+        for (int i = 0; i < candidates.Count; i++)
         {
-            if (tag.Contains("hant", StringComparison.OrdinalIgnoreCase) ||
-                tag.Contains("-tw", StringComparison.OrdinalIgnoreCase) ||
-                tag.Contains("-hk", StringComparison.OrdinalIgnoreCase) ||
-                tag.Contains("-mo", StringComparison.OrdinalIgnoreCase))
+            if (TryMatchSupportedLanguage(candidates[i], out string matched))
             {
-                return TraditionalChineseLanguageCode;
+                return matched;
             }
-
-            return SimplifiedChineseLanguageCode;
-        }
-
-        if (tag.StartsWith("ja", StringComparison.OrdinalIgnoreCase))
-        {
-            return JapaneseLanguageCode;
-        }
-
-        if (tag.StartsWith("ko", StringComparison.OrdinalIgnoreCase))
-        {
-            return KoreanLanguageCode;
-        }
-
-        if (tag.StartsWith("de", StringComparison.OrdinalIgnoreCase))
-        {
-            return GermanLanguageCode;
-        }
-
-        if (tag.StartsWith("fr", StringComparison.OrdinalIgnoreCase))
-        {
-            return FrenchLanguageCode;
-        }
-
-        if (tag.StartsWith("es", StringComparison.OrdinalIgnoreCase))
-        {
-            return SpanishLanguageCode;
         }
 
         return EnglishLanguageCode;
     }
+
+    public static bool TryMatchSupportedLanguage(string? rawTag, out string supportedCode)
+    {
+        supportedCode = EnglishLanguageCode;
+        if (string.IsNullOrWhiteSpace(rawTag))
+        {
+            return false;
+        }
+
+        string cleaned = rawTag.Trim();
+        int metaSep = cleaned.IndexOfAny(['.', '@']);
+        if (metaSep >= 0)
+        {
+            cleaned = cleaned[..metaSep];
+        }
+
+        if (string.IsNullOrWhiteSpace(cleaned))
+        {
+            return false;
+        }
+
+        string normalized = cleaned.Replace('_', '-');
+        string[] subtags = normalized.Split('-', StringSplitOptions.RemoveEmptyEntries);
+        if (subtags.Length == 0)
+        {
+            return false;
+        }
+
+        string primary = subtags[0];
+        if (primary.Equals("c", StringComparison.OrdinalIgnoreCase) ||
+            primary.Equals("posix", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (primary.Equals("en", StringComparison.OrdinalIgnoreCase))
+        {
+            supportedCode = EnglishLanguageCode;
+            return true;
+        }
+
+        if (primary.Equals("yue", StringComparison.OrdinalIgnoreCase))
+        {
+            supportedCode = TraditionalChineseLanguageCode;
+            return true;
+        }
+
+        if (primary.Equals("zh", StringComparison.OrdinalIgnoreCase) ||
+            primary.Equals("cmn", StringComparison.OrdinalIgnoreCase))
+        {
+            for (int i = 1; i < subtags.Length; i++)
+            {
+                string sub = subtags[i];
+                if (sub.Equals("hant", StringComparison.OrdinalIgnoreCase) ||
+                    sub.Equals("cht", StringComparison.OrdinalIgnoreCase) ||
+                    sub.Equals("tw", StringComparison.OrdinalIgnoreCase) ||
+                    sub.Equals("hk", StringComparison.OrdinalIgnoreCase) ||
+                    sub.Equals("mo", StringComparison.OrdinalIgnoreCase))
+                {
+                    supportedCode = TraditionalChineseLanguageCode;
+                    return true;
+                }
+            }
+
+            supportedCode = SimplifiedChineseLanguageCode;
+            return true;
+        }
+
+        if (primary.Equals("ja", StringComparison.OrdinalIgnoreCase))
+        {
+            supportedCode = JapaneseLanguageCode;
+            return true;
+        }
+
+        if (primary.Equals("ko", StringComparison.OrdinalIgnoreCase))
+        {
+            supportedCode = KoreanLanguageCode;
+            return true;
+        }
+
+        if (primary.Equals("de", StringComparison.OrdinalIgnoreCase))
+        {
+            supportedCode = GermanLanguageCode;
+            return true;
+        }
+
+        if (primary.Equals("fr", StringComparison.OrdinalIgnoreCase))
+        {
+            supportedCode = FrenchLanguageCode;
+            return true;
+        }
+
+        if (primary.Equals("es", StringComparison.OrdinalIgnoreCase))
+        {
+            supportedCode = SpanishLanguageCode;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string MatchSupportedLanguage(string tag) =>
+        TryMatchSupportedLanguage(tag, out string matched) ? matched : EnglishLanguageCode;
 
     private void SwapApplicationDictionary(Func<ResourceDictionary> factory)
     {
@@ -317,7 +417,7 @@ public sealed class LocalizationService
 }
 
 /// <summary>
-/// Culture-aware static telemetry formatters using <see cref="CultureInfo.CurrentUICulture"/>.
+/// Culture-aware static telemetry formatters using <see cref="LocalizationService.CurrentCulture"/>.
 /// Any non-Available <see cref="MetricAvailability"/> or non-finite value strictly formats as <c>"—"</c>.
 /// </summary>
 public static class MetricFormatter
@@ -406,7 +506,7 @@ public static class MetricFormatter
             return UnavailableDash;
         }
 
-        var culture = CultureInfo.CurrentUICulture;
+        var culture = LocalizationService.Instance.CurrentCulture;
         if (bytesPerSec < KiB)
         {
             return string.Format(culture, "{0:N0} B/s", bytesPerSec);
@@ -435,7 +535,7 @@ public static class MetricFormatter
             return UnavailableDash;
         }
 
-        var culture = CultureInfo.CurrentUICulture;
+        var culture = LocalizationService.Instance.CurrentCulture;
         if (bitsPerSec < Kbps)
         {
             return string.Format(culture, "{0:N0} bps", bitsPerSec);
@@ -469,7 +569,7 @@ public static class MetricFormatter
             return UnavailableDash;
         }
 
-        var culture = CultureInfo.CurrentUICulture;
+        var culture = LocalizationService.Instance.CurrentCulture;
         if (mhz >= 1000.0)
         {
             return string.Format(culture, "{0:F2} GHz", mhz / 1000.0);
@@ -488,7 +588,7 @@ public static class MetricFormatter
             return UnavailableDash;
         }
 
-        return string.Format(CultureInfo.CurrentUICulture, "{0:N0} MT/s", megaTransfersPerSec);
+        return string.Format(LocalizationService.Instance.CurrentCulture, "{0:N0} MT/s", megaTransfersPerSec);
     }
 
     /// <summary>
@@ -502,7 +602,7 @@ public static class MetricFormatter
         }
 
         var clampedDecimals = Math.Clamp(decimals, 0, 3);
-        var culture = CultureInfo.CurrentUICulture;
+        var culture = LocalizationService.Instance.CurrentCulture;
         var format = clampedDecimals switch
         {
             0 => "{0:F0}%",
@@ -525,7 +625,7 @@ public static class MetricFormatter
 
         var totalDays = (long)uptime.TotalDays;
         return string.Format(
-            CultureInfo.CurrentUICulture,
+            LocalizationService.Instance.CurrentCulture,
             "{0}:{1:00}:{2:00}:{3:00}",
             totalDays,
             uptime.Hours,
@@ -549,7 +649,7 @@ public static class MetricFormatter
         var seconds = rem % 60UL;
 
         return string.Format(
-            CultureInfo.CurrentUICulture,
+            LocalizationService.Instance.CurrentCulture,
             "{0}:{1:00}:{2:00}:{3:00}",
             days,
             hours,
@@ -567,7 +667,7 @@ public static class MetricFormatter
             return UnavailableDash;
         }
 
-        return string.Format(CultureInfo.CurrentUICulture, "{0:F0} °C", celsius);
+        return string.Format(LocalizationService.Instance.CurrentCulture, "{0:F0} °C", celsius);
     }
 
     /// <summary>
@@ -580,7 +680,7 @@ public static class MetricFormatter
             return UnavailableDash;
         }
 
-        return string.Format(CultureInfo.CurrentUICulture, "{0:F1} ms", milliseconds);
+        return string.Format(LocalizationService.Instance.CurrentCulture, "{0:F1} ms", milliseconds);
     }
 
     /// <summary>
@@ -593,12 +693,12 @@ public static class MetricFormatter
             return UnavailableDash;
         }
 
-        return string.Format(CultureInfo.CurrentUICulture, "{0:N0}", count);
+        return string.Format(LocalizationService.Instance.CurrentCulture, "{0:N0}", count);
     }
 
     private static string FormatBytesDouble(double bytes)
     {
-        var culture = CultureInfo.CurrentUICulture;
+        var culture = LocalizationService.Instance.CurrentCulture;
         if (bytes < KiB)
         {
             return string.Format(culture, "{0:N0} B", bytes);

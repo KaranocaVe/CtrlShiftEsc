@@ -63,47 +63,47 @@
 
     <!-- Authentic Win11 25H2 Two-Column Dynamic KPIs + Static Hardware Metadata -->
     <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="24" VerticalAlignment="Bottom">
-      <!-- Left Dynamic KPIs (6-KPI Win11 layout + optional Temperature/Power sensors) -->
-      <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Top">
+      <!-- Left Dynamic KPIs (6-KPI Win11 layout + optional Temperature/Power sensors; stable MinWidths prevent 1s horizontal jitter) -->
+      <StackPanel Grid.Column="0" MinWidth="248" Spacing="8" VerticalAlignment="Top">
         <StackPanel Orientation="Horizontal" Spacing="20">
-          <StackPanel>
+          <StackPanel MinWidth="72">
             <TextBlock Text="{DynamicResource Str.Perf.Utilization}" Classes="kpi-label" />
             <TextBlock Text="{Binding CpuUtilizationText}" Classes="kpi-value" />
           </StackPanel>
-          <StackPanel ToolTip.Tip="{Binding CpuSpeedTooltip}">
+          <StackPanel MinWidth="112" ToolTip.Tip="{Binding CpuSpeedTooltip}">
             <TextBlock Text="{DynamicResource Str.Perf.Speed}" Classes="kpi-label" />
             <TextBlock Text="{Binding CpuSpeedText}" Classes="kpi-value" />
           </StackPanel>
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="20">
-          <StackPanel>
+          <StackPanel MinWidth="72">
             <TextBlock Text="{DynamicResource Str.Perf.Processes}" Classes="kpi-label" />
             <TextBlock Text="{Binding CpuProcessesText}" Classes="kpi-value" />
           </StackPanel>
-          <StackPanel>
+          <StackPanel MinWidth="84">
             <TextBlock Text="{DynamicResource Str.Perf.Threads}" Classes="kpi-label" />
             <TextBlock Text="{Binding CpuThreadsText}" Classes="kpi-value" />
           </StackPanel>
-          <StackPanel IsVisible="{Binding ShowCpuHandles}" ToolTip.Tip="{Binding CpuHandlesTooltip}">
+          <StackPanel MinWidth="92" IsVisible="{Binding ShowCpuHandles}" ToolTip.Tip="{Binding CpuHandlesTooltip}">
             <TextBlock Text="{Binding CpuHandlesLabel}" Classes="kpi-label" TextTrimming="CharacterEllipsis" />
             <TextBlock Text="{Binding CpuHandlesText}" Classes="kpi-value" />
           </StackPanel>
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="20">
-          <StackPanel>
+          <StackPanel MinWidth="136">
             <TextBlock Text="{DynamicResource Str.Perf.UpTime}" Classes="kpi-label" />
             <TextBlock Text="{Binding CpuUptimeText}" Classes="kpi-value" />
           </StackPanel>
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="20" IsVisible="{Binding ShowCpuSensorsRow}">
-          <StackPanel IsVisible="{Binding ShowCpuTemperature}" ToolTip.Tip="{Binding CpuTemperatureTooltip}">
+          <StackPanel MinWidth="72" IsVisible="{Binding ShowCpuTemperature}" ToolTip.Tip="{Binding CpuTemperatureTooltip}">
             <TextBlock Text="{DynamicResource Str.Perf.Temperature}" Classes="kpi-label" />
             <TextBlock Text="{Binding CpuTemperatureText}" Classes="kpi-value" />
           </StackPanel>
-          <StackPanel IsVisible="{Binding ShowCpuPower}" ToolTip.Tip="{Binding CpuPowerTooltip}">
+          <StackPanel MinWidth="88" IsVisible="{Binding ShowCpuPower}" ToolTip.Tip="{Binding CpuPowerTooltip}">
             <TextBlock Text="{DynamicResource Str.Perf.Power}" Classes="kpi-label" />
             <TextBlock Text="{Binding CpuPowerText}" Classes="kpi-value" />
           </StackPanel>

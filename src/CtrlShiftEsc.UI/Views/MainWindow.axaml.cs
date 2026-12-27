@@ -1,14 +1,12 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.Managed.Models;
@@ -23,10 +21,10 @@ namespace CtrlShiftEsc.UI.Views;
 public partial class MainWindow : Window
 {
     private readonly TranslateTransform _drawerTranslate = new(-MainWindowViewModel.OpenPaneLength, 0.0);
+    private readonly FrameAnimator _drawerAnimator = new();
+    private readonly FrameAnimator _pageAnimator = new();
     private MainWindowViewModel? _vm;
     private Action? _refreshResizeHandles;
-    private CancellationTokenSource? _drawerAnimCts;
-    private CancellationTokenSource? _pageAnimCts;
     private Control? _animatingPageControl;
     private PixelPoint _lastNormalPosition;
     private Size _lastNormalSize = new(1180, 740);
@@ -260,10 +258,9 @@ public partial class MainWindow : Window
 
     private void SyncOverlayDrawer(bool isOpen, bool animate)
     {
-        CancelDrawerAnimation();
-
         if (!animate)
         {
+            CancelDrawerAnimation();
             OverlayDrawerHost.IsVisible = isOpen;
             _drawerTranslate.X = isOpen ? 0.0 : -MainWindowViewModel.OpenPaneLength;
             OverlayDrawerCard.Opacity = 1.0;
@@ -275,59 +272,37 @@ public partial class MainWindow : Window
             return;
         }
 
-        _ = AnimateOverlayDrawerAsync(isOpen);
+        AnimateOverlayDrawer(isOpen);
     }
 
-    private async Task AnimateOverlayDrawerAsync(bool isOpen)
+    private void AnimateOverlayDrawer(bool isOpen)
     {
-        var cts = new CancellationTokenSource();
-        _drawerAnimCts = cts;
-
         if (isOpen)
         {
+            bool wasVisible = OverlayDrawerHost.IsVisible;
+            double fromX = wasVisible ? _drawerTranslate.X : -MainWindowViewModel.OpenPaneLength;
+            double fromOpacity = wasVisible ? OverlayDrawerCard.Opacity : 0.92;
+
+            // Commit start values synchronously BEFORE showing OverlayDrawerHost (zero Frame-0 flash).
+            _drawerTranslate.X = fromX;
+            OverlayDrawerCard.Opacity = fromOpacity;
             OverlayDrawerHost.IsVisible = true;
             Dispatcher.UIThread.Post(() => OverlayNavRail.SyncSelectionIndicatorImmediate(), DispatcherPriority.Loaded);
 
-            double fromX = _drawerTranslate.X < -1.0 ? _drawerTranslate.X : -MainWindowViewModel.OpenPaneLength;
-            _drawerTranslate.X = 0.0;
-            OverlayDrawerCard.Opacity = 1.0;
-
-            var openAnim = new Animation
-            {
-                Duration = MotionPolicy.DrawerOpenDuration,
-                Easing = MotionPolicy.DecelerateEasing,
-                FillMode = FillMode.None,
-                Children =
+            _drawerAnimator.Run(
+                OverlayDrawerCard,
+                MotionPolicy.DrawerOpenDuration,
+                MotionPolicy.DecelerateEasing,
+                eased =>
                 {
-                    new KeyFrame
-                    {
-                        Cue = new Cue(0.0),
-                        Setters =
-                        {
-                            new Setter(TranslateTransform.XProperty, fromX),
-                            new Setter(OpacityProperty, 0.92),
-                        },
-                    },
-                    new KeyFrame
-                    {
-                        Cue = new Cue(1.0),
-                        Setters =
-                        {
-                            new Setter(TranslateTransform.XProperty, 0.0),
-                            new Setter(OpacityProperty, 1.0),
-                        },
-                    },
+                    _drawerTranslate.X = fromX + ((0.0 - fromX) * eased);
+                    OverlayDrawerCard.Opacity = fromOpacity + ((1.0 - fromOpacity) * eased);
                 },
-            };
-
-            try
-            {
-                await openAnim.RunAsync(OverlayDrawerCard, cts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                // Superseded by rapid toggle
-            }
+                onCompleted: () =>
+                {
+                    _drawerTranslate.X = 0.0;
+                    OverlayDrawerCard.Opacity = 1.0;
+                });
         }
         else
         {
@@ -338,51 +313,26 @@ public partial class MainWindow : Window
 
             double fromX = _drawerTranslate.X;
             double toX = -MainWindowViewModel.OpenPaneLength;
-            _drawerTranslate.X = toX;
 
-            var closeAnim = new Animation
-            {
-                Duration = MotionPolicy.DrawerCloseDuration,
-                Easing = MotionPolicy.AccelerateEasing,
-                FillMode = FillMode.None,
-                Children =
+            _drawerAnimator.Run(
+                OverlayDrawerCard,
+                MotionPolicy.DrawerCloseDuration,
+                MotionPolicy.AccelerateEasing,
+                eased =>
                 {
-                    new KeyFrame
-                    {
-                        Cue = new Cue(0.0),
-                        Setters = { new Setter(TranslateTransform.XProperty, fromX) },
-                    },
-                    new KeyFrame
-                    {
-                        Cue = new Cue(1.0),
-                        Setters = { new Setter(TranslateTransform.XProperty, toX) },
-                    },
+                    _drawerTranslate.X = fromX + ((toX - fromX) * eased);
                 },
-            };
-
-            try
-            {
-                await closeAnim.RunAsync(OverlayDrawerCard, cts.Token);
-                if (!cts.IsCancellationRequested)
+                onCompleted: () =>
                 {
+                    _drawerTranslate.X = toX;
                     OverlayDrawerHost.IsVisible = false;
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                // Re-opened while closing
-            }
+                });
         }
     }
 
     private void CancelDrawerAnimation()
     {
-        if (_drawerAnimCts is not null)
-        {
-            _drawerAnimCts.Cancel();
-            _drawerAnimCts.Dispose();
-            _drawerAnimCts = null;
-        }
+        _drawerAnimator.Cancel();
     }
 
     private void PlayPageEntrance(NavPage page)
@@ -405,77 +355,44 @@ public partial class MainWindow : Window
             return;
         }
 
-        _ = RunPageEntranceAsync(target);
+        RunPageEntrance(target);
     }
 
-    private async Task RunPageEntranceAsync(Control target)
+    private void RunPageEntrance(Control target)
     {
         CancelPageAnimation();
-        var cts = new CancellationTokenSource();
-        _pageAnimCts = cts;
         _animatingPageControl = target;
 
-        var translate = target.RenderTransform as TranslateTransform;
-        if (translate is null)
+        if (target.RenderTransform is not TranslateTransform translate)
         {
             translate = new TranslateTransform(0.0, 0.0);
             target.RenderTransform = translate;
         }
 
-        translate.Y = 0.0;
-        target.Opacity = 1.0;
-
-        var anim = new Animation
-        {
-            Duration = MotionPolicy.PageEntranceDuration,
-            Easing = MotionPolicy.DecelerateEasing,
-            FillMode = FillMode.None,
-            Children =
+        const double startOffsetY = 12.0;
+        _pageAnimator.Run(
+            target,
+            MotionPolicy.PageEntranceDuration,
+            MotionPolicy.DecelerateEasing,
+            eased =>
             {
-                new KeyFrame
-                {
-                    Cue = new Cue(0.0),
-                    Setters =
-                    {
-                        new Setter(TranslateTransform.YProperty, 14.0),
-                        new Setter(OpacityProperty, 0.0),
-                    },
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(1.0),
-                    Setters =
-                    {
-                        new Setter(TranslateTransform.YProperty, 0.0),
-                        new Setter(OpacityProperty, 1.0),
-                    },
-                },
+                translate.Y = startOffsetY * (1.0 - eased);
+                target.Opacity = eased;
             },
-        };
-
-        try
-        {
-            await anim.RunAsync(target, cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // Superseded by rapid page switch
-        }
-        finally
-        {
-            translate.Y = 0.0;
-            target.Opacity = 1.0;
-        }
+            onCompleted: () =>
+            {
+                translate.Y = 0.0;
+                target.Opacity = 1.0;
+                if (ReferenceEquals(_animatingPageControl, target))
+                {
+                    _animatingPageControl = null;
+                }
+            });
     }
 
     private void CancelPageAnimation()
     {
-        if (_pageAnimCts is not null)
-        {
-            _pageAnimCts.Cancel();
-            _pageAnimCts.Dispose();
-            _pageAnimCts = null;
-        }
+        _pageAnimator.Cancel();
 
         if (_animatingPageControl is { } ctrl)
         {
@@ -634,6 +551,11 @@ public partial class MainWindow : Window
         if (_vm is not null)
         {
             _vm.IsWindowActive = true;
+            if (string.IsNullOrWhiteSpace(_vm.ActiveLanguageOverride) &&
+                string.Equals(_vm.Settings.Current.Language, LocalizationService.SystemLanguageCode, StringComparison.OrdinalIgnoreCase))
+            {
+                LocalizationService.Instance.RefreshSystemLanguageIfNeeded();
+            }
         }
     }
 

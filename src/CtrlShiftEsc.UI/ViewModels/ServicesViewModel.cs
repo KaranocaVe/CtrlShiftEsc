@@ -187,6 +187,58 @@ public sealed partial class ServicesViewModel : ObservableObject
         RebuildRows();
     }
 
+    public Action<double>? BeginColumnResize(string key)
+    {
+        switch (key)
+        {
+            case "Name":
+                {
+                    double start = NameColWidth;
+                    return d => { if (double.IsFinite(d)) NameColWidth = Math.Clamp(start + d, 80, 360); };
+                }
+            case "Pid":
+                {
+                    double start = PidColWidth;
+                    return d => { if (double.IsFinite(d)) PidColWidth = Math.Clamp(start + d, 44, 160); };
+                }
+            case "Description":
+                {
+                    double start = StatusColWidth;
+                    return d => { if (double.IsFinite(d)) StatusColWidth = Math.Clamp(start - d, 64, 220); };
+                }
+            case "Group":
+                {
+                    double start = GroupColWidth;
+                    return d => { if (double.IsFinite(d)) GroupColWidth = Math.Clamp(start + d, 80, 320); };
+                }
+            case "Status":
+                {
+                    double startStatus = StatusColWidth;
+                    double startGroup = GroupColWidth;
+                    return d =>
+                    {
+                        if (!double.IsFinite(d))
+                        {
+                            return;
+                        }
+
+                        const double minStatus = 64;
+                        const double maxStatus = 220;
+                        const double minGroup = 80;
+                        const double maxGroup = 320;
+                        double actualDelta = Math.Clamp(
+                            d,
+                            Math.Max(minStatus - startStatus, startGroup - maxGroup),
+                            Math.Min(maxStatus - startStatus, startGroup - minGroup));
+                        StatusColWidth = startStatus + actualDelta;
+                        GroupColWidth = startGroup - actualDelta;
+                    };
+                }
+            default:
+                return null;
+        }
+    }
+
     public void AdjustColumnWidth(string key, double delta)
     {
         if (double.IsNaN(delta) || double.IsInfinity(delta) || Math.Abs(delta) < 0.01)
@@ -442,7 +494,8 @@ public sealed partial class ServicesViewModel : ObservableObject
             };
             if (cmp == 0)
             {
-                return StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                int nameCmp = StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                return nameCmp != 0 ? nameCmp : StringComparer.Ordinal.Compare(a.Key, b.Key);
             }
 
             return SortDescending ? -cmp : cmp;

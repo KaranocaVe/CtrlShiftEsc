@@ -148,10 +148,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.verify-tag.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.verify-tag.outputs.version }}
         run: |
-          gh release create "${RELEASE_TAG}" dist/all/* \
-            --title "CtrlShiftEsc ${RELEASE_TAG}" \
-            --generate-notes
+          awk -v ver="${RELEASE_VERSION}" '
+            $0 ~ "^## \\[" ver "\\]" { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > dist/release-notes.md
+          if [ -s dist/release-notes.md ]; then
+            gh release create "${RELEASE_TAG}" dist/all/* \
+              --title "CtrlShiftEsc ${RELEASE_TAG}" \
+              --notes-file dist/release-notes.md \
+              --generate-notes
+          else
+            gh release create "${RELEASE_TAG}" dist/all/* \
+              --title "CtrlShiftEsc ${RELEASE_TAG}" \
+              --generate-notes
+          fi
 
       - name: Update Homebrew Tap Cask (when HOMEBREW_TAP_TOKEN is configured)
         env:

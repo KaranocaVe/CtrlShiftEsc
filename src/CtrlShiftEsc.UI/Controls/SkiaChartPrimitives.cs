@@ -113,6 +113,7 @@ internal static class SkiaChartPrimitives
                 continue;
             }
 
+            bool isLeadingSample = !hasFinite;
             hasFinite = true;
             int slot = startSlot + i;
             float x = plotLeft + (plotWidth * slot / intervals);
@@ -121,13 +122,33 @@ internal static class SkiaChartPrimitives
 
             if (!inSegment)
             {
-                linePath.MoveTo(x, y);
-                if (buildFill)
+                // Match official Windows 11 Task Manager ChartView: when no prior readings exist to
+                // the left (slot > 0) and the first sample is above zero, close the leading edge
+                // cleanly down to the bottom baseline at (slot - 1, plotBottom).
+                if (isLeadingSample && slot > 0 && normalized > 0f)
                 {
-                    fillPath?.MoveTo(x, y);
+                    float anchorX = plotLeft + (plotWidth * (slot - 1) / intervals);
+                    linePath.MoveTo(anchorX, plotBottom);
+                    linePath.LineTo(x, y);
+                    if (buildFill)
+                    {
+                        fillPath?.MoveTo(anchorX, plotBottom);
+                        fillPath?.LineTo(x, y);
+                    }
+
+                    segStartX = anchorX;
+                }
+                else
+                {
+                    linePath.MoveTo(x, y);
+                    if (buildFill)
+                    {
+                        fillPath?.MoveTo(x, y);
+                    }
+
+                    segStartX = x;
                 }
 
-                segStartX = x;
                 inSegment = true;
             }
             else

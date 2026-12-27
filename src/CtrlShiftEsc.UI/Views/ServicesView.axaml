@@ -146,7 +146,7 @@
             <TextBlock Grid.Row="1" Text="{Binding NameColumnHeader}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="0" Classes="col-resizer" Tag="Name" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="0" Classes="col-resizer" Tag="Name" ZIndex="2" />
 
         <!-- PID -->
         <Button Grid.Column="1"
@@ -165,7 +165,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Pid}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="1" Classes="col-resizer" Tag="Pid" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="1" Classes="col-resizer" Tag="Pid" ZIndex="2" />
 
         <!-- Description -->
         <Button Grid.Column="2"
@@ -183,7 +183,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Description}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="2" Classes="col-resizer" Tag="Description" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="2" Classes="col-resizer" Tag="Description" ZIndex="2" />
 
         <!-- Status -->
         <Button Grid.Column="3"
@@ -202,7 +202,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Status}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="3" Classes="col-resizer" Tag="Status" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="3" Classes="col-resizer" Tag="Status" ZIndex="2" />
 
         <!-- Group / Domain / Scope -->
         <Button Grid.Column="4"
@@ -221,7 +221,7 @@
             <TextBlock Grid.Row="1" Text="{Binding GroupColumnHeader}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="4" Classes="col-resizer" Tag="Group" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="4" Classes="col-resizer" Tag="Group" ZIndex="2" />
       </Grid>
     </Border>
 

@@ -513,6 +513,14 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
+  <Style Selector="TextBlock.nav-item-label">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="TextBlock.nav-item-label.hidden">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+
   <!-- ===================== VIRTUALIZED FLUENT TABLES (LISTBOX) ===================== -->
 
   <Style Selector="ListBox.cse-table">

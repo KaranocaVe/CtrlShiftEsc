@@ -17,6 +17,7 @@ using CtrlShiftEsc.UI.Services;
 using CtrlShiftEsc.UI.ViewModels;
 using CtrlShiftEsc.UI.Views;
 using CtrlShiftEsc.UI.Views.Controls;
+using SkiaSharp;
 using Xunit;
 
 namespace CtrlShiftEsc.UI.Tests;
@@ -127,6 +128,85 @@ public sealed class PerformanceAndAnimationTests
 
         Assert.NotNull(SkiaChartPrimitives.LatinTypeface);
         Assert.NotNull(SkiaChartPrimitives.CjkTypeface);
+    }
+
+    [Fact]
+    public void SkiaChartPrimitives_BuildSeriesPaths_ClosesLeadingEdgeWhenNoPriorReadingsExist()
+    {
+        const int capacity = 61; // 60 intervals
+        const float left = 0f;
+        const float top = 0f;
+        const float width = 600f; // 10px per sample interval
+        const float height = 100f;
+        const float bottom = 100f;
+
+        using var linePath = new SKPath();
+        using var fillPath = new SKPath();
+
+        // 1. Partial startup history (10 samples at 40% -> slots 51..60):
+        //    Leading edge MUST anchor at (slot 50 = x 500, bottom = y 100) and ramp up to (slot 51 = x 510, y 60).
+        float[] partial = Enumerable.Repeat(40f, 10).ToArray();
+        Assert.True(SkiaChartPrimitives.BuildSeriesPaths(
+            partial, capacity, left, top, width, height, bottom, 100f, linePath, fillPath, buildFill: true));
+
+        SKPoint[] linePts = linePath.Points;
+        Assert.Equal(11, linePts.Length); // 1 baseline anchor + 10 samples
+        Assert.Equal(500f, linePts[0].X, precision: 2);
+        Assert.Equal(bottom, linePts[0].Y, precision: 2);
+        Assert.Equal(510f, linePts[1].X, precision: 2);
+        Assert.Equal(60f, linePts[1].Y, precision: 2);
+        Assert.Equal(600f, linePts[^1].X, precision: 2);
+        Assert.Equal(60f, linePts[^1].Y, precision: 2);
+
+        Assert.Equal(500f, fillPath.Bounds.Left, precision: 2);
+        Assert.Equal(600f, fillPath.Bounds.Right, precision: 2);
+        Assert.Equal(60f, fillPath.Bounds.Top, precision: 2);
+        Assert.Equal(bottom, fillPath.Bounds.Bottom, precision: 2);
+
+        static void AssertPointNear(float expectedX, float expectedY, SKPoint actual)
+        {
+            Assert.Equal(expectedX, actual.X, precision: 2);
+            Assert.Equal(expectedY, actual.Y, precision: 2);
+        }
+
+        // 2. Single sample at startup (slot 60, value 50%):
+        //    Must emit a closed 1-slot triangle from (slot 59 = x 590, bottom) to (x 600, y 50).
+        Assert.True(SkiaChartPrimitives.BuildSeriesPaths(
+            [50f], capacity, left, top, width, height, bottom, 100f, linePath, fillPath, buildFill: true));
+        Assert.Equal(2, linePath.Points.Length);
+        AssertPointNear(590f, bottom, linePath.Points[0]);
+        AssertPointNear(600f, 50f, linePath.Points[1]);
+        Assert.Equal(590f, fillPath.Bounds.Left, precision: 2);
+        Assert.Equal(600f, fillPath.Bounds.Right, precision: 2);
+
+        // 3. Full 60s history (61 samples -> slots 0..60):
+        //    Must start directly at (x = 0, y = 60) with NO spurious drop to baseline.
+        float[] full = Enumerable.Repeat(40f, capacity).ToArray();
+        Assert.True(SkiaChartPrimitives.BuildSeriesPaths(
+            full, capacity, left, top, width, height, bottom, 100f, linePath, fillPath, buildFill: true));
+        Assert.Equal(capacity, linePath.Points.Length);
+        AssertPointNear(0f, 60f, linePath.Points[0]);
+
+        // 4. Zero-valued leading sample (slot 58 = 0%, slot 59 = 50%, slot 60 = 50%):
+        //    Already on baseline at slot 58 -> no extra segment back to slot 57.
+        Assert.True(SkiaChartPrimitives.BuildSeriesPaths(
+            [0f, 50f, 50f], capacity, left, top, width, height, bottom, 100f, linePath, fillPath, buildFill: true));
+        Assert.Equal(3, linePath.Points.Length);
+        AssertPointNear(580f, bottom, linePath.Points[0]);
+        AssertPointNear(590f, 50f, linePath.Points[1]);
+
+        // 5. Mid-series NaN pause gap:
+        //    Segment 1 closes at its leading edge; segment 2 after NaN starts directly at its real reading (no fake 0% drop).
+        Assert.True(SkiaChartPrimitives.BuildSeriesPaths(
+            [30f, 35f, float.NaN, 40f, 45f], capacity, left, top, width, height, bottom, 100f, linePath, fillPath, buildFill: true));
+        SKPoint[] gapPts = linePath.Points;
+        // Segment 1: anchor(slot 55, 100) + (56, 70) + (57, 65) = 3 points; Segment 2: (59, 60) + (60, 55) = 2 points.
+        Assert.Equal(5, gapPts.Length);
+        AssertPointNear(550f, bottom, gapPts[0]);
+        AssertPointNear(560f, 70f, gapPts[1]);
+        AssertPointNear(570f, 65f, gapPts[2]);
+        AssertPointNear(590f, 60f, gapPts[3]);
+        AssertPointNear(600f, 55f, gapPts[4]);
     }
 
     [Fact]
@@ -302,5 +382,116 @@ public sealed class PerformanceAndAnimationTests
 
         window.Close();
         vm.Dispose();
+    }
+
+    [AvaloniaFact]
+    public async Task InteractionStability_FrameAnimator_ColumnResize_AndDeterministicSorting_HaveZeroJitter()
+    {
+        // 1. FrameAnimator commits Frame-0 start state synchronously when motion is enabled (zero 1-frame flash)
+        //    and snaps synchronously to 1.0 when MotionPolicy.ForceDisabled is true.
+        bool prevForceDisabled = MotionPolicy.ForceDisabled;
+        var hostWindow = new Window { Width = 240, Height = 160 };
+        var box = new Border { Width = 40, Height = 40 };
+        hostWindow.Content = box;
+        hostWindow.Show();
+        DispatcherPump.Flush();
+
+        try
+        {
+            using var animator = new FrameAnimator();
+            var observed = new List<double>();
+            bool completed = false;
+
+            MotionPolicy.ForceDisabled = false;
+            animator.Run(
+                box,
+                TimeSpan.FromMilliseconds(180),
+                MotionPolicy.DecelerateEasing,
+                p => observed.Add(p),
+                () => completed = true);
+
+            // Frame-0 value MUST be committed synchronously (0.0) before any compositor tick.
+            Assert.NotEmpty(observed);
+            Assert.Equal(0.0, observed[0], precision: 6);
+            Assert.True(animator.IsRunning);
+            Assert.False(completed);
+
+            animator.Cancel();
+            Assert.False(animator.IsRunning);
+
+            // When reduced-motion / headless ForceDisabled is on, snaps directly to 1.0.
+            observed.Clear();
+            MotionPolicy.ForceDisabled = true;
+            animator.Run(
+                box,
+                TimeSpan.FromMilliseconds(180),
+                MotionPolicy.DecelerateEasing,
+                p => observed.Add(p),
+                () => completed = true);
+            Assert.Equal([1.0], observed);
+            Assert.True(completed);
+            Assert.False(animator.IsRunning);
+        }
+        finally
+        {
+            MotionPolicy.ForceDisabled = prevForceDisabled;
+            hostWindow.Close();
+            DispatcherPump.Flush();
+        }
+
+        // 2. Stationary total-delta column resizing stays 1:1 with cursor even across clamp limits (no feedback oscillation).
+        using var tmp = new TempTestDirectory("jitter-fixes");
+        using var history = tmp.CreateAppHistoryStore();
+        SettingsService settings = tmp.CreateSettingsService();
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+        SystemSnapshot baseSnap = await fixture.SampleAsync(SamplingMask.All, TestContext.Current.CancellationToken);
+
+        using var vm = new MainWindowViewModel(fixture, settings, history, NavPage.Processes);
+        Action<double>? resizeCpu = vm.ProcessesVm.BeginColumnResize("Cpu");
+        Assert.NotNull(resizeCpu);
+        double initialCpuW = vm.ProcessesVm.CpuColWidth;
+        resizeCpu!(-500); // hit MinColumnWidth clamp (56)
+        Assert.Equal(56.0, vm.ProcessesVm.CpuColWidth);
+        resizeCpu!(+25);  // drag back to +25 from start -> exact initial + 25 (zero cumulative clamp drift!)
+        Assert.Equal(initialCpuW + 25.0, vm.ProcessesVm.CpuColWidth);
+
+        Action<double>? resizeSvcStatus = vm.ServicesVm.BeginColumnResize("Status");
+        Assert.NotNull(resizeSvcStatus);
+        double origStatusW = vm.ServicesVm.StatusColWidth;
+        double origGroupW = vm.ServicesVm.GroupColWidth;
+        resizeSvcStatus!(+30);
+        Assert.Equal(origStatusW + 30.0, vm.ServicesVm.StatusColWidth);
+        Assert.Equal(origGroupW - 30.0, vm.ServicesVm.GroupColWidth);
+        resizeSvcStatus!(0); // returning cursor to drag origin restores exact starting widths
+        Assert.Equal(origStatusW, vm.ServicesVm.StatusColWidth);
+        Assert.Equal(origGroupW, vm.ServicesVm.GroupColWidth);
+
+        // 3. Deterministic PID/RowKey tie-breaker prevents equal-name/equal-metric processes from randomly swapping on ticks.
+        ProcessInfo proto = baseSnap.Processes[0];
+        ProcessInfo[] duplicateProcs = Enumerable.Range(0, 12)
+            .Select(i => proto with
+            {
+                Pid = (uint)(4000 + i),
+                StartTimeNs = 9000UL + (ulong)i,
+                Name = "worker_host",
+                DisplayName = "Worker Host",
+                GroupKey = $"solo-{i}",
+                Tier = ProcessTier.Background,
+                CpuPct = MetricValue<double>.Available(0.0),
+                MemoryWorkingBytes = MetricValue<ulong>.Available(16UL * 1024 * 1024),
+            })
+            .ToArray();
+
+        SystemSnapshot dupSnap = baseSnap with { Processes = duplicateProcs };
+        vm.ProcessesVm.GroupByType = false;
+        vm.ProcessesVm.UpdateSnapshot(dupSnap);
+
+        int collectionEvents = 0;
+        vm.ProcessesVm.Rows.CollectionChanged += (_, _) => collectionEvents++;
+
+        // Feed reversed and permuted input orders with identical metrics: deterministic tie-breaker must emit ZERO moves!
+        vm.ProcessesVm.UpdateSnapshot(baseSnap with { Processes = duplicateProcs.Reverse().ToArray() });
+        vm.ProcessesVm.UpdateSnapshot(baseSnap with { Processes = duplicateProcs.OrderBy(p => p.Pid % 5).ToArray() });
+        Assert.Equal(0, collectionEvents);
     }
 }

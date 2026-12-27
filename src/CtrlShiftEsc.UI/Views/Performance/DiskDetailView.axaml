@@ -75,14 +75,14 @@
     </Grid>
 
     <Grid Grid.Row="7" ColumnDefinitions="Auto,*" ColumnSpacing="24" VerticalAlignment="Bottom">
-      <!-- Left Dynamic KPIs with authentic 2x32 TmLegendElement vertical bars -->
-      <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Top">
+      <!-- Left Dynamic KPIs with authentic 2x32 TmLegendElement vertical bars (stable MinWidths prevent 1s horizontal jitter) -->
+      <StackPanel Grid.Column="0" MinWidth="276" Spacing="8" VerticalAlignment="Top">
         <StackPanel Orientation="Horizontal" Spacing="20">
-          <StackPanel>
+          <StackPanel MinWidth="128">
             <TextBlock Text="{DynamicResource Str.Perf.ActiveTime}" Classes="kpi-label" />
             <TextBlock Text="{Binding DiskActiveTimeText}" Classes="kpi-value" />
           </StackPanel>
-          <StackPanel ToolTip.Tip="{Binding DiskAvgResponseTooltip}">
+          <StackPanel MinWidth="128" ToolTip.Tip="{Binding DiskAvgResponseTooltip}">
             <TextBlock Text="{DynamicResource Str.Perf.AverageResponseTime}" Classes="kpi-label" />
             <TextBlock Text="{Binding DiskAvgResponseText}" Classes="kpi-value" />
           </StackPanel>
@@ -90,7 +90,7 @@
 
         <StackPanel Orientation="Horizontal" Spacing="20">
           <!-- Read speed: crisp 2x32 solid vertical legend bar -->
-          <StackPanel Orientation="Horizontal">
+          <StackPanel Orientation="Horizontal" MinWidth="128">
             <Border Width="2" Height="32"
                     Background="{DynamicResource CseChartDiskBrush}"
                     VerticalAlignment="Center"
@@ -102,7 +102,7 @@
           </StackPanel>
 
           <!-- Write speed: crisp 1.5x32 fine-dashed vertical legend bar (matching Win11 dense dashes) -->
-          <StackPanel Orientation="Horizontal">
+          <StackPanel Orientation="Horizontal" MinWidth="128">
             <Line StartPoint="1,0" EndPoint="1,32"
                   Width="2" Height="32"
                   Stroke="{DynamicResource CseChartDiskBrush}"

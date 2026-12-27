@@ -929,10 +929,10 @@ public sealed class MultiCoreGridControl : Control
                     }
 
                     // 2. Flat translucent primary area fill + opaque stroke
-                    if (n > 1)
+                    if (n > 0)
                     {
                         DrawFallbackTileFill(context, buf.AsSpan(0, n), cap, plotLeft, plotTop, tileW, tileH, plotBottom, effectiveMax, fillBrush);
-                        DrawFallbackTilePolyline(context, buf.AsSpan(0, n), cap, plotLeft, plotTop, tileW, tileH, effectiveMax, linePen);
+                        DrawFallbackTilePolyline(context, buf.AsSpan(0, n), cap, plotLeft, plotTop, tileW, tileH, plotBottom, effectiveMax, linePen);
                     }
 
                     // 3. Optional kernel times overlay
@@ -944,10 +944,10 @@ public sealed class MultiCoreGridControl : Control
                         var kCap = kSeries.Capacity;
                         var kBuf = new float[kCap];
                         var kCount = kSeries.CopyTo(kBuf);
-                        if (kCount > 1)
+                        if (kCount > 0)
                         {
                             DrawFallbackTileFill(context, kBuf.AsSpan(0, kCount), kCap, plotLeft, plotTop, tileW, tileH, plotBottom, effectiveMax, fillBrush);
-                            DrawFallbackTilePolyline(context, kBuf.AsSpan(0, kCount), kCap, plotLeft, plotTop, tileW, tileH, effectiveMax, kernelPen);
+                            DrawFallbackTilePolyline(context, kBuf.AsSpan(0, kCount), kCap, plotLeft, plotTop, tileW, tileH, plotBottom, effectiveMax, kernelPen);
                         }
                     }
 
@@ -974,6 +974,7 @@ public sealed class MultiCoreGridControl : Control
             var startSlot = capacity - samples.Length;
             var minCol = (int)Math.Floor(left);
             var maxCol = (int)Math.Floor(left + width);
+            var isFirstSegment = true;
 
             var i = 0;
             while (i < samples.Length)
@@ -992,6 +993,36 @@ public sealed class MultiCoreGridControl : Control
 
                 var segEnd = i;
                 i++;
+
+                var firstSlot = startSlot + segStart;
+                var hasLeadingAnchor = isFirstSegment && firstSlot > 0 && samples[segStart] > 0f;
+                isFirstSegment = false;
+
+                if (segEnd <= segStart && !hasLeadingAnchor)
+                {
+                    continue;
+                }
+
+                if (hasLeadingAnchor)
+                {
+                    var anchorLeftX = left + (width * (firstSlot - 1) / intervals);
+                    var anchorRightX = left + (width * firstSlot / intervals);
+                    var aColStart = Math.Max(minCol, (int)Math.Floor(anchorLeftX));
+                    var aColEnd = Math.Min(maxCol, (int)Math.Floor(anchorRightX));
+                    var firstVal = samples[segStart];
+                    for (var col = aColStart; col <= aColEnd; col++)
+                    {
+                        var sampleX = Math.Clamp(col + 0.5, anchorLeftX, anchorRightX);
+                        var t = anchorRightX > anchorLeftX ? Math.Clamp((sampleX - anchorLeftX) / (anchorRightX - anchorLeftX), 0.0, 1.0) : 1.0;
+                        var value = firstVal * t;
+                        var y = top + ((1.0 - Math.Clamp(value / effectiveMax, 0.0, 1.0)) * height);
+                        var h = bottom - y;
+                        if (h > 0.0)
+                        {
+                            context.FillRectangle(fillBrush, new Rect(col, y, 1.0, h));
+                        }
+                    }
+                }
 
                 if (segEnd <= segStart)
                 {
@@ -1042,12 +1073,14 @@ public sealed class MultiCoreGridControl : Control
             double top,
             double width,
             double height,
+            double bottom,
             double effectiveMax,
             ImmutablePen pen)
         {
             var intervals = Math.Max(1, capacity - 1);
             var startSlot = capacity - samples.Length;
             Point? prev = null;
+            var hasFinite = false;
 
             for (var s = 0; s < samples.Length; s++)
             {
@@ -1058,12 +1091,21 @@ public sealed class MultiCoreGridControl : Control
                     continue;
                 }
 
-                var x = left + (width * (startSlot + s) / intervals);
-                var y = top + (height * (1.0 - Math.Clamp(v / effectiveMax, 0.0, 1.0)));
+                var isLeading = !hasFinite;
+                hasFinite = true;
+                var slot = startSlot + s;
+                var x = left + (width * slot / intervals);
+                var normalized = Math.Clamp(v / effectiveMax, 0.0, 1.0);
+                var y = top + (height * (1.0 - normalized));
                 var pt = new Point(x, y);
                 if (prev is { } p)
                 {
                     context.DrawLine(pen, p, pt);
+                }
+                else if (isLeading && slot > 0 && normalized > 0.0)
+                {
+                    var anchorX = left + (width * (slot - 1) / intervals);
+                    context.DrawLine(pen, new Point(anchorX, bottom), pt);
                 }
 
                 prev = pt;

@@ -34,6 +34,9 @@ public partial class App : Application
     private AppHistoryStore? _appHistory;
     private AppLaunchOptions _launchOptions = new();
     private TrayIcon? _trayIcon;
+    private NativeMenuItem? _trayRestoreItem;
+    private NativeMenuItem? _trayAlwaysOnTopItem;
+    private NativeMenuItem? _trayExitItem;
     private bool _ownsClient;
 
     public static Func<App, (ICoreClient Client, SettingsService Settings, AppHistoryStore History, AppLaunchOptions Options)>? BootstrapFactory { get; set; }
@@ -387,12 +390,44 @@ public partial class App : Application
             icons.Add(trayIcon);
             TrayIcon.SetIcons(this, icons);
             _trayIcon = trayIcon;
+            _trayRestoreItem = restoreItem;
+            _trayAlwaysOnTopItem = alwaysOnTopItem;
+            _trayExitItem = exitItem;
+            LocalizationService.Instance.LanguageChanged += OnTrayLanguageChanged;
         }
         catch (Exception)
         {
             // Headless or restricted desktop environments without system tray support.
             _trayIcon = null;
         }
+    }
+
+    private void OnTrayLanguageChanged(object? sender, System.Globalization.CultureInfo culture)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            var loc = LocalizationService.Instance;
+            string title = loc.GetString("Str.App.Title", "Task Manager");
+            if (_trayIcon is not null)
+            {
+                _trayIcon.ToolTipText = title;
+            }
+
+            if (_trayRestoreItem is not null)
+            {
+                _trayRestoreItem.Header = title;
+            }
+
+            if (_trayAlwaysOnTopItem is not null)
+            {
+                _trayAlwaysOnTopItem.Header = loc.GetString("Str.Settings.AlwaysOnTop", "Always on top");
+            }
+
+            if (_trayExitItem is not null)
+            {
+                _trayExitItem.Header = loc.GetString("Str.Window.Close", "Close");
+            }
+        });
     }
 
     private static void RestoreFromTray(MainWindow window)
@@ -458,6 +493,11 @@ public partial class App : Application
 
     private void DisposeServices()
     {
+        LocalizationService.Instance.LanguageChanged -= OnTrayLanguageChanged;
+        _trayRestoreItem = null;
+        _trayAlwaysOnTopItem = null;
+        _trayExitItem = null;
+
         if (_trayIcon is not null)
         {
             try

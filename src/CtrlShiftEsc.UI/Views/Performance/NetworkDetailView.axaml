@@ -53,7 +53,7 @@
 
     <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="24" VerticalAlignment="Bottom">
       <!-- Left Dynamic KPIs with authentic 2x32 TmLegendElement vertical bars -->
-      <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Top">
+      <StackPanel Grid.Column="0" MinWidth="148" Spacing="8" VerticalAlignment="Top">
         <!-- Send: crisp 1.5x32 fine-dashed vertical legend bar -->
         <StackPanel Orientation="Horizontal">
           <Line StartPoint="1,0" EndPoint="1,32"

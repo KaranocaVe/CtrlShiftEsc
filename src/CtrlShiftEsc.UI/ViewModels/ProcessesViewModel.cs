@@ -181,6 +181,28 @@ public sealed partial class ProcessesViewModel : ObservableObject
         }
     }
 
+    public Action<double>? BeginColumnResize(string columnKey) => columnKey switch
+    {
+        "Name" => CreateClampedResize(NameColWidth, MinNameColumnWidth, MaxNameColumnWidth, w => NameColWidth = w),
+        "Status" => CreateClampedResize(StatusColWidth, MinColumnWidth, MaxColumnWidth, w => StatusColWidth = w),
+        "Cpu" => CreateClampedResize(CpuColWidth, MinColumnWidth, MaxColumnWidth, w => CpuColWidth = w),
+        "Memory" => CreateClampedResize(MemoryColWidth, MinColumnWidth, MaxColumnWidth, w => MemoryColWidth = w),
+        "Disk" => CreateClampedResize(DiskColWidth, MinColumnWidth, MaxColumnWidth, w => DiskColWidth = w),
+        "Network" => CreateClampedResize(NetworkColWidth, MinColumnWidth, MaxColumnWidth, w => NetworkColWidth = w),
+        "Gpu" => CreateClampedResize(GpuColWidth, MinColumnWidth, MaxColumnWidth, w => GpuColWidth = w),
+        "Power" => CreateClampedResize(PowerColWidth, MinColumnWidth, MaxColumnWidth, w => PowerColWidth = w),
+        _ => null,
+    };
+
+    private static Action<double> CreateClampedResize(double startWidth, double min, double max, Action<double> setter) =>
+        totalDelta =>
+        {
+            if (double.IsFinite(totalDelta))
+            {
+                setter(Math.Clamp(startWidth + totalDelta, min, max));
+            }
+        };
+
     public void AdjustColumnWidth(string columnKey, double delta)
     {
         switch (columnKey)

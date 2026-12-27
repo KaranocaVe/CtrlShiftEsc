@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-27
+
+### Fixed
+- **Reliable Cross-Platform System Language Detection (`SystemLanguageDetector`):**
+  - Replaced `CultureInfo.InstalledUICulture` with live native OS preferred-language queries: macOS CoreFoundation `CFPreferencesCopyAppValue("AppleLanguages")` + `CFLocaleCopyPreferredLanguages()` (respecting macOS Display Language and per-app overrides instead of Region `AppleLocale` or terminal `LANG`), Windows `GetUserPreferredUILanguages(MUI_LANGUAGE_NAME)` (respecting active Windows Display Language packs instead of base install language), and Linux `LC_ALL` → `LANGUAGE` → `LC_MESSAGES` → `LANG` precedence.
+  - Added full ordered preferred-language fallback matching (`TryMatchSupportedLanguage`), tag normalization (`_`, `.UTF-8`, `@modifier`, `zh-CHT`, `cmn`, `yue`), live OS language refresh on window activation (`RefreshSystemLanguageIfNeeded`), tray menu hot-relocalization, `MetricFormatter` thread-safe culture binding, and `CFBundleLocalizations` in macOS `Info.plist`.
+- **Windows 11 Performance Graph Closed Leading Edge:**
+  - Updated `SkiaChartPrimitives.BuildSeriesPaths` and fallback chart renderers (`TelemetryChartControl`, `MultiCoreGridControl`) to close the leading edge cleanly down to `(slot - 1, plotBottom)` when prior history slots are empty (`slot > 0` and first reading > 0), matching official Windows 11 Task Manager `ChartView` across CPU, Logical Processors, Memory, Disk, Network, GPU, and sidebar sparklines without bleeding across the empty left baseline or distorting pause gaps.
+- **Eliminated UI Interaction Jitter & Animation Frame-0 Flashes:**
+  - Replaced imperative `Avalonia.Animation` (`FillMode.None`) transitions with a VSync-locked `FrameAnimator` (`TopLevel.RequestAnimationFrame`) that commits `progress = 0` synchronously, eliminating Frame-0/end-frame flashes and supporting mid-flight interruption across the connected `NavRailView` selection pill, page transitions, overlay drawer, Performance detail pane, and `NotificationBanner`.
+  - Replaced moving-`Thumb` `DragDelta` column resizing in `Processes`, `Details`, and `Services` with stationary-coordinate `ColumnResizeHelper` for smooth 1:1 cursor tracking with zero feedback oscillation.
+  - Stabilized Performance KPI columns with fixed `MinWidth` slots to prevent 1-second horizontal shifting, prevented `NavRailView` expand/collapse label reflow & vertical pill cancellation, added deterministic `Pid`/`RowKey`/`Key` sort tie-breakers in `ProcessesViewModel` and `ServicesViewModel`, and fixed overlay `ScrollBar` thumb hover clipping.
+
 ## [0.12.0] - 2026-12-26
 
 ### Added

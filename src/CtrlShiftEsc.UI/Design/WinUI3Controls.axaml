@@ -488,7 +488,7 @@
               <Thumb x:Name="PART_Thumb" MinHeight="24" Background="Transparent">
                 <Thumb.Template>
                   <ControlTemplate>
-                    <Border Background="Transparent" Padding="4,0">
+                    <Border Background="Transparent">
                       <Border x:Name="PART_ThumbPill"
                               Width="3"
                               CornerRadius="1.5"
@@ -538,7 +538,7 @@
               <Thumb x:Name="PART_Thumb" MinWidth="24" Background="Transparent">
                 <Thumb.Template>
                   <ControlTemplate>
-                    <Border Background="Transparent" Padding="0,4">
+                    <Border Background="Transparent">
                       <Border x:Name="PART_ThumbPill"
                               Height="3"
                               CornerRadius="1.5"
@@ -611,7 +611,7 @@
     <Setter Property="Opacity" Value="0.7" />
   </Style>
 
-  <Style Selector="Thumb.col-resizer:pressed /template/ Border#PART_ResizerIndicator">
+  <Style Selector="Thumb.col-resizer:pressed /template/ Border#PART_ResizerIndicator, Thumb.col-resizer.resizing /template/ Border#PART_ResizerIndicator">
     <Setter Property="Opacity" Value="1.0" />
   </Style>
 

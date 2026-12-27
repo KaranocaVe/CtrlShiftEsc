@@ -1,15 +1,13 @@
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Styling;
 using CtrlShiftEsc.UI.Helpers;
 
 namespace CtrlShiftEsc.UI.Views.Controls;
 
 /// <summary>
 /// Shared dismissible Fluent InfoBar banner used by both the standard data pages and Settings.
-/// Animates softly into view when <see cref="MotionPolicy.IsEnabled"/> is true.
+/// Animates softly into view via VSync <see cref="FrameAnimator"/> with zero Frame-0 flash.
 /// </summary>
 public partial class NotificationBanner : UserControl
 {
@@ -17,7 +15,7 @@ public partial class NotificationBanner : UserControl
         AvaloniaProperty.Register<NotificationBanner, Thickness>(nameof(BannerMargin), new Thickness(12, 10, 12, 0));
 
     private readonly TranslateTransform _bannerTranslate = new(0.0, 0.0);
-    private CancellationTokenSource? _animCts;
+    private readonly FrameAnimator _bannerAnimator = new();
 
     public NotificationBanner()
     {
@@ -38,11 +36,11 @@ public partial class NotificationBanner : UserControl
         {
             if (change.GetNewValue<bool>() && MotionPolicy.IsEnabled)
             {
-                _ = PlayEntranceAsync();
+                PlayEntrance();
             }
             else
             {
-                CancelAnimation();
+                _bannerAnimator.Cancel();
                 _bannerTranslate.Y = 0.0;
                 BannerCard.Opacity = 1.0;
             }
@@ -51,64 +49,27 @@ public partial class NotificationBanner : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        CancelAnimation();
+        _bannerAnimator.Cancel();
         base.OnDetachedFromVisualTree(e);
     }
 
-    private async Task PlayEntranceAsync()
+    private void PlayEntrance()
     {
-        CancelAnimation();
-        var cts = new CancellationTokenSource();
-        _animCts = cts;
+        const double startOffsetY = -8.0;
 
-        _bannerTranslate.Y = 0.0;
-        BannerCard.Opacity = 1.0;
-
-        var anim = new Animation
-        {
-            Duration = MotionPolicy.BannerEntranceDuration,
-            Easing = MotionPolicy.DecelerateEasing,
-            FillMode = FillMode.None,
-            Children =
+        _bannerAnimator.Run(
+            BannerCard,
+            MotionPolicy.BannerEntranceDuration,
+            MotionPolicy.DecelerateEasing,
+            eased =>
             {
-                new KeyFrame
-                {
-                    Cue = new Cue(0.0),
-                    Setters =
-                    {
-                        new Setter(TranslateTransform.YProperty, -8.0),
-                        new Setter(OpacityProperty, 0.0),
-                    },
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(1.0),
-                    Setters =
-                    {
-                        new Setter(TranslateTransform.YProperty, 0.0),
-                        new Setter(OpacityProperty, 1.0),
-                    },
-                },
+                _bannerTranslate.Y = startOffsetY * (1.0 - eased);
+                BannerCard.Opacity = eased;
             },
-        };
-
-        try
-        {
-            await anim.RunAsync(BannerCard, cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // Superseded
-        }
-    }
-
-    private void CancelAnimation()
-    {
-        if (_animCts is not null)
-        {
-            _animCts.Cancel();
-            _animCts.Dispose();
-            _animCts = null;
-        }
+            onCompleted: () =>
+            {
+                _bannerTranslate.Y = 0.0;
+                BannerCard.Opacity = 1.0;
+            });
     }
 }

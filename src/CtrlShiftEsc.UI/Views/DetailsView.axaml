@@ -99,7 +99,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Name}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="0" Classes="col-resizer" Tag="Name" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="0" Classes="col-resizer" Tag="Name" ZIndex="2" />
 
         <!-- PID -->
         <Button Grid.Column="1"
@@ -118,7 +118,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Pid}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="1" Classes="col-resizer" Tag="Pid" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="1" Classes="col-resizer" Tag="Pid" ZIndex="2" />
 
         <!-- Status -->
         <Button Grid.Column="2"
@@ -137,7 +137,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Status}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="2" Classes="col-resizer" Tag="Status" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="2" Classes="col-resizer" Tag="Status" ZIndex="2" />
 
         <!-- User name -->
         <Button Grid.Column="3"
@@ -156,7 +156,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.UserName}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="3" Classes="col-resizer" Tag="User" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="3" Classes="col-resizer" Tag="User" ZIndex="2" />
 
         <!-- CPU -->
         <Button Grid.Column="4"
@@ -175,7 +175,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Cpu}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="4" Classes="col-resizer" Tag="Cpu" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="4" Classes="col-resizer" Tag="Cpu" ZIndex="2" />
 
         <!-- Memory -->
         <Button Grid.Column="5"
@@ -194,7 +194,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.PrivateMemory}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="5" Classes="col-resizer" Tag="Memory" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="5" Classes="col-resizer" Tag="Memory" ZIndex="2" />
 
         <!-- Threads -->
         <Button Grid.Column="6"
@@ -213,7 +213,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Threads}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="6" Classes="col-resizer" Tag="Threads" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="6" Classes="col-resizer" Tag="Threads" ZIndex="2" />
 
         <!-- Handles / File descriptors -->
         <Button Grid.Column="7"
@@ -232,7 +232,7 @@
             <TextBlock Grid.Row="1" Text="{Binding HandlesColumnHeader}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="7" Classes="col-resizer" Tag="Handles" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="7" Classes="col-resizer" Tag="Handles" ZIndex="2" />
 
         <!-- Base priority -->
         <Button Grid.Column="8"
@@ -251,7 +251,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.BasePriority}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="8" Classes="col-resizer" Tag="Priority" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="8" Classes="col-resizer" Tag="Priority" ZIndex="2" />
 
         <!-- Architecture -->
         <Button Grid.Column="9"
@@ -271,7 +271,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.Architecture}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="9" Classes="col-resizer" Tag="Arch" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="9" Classes="col-resizer" Tag="Arch" ZIndex="2" />
 
         <!-- UAC virtualization (Windows-only; hidden on macOS/Linux) -->
         <Button Grid.Column="10"
@@ -292,7 +292,7 @@
             <TextBlock Grid.Row="1" Text="{DynamicResource Str.Col.UacVirtualization}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </Grid>
         </Button>
-        <Thumb Grid.Column="10" IsVisible="{Binding ShowUacColumn}" Classes="col-resizer" Tag="Uac" DragDelta="OnColumnResizeDelta" ZIndex="2" />
+        <Thumb Grid.Column="10" IsVisible="{Binding ShowUacColumn}" Classes="col-resizer" Tag="Uac" ZIndex="2" />
 
         <!-- Description -->
         <Button Grid.Column="11"

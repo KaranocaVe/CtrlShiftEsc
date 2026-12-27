@@ -198,6 +198,31 @@ public sealed partial class DetailsViewModel : ObservableObject
         }
     }
 
+    public Action<double>? BeginColumnResize(string key) => key switch
+    {
+        "Name" => CreateClampedResize(NameColWidth, 44, 480, w => NameColWidth = w),
+        "Pid" => CreateClampedResize(PidColWidth, 44, 300, w => PidColWidth = w),
+        "Status" => CreateClampedResize(StatusColWidth, 44, 300, w => StatusColWidth = w),
+        "User" => CreateClampedResize(UserColWidth, 44, 300, w => UserColWidth = w),
+        "Cpu" => CreateClampedResize(CpuColWidth, 44, 300, w => CpuColWidth = w),
+        "Memory" => CreateClampedResize(MemoryColWidth, 44, 300, w => MemoryColWidth = w),
+        "Threads" => CreateClampedResize(ThreadsColWidth, 44, 300, w => ThreadsColWidth = w),
+        "Handles" => CreateClampedResize(HandlesColWidth, 44, 300, w => HandlesColWidth = w),
+        "Priority" => CreateClampedResize(PriorityColWidth, 44, 300, w => PriorityColWidth = w),
+        "Arch" => CreateClampedResize(ArchColWidth, 44, 300, w => ArchColWidth = w),
+        "Uac" => CreateClampedResize(UacColWidth, 56, 300, w => UacColWidth = w),
+        _ => null,
+    };
+
+    private static Action<double> CreateClampedResize(double startWidth, double min, double max, Action<double> setter) =>
+        totalDelta =>
+        {
+            if (double.IsFinite(totalDelta))
+            {
+                setter(Math.Clamp(startWidth + totalDelta, min, max));
+            }
+        };
+
     public void AdjustColumnWidth(string key, double delta)
     {
         if (double.IsNaN(delta) || double.IsInfinity(delta) || Math.Abs(delta) < 0.01)

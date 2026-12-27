@@ -17,6 +17,7 @@ public partial class ProcessesView : UserControl
         InitializeComponent();
         TableRightClickHelper.Attach(ProcessListBox, item => item is ProcessRowViewModel { IsMetricRow: true });
         VirtualizedChevronBehavior.Attach(ProcessListBox);
+        ColumnResizeHelper.Attach(this, key => DataContext is ProcessesViewModel vm ? vm.BeginColumnResize(key) : null);
     }
 
     private void OnRunNewTaskClick(object? sender, RoutedEventArgs e)
@@ -83,15 +84,5 @@ public partial class ProcessesView : UserControl
             vm.ToggleRowExpandedCommand.Execute(row);
             e.Handled = true;
         }
-    }
-
-    private void OnColumnResizeDelta(object? sender, VectorEventArgs e)
-    {
-        if (sender is not Thumb { Tag: string columnKey } || DataContext is not ProcessesViewModel vm)
-        {
-            return;
-        }
-
-        vm.AdjustColumnWidth(columnKey, e.Vector.X);
     }
 }

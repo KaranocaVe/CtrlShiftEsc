@@ -1,9 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.UI.Helpers;
@@ -26,10 +24,11 @@ public partial class NavRailView : UserControl
 
     private readonly ScaleTransform _pillScale = new(1.0, 1.0);
     private readonly TranslateTransform _pillTranslate = new(0.0, 0.0);
+    private readonly FrameAnimator _pillAnimator = new();
 
     private MainWindowViewModel? _vm;
-    private CancellationTokenSource? _pillAnimCts;
     private double? _lastPillY;
+    private double _lastRailHeight;
     private bool _hasInitialPlacement;
 
     public NavRailView()
@@ -41,7 +40,7 @@ public partial class NavRailView : UserControl
         };
 
         DataContextChanged += OnDataContextChanged;
-        SizeChanged += (_, _) => SnapPillToSelected(animate: false);
+        SizeChanged += OnRailSizeChanged;
         NavScrollViewer.ScrollChanged += (_, _) => SnapPillToSelected(animate: false);
         NavItemsControl.LayoutUpdated += OnNavLayoutUpdated;
     }
@@ -62,13 +61,25 @@ public partial class NavRailView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _hasInitialPlacement = false;
+        _lastRailHeight = Bounds.Height;
         Dispatcher.UIThread.Post(() => SnapPillToSelected(animate: false), DispatcherPriority.Loaded);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        CancelPillAnimation();
+        _pillAnimator.Cancel();
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnRailSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        // Only vertical height changes affect the pill's Y position; width transitions (48 <-> 240)
+        // must NOT cancel or jitter an in-flight vertical selection glide.
+        if (Math.Abs(e.NewSize.Height - _lastRailHeight) >= 0.5)
+        {
+            _lastRailHeight = e.NewSize.Height;
+            SnapPillToSelected(animate: false);
+        }
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -139,91 +150,46 @@ public partial class NavRailView : UserControl
         double targetY = Math.Round(pt.Y);
         ActiveIndicatorPill.IsVisible = true;
 
-        if (animate && _lastPillY is double fromY && Math.Abs(targetY - fromY) >= 1.0)
+        if (animate && _lastPillY.HasValue)
         {
-            _lastPillY = targetY;
-            _hasInitialPlacement = true;
-            _ = RunConnectedPillAnimationAsync(fromY, targetY);
-            return;
+            // Start seamlessly from the live visual Y so rapid clicks never teleport back to stale targets.
+            double fromY = _pillAnimator.IsRunning ? _pillTranslate.Y : _lastPillY.Value;
+            if (Math.Abs(targetY - fromY) >= 1.0)
+            {
+                _lastPillY = targetY;
+                _hasInitialPlacement = true;
+                RunConnectedPillAnimation(fromY, targetY);
+                return;
+            }
         }
 
-        CancelPillAnimation();
+        _pillAnimator.Cancel();
         _pillTranslate.Y = targetY;
         _pillScale.ScaleY = 1.0;
         _lastPillY = targetY;
         _hasInitialPlacement = true;
     }
 
-    private async Task RunConnectedPillAnimationAsync(double fromY, double toY)
+    private void RunConnectedPillAnimation(double fromY, double toY)
     {
-        CancelPillAnimation();
-        var cts = new CancellationTokenSource();
-        _pillAnimCts = cts;
-
-        // Pre-commit local end values so FillMode.None leaves the pill exactly at (toY, 1.0)
-        // without retaining an Animation-priority lock that could block later resizes or scrolls.
-        _pillTranslate.Y = toY;
-        _pillScale.ScaleY = 1.0;
-
         double distance = Math.Abs(toY - fromY);
-        double stretchY = Math.Clamp(1.0 + (distance / 80.0), 1.35, 2.4);
-        double midY = fromY + ((toY - fromY) * 0.45);
+        double peakStretch = Math.Clamp(1.0 + (distance / 80.0), 1.35, 2.3);
 
-        var animation = new Animation
-        {
-            Duration = MotionPolicy.NavPillDuration,
-            Easing = MotionPolicy.DecelerateEasing,
-            FillMode = FillMode.None,
-            Children =
+        _pillAnimator.Run(
+            ActiveIndicatorPill,
+            MotionPolicy.NavPillDuration,
+            MotionPolicy.DecelerateEasing,
+            eased =>
             {
-                new KeyFrame
-                {
-                    Cue = new Cue(0.0),
-                    Setters =
-                    {
-                        new Setter(TranslateTransform.YProperty, fromY),
-                        new Setter(ScaleTransform.ScaleYProperty, 1.0),
-                    },
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(0.35),
-                    Setters =
-                    {
-                        new Setter(TranslateTransform.YProperty, midY),
-                        new Setter(ScaleTransform.ScaleYProperty, stretchY),
-                    },
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(1.0),
-                    Setters =
-                    {
-                        new Setter(TranslateTransform.YProperty, toY),
-                        new Setter(ScaleTransform.ScaleYProperty, 1.0),
-                    },
-                },
+                _pillTranslate.Y = fromY + ((toY - fromY) * eased);
+                // Smooth C1-continuous WinUI 3 stretch-and-settle bell curve peaking mid-flight.
+                _pillScale.ScaleY = 1.0 + ((peakStretch - 1.0) * Math.Sin(eased * Math.PI));
             },
-        };
-
-        try
-        {
-            await animation.RunAsync(ActiveIndicatorPill, cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // Superseded by newer navigation
-        }
-    }
-
-    private void CancelPillAnimation()
-    {
-        if (_pillAnimCts is not null)
-        {
-            _pillAnimCts.Cancel();
-            _pillAnimCts.Dispose();
-            _pillAnimCts = null;
-        }
+            onCompleted: () =>
+            {
+                _pillTranslate.Y = toY;
+                _pillScale.ScaleY = 1.0;
+            });
     }
 
     private Button? FindSelectedNavButton(NavPage page)

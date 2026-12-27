@@ -147,11 +147,18 @@
 
     <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="32" Margin="0,2,0,0" VerticalAlignment="Bottom">
       <Grid Grid.Column="0"
-            ColumnDefinitions="Auto,Auto"
-            RowDefinitions="Auto,Auto,Auto"
             ColumnSpacing="20"
             RowSpacing="8"
             VerticalAlignment="Top">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" MinWidth="112" />
+          <ColumnDefinition Width="Auto" MinWidth="136" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Grid.Column="0">
           <TextBlock Text="{DynamicResource Str.Perf.Utilization}" Classes="kpi-label" />
           <TextBlock Text="{Binding GpuUtilizationText}" Classes="kpi-value" />

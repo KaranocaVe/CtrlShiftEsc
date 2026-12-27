@@ -1,11 +1,9 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Helpers;
@@ -16,8 +14,8 @@ namespace CtrlShiftEsc.UI.Views;
 public partial class PerformanceView : UserControl
 {
     private readonly TranslateTransform _detailTranslate = new(0.0, 0.0);
+    private readonly FrameAnimator _detailAnimator = new();
     private PerformanceViewModel? _subscribedVm;
-    private CancellationTokenSource? _detailAnimCts;
     private readonly List<TelemetryChartControl> _cachedSidebarSparklines = [];
     private bool _sidebarSparklinesDirty = true;
     private double _savedSidebarWidth = 207.0;
@@ -140,7 +138,7 @@ public partial class PerformanceView : UserControl
             RefreshActiveChartControls();
             if (MotionPolicy.IsEnabled && IsVisible)
             {
-                _ = PlayDetailEntranceAsync();
+                PlayDetailEntrance();
             }
         }
         else if (e.PropertyName == nameof(PerformanceViewModel.HideSidebarGraphs))
@@ -202,67 +200,30 @@ public partial class PerformanceView : UserControl
         RefreshActiveChartControls();
     }
 
-    private async Task PlayDetailEntranceAsync()
+    private void PlayDetailEntrance()
     {
-        CancelDetailEntrance();
-        var cts = new CancellationTokenSource();
-        _detailAnimCts = cts;
+        const double startOffsetY = 8.0;
+        const double startOpacity = 0.72;
 
-        _detailTranslate.Y = 0.0;
-        DetailViewportHost.Opacity = 1.0;
-
-        var anim = new Animation
-        {
-            Duration = MotionPolicy.PerfDetailEntranceDuration,
-            Easing = MotionPolicy.DecelerateEasing,
-            FillMode = FillMode.None,
-            Children =
+        _detailAnimator.Run(
+            DetailViewportHost,
+            MotionPolicy.PerfDetailEntranceDuration,
+            MotionPolicy.DecelerateEasing,
+            eased =>
             {
-                new KeyFrame
-                {
-                    Cue = new Cue(0.0),
-                    Setters =
-                    {
-                        new Setter(TranslateTransform.YProperty, 8.0),
-                        new Setter(OpacityProperty, 0.72),
-                    },
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(1.0),
-                    Setters =
-                    {
-                        new Setter(TranslateTransform.YProperty, 0.0),
-                        new Setter(OpacityProperty, 1.0),
-                    },
-                },
+                _detailTranslate.Y = startOffsetY * (1.0 - eased);
+                DetailViewportHost.Opacity = startOpacity + ((1.0 - startOpacity) * eased);
             },
-        };
-
-        try
-        {
-            await anim.RunAsync(DetailViewportHost, cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // Superseded by rapid tile switch
-        }
-        finally
-        {
-            _detailTranslate.Y = 0.0;
-            DetailViewportHost.Opacity = 1.0;
-        }
+            onCompleted: () =>
+            {
+                _detailTranslate.Y = 0.0;
+                DetailViewportHost.Opacity = 1.0;
+            });
     }
 
     private void CancelDetailEntrance()
     {
-        if (_detailAnimCts is not null)
-        {
-            _detailAnimCts.Cancel();
-            _detailAnimCts.Dispose();
-            _detailAnimCts = null;
-        }
-
+        _detailAnimator.Cancel();
         _detailTranslate.Y = 0.0;
         if (DetailViewportHost is not null)
         {
@@ -342,7 +303,6 @@ public partial class PerformanceView : UserControl
         {
             if (_sidebarSparklinesDirty)
             {
-                CancelDetailEntrance();
                 _cachedSidebarSparklines.Clear();
                 foreach (TelemetryChartControl sparkline in SidebarListBox.GetVisualDescendants().OfType<TelemetryChartControl>())
                 {

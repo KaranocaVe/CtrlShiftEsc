@@ -1,7 +1,5 @@
 using System.ComponentModel;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Input;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.ViewModels;
 
@@ -13,14 +11,7 @@ public partial class DetailsView : UserControl
     {
         InitializeComponent();
         TableRightClickHelper.Attach(DetailsListBox);
-    }
-
-    private void OnColumnResizeDelta(object? sender, VectorEventArgs e)
-    {
-        if (sender is Thumb { Tag: string key } && DataContext is DetailsViewModel vm)
-        {
-            vm.AdjustColumnWidth(key, e.Vector.X);
-        }
+        ColumnResizeHelper.Attach(this, key => DataContext is DetailsViewModel vm ? vm.BeginColumnResize(key) : null);
     }
 
     private void OnContextMenuOpening(object? sender, CancelEventArgs e)

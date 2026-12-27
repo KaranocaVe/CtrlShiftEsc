@@ -1257,7 +1257,7 @@ public sealed class TelemetryChartControl : Control
                 }
 
                 // 2. Primary flat translucent area fill + opaque stroke
-                if (primaryCount > 1)
+                if (primaryCount > 0)
                 {
                     DrawFallbackAreaFill(
                         context,
@@ -1280,12 +1280,13 @@ public sealed class TelemetryChartControl : Control
                         plotTop,
                         plotWidth,
                         plotHeight,
+                        plotBottom,
                         effectiveMax,
                         linePen);
                 }
 
                 // 3. Secondary series (flat translucent overlay OR dashed stroke)
-                if (secBuffer is not null && secCount > 1)
+                if (secBuffer is not null && secCount > 0)
                 {
                     if (renderParams.SecondaryStyle == ChartSecondaryStyle.FilledOverlay)
                     {
@@ -1310,6 +1311,7 @@ public sealed class TelemetryChartControl : Control
                             plotTop,
                             plotWidth,
                             plotHeight,
+                            plotBottom,
                             effectiveMax,
                             secPen);
                     }
@@ -1327,6 +1329,7 @@ public sealed class TelemetryChartControl : Control
                             plotTop,
                             plotWidth,
                             plotHeight,
+                            plotBottom,
                             effectiveMax,
                             secPen);
                     }
@@ -1354,6 +1357,7 @@ public sealed class TelemetryChartControl : Control
             var startSlot = capacity - samples.Length;
             var minCol = (int)Math.Floor(plotLeft);
             var maxCol = (int)Math.Floor(plotLeft + plotWidth);
+            var isFirstSegment = true;
 
             var i = 0;
             while (i < samples.Length)
@@ -1372,6 +1376,36 @@ public sealed class TelemetryChartControl : Control
 
                 var segEnd = i;
                 i++;
+
+                var firstSlot = startSlot + segStart;
+                var hasLeadingAnchor = isFirstSegment && firstSlot > 0 && samples[segStart] > 0f;
+                isFirstSegment = false;
+
+                if (segEnd <= segStart && !hasLeadingAnchor)
+                {
+                    continue;
+                }
+
+                if (hasLeadingAnchor)
+                {
+                    var anchorLeftX = plotLeft + (plotWidth * (firstSlot - 1) / intervals);
+                    var anchorRightX = plotLeft + (plotWidth * firstSlot / intervals);
+                    var aColStart = Math.Max(minCol, (int)Math.Floor(anchorLeftX));
+                    var aColEnd = Math.Min(maxCol, (int)Math.Floor(anchorRightX));
+                    var firstVal = samples[segStart];
+                    for (var col = aColStart; col <= aColEnd; col++)
+                    {
+                        var sampleX = Math.Clamp(col + 0.5, anchorLeftX, anchorRightX);
+                        var t = anchorRightX > anchorLeftX ? Math.Clamp((sampleX - anchorLeftX) / (anchorRightX - anchorLeftX), 0.0, 1.0) : 1.0;
+                        var value = firstVal * t;
+                        var y = plotTop + ((1.0 - Math.Clamp(value / effectiveMax, 0.0, 1.0)) * plotHeight);
+                        var h = plotBottom - y;
+                        if (h > 0.0)
+                        {
+                            context.FillRectangle(fillBrush, new Rect(col, y, 1.0, h));
+                        }
+                    }
+                }
 
                 if (segEnd <= segStart)
                 {
@@ -1422,12 +1456,14 @@ public sealed class TelemetryChartControl : Control
             double plotTop,
             double plotWidth,
             double plotHeight,
+            double plotBottom,
             double effectiveMax,
             ImmutablePen pen)
         {
             var intervals = Math.Max(1, capacity - 1);
             var startSlot = capacity - samples.Length;
             Point? prev = null;
+            var hasFinite = false;
 
             for (var i = 0; i < samples.Length; i++)
             {
@@ -1438,12 +1474,21 @@ public sealed class TelemetryChartControl : Control
                     continue;
                 }
 
-                var x = plotLeft + (plotWidth * (startSlot + i) / intervals);
-                var y = plotTop + ((1.0 - Math.Clamp(v / effectiveMax, 0.0, 1.0)) * plotHeight);
+                var isLeading = !hasFinite;
+                hasFinite = true;
+                var slot = startSlot + i;
+                var x = plotLeft + (plotWidth * slot / intervals);
+                var normalized = Math.Clamp(v / effectiveMax, 0.0, 1.0);
+                var y = plotTop + ((1.0 - normalized) * plotHeight);
                 var pt = new Point(x, y);
                 if (prev is { } p)
                 {
                     context.DrawLine(pen, p, pt);
+                }
+                else if (isLeading && slot > 0 && normalized > 0.0)
+                {
+                    var anchorX = plotLeft + (plotWidth * (slot - 1) / intervals);
+                    context.DrawLine(pen, new Point(anchorX, plotBottom), pt);
                 }
 
                 prev = pt;

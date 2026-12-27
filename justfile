@@ -290,6 +290,17 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     <dict>
       <key>CFBundleDevelopmentRegion</key>
       <string>en</string>
+      <key>CFBundleLocalizations</key>
+      <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+        <string>zh-Hant</string>
+        <string>ja</string>
+        <string>ko</string>
+        <string>de</string>
+        <string>fr</string>
+        <string>es</string>
+      </array>
       <key>CFBundleExecutable</key>
       <string>CtrlShiftEsc</string>
       <key>CFBundleIconFile</key>

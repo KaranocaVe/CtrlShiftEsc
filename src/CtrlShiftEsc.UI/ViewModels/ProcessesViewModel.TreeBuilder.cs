@@ -634,7 +634,8 @@ public sealed partial class ProcessesViewModel
             };
             if (cmp == 0)
             {
-                return StringComparer.CurrentCultureIgnoreCase.Compare(a.DisplayName, b.DisplayName);
+                int nameCmp = StringComparer.CurrentCultureIgnoreCase.Compare(a.DisplayName, b.DisplayName);
+                return nameCmp != 0 ? nameCmp : a.Pid.CompareTo(b.Pid);
             }
 
             return SortDescending ? -cmp : cmp;
@@ -656,9 +657,21 @@ public sealed partial class ProcessesViewModel
             _ => a.SortCpu.CompareTo(b.SortCpu),
         };
 
-        return cmp != 0
-            ? cmp
-            : StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+        if (cmp != 0)
+        {
+            return cmp;
+        }
+
+        int nameCmp = StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+        if (nameCmp != 0)
+        {
+            return nameCmp;
+        }
+
+        int pidCmp = a.Pid.CompareTo(b.Pid);
+        return pidCmp != 0
+            ? pidCmp
+            : StringComparer.Ordinal.Compare(a.RowKey, b.RowKey);
     }
 
     private static double GetPowerScore(ProcessInfo p)

@@ -803,6 +803,114 @@ public sealed class ViewModelAndServiceTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task SystemLanguageDetection_FollowsOrderedOsPreferences_SurvivesRuntimeSwitches_AndRefreshesLive()
+    {
+        IReadOnlyList<string> mockOsLanguages = ["zh-Hans-US", "en-US"];
+        SystemLanguageDetector.ProviderOverride = () => mockOsLanguages;
+
+        try
+        {
+            // 1. Ordered preferred-language resolution & tag normalization
+            Assert.Equal("zh-CN", LocalizationService.ResolveLanguageCode("system", ["pt-BR", "zh-Hans-US", "en-US"]));
+            Assert.Equal("zh-TW", LocalizationService.ResolveLanguageCode("system", ["zh_TW.UTF-8"]));
+            Assert.Equal("zh-TW", LocalizationService.ResolveLanguageCode("system", ["zh-CHT"]));
+            Assert.Equal("zh-TW", LocalizationService.ResolveLanguageCode("system", ["yue-Hant-HK", "en-US"]));
+            Assert.Equal("ja-JP", LocalizationService.ResolveLanguageCode("system", ["C.UTF-8", "POSIX", "ja_JP.UTF-8"]));
+            Assert.Equal("en", LocalizationService.ResolveLanguageCode("system", ["en-CN", "zh-Hans-CN"]));
+            Assert.Equal("en", LocalizationService.ResolveLanguageCode("system", ["ru-RU", "pt-BR"]));
+
+            // 2. POSIX Linux env precedence: LC_ALL > LANGUAGE (colon-separated) > LC_MESSAGES > LANG, skipping C/POSIX
+            IReadOnlyList<string> ubuntuZh = SystemLanguageDetector.ParsePosixLocaleEnv(
+                lcAll: null,
+                language: "zh_CN:zh:en_US",
+                lcMessages: null,
+                lang: "en_US.UTF-8");
+            Assert.Equal("zh-CN", LocalizationService.ResolveLanguageCode("system", ubuntuZh));
+
+            IReadOnlyList<string> lcAllJa = SystemLanguageDetector.ParsePosixLocaleEnv(
+                lcAll: "ja_JP.UTF-8",
+                language: "zh_CN:en_US",
+                lcMessages: "de_DE.UTF-8",
+                lang: "en_US.UTF-8");
+            Assert.Equal("ja-JP", LocalizationService.ResolveLanguageCode("system", lcAllJa));
+
+            IReadOnlyList<string> lcMessagesTw = SystemLanguageDetector.ParsePosixLocaleEnv(
+                lcAll: null,
+                language: null,
+                lcMessages: "zh_TW.UTF-8",
+                lang: "en_US.UTF-8");
+            Assert.Equal("zh-TW", LocalizationService.ResolveLanguageCode("system", lcMessagesTw));
+
+            IReadOnlyList<string> cUtf8Fallback = SystemLanguageDetector.ParsePosixLocaleEnv(
+                lcAll: null,
+                language: "ko_KR:en",
+                lcMessages: "C.UTF-8",
+                lang: "C.UTF-8");
+            Assert.Equal("ko-KR", LocalizationService.ResolveLanguageCode("system", cUtf8Fallback));
+
+            // 3. Switching explicit -> explicit -> "system" in Settings must NEVER be polluted by mutated CurrentUICulture
+            using var client = FixtureLocator.CreateSyntheticFixtureClient();
+            SettingsService settings = _temp.CreateSettingsService();
+            settings.Current.Language = "en";
+            settings.Save();
+            using AppHistoryStore history = _temp.CreateAppHistoryStore();
+
+            LocalizationService.Instance.SetLanguage("en");
+            DispatcherPump.Flush();
+
+            using var vm = new MainWindowViewModel(client, settings, history, NavPage.Settings);
+            await vm.RequestImmediateRefreshAsync();
+            DispatcherPump.Flush();
+            Assert.Equal("en", LocalizationService.Instance.ResolvedLanguageCode);
+
+            // User picks "Use system language" via SettingsViewModel
+            vm.SettingsVm.SelectedLanguage = vm.SettingsVm.LanguageChoices.First(c => c.Value == "system");
+            DispatcherPump.Flush();
+
+            Assert.Equal("system", settings.Current.Language);
+            Assert.Equal("zh-CN", LocalizationService.Instance.ResolvedLanguageCode);
+            Assert.Equal("任务管理器", LocalizationService.Instance.GetString("Str.App.Title"));
+            Assert.Equal("system", vm.SettingsVm.SelectedLanguage?.Value);
+
+            // Switch to explicit German, then back to "system" -> must still resolve to OS zh-CN
+            vm.SettingsVm.SelectedLanguage = vm.SettingsVm.LanguageChoices.First(c => c.Value == "de-DE");
+            DispatcherPump.Flush();
+            Assert.Equal("de-DE", LocalizationService.Instance.ResolvedLanguageCode);
+
+            vm.SettingsVm.SelectedLanguage = vm.SettingsVm.LanguageChoices.First(c => c.Value == "system");
+            DispatcherPump.Flush();
+            Assert.Equal("zh-CN", LocalizationService.Instance.ResolvedLanguageCode);
+
+            // 4. Live OS display language change while Language == "system" hot-swaps via RefreshSystemLanguageIfNeeded
+            mockOsLanguages = ["ja-JP", "en-US"];
+            Assert.True(LocalizationService.Instance.RefreshSystemLanguageIfNeeded());
+            DispatcherPump.Flush();
+            Assert.Equal("ja-JP", LocalizationService.Instance.ResolvedLanguageCode);
+            Assert.Equal("タスク マネージャー", LocalizationService.Instance.GetString("Str.App.Title"));
+            Assert.False(LocalizationService.Instance.RefreshSystemLanguageIfNeeded());
+
+            // Explicit user choice is never overridden by RefreshSystemLanguageIfNeeded
+            vm.SettingsVm.SelectedLanguage = vm.SettingsVm.LanguageChoices.First(c => c.Value == "fr-FR");
+            DispatcherPump.Flush();
+            mockOsLanguages = ["ko-KR"];
+            Assert.False(LocalizationService.Instance.RefreshSystemLanguageIfNeeded());
+            Assert.Equal("fr-FR", LocalizationService.Instance.ResolvedLanguageCode);
+
+            // 5. Real host OS detector smoke test (non-throwing, returns at least one non-empty language tag)
+            SystemLanguageDetector.ProviderOverride = null;
+            IReadOnlyList<string> realHostLangs = SystemLanguageDetector.GetPreferredSystemLanguages();
+            Assert.NotEmpty(realHostLangs);
+            Assert.All(realHostLangs, tag => Assert.False(string.IsNullOrWhiteSpace(tag)));
+        }
+        finally
+        {
+            SystemLanguageDetector.ProviderOverride = null;
+            LocalizationService.Instance.SetLanguage("en");
+            DispatcherPump.Flush();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task WindowChromeStyle_AndColumnResizers_WorkAndClampCleanly()
     {
         using var temp = new TempTestDirectory("winui3-chrome-cols");

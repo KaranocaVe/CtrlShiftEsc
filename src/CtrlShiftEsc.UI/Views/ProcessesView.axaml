@@ -148,7 +148,6 @@
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
                    Tag="Name"
-                   DragDelta="OnColumnResizeDelta"
                    ZIndex="2" />
 
             <!-- Status (120 DIP, x=410..530) -->
@@ -186,7 +185,6 @@
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
                    Tag="Status"
-                   DragDelta="OnColumnResizeDelta"
                    ZIndex="2" />
 
             <!-- CPU (73 DIP) -->
@@ -230,7 +228,6 @@
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
                    Tag="Cpu"
-                   DragDelta="OnColumnResizeDelta"
                    ZIndex="2" />
 
             <!-- Memory (80 DIP) -->
@@ -274,7 +271,6 @@
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
                    Tag="Memory"
-                   DragDelta="OnColumnResizeDelta"
                    ZIndex="2" />
 
             <!-- Disk (76 DIP) -->
@@ -318,7 +314,6 @@
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
                    Tag="Disk"
-                   DragDelta="OnColumnResizeDelta"
                    ZIndex="2" />
 
             <!-- Network (73 DIP) -->
@@ -362,7 +357,6 @@
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
                    Tag="Network"
-                   DragDelta="OnColumnResizeDelta"
                    ZIndex="2" />
 
             <!-- GPU (73 DIP, auto-hidden when per-process GPU telemetry unavailable) -->
@@ -408,7 +402,6 @@
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
                    Tag="Gpu"
-                   DragDelta="OnColumnResizeDelta"
                    ZIndex="2" />
 
             <!-- Power usage (92 DIP, hidden by default, toggleable via Select columns) -->
@@ -448,7 +441,6 @@
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
                    Tag="Power"
-                   DragDelta="OnColumnResizeDelta"
                    ZIndex="2" />
           </Grid>
         </Border>

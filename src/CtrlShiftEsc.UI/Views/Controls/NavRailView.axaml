@@ -41,14 +41,17 @@
                           HorizontalAlignment="Center"
                           VerticalAlignment="Center" />
 
-                <!-- Label (14px Regular, Margin="4,-1,8,-1") -->
-                <TextBlock Grid.Column="1"
-                           Classes="nav-item-label"
-                           Text="{Binding Title}"
-                           VerticalAlignment="Center"
-                           Margin="4,-1,8,-1"
-                           TextTrimming="CharacterEllipsis"
-                           IsVisible="{Binding ShowLabels, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}" />
+                <!-- Label clipped cleanly at fixed width so rail expand/collapse never reflows or flashes "..." -->
+                <Panel Grid.Column="1" ClipToBounds="True" VerticalAlignment="Center">
+                  <TextBlock Classes="nav-item-label"
+                             Classes.hidden="{Binding !ShowLabels, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}"
+                             Text="{Binding Title}"
+                             Width="184"
+                             HorizontalAlignment="Left"
+                             VerticalAlignment="Center"
+                             Margin="4,-1,8,-1"
+                             TextTrimming="CharacterEllipsis" />
+                </Panel>
               </Grid>
             </Button>
           </DataTemplate>
@@ -72,13 +75,16 @@
                     Height="{Binding SettingsNavItem.IconHeight}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center" />
-          <TextBlock Grid.Column="1"
-                     Classes="nav-item-label"
-                     Text="{Binding SettingsNavItem.Title}"
-                     VerticalAlignment="Center"
-                     Margin="4,-1,8,-1"
-                     TextTrimming="CharacterEllipsis"
-                     IsVisible="{Binding ShowLabels, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}" />
+          <Panel Grid.Column="1" ClipToBounds="True" VerticalAlignment="Center">
+            <TextBlock Classes="nav-item-label"
+                       Classes.hidden="{Binding !ShowLabels, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}"
+                       Text="{Binding SettingsNavItem.Title}"
+                       Width="184"
+                       HorizontalAlignment="Left"
+                       VerticalAlignment="Center"
+                       Margin="4,-1,8,-1"
+                       TextTrimming="CharacterEllipsis" />
+          </Panel>
         </Grid>
       </Button>
     </StackPanel>
