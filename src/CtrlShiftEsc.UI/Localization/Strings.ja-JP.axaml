@@ -217,7 +217,10 @@
   <sys:String x:Key="Str.Perf.HardwareReserved">ハードウェア予約済み</sys:String>
   <sys:String x:Key="Str.Perf.UnifiedMemory">ユニファイド メモリ</sys:String>
 
+  <sys:String x:Key="Str.Perf.ActivityTooltip">{0} アクティビティ</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.InUseDesc">プロセス、ドライバー、およびオペレーティング システム カーネルによって現在使用されているメモリ。</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.InUseCompressed">使用中 (圧縮)</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.CompressedDesc">ディスクへのページングを減らすために RAM 内で圧縮されているメモリ。</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.ModifiedDesc">再利用する前にストレージへ書き込む必要がある、変更されたメモリ ページ。</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.StandbyDesc">現在アクティブではなく、すぐに再利用できるキャッシュ済みのデータおよびコード ページ。</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.FreeDesc">新しい割り当てにすぐ使用できる未使用の物理メモリ。</sys:String>

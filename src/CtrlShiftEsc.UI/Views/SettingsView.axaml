@@ -27,9 +27,11 @@
     </Style>
     <Style Selector="Button.settings-expander-trigger:pointerover Border.settings-expander-header">
       <Setter Property="Background" Value="{DynamicResource CseControlHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CseControlElevationBorderBrush}" />
     </Style>
     <Style Selector="Button.settings-expander-trigger:pressed Border.settings-expander-header">
       <Setter Property="Background" Value="{DynamicResource CseControlPressedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
     </Style>
   </UserControl.Styles>
 
@@ -225,24 +227,21 @@
                             Content="{DynamicResource Str.Settings.AlwaysOnTop}"
                             FontFamily="{DynamicResource CseUiFontFamily}"
                             FontSize="14"
-                            VerticalAlignment="Center"
-                            ToolTip.Tip="{DynamicResource Str.Settings.AlwaysOnTopDesc}" />
+                            VerticalAlignment="Center" />
                 </Border>
                 <Border Classes="settings-expander-row">
                   <CheckBox IsChecked="{Binding MinimizeOnUse, Mode=TwoWay}"
                             Content="{DynamicResource Str.Settings.MinimizeOnUse}"
                             FontFamily="{DynamicResource CseUiFontFamily}"
                             FontSize="14"
-                            VerticalAlignment="Center"
-                            ToolTip.Tip="{DynamicResource Str.Settings.MinimizeOnUseDesc}" />
+                            VerticalAlignment="Center" />
                 </Border>
                 <Border Classes="settings-expander-row last">
                   <CheckBox IsChecked="{Binding HideWhenMinimized, Mode=TwoWay}"
                             Content="{DynamicResource Str.Settings.HideWhenMinimized}"
                             FontFamily="{DynamicResource CseUiFontFamily}"
                             FontSize="14"
-                            VerticalAlignment="Center"
-                            ToolTip.Tip="{DynamicResource Str.Settings.HideWhenMinimizedDesc}" />
+                            VerticalAlignment="Center" />
                 </Border>
               </StackPanel>
             </StackPanel>
@@ -291,32 +290,28 @@
                             Content="{DynamicResource Str.Settings.ShowFullAccountName}"
                             FontFamily="{DynamicResource CseUiFontFamily}"
                             FontSize="14"
-                            VerticalAlignment="Center"
-                            ToolTip.Tip="{DynamicResource Str.Settings.ShowFullAccountNameDesc}" />
+                            VerticalAlignment="Center" />
                 </Border>
                 <Border Classes="settings-expander-row">
                   <CheckBox IsChecked="{Binding ShowHistoryForAllProcesses, Mode=TwoWay}"
                             Content="{DynamicResource Str.Settings.ShowHistoryAllProcesses}"
                             FontFamily="{DynamicResource CseUiFontFamily}"
                             FontSize="14"
-                            VerticalAlignment="Center"
-                            ToolTip.Tip="{DynamicResource Str.Settings.ShowHistoryAllProcessesDesc}" />
+                            VerticalAlignment="Center" />
                 </Border>
                 <Border Classes="settings-expander-row">
                   <CheckBox IsChecked="{Binding ConfirmEndCriticalProcess, Mode=TwoWay}"
                             Content="{DynamicResource Str.Settings.ConfirmEndCritical}"
                             FontFamily="{DynamicResource CseUiFontFamily}"
                             FontSize="14"
-                            VerticalAlignment="Center"
-                            ToolTip.Tip="{DynamicResource Str.Settings.ConfirmEndCriticalDesc}" />
+                            VerticalAlignment="Center" />
                 </Border>
                 <Border Classes="settings-expander-row last">
                   <CheckBox IsChecked="{Binding ConfirmEfficiencyMode, Mode=TwoWay}"
                             Content="{DynamicResource Str.Settings.ConfirmEfficiencyMode}"
                             FontFamily="{DynamicResource CseUiFontFamily}"
                             FontSize="14"
-                            VerticalAlignment="Center"
-                            ToolTip.Tip="{DynamicResource Str.Settings.ConfirmEfficiencyModeDesc}" />
+                            VerticalAlignment="Center" />
                 </Border>
               </StackPanel>
             </StackPanel>

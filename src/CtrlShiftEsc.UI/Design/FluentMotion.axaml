@@ -135,4 +135,52 @@
     </Setter>
   </Style>
 
+  <Style Selector="Window.motion-enabled Border.search-shell">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.083" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled Button.command-more-btn /template/ ContentPresenter">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.083" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled ScrollBar /template/ Border#PART_TrackPill">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.10" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled ScrollBar /template/ RepeatButton#PART_LineUpButton, Window.motion-enabled ScrollBar /template/ RepeatButton#PART_LineDownButton">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.10" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled ScrollBar:vertical /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Width" Duration="0:0:0.10" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Window.motion-enabled ScrollBar:horizontal /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Height" Duration="0:0:0.10" />
+      </Transitions>
+    </Setter>
+  </Style>
+
 </Styles>

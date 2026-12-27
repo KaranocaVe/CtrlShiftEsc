@@ -258,6 +258,7 @@ public sealed partial class PerformanceViewModel
         }
 
         MemoryInUseBytes = inUse;
+        MemoryCompressedBytes = mem.CompressedBytes.IsAvailable ? mem.CompressedBytes.Value : 0UL;
         MemoryModifiedBytes = modified;
         MemoryStandbyBytes = standby;
         MemoryFreeBytes = free;

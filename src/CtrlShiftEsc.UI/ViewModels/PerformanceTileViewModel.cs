@@ -1,7 +1,9 @@
+using System.Globalization;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CtrlShiftEsc.UI.Controls;
+using CtrlShiftEsc.UI.Localization;
 
 namespace CtrlShiftEsc.UI.ViewModels;
 
@@ -34,6 +36,7 @@ public sealed partial class PerformanceTileViewModel : ObservableObject
     public RingSeries? SecondarySparklineSeries { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActivityTooltip))]
     private string _title = string.Empty;
 
     [ObservableProperty]
@@ -47,6 +50,13 @@ public sealed partial class PerformanceTileViewModel : ObservableObject
     public string SubtitleTooltip => string.IsNullOrWhiteSpace(SubtitleLine2)
         ? SubtitleLine1
         : $"{SubtitleLine1}\n{SubtitleLine2}";
+
+    public string ActivityTooltip => string.IsNullOrWhiteSpace(Title)
+        ? string.Empty
+        : string.Format(
+            CultureInfo.CurrentUICulture,
+            LocalizationService.Instance.GetString("Str.Perf.ActivityTooltip", "{0} Activity"),
+            Title);
 
     [ObservableProperty]
     private Color _strokeColor = Color.Parse("#FF006F91");

@@ -217,7 +217,10 @@
   <sys:String x:Key="Str.Perf.HardwareReserved">Für Hardware reserviert</sys:String>
   <sys:String x:Key="Str.Perf.UnifiedMemory">Gemeinsamer Arbeitsspeicher</sys:String>
 
+  <sys:String x:Key="Str.Perf.ActivityTooltip">{0}-Aktivität</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.InUseDesc">Arbeitsspeicher, der aktiv von Prozessen, Treibern und dem Betriebssystemkernel verwendet wird.</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.InUseCompressed">In Verwendung, komprimiert</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.CompressedDesc">Arbeitsspeicher, der im RAM komprimiert wird, um Auslagerungen auf den Datenträger zu reduzieren.</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.ModifiedDesc">Geänderte Speicherseiten, deren Inhalt vor der Wiederverwendung auf den Datenträger geschrieben werden muss.</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.StandbyDesc">Zwischengespeicherte Daten- und Codeseiten, die derzeit nicht aktiv sind und sofort wieder freigegeben werden können.</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.FreeDesc">Unbenutzter physischer Arbeitsspeicher, der sofort für neue Zuordnungen verfügbar ist.</sys:String>

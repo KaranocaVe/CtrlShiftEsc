@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helpers="using:CtrlShiftEsc.UI.Helpers">
 
   <!-- ===================== TYPOGRAPHY CLASSES (Win11 25H2) ===================== -->
 
@@ -182,6 +183,7 @@
     <Setter Property="Background" Value="{DynamicResource CseCardBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Padding" Value="22,14,32,14" />
   </Style>
@@ -191,6 +193,7 @@
     <Setter Property="Background" Value="{DynamicResource CseCardBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Padding" Value="22,14,8,14" />
   </Style>
@@ -205,6 +208,7 @@
     <Setter Property="Background" Value="{DynamicResource CseCardBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1,0,1,1" />
+    <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
   </Style>
 
   <Style Selector="Border.settings-expander-row.last">
@@ -410,10 +414,12 @@
 
   <Style Selector="Button.command-more-btn:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
 
   <Style Selector="Button.command-more-btn:pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
 
   <Style Selector="Button.command-btn.active /template/ ContentPresenter">
@@ -517,13 +523,13 @@
 
   <Style Selector="Button.col-header:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnDividerBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnDividerHoverBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseColumnHeaderTextBrush}" />
   </Style>
 
   <Style Selector="Button.col-header:pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnDividerBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseColumnDividerHoverBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseColumnHeaderTextBrush}" />
   </Style>
 
@@ -534,12 +540,14 @@
   </Style>
 
   <Style Selector="Button.col-header.borderless:pointerover /template/ ContentPresenter">
-    <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsHeaderDividerBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseDetailsHeaderHoverBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsHeaderHoverBgBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
   </Style>
 
   <Style Selector="Button.col-header.borderless:pressed /template/ ContentPresenter">
-    <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsHeaderDividerBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseDetailsHeaderHoverBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsHeaderHoverBgBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
   </Style>
 
@@ -582,7 +590,7 @@
   </Style>
 
   <Style Selector="Button.nav-item.selected /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
@@ -608,6 +616,7 @@
     <Setter Property="AutoScrollToSelectedItem" Value="False" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="ScrollViewer.AllowAutoHide" Value="False" />
   </Style>
 
   <Style Selector="ListBox.cse-table ListBoxItem">
@@ -680,9 +689,14 @@
   </Style>
 
   <Style Selector="ListBox.cse-table ListBoxItem:selected:pointerover /template/ Border#PART_SelectionOverlay">
-    <Setter Property="Background" Value="{DynamicResource CseRowSelectedHoverOverlayBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseRowSelectedOverlayBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseTitleTextForegroundBrush}" />
     <Setter Property="BorderThickness" Value="0.5" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table.clipped-row-overlay ListBoxItem /template/ Border#PART_SelectionOverlay">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Width" Value="{Binding Path=(helpers:TableLayoutHelper.RowOverlayWidth), RelativeSource={RelativeSource AncestorType=ListBox}}" />
   </Style>
 
   <Style Selector="ListBox.cse-table ListBoxItem.tier-header:pointerover /template/ Border#PART_SelectionOverlay, ListBox.cse-table ListBoxItem.tier-header:selected /template/ Border#PART_SelectionOverlay, ListBox.cse-table ListBoxItem.tier-header:selected:pointerover /template/ Border#PART_SelectionOverlay">
@@ -691,9 +705,15 @@
     <Setter Property="BorderThickness" Value="0" />
   </Style>
 
-  <!-- Classic Win11 Details & Services ListView selection (cobalt fill + #0078D4 border UNDER text/icons) -->
+  <!-- Classic Win11 Details & Services ListView hover/selection (cobalt fill + #0078D4/#000000 border UNDER text/icons) -->
   <Style Selector="ListBox.cse-table.classic-grid ListBoxItem">
     <Setter Property="MinHeight" Value="16" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table.classic-grid ListBoxItem:pointerover /template/ Border#PART_Border">
+    <Setter Property="Background" Value="{DynamicResource CseDetailsRowHoverBgBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <Style Selector="ListBox.cse-table.classic-grid ListBoxItem:selected /template/ Border#PART_Border">
@@ -702,7 +722,13 @@
     <Setter Property="BorderThickness" Value="0.5" />
   </Style>
 
-  <Style Selector="ListBox.cse-table.classic-grid ListBoxItem:selected /template/ Border#PART_SelectionOverlay, ListBox.cse-table.classic-grid ListBoxItem:selected:pointerover /template/ Border#PART_SelectionOverlay">
+  <Style Selector="ListBox.cse-table.classic-grid ListBoxItem:selected:pointerover /template/ Border#PART_Border">
+    <Setter Property="Background" Value="{DynamicResource CseDetailsRowSelectedBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsRowSelectedHoverBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0.5" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table.classic-grid ListBoxItem:pointerover /template/ Border#PART_SelectionOverlay, ListBox.cse-table.classic-grid ListBoxItem:selected /template/ Border#PART_SelectionOverlay, ListBox.cse-table.classic-grid ListBoxItem:selected:pointerover /template/ Border#PART_SelectionOverlay">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -797,24 +823,9 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
-  <Style Selector="Button.tree-chevron:pointerover PathIcon.tree-chevron-icon">
-    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
-  </Style>
-
-  <Style Selector="Button.tree-chevron:pressed PathIcon.tree-chevron-icon">
-    <Setter Property="Opacity" Value="0.72" />
-  </Style>
-
-  <Style Selector="Button.tree-chevron:disabled">
-    <Setter Property="Opacity" Value="0.45" />
-  </Style>
-
-  <Style Selector="Button.tree-chevron:disabled /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-
-  <!-- Single-chevron smooth rotation targets (50%,50% relative center; 0deg -> 90deg for trees, 0deg -> 180deg for SettingsExpander) -->
+  <!-- Single-chevron smooth rotation targets (declared BEFORE :pointerover so Avalonia style cascade lifts Foreground on hover) -->
   <Style Selector="PathIcon.tree-chevron-icon">
+    <Setter Property="Foreground" Value="{DynamicResource CseTreeChevronRestBrush}" />
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
     <Setter Property="RenderTransform" Value="rotate(0deg)" />
   </Style>
@@ -830,6 +841,22 @@
 
   <Style Selector="PathIcon.expander-chevron.expanded">
     <Setter Property="RenderTransform" Value="rotate(180deg)" />
+  </Style>
+
+  <Style Selector="Button.tree-chevron:pointerover PathIcon.tree-chevron-icon">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.tree-chevron:pressed PathIcon.tree-chevron-icon">
+    <Setter Property="Opacity" Value="0.72" />
+  </Style>
+
+  <Style Selector="Button.tree-chevron:disabled">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <Style Selector="Button.tree-chevron:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
 
 </Styles>

@@ -206,6 +206,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private bool _showMemoryPressure;
     [ObservableProperty] private bool _isUnifiedMemory;
     [ObservableProperty] private ulong _memoryInUseBytes;
+    [ObservableProperty] private ulong _memoryCompressedBytes;
     [ObservableProperty] private ulong _memoryModifiedBytes;
     [ObservableProperty] private ulong _memoryStandbyBytes;
     [ObservableProperty] private ulong _memoryFreeBytes;

@@ -217,7 +217,10 @@
   <sys:String x:Key="Str.Perf.HardwareReserved">Matérielle réservée</sys:String>
   <sys:String x:Key="Str.Perf.UnifiedMemory">Mémoire unifiée</sys:String>
 
+  <sys:String x:Key="Str.Perf.ActivityTooltip">Activité {0}</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.InUseDesc">Mémoire activement utilisée par les processus, les pilotes et le noyau du système d'exploitation.</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.InUseCompressed">En cours d'utilisation, compressée</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.CompressedDesc">Mémoire compressée en RAM afin de réduire la pagination sur disque.</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.ModifiedDesc">Pages modifiées dont le contenu doit être écrit sur le stockage avant d'être réutilisé.</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.StandbyDesc">Pages de données et de code mises en cache qui ne sont pas actives actuellement et peuvent être récupérées immédiatement.</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.FreeDesc">Mémoire physique inutilisée immédiatement disponible pour de nouvelles allocations.</sys:String>

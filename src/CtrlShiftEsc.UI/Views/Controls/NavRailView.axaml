@@ -31,7 +31,8 @@
                     Classes.selected="{Binding IsSelected}"
                     Command="{Binding $parent[controls:NavRailView].((vm:MainWindowViewModel)DataContext).SelectNavPageCommand}"
                     CommandParameter="{Binding Page}"
-                    ToolTip.Tip="{Binding Title}">
+                    ToolTip.Tip="{Binding Title}"
+                    ToolTip.ServiceEnabled="{Binding !ShowLabels, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}">
               <Grid ColumnDefinitions="40,*">
                 <!-- Optically-sized Fluent Icon centered in 40px box -->
                 <PathIcon Grid.Column="0"
@@ -67,7 +68,8 @@
               Classes.selected="{Binding SettingsNavItem.IsSelected}"
               Command="{Binding SelectNavPageCommand}"
               CommandParameter="{Binding SettingsNavItem.Page}"
-              ToolTip.Tip="{Binding SettingsNavItem.Title}">
+              ToolTip.Tip="{Binding SettingsNavItem.Title}"
+              ToolTip.ServiceEnabled="{Binding !ShowLabels, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}">
         <Grid ColumnDefinitions="40,*">
           <PathIcon Grid.Column="0"
                     Data="{Binding SettingsNavItem.ActiveIcon}"

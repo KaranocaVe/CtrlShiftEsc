@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
+             xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
              x:Class="CtrlShiftEsc.UI.Views.AppHistoryView"
              x:DataType="vm:AppHistoryViewModel">
 
@@ -24,8 +25,13 @@
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="Opacity" Value="0.75" />
     </Style>
-    <Style Selector="Button.inline-link:pointerover TextBlock.link-text">
-      <Setter Property="TextDecorations" Value="Underline" />
+    <Style Selector="Button.inline-link Border.inline-link-underline">
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.inline-link:pointerover Border.inline-link-underline">
+      <Setter Property="BorderBrush" Value="{DynamicResource CseLinkTextBrush}" />
     </Style>
   </UserControl.Styles>
 
@@ -86,8 +92,10 @@
         <Button Classes="inline-link"
                 Margin="0,2,0,0"
                 Command="{Binding DeleteUsageHistoryCommand}">
-          <TextBlock Text="{DynamicResource Str.Cmd.DeleteUsageHistory}"
-                     Classes="link-text" />
+          <Border Classes="inline-link-underline">
+            <TextBlock Text="{DynamicResource Str.Cmd.DeleteUsageHistory}"
+                       Classes="link-text" />
+          </Border>
         </Button>
       </StackPanel>
     </Border>
@@ -141,7 +149,8 @@
 
           <!-- ===================== ROWS (28 DIP DEFAULT) ===================== -->
           <ListBox Grid.Row="1"
-                   Classes="cse-table"
+                   Classes="cse-table clipped-row-overlay"
+                   helpers:TableLayoutHelper.RowOverlayWidth="519"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    ItemsSource="{Binding Rows}"
                    SelectedItem="{Binding SelectedRow, Mode=TwoWay}">

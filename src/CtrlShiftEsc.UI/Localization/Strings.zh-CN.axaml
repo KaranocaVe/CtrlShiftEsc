@@ -217,7 +217,10 @@
   <sys:String x:Key="Str.Perf.HardwareReserved">为硬件保留的内存</sys:String>
   <sys:String x:Key="Str.Perf.UnifiedMemory">统一内存</sys:String>
 
-  <sys:String x:Key="Str.Perf.MemComp.InUseDesc">正由进程、驱动程序和操作系统内核主动使用的内存。</sys:String>
+  <sys:String x:Key="Str.Perf.ActivityTooltip">{0} 活动</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.InUseDesc">由进程、驱动程序或操作系统使用的内存</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.InUseCompressed">使用中，已压缩</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.CompressedDesc">在内存中压缩存储的数据，用于减少磁盘分页并节省内存</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.ModifiedDesc">内容已修改、在重新分配前必须写回存储设备的内存页。</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.StandbyDesc">当前未主动使用但已缓存的数据与代码页，可立即回收利用。</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.FreeDesc">未包含有效数据的物理内存，可立即用于新的内存分配。</sys:String>

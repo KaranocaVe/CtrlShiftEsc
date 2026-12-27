@@ -54,6 +54,7 @@
                                    Height="52"
                                    Margin="0,5,0,24"
                                    InUseBytes="{Binding MemoryInUseBytes}"
+                                   CompressedBytes="{Binding MemoryCompressedBytes}"
                                    ModifiedBytes="{Binding MemoryModifiedBytes}"
                                    StandbyBytes="{Binding MemoryStandbyBytes}"
                                    FreeBytes="{Binding MemoryFreeBytes}"

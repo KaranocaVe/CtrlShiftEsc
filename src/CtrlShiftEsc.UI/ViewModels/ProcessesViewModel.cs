@@ -75,11 +75,13 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NetworkCellBorderThickness))]
     [NotifyPropertyChangedFor(nameof(GpuCellBorderThickness))]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
     private bool _showGpuColumn;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NetworkCellBorderThickness))]
     [NotifyPropertyChangedFor(nameof(GpuCellBorderThickness))]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
     private bool _showPowerColumn;
 
     public Thickness NetworkCellBorderThickness =>
@@ -95,14 +97,37 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
     [ObservableProperty] private string _sortColumn = "Name";
     [ObservableProperty] private bool _sortDescending;
 
-    [ObservableProperty] private double _nameColWidth = 360;
-    [ObservableProperty] private double _statusColWidth = 120;
-    [ObservableProperty] private double _cpuColWidth = 73;
-    [ObservableProperty] private double _memoryColWidth = 73;
-    [ObservableProperty] private double _diskColWidth = 73;
-    [ObservableProperty] private double _networkColWidth = 73;
-    [ObservableProperty] private double _gpuColWidth = 73;
-    [ObservableProperty] private double _powerColWidth = 92;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private double _nameColWidth = 360;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private double _statusColWidth = 120;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private double _cpuColWidth = 73;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private double _memoryColWidth = 73;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private double _diskColWidth = 73;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private double _networkColWidth = 73;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private double _gpuColWidth = 73;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private double _powerColWidth = 92;
 
     [ObservableProperty] private bool _isEmptySearchResult;
     [ObservableProperty] private string _matchCountText = string.Empty;
@@ -111,6 +136,8 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
         StatusColWidth + CpuColWidth + MemoryColWidth + DiskColWidth + NetworkColWidth +
         (ShowGpuColumn ? GpuColWidth : 0) +
         (ShowPowerColumn ? PowerColWidth : 0);
+
+    public double TotalVisibleColumnsWidth => NameColWidth + TotalFixedColumnsWidth;
 
     public bool HasSelectedProcess => SelectedRow is { IsMetricRow: true };
     public bool CanEndSelectedTask => SelectedRow is { IsMetricRow: true };

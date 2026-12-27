@@ -39,6 +39,20 @@ public partial class App : Application
     private NativeMenuItem? _trayExitItem;
     private bool _ownsClient;
 
+    static App()
+    {
+        // Enforce grayscale antialiasing on EVERY TopLevel (Windows, Dialogs, and PopupRoot
+        // windows hosting ToolTips, ContextMenus, MenuFlyouts, and ComboBox popups).
+        Control.LoadedEvent.AddClassHandler<TopLevel>(
+            static (topLevel, _) =>
+            {
+                topLevel.UseLayoutRounding = true;
+                TextOptions.SetTextRenderingMode(topLevel, TextRenderingMode.Antialias);
+            },
+            Avalonia.Interactivity.RoutingStrategies.Direct,
+            handledEventsToo: true);
+    }
+
     public static Func<App, (ICoreClient Client, SettingsService Settings, AppHistoryStore History, AppLaunchOptions Options)>? BootstrapFactory { get; set; }
 
     public MainWindow? MainWindowInstance { get; private set; }

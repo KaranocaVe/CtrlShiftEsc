@@ -95,7 +95,7 @@ public sealed class TelemetryChartControl : Control
         AvaloniaProperty.Register<TelemetryChartControl, string>(nameof(UnitSuffix), "%");
 
     public static readonly StyledProperty<bool> ShowHoverCrosshairProperty =
-        AvaloniaProperty.Register<TelemetryChartControl, bool>(nameof(ShowHoverCrosshair), true);
+        AvaloniaProperty.Register<TelemetryChartControl, bool>(nameof(ShowHoverCrosshair), false);
 
     public static readonly StyledProperty<string> SeriesTitleProperty =
         AvaloniaProperty.Register<TelemetryChartControl, string>(nameof(SeriesTitle), string.Empty);

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -1169,6 +1170,55 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             {
                 propDlg.Close();
             }
+
+            // 8g. Interactive hover & popup parity regressions (verified against Win11 25H2 H01-H30)
+            Button captionClose = window.GetVisualDescendants().OfType<Button>()
+                .First(b => b.Classes.Contains("caption-close"));
+            Assert.Equal(28.0, captionClose.Height);
+            Assert.Equal(1000, ToolTip.GetShowDelay(captionClose));
+
+            // Expanded NavRail suppresses item tooltips; collapsed NavRail enables them
+            vm.IsNavPaneExpanded = true;
+            Settle(window);
+            Button firstNavBtn = navRail.GetVisualDescendants().OfType<Button>()
+                .First(b => b.Classes.Contains("nav-item"));
+            Assert.False(ToolTip.GetServiceEnabled(firstNavBtn));
+            vm.IsNavPaneExpanded = false;
+            Settle(window);
+            Assert.True(ToolTip.GetServiceEnabled(firstNavBtn));
+            vm.IsNavPaneExpanded = true;
+            Settle(window);
+
+            // CommandBar overflow "..." button must stay borderless (excluded from elevated Button rule)
+            Assert.Equal(new Thickness(0), cmdMoreBtn.BorderThickness);
+
+            // Clipped row overlay width prevents row hover & selection borders from bleeding under ScrollBar
+            Assert.Contains("clipped-row-overlay", procList.Classes);
+            Assert.Equal(vm.ProcessesVm.TotalVisibleColumnsWidth, TableLayoutHelper.GetRowOverlayWidth(procList));
+
+            // Performance charts have no hover crosshair by default; MemoryCompositionBar uses Win11 MB tooltip format
+            Assert.False(TelemetryChartControl.ShowHoverCrosshairProperty.GetDefaultValue(typeof(TelemetryChartControl)));
+            Assert.Equal(400, ToolTip.GetShowDelay(memBar));
+
+            // Settings CheckBoxes have no spurious tooltips; ComboBox uses overlay Popup with shadow hint & zero Pill
+            Assert.Null(ToolTip.GetTip(settingsCheck));
+            Avalonia.Controls.Primitives.Popup? comboPopup = settingsCombo.GetTemplateDescendants()
+                .OfType<Avalonia.Controls.Primitives.Popup>()
+                .FirstOrDefault(p => p.Name == "PART_Popup");
+            Assert.NotNull(comboPopup);
+            Assert.Equal(PlacementMode.AnchorAndGravity, comboPopup.Placement);
+            Assert.Equal(-6.0, comboPopup.VerticalOffset);
+            Assert.True(comboPopup.WindowManagerAddShadowHint);
+            Assert.DoesNotContain(settingsCombo.GetTemplateDescendants(), c => c.Name == "Pill");
+
+            // ScrollBar template hosts WinUI 3 track pill + line-up/line-down repeat arrows
+            Avalonia.Controls.Primitives.ScrollBar? settingsScroll = settingsView.GetVisualDescendants()
+                .OfType<Avalonia.Controls.Primitives.ScrollBar>()
+                .FirstOrDefault(s => s.Orientation == Orientation.Vertical);
+            Assert.NotNull(settingsScroll);
+            Assert.Contains(settingsScroll.GetTemplateDescendants(), c => c.Name == "PART_TrackPill");
+            Assert.Contains(settingsScroll.GetTemplateDescendants(), c => c.Name == "PART_LineUpButton");
+            Assert.Contains(settingsScroll.GetTemplateDescendants(), c => c.Name == "PART_LineDownButton");
         }
         finally
         {

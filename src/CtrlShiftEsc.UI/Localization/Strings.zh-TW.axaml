@@ -217,7 +217,10 @@
   <sys:String x:Key="Str.Perf.HardwareReserved">硬體保留</sys:String>
   <sys:String x:Key="Str.Perf.UnifiedMemory">統一記憶體</sys:String>
 
+  <sys:String x:Key="Str.Perf.ActivityTooltip">{0} 活動</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.InUseDesc">正由處理程序、驅動程式及作業系統核心主動使用的記憶體。</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.InUseCompressed">使用中，已壓縮</sys:String>
+  <sys:String x:Key="Str.Perf.MemComp.CompressedDesc">在記憶體中壓縮儲存的資料，以減少磁碟分頁並節省記憶體。</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.ModifiedDesc">內容已修改且在重複使用前必須寫入儲存空間的記憶體分頁。</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.StandbyDesc">目前未主動使用但已快取的資料與程式碼分頁，可立即回收。</sys:String>
   <sys:String x:Key="Str.Perf.MemComp.FreeDesc">未使用的實體記憶體，可立即用於新的配置。</sys:String>

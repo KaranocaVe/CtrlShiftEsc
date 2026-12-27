@@ -125,7 +125,11 @@
         </ListBox.ContextMenu>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PerformanceTileViewModel">
-            <Border Padding="10,9,4,9" MinHeight="60">
+            <Border Padding="10,9,4,9"
+                    MinHeight="60"
+                    Background="Transparent"
+                    ToolTip.Tip="{Binding ActivityTooltip}"
+                    ToolTip.ShowDelay="500">
               <Grid ColumnDefinitions="Auto,*">
                 <!-- Live 59x(stretch, min 40) Sparkline Chart (or DotIcon when Hide graphs enabled) -->
                 <Panel Grid.Column="0" VerticalAlignment="Stretch">
@@ -156,7 +160,7 @@
                 </Panel>
 
                 <!-- Tile Title (18px Regular, flush with sparkline top) & Subtitles (13px Regular CseChartTextBrush +tnum) -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="0" ToolTip.Tip="{Binding SubtitleTooltip}">
+                <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="0">
                   <TextBlock Text="{Binding Title}"
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="18"

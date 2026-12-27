@@ -29,11 +29,11 @@ public sealed class MemoryCompositionBar : Control
     private static readonly IImmutableBrush LightCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FFFFFFFF"));
     private static readonly IImmutableBrush DarkCanvasBrush = new ImmutableSolidColorBrush(Color.Parse("#FF191919"));
 
-    private static readonly IImmutableBrush LightSegmentHoverTintBrush = new ImmutableSolidColorBrush(Color.Parse("#14095BDE"));
-    private static readonly IImmutableBrush DarkSegmentHoverTintBrush = new ImmutableSolidColorBrush(Color.Parse("#225C9EFA"));
-
     public static readonly StyledProperty<ulong> InUseBytesProperty =
         AvaloniaProperty.Register<MemoryCompositionBar, ulong>(nameof(InUseBytes));
+
+    public static readonly StyledProperty<ulong> CompressedBytesProperty =
+        AvaloniaProperty.Register<MemoryCompositionBar, ulong>(nameof(CompressedBytes));
 
     public static readonly StyledProperty<ulong> ModifiedBytesProperty =
         AvaloniaProperty.Register<MemoryCompositionBar, ulong>(nameof(ModifiedBytes));
@@ -62,12 +62,12 @@ public sealed class MemoryCompositionBar : Control
     private double _cachedStrokeWidth;
     private ImmutableSolidColorBrush? _cachedAccentBrush;
     private ImmutablePen? _cachedDividerPen;
-    private ImmutablePen? _cachedHighlightPen;
 
     static MemoryCompositionBar()
     {
         AffectsRender<MemoryCompositionBar>(
             InUseBytesProperty,
+            CompressedBytesProperty,
             ModifiedBytesProperty,
             StandbyBytesProperty,
             FreeBytesProperty,
@@ -81,12 +81,19 @@ public sealed class MemoryCompositionBar : Control
     {
         MinHeight = DefaultBarHeight;
         ClipToBounds = true;
+        ToolTip.SetShowDelay(this, 400);
     }
 
     public ulong InUseBytes
     {
         get => GetValue(InUseBytesProperty);
         set => SetValue(InUseBytesProperty, value);
+    }
+
+    public ulong CompressedBytes
+    {
+        get => GetValue(CompressedBytesProperty);
+        set => SetValue(CompressedBytesProperty, value);
     }
 
     public ulong ModifiedBytes
@@ -158,6 +165,7 @@ public sealed class MemoryCompositionBar : Control
         base.OnPropertyChanged(change);
 
         if (change.Property == InUseBytesProperty ||
+            change.Property == CompressedBytesProperty ||
             change.Property == ModifiedBytesProperty ||
             change.Property == StandbyBytesProperty ||
             change.Property == FreeBytesProperty ||
@@ -187,7 +195,6 @@ public sealed class MemoryCompositionBar : Control
         {
             _hoveredSegment = segment;
             UpdateSegmentTooltip(segment);
-            InvalidateVisual();
         }
     }
 
@@ -199,7 +206,6 @@ public sealed class MemoryCompositionBar : Control
         {
             _hoveredSegment = -1;
             ToolTip.SetTip(this, null);
-            InvalidateVisual();
         }
     }
 
@@ -227,21 +233,18 @@ public sealed class MemoryCompositionBar : Control
 
         const double borderThickness = 1.0;
         const double halfBorder = 0.5;
-        if (_cachedDividerPen is null || _cachedHighlightPen is null || _cachedAccentColor != opaqueAccent || Math.Abs(_cachedStrokeWidth - borderThickness) > 0.001)
+        if (_cachedDividerPen is null || _cachedAccentColor != opaqueAccent || Math.Abs(_cachedStrokeWidth - borderThickness) > 0.001)
         {
             _cachedAccentColor = opaqueAccent;
             _cachedStrokeWidth = borderThickness;
             _cachedAccentBrush = new ImmutableSolidColorBrush(opaqueAccent);
             _cachedDividerPen = new ImmutablePen(_cachedAccentBrush, borderThickness);
-            _cachedHighlightPen = new ImmutablePen(_cachedAccentBrush, 1.5);
         }
 
         var dividerPen = _cachedDividerPen;
-        var highlightPen = _cachedHighlightPen;
 
         var canvasBrush = CanvasFill ?? (isDark ? DarkCanvasBrush : LightCanvasBrush);
         var inUseBrush = InUseFill ?? (isDark ? DarkInUseBrush : LightInUseBrush);
-        var hoverTintBrush = isDark ? DarkSegmentHoverTintBrush : LightSegmentHoverTintBrush;
 
         // Opaque page canvas background (#FFFFFFFF Light / #FF191919 Dark)
         context.FillRectangle(canvasBrush, new Rect(0.0, 0.0, width, height));
@@ -263,11 +266,9 @@ public sealed class MemoryCompositionBar : Control
                 continue;
             }
 
-            var isHovered = i == _hoveredSegment;
-            var rect = new Rect(cursorX, innerTop, segW, innerHeight);
-
             // Segment 0 (In use): soft Win11 25H2 Memory area fill (#FF0F1D34 Dark / #FFC9E1FF Light)
             // Segments 1-3 (Modified, Standby, Free): clean page canvas separated only by 1 DIP accent dividers
+            // Win11 renders zero hover tint or border highlight over segments (tooltip only).
             if (i == 0)
             {
                 var hasFollowing = widths[1] > 0.0 || widths[2] > 0.0 || widths[3] > 0.0;
@@ -278,27 +279,11 @@ public sealed class MemoryCompositionBar : Control
                 context.FillRectangle(inUseBrush, inUseRect);
             }
 
-            if (isHovered)
-            {
-                context.FillRectangle(hoverTintBrush, rect);
-            }
-
             // Crisp 1.0 DIP vertical left divider in 100% opaque AccentColor for Modified, Standby, Free
             if (i > 0 && cursorX > innerLeft + borderThickness && cursorX < innerLeft + innerWidth - borderThickness)
             {
                 var snapX = (Math.Floor(cursorX * scale) / scale) + halfBorder;
                 context.DrawLine(dividerPen, new Point(snapX, innerTop), new Point(snapX, innerTop + innerHeight));
-            }
-
-            if (isHovered)
-            {
-                var inset = highlightPen.Thickness * 0.5;
-                var insetRect = new Rect(
-                    rect.X + inset,
-                    rect.Y + inset,
-                    Math.Max(0.0, rect.Width - highlightPen.Thickness),
-                    Math.Max(0.0, rect.Height - highlightPen.Thickness));
-                context.DrawRectangle(null, highlightPen, insetRect);
             }
 
             cursorX += segW;
@@ -376,32 +361,59 @@ public sealed class MemoryCompositionBar : Control
         }
 
         var loc = LocalizationService.Instance;
-        var total = EffectiveTotal();
 
         var (label, bytes, description) = segmentIndex switch
         {
             0 => (
                 loc.GetString("Str.Perf.InUse", "In use"),
                 InUseBytes,
-                loc.GetString("Str.Perf.MemComp.InUseDesc", "Memory actively used by processes, drivers, and the operating system kernel.")),
+                loc.GetString("Str.Perf.MemComp.InUseDesc", "Memory used by processes, drivers, or the operating system.")),
             1 => (
                 loc.GetString("Str.Perf.Modified", "Modified"),
                 ModifiedBytes,
-                loc.GetString("Str.Perf.MemComp.ModifiedDesc", "Modified pages whose contents must be written to storage before reuse.")),
+                loc.GetString("Str.Perf.MemComp.ModifiedDesc", "Memory whose contents must be written to disk before it can be used for another purpose.")),
             2 => (
                 loc.GetString("Str.Perf.Standby", "Standby"),
                 StandbyBytes,
-                loc.GetString("Str.Perf.MemComp.StandbyDesc", "Cached data and code pages that are not currently active and can be reclaimed immediately.")),
+                loc.GetString("Str.Perf.MemComp.StandbyDesc", "Memory that contains cached data and code that is not actively in use.")),
             _ => (
                 loc.GetString("Str.Perf.Free", "Free"),
                 FreeBytes,
-                loc.GetString("Str.Perf.MemComp.FreeDesc", "Unused physical memory immediately available for new allocations.")),
+                loc.GetString("Str.Perf.MemComp.FreeDesc", "Memory that is not currently in use, and that will be repurposed first when processes, drivers, or the operating system need more memory.")),
         };
 
-        var formattedBytes = MetricFormatter.FormatBytes(bytes);
-        var percent = total > 0 ? (bytes * 100.0) / total : 0.0;
-        var pctText = percent.ToString("F1", CultureInfo.CurrentUICulture);
-        ToolTip.SetTip(this, $"{label}: {formattedBytes} ({pctText}%)\n{description}");
+        string sizeMb = FormatMegabytes(bytes);
+        string text = $"{label}({sizeMb})\n{description}";
+
+        if (segmentIndex == 0 && CompressedBytes > 0)
+        {
+            string compLabel = loc.GetString("Str.Perf.MemComp.InUseCompressed", "In use, compressed");
+            string compDesc = loc.GetString(
+                "Str.Perf.MemComp.CompressedDesc",
+                "Memory actively compressed in RAM to reduce paging to disk.");
+            text += $"\n\n{compLabel}({FormatMegabytes(CompressedBytes)})\n{compDesc}";
+        }
+
+        if (ToolTip.GetTip(this) is TextBlock tb)
+        {
+            tb.Text = text;
+        }
+        else
+        {
+            ToolTip.SetTip(this, new TextBlock
+            {
+                Text = text,
+                MaxWidth = 198.0,
+                TextWrapping = TextWrapping.Wrap,
+                LineHeight = 15.0,
+            });
+        }
+    }
+
+    private static string FormatMegabytes(ulong bytes)
+    {
+        ulong mb = (bytes + (512UL * 1024UL)) / (1024UL * 1024UL);
+        return string.Format(CultureInfo.CurrentUICulture, "{0} MB", mb);
     }
 
     private void UpdateAutomationName()
