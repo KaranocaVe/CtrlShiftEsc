@@ -4,6 +4,48 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.1...v0.14.0) (2026-12-28)
+
+
+### Features
+
+* **core:** implement cross-platform Rust telemetry core, OS providers, and cse-cli ([bdddbc8](https://github.com/KaranocaVe/CtrlShiftEsc/commit/bdddbc806ccfa413b6b858de6125798e48f81adc)), closes [#3](https://github.com/KaranocaVe/CtrlShiftEsc/issues/3)
+* **ffi:** implement flat arena C ABI, csbindgen, .NET 10 Managed SDK, and UI foundation ([db7c1bf](https://github.com/KaranocaVe/CtrlShiftEsc/commit/db7c1bf2126eb2eded794ec127bbce4a93aa424f)), closes [#4](https://github.com/KaranocaVe/CtrlShiftEsc/issues/4)
+* **i18n:** add 6 languages (zh-TW, ja-JP, ko-KR, de-DE, fr-FR, es-ES) with compiled XAML dictionaries ([b91eb29](https://github.com/KaranocaVe/CtrlShiftEsc/commit/b91eb29504a7ac1326561b81669199ea3b3545f4))
+* **macos:** craft Liquid Glass app icon with Apple Icon Composer ([5010f81](https://github.com/KaranocaVe/CtrlShiftEsc/commit/5010f818903d5dc5108777e284c674e12a0594d0))
+* **ui,win:** pixel-exact Windows 11 25H2 fidelity overhaul and native telemetry fixes ([237d1f9](https://github.com/KaranocaVe/CtrlShiftEsc/commit/237d1f96083658cae9c1e08756e280f9a3bf19dc))
+* **ui:** 200%-zoom component-level Win11 25H2 parity & release v0.5.0 ([6eeac69](https://github.com/KaranocaVe/CtrlShiftEsc/commit/6eeac69581a49a4fe8b8061e83657a946a88464d))
+* **ui:** achieve 1:1 Win11 25H2 pixel-diff parity & release v0.4.0 ([ce02f42](https://github.com/KaranocaVe/CtrlShiftEsc/commit/ce02f420c8b199a42e14910e7b93c1e1d4b1ef50))
+* **ui:** implement full 8-page Avalonia 12.2 Fluent 2 GUI and desktop host ([72667b2](https://github.com/KaranocaVe/CtrlShiftEsc/commit/72667b2fd5f6bd5b5e95e281bf3345b5b91240d7)), closes [#5](https://github.com/KaranocaVe/CtrlShiftEsc/issues/5) [#6](https://github.com/KaranocaVe/CtrlShiftEsc/issues/6)
+* **ui:** v0.3.0 ultra-high-fidelity WinUI 3 controls, Selawik font, Win11 macOS chrome, and fill-height charts ([9ff0ba9](https://github.com/KaranocaVe/CtrlShiftEsc/commit/9ff0ba9abf104c4a69995766e0c897975e54fcc3))
+* v0.10.0 native Win11 runtime icons, cross-platform alignment, GUI/Rust perf, WinUI 3 motion & modular refactor ([304ab41](https://github.com/KaranocaVe/CtrlShiftEsc/commit/304ab418b159f74f2d9daae8b4fd7f7d1b449cd7))
+
+
+### Bug Fixes
+
+* **ci:** add Win32 asInvoker/PerMonitorV2 app.manifest and handle macOS VM GPU capability honestly ([b4305fe](https://github.com/KaranocaVe/CtrlShiftEsc/commit/b4305feb85a66e334102c901a0c14cf15df2755a))
+* **i18n:** default to English when minimal POSIX C.UTF-8 host reports empty languages ([444b6a1](https://github.com/KaranocaVe/CtrlShiftEsc/commit/444b6a153b6a57c075cd422e576498059c56a958))
+* **just:** add [extension('.ps1')] to Windows pwsh shebang recipes ([c0dab2b](https://github.com/KaranocaVe/CtrlShiftEsc/commit/c0dab2b31745abb03c45bb11af81d25edd8bd372))
+* **linux:** collapse let-chain in set_desktop_entry_enabled for Rust 2024 clippy ([398b791](https://github.com/KaranocaVe/CtrlShiftEsc/commit/398b791af55a62f38f9304e9f93c22e8874a5d3f))
+* **linux:** deduplicate bind-mount disk space, fix ARM64 freq/model/virt, and refine Docker harness ([61b6546](https://github.com/KaranocaVe/CtrlShiftEsc/commit/61b6546ff2dda21ee8f65b49c48772753f773b67))
+* **macos:** gate os_version cache field behind aarch64 for x86_64 clippy ([7b86938](https://github.com/KaranocaVe/CtrlShiftEsc/commit/7b869381f7fb6df471f0d073f1c2674f828ff910))
+* **packaging:** pass --timestamp=none for ad-hoc macOS codesign to avoid runner clock drift ([e42675a](https://github.com/KaranocaVe/CtrlShiftEsc/commit/e42675afa97414005d05ee983b8652e1665445bf))
+* **packaging:** resolve Linux deb ICU crash, Windows zip layout, and macOS dylib install_name ([a8da791](https://github.com/KaranocaVe/CtrlShiftEsc/commit/a8da7910da6e5314f487e68dcc376d1e2ea5c28d))
+* **packaging:** strip upstream dylib CMS signatures before macOS ad-hoc codesign ([4c035c9](https://github.com/KaranocaVe/CtrlShiftEsc/commit/4c035c95ea655167d81cba7d18b15de1fb6e16d3))
+* resolve interactive UI, window chrome, table, dialog, and OS backend bugs (v0.8.0) ([e50d365](https://github.com/KaranocaVe/CtrlShiftEsc/commit/e50d365f82760248892e9ef3935bf2a3384fc5be))
+* **security:** upgrade Microsoft.Data.Sqlite/SQLitePCLRaw against GHSA-2m69-gcr7-jv3q and fix CI cargo-deny ([36153eb](https://github.com/KaranocaVe/CtrlShiftEsc/commit/36153eb66ec2c3582bc196a494fa1b2dcdfce395))
+* **ui:** align pixel-level Win11 25H2 parity across all 6 micro-audit domains ([915710d](https://github.com/KaranocaVe/CtrlShiftEsc/commit/915710d9d2d7a2b016e8c532e5912911e6ff8a25))
+* **ui:** fix clipped tree chevrons, align Win11 tree geometry, and eliminate scroll drift on expand ([626e188](https://github.com/KaranocaVe/CtrlShiftEsc/commit/626e18803fd1d54cf2a42bed8f551034e7b3b675))
+* **ui:** fix system language detection, closed chart leading edges, and interaction jitter (v0.12.1) ([d94aa71](https://github.com/KaranocaVe/CtrlShiftEsc/commit/d94aa717a267a1facc9b05c38aa8c570b5093aec))
+* **ui:** tile-by-tile Win11 fidelity & Avalonia 12 template micro-audit ([7f89f6e](https://github.com/KaranocaVe/CtrlShiftEsc/commit/7f89f6ef71869f13db9d9c91831e1aa1ecc331ee))
+* **windows:** guard XAML fields against null during Win32 InitializeComponent callbacks ([ed48369](https://github.com/KaranocaVe/CtrlShiftEsc/commit/ed48369d91345a21aaabb3e297574d944af015e4))
+* **windows:** WTS SID process users, strict Appx exe matching, SCM user-template filter, Regular page titles ([3fd8f35](https://github.com/KaranocaVe/CtrlShiftEsc/commit/3fd8f351ef8264ee5301528e88fa395442c61220))
+
+
+### Performance Improvements
+
+* **release:** enable R2R + partial trim, Windows single-file exe, DMG-only macOS, and Homebrew Tap sync ([a7a295a](https://github.com/KaranocaVe/CtrlShiftEsc/commit/a7a295af1bef025dde41be1ff4461b73db510c43))
+
 ## [0.13.1](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.0...v0.13.1) (2026-12-28)
 
 
