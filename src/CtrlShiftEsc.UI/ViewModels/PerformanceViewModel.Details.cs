@@ -52,6 +52,24 @@ public sealed partial class PerformanceViewModel
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(nint hObject);
 
+    private static bool IsLiveLocalWindowsSnapshot(SystemSnapshot snap)
+    {
+        if (!OperatingSystem.IsWindows() || snap.Host.Platform != PlatformId.Windows)
+        {
+            return false;
+        }
+
+        string host = snap.Host.Hostname;
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return false;
+        }
+
+        string machine = Environment.MachineName;
+        return string.Equals(host, machine, StringComparison.OrdinalIgnoreCase) ||
+               host.StartsWith(machine + ".", StringComparison.OrdinalIgnoreCase);
+    }
+
     private ulong? QueryWindowsPhysicalDiskCapacityBytes(int diskIndex)
     {
         if (!OperatingSystem.IsWindows() || diskIndex < 0)
@@ -445,7 +463,7 @@ public sealed partial class PerformanceViewModel
             MemoryFormFactorTooltip = MetricFormatter.FormatAvailabilityTooltip(mem.FormFactor.Availability);
         }
 
-        if (isWindows && WindowsPhysicalInstalledMemoryBytes.Value is ulong installedBytes && installedBytes > mem.TotalBytes)
+        if (IsLiveLocalWindowsSnapshot(snap) && WindowsPhysicalInstalledMemoryBytes.Value is ulong installedBytes && installedBytes > mem.TotalBytes)
         {
             ulong reservedBytes = installedBytes - mem.TotalBytes;
             ShowMemoryHardwareReserved = reservedBytes >= 1024UL;
@@ -523,7 +541,7 @@ public sealed partial class PerformanceViewModel
             : MetricFormatter.UnavailableDash;
         ulong effectiveTotalBytes = disk.TotalBytes;
         ulong effectiveFormattedBytes = disk.FormattedBytes.IsAvailable ? disk.FormattedBytes.Value : 0UL;
-        if (snap.Host.Platform == PlatformId.Windows &&
+        if (IsLiveLocalWindowsSnapshot(snap) &&
             QueryWindowsPhysicalDiskCapacityBytes(idx) is ulong physicalBytes &&
             physicalBytes > effectiveTotalBytes)
         {
@@ -594,7 +612,7 @@ public sealed partial class PerformanceViewModel
         NetTotalRxText = MetricFormatter.FormatBytes(nic.RxTotalBytes);
         NetTotalTxText = MetricFormatter.FormatBytes(nic.TxTotalBytes);
         NetAdapterNameText = !string.IsNullOrWhiteSpace(nic.Name) ? nic.Name : hardwareName;
-        (string winDnsSuffix, long? winLinkLocalScopeId) = snap.Host.Platform == PlatformId.Windows
+        (string winDnsSuffix, long? winLinkLocalScopeId) = IsLiveLocalWindowsSnapshot(snap)
             ? LookupWindowsNetworkExtras(nic.Name, hardwareName)
             : (string.Empty, null);
         NetDnsNameText = winDnsSuffix;

@@ -123,8 +123,16 @@ public partial class App : Application
         }
     }
 
+    private string? _appliedWindowsFontFamily;
+
     private void ApplyWindowsCultureFonts(string? langCode)
     {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => ApplyWindowsCultureFonts(langCode));
+            return;
+        }
+
         string family = langCode switch
         {
             "zh-CN" => "Microsoft YaHei UI, Segoe UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic",
@@ -133,6 +141,12 @@ public partial class App : Application
             "ko-KR" => "Malgun Gothic, Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI",
             _ => "Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic",
         };
+        if (string.Equals(_appliedWindowsFontFamily, family, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _appliedWindowsFontFamily = family;
         var uiFont = new FontFamily(family);
         Resources["CseUiFontFamily"] = uiFont;
         Resources["CseWinUiFontFamily"] = new FontFamily("Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic");

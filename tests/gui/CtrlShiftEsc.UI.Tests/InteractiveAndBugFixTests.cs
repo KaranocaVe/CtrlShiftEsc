@@ -1224,7 +1224,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Equal(PlacementMode.AnchorAndGravity, comboPopup.Placement);
             Assert.Equal(-16.0, comboPopup.HorizontalOffset);
             Assert.Equal(-19.0, comboPopup.VerticalOffset);
-            Assert.True(comboPopup.WindowManagerAddShadowHint);
+            Assert.Equal(!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000), comboPopup.WindowManagerAddShadowHint);
             Assert.DoesNotContain(settingsCombo.GetTemplateDescendants(), c => c.Name == "Pill");
 
             // ScrollBar template hosts WinUI 3 track pill + line-up/line-down repeat arrows
