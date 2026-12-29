@@ -1,4 +1,8 @@
 using System.Globalization;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Controls;
@@ -9,6 +13,177 @@ namespace CtrlShiftEsc.UI.ViewModels;
 
 public sealed partial class PerformanceViewModel
 {
+    private static readonly Lazy<ulong?> WindowsPhysicalInstalledMemoryBytes = new(QueryWindowsPhysicalInstalledMemoryBytes);
+    private readonly Dictionary<int, ulong?> _windowsPhysicalDiskBytesCache = [];
+    private Dictionary<string, (string DnsSuffix, long? LinkLocalScopeId)>? _windowsNetMetaCache;
+    private long _windowsNetMetaUpdatedMs;
+
+    private const uint FileShareReadWrite = 0x00000001 | 0x00000002;
+    private const uint OpenExistingDisposition = 3;
+    private const uint IoctlDiskGetDriveGeometryEx = 0x000700A0;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetPhysicallyInstalledSystemMemory(out ulong totalMemoryInKilobytes);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint CreateFileW(
+        string lpFileName,
+        uint dwDesiredAccess,
+        uint dwShareMode,
+        nint lpSecurityAttributes,
+        uint dwCreationDisposition,
+        uint dwFlagsAndAttributes,
+        nint hTemplateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(
+        nint hDevice,
+        uint dwIoControlCode,
+        nint lpInBuffer,
+        uint nInBufferSize,
+        byte[] lpOutBuffer,
+        uint nOutBufferSize,
+        out uint lpBytesReturned,
+        nint lpOverlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(nint hObject);
+
+    private ulong? QueryWindowsPhysicalDiskCapacityBytes(int diskIndex)
+    {
+        if (!OperatingSystem.IsWindows() || diskIndex < 0)
+        {
+            return null;
+        }
+
+        if (_windowsPhysicalDiskBytesCache.TryGetValue(diskIndex, out ulong? cached))
+        {
+            return cached;
+        }
+
+        ulong? result = null;
+        try
+        {
+            // IOCTL_DISK_GET_DRIVE_GEOMETRY_EX uses FILE_ANY_ACCESS so dwDesiredAccess=0 succeeds even unprivileged.
+            nint handle = CreateFileW(
+                $@"\\.\PhysicalDrive{diskIndex}",
+                0,
+                FileShareReadWrite,
+                0,
+                OpenExistingDisposition,
+                0,
+                0);
+            if (handle != 0 && handle != -1)
+            {
+                try
+                {
+                    var buffer = new byte[64];
+                    if (DeviceIoControl(handle, IoctlDiskGetDriveGeometryEx, 0, 0, buffer, (uint)buffer.Length, out uint returned, 0) &&
+                        returned >= 32)
+                    {
+                        long diskSize = BitConverter.ToInt64(buffer, 24);
+                        if (diskSize > 0)
+                        {
+                            result = (ulong)diskSize;
+                        }
+                    }
+                }
+                finally
+                {
+                    _ = CloseHandle(handle);
+                }
+            }
+        }
+        catch
+        {
+            result = null;
+        }
+
+        _windowsPhysicalDiskBytesCache[diskIndex] = result;
+        return result;
+    }
+
+    private static ulong? QueryWindowsPhysicalInstalledMemoryBytes()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            return GetPhysicallyInstalledSystemMemory(out ulong kb) && kb > 0
+                ? kb * 1024UL
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private (string DnsSuffix, long? LinkLocalScopeId) LookupWindowsNetworkExtras(string name, string description)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return (string.Empty, null);
+        }
+
+        long nowMs = Environment.TickCount64;
+        if (_windowsNetMetaCache is null || nowMs - _windowsNetMetaUpdatedMs > 30_000)
+        {
+            var fresh = new Dictionary<string, (string DnsSuffix, long? LinkLocalScopeId)>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    IPInterfaceProperties props = ni.GetIPProperties();
+                    string dns = props.DnsSuffix?.Trim() ?? string.Empty;
+                    long? scopeId = null;
+                    foreach (UnicastIPAddressInformation ua in props.UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily == AddressFamily.InterNetworkV6 && ua.Address.IsIPv6LinkLocal && ua.Address.ScopeId > 0)
+                        {
+                            scopeId = ua.Address.ScopeId;
+                            break;
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(ni.Name))
+                    {
+                        fresh[ni.Name] = (dns, scopeId);
+                    }
+
+                    if (!string.IsNullOrEmpty(ni.Description))
+                    {
+                        fresh[ni.Description] = (dns, scopeId);
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore transient NIC enumeration errors.
+            }
+
+            _windowsNetMetaCache = fresh;
+            _windowsNetMetaUpdatedMs = nowMs;
+        }
+
+        if (!string.IsNullOrEmpty(name) && _windowsNetMetaCache.TryGetValue(name, out var byName))
+        {
+            return byName;
+        }
+
+        if (!string.IsNullOrEmpty(description) && _windowsNetMetaCache.TryGetValue(description, out var byDesc))
+        {
+            return byDesc;
+        }
+
+        return (string.Empty, null);
+    }
     private void RefreshDetailPane()
     {
         if (_lastSnapshot is null || SelectedTile is null)
@@ -75,10 +250,25 @@ public sealed partial class PerformanceViewModel
             (CpuVirtualizationText, CpuVirtualizationTooltip) = PlatformFormatter.FormatMetricBool(cpu.VirtualizationEnabled);
         }
 
-        (CpuL1CacheText, CpuL1Tooltip) = FormatCleanCacheBytes(cpu.L1CacheBytes);
-        (CpuL2CacheText, CpuL2Tooltip) = FormatCleanCacheBytes(cpu.L2CacheBytes);
-        (CpuL3CacheText, CpuL3Tooltip) = FormatCleanCacheBytes(cpu.L3CacheBytes);
-        ShowCpuL3Cache = cpu.L3CacheBytes.IsAvailable;
+        if (snap.Host.Platform == PlatformId.Windows && snap.Host.IsVirtualMachine)
+        {
+            CpuL1CacheText = loc.GetString("Str.Startup.ImpactNone", "None");
+            CpuL1Tooltip = null;
+            CpuL2CacheText = MetricFormatter.UnavailableDash;
+            CpuL2Tooltip = null;
+            ShowCpuL2Cache = false;
+            CpuL3CacheText = MetricFormatter.UnavailableDash;
+            CpuL3Tooltip = null;
+            ShowCpuL3Cache = false;
+        }
+        else
+        {
+            (CpuL1CacheText, CpuL1Tooltip) = FormatCleanCacheBytes(cpu.L1CacheBytes);
+            (CpuL2CacheText, CpuL2Tooltip) = FormatCleanCacheBytes(cpu.L2CacheBytes);
+            ShowCpuL2Cache = true;
+            (CpuL3CacheText, CpuL3Tooltip) = FormatCleanCacheBytes(cpu.L3CacheBytes);
+            ShowCpuL3Cache = cpu.L3CacheBytes.IsAvailable;
+        }
 
         ShowCpuTemperature = cpu.TemperatureCelsius.IsAvailable;
         (CpuTemperatureText, CpuTemperatureTooltip) = PlatformFormatter.FormatMetricTempC(cpu.TemperatureCelsius);
@@ -193,7 +383,14 @@ public sealed partial class PerformanceViewModel
             MemoryPressureText = MetricFormatter.UnavailableDash;
         }
 
-        if (mem.SpeedMts.IsAvailable && mem.SpeedMts.Value > 0)
+        // VMware / hypervisor guests often expose synthetic SMBIOS tables (e.g., 64 DIMM slots / 4800 MT/s)
+        // that Windows 11 Task Manager suppresses, showing "Slots used: None" + "Hardware reserved".
+        bool suppressVirtualSmbios = isWindows &&
+                                     snap.Host.IsVirtualMachine &&
+                                     mem.SlotsTotal.IsAvailable &&
+                                     mem.SlotsTotal.Value >= 16;
+
+        if (!suppressVirtualSmbios && mem.SpeedMts.IsAvailable && mem.SpeedMts.Value > 0)
         {
             ShowMemorySpeed = true;
             MemorySpeedText = MetricFormatter.FormatMemorySpeedMts(mem.SpeedMts.Value);
@@ -206,12 +403,18 @@ public sealed partial class PerformanceViewModel
             MemorySpeedTooltip = MetricFormatter.FormatAvailabilityTooltip(mem.SpeedMts.Availability);
         }
 
-        if (mem.SlotsUsed.IsAvailable && mem.SlotsTotal.IsAvailable && mem.SlotsTotal.Value > 0)
+        if (!suppressVirtualSmbios && mem.SlotsUsed.IsAvailable && mem.SlotsTotal.IsAvailable && mem.SlotsTotal.Value > 0)
         {
             ShowMemorySlots = true;
             MemorySlotsText = IsChineseUi()
                 ? $"{mem.SlotsUsed.Value} / {mem.SlotsTotal.Value}"
                 : $"{mem.SlotsUsed.Value} of {mem.SlotsTotal.Value}";
+            MemorySlotsTooltip = null;
+        }
+        else if (isWindows)
+        {
+            ShowMemorySlots = true;
+            MemorySlotsText = loc.GetString("Str.Startup.ImpactNone", "None");
             MemorySlotsTooltip = null;
         }
         else
@@ -221,7 +424,7 @@ public sealed partial class PerformanceViewModel
             MemorySlotsTooltip = MetricFormatter.FormatAvailabilityTooltip(mem.SlotsUsed.Availability);
         }
 
-        if (mem.FormFactor.IsAvailable && !string.IsNullOrWhiteSpace(mem.FormFactor.Value))
+        if (!suppressVirtualSmbios && mem.FormFactor.IsAvailable && !string.IsNullOrWhiteSpace(mem.FormFactor.Value))
         {
             ShowMemoryFormFactor = true;
             MemoryFormFactorText = string.Equals(mem.FormFactor.Value, "Unified Memory", StringComparison.OrdinalIgnoreCase)
@@ -240,6 +443,20 @@ public sealed partial class PerformanceViewModel
             ShowMemoryFormFactor = false;
             MemoryFormFactorText = MetricFormatter.UnavailableDash;
             MemoryFormFactorTooltip = MetricFormatter.FormatAvailabilityTooltip(mem.FormFactor.Availability);
+        }
+
+        if (isWindows && WindowsPhysicalInstalledMemoryBytes.Value is ulong installedBytes && installedBytes > mem.TotalBytes)
+        {
+            ulong reservedBytes = installedBytes - mem.TotalBytes;
+            ShowMemoryHardwareReserved = reservedBytes >= 1024UL;
+            MemoryHardwareReservedText = ShowMemoryHardwareReserved
+                ? MetricFormatter.FormatBytes(reservedBytes)
+                : MetricFormatter.UnavailableDash;
+        }
+        else
+        {
+            ShowMemoryHardwareReserved = false;
+            MemoryHardwareReservedText = MetricFormatter.UnavailableDash;
         }
 
         // 4-segment Memory Composition Bar mapping (Win11 parity: In Use includes Compressed!)
@@ -304,10 +521,25 @@ public sealed partial class PerformanceViewModel
         DiskWriteIopsText = disk.WriteIops.IsAvailable
             ? string.Format(CultureInfo.CurrentUICulture, "{0:N0} IOPS", disk.WriteIops.Value)
             : MetricFormatter.UnavailableDash;
-        DiskCapacityText = FormatDiskCapacityText(disk.TotalBytes);
-        ShowDiskFormatted = disk.FormattedBytes.IsAvailable && disk.FormattedBytes.Value > 0;
+        ulong effectiveTotalBytes = disk.TotalBytes;
+        ulong effectiveFormattedBytes = disk.FormattedBytes.IsAvailable ? disk.FormattedBytes.Value : 0UL;
+        if (snap.Host.Platform == PlatformId.Windows &&
+            QueryWindowsPhysicalDiskCapacityBytes(idx) is ulong physicalBytes &&
+            physicalBytes > effectiveTotalBytes)
+        {
+            effectiveTotalBytes = physicalBytes;
+            // On GPT Windows disks, Task Manager sums all formatted partitions (OS + EFI + MSR + WinRE);
+            // when the Rust core only saw the mounted drive volume (~98%+ of physical disk), match native total.
+            if (effectiveFormattedBytes > 0 && effectiveFormattedBytes >= (ulong)(physicalBytes * 0.97))
+            {
+                effectiveFormattedBytes = physicalBytes;
+            }
+        }
+
+        DiskCapacityText = FormatDiskCapacityText(effectiveTotalBytes);
+        ShowDiskFormatted = effectiveFormattedBytes > 0;
         DiskFormattedText = ShowDiskFormatted
-            ? FormatDiskCapacityText(disk.FormattedBytes.Value)
+            ? FormatDiskCapacityText(effectiveFormattedBytes)
             : MetricFormatter.UnavailableDash;
         DiskAvailableText = MetricFormatter.FormatBytes(disk.AvailableBytes);
         DiskFileSystemText = string.IsNullOrWhiteSpace(disk.FileSystem) ? MetricFormatter.UnavailableDash : disk.FileSystem;
@@ -362,14 +594,27 @@ public sealed partial class PerformanceViewModel
         NetTotalRxText = MetricFormatter.FormatBytes(nic.RxTotalBytes);
         NetTotalTxText = MetricFormatter.FormatBytes(nic.TxTotalBytes);
         NetAdapterNameText = !string.IsNullOrWhiteSpace(nic.Name) ? nic.Name : hardwareName;
+        (string winDnsSuffix, long? winLinkLocalScopeId) = snap.Host.Platform == PlatformId.Windows
+            ? LookupWindowsNetworkExtras(nic.Name, hardwareName)
+            : (string.Empty, null);
+        NetDnsNameText = winDnsSuffix;
+        ShowNetDnsName = !string.IsNullOrWhiteSpace(winDnsSuffix);
         NetConnectionTypeText = PlatformFormatter.FormatNetworkType(nic.InterfaceType);
         NetOperStateText = PlatformFormatter.FormatNetworkOperState(nic.OperState);
         NetIpv4Text = nic.Ipv4Addresses.Count > 0
             ? string.Join(", ", nic.Ipv4Addresses.Select(StripCidrPrefix))
             : MetricFormatter.UnavailableDash;
-        NetIpv6Text = nic.Ipv6Addresses.Count > 0
+        string ipv6Text = nic.Ipv6Addresses.Count > 0
             ? StripCidrPrefix(nic.Ipv6Addresses[0])
             : MetricFormatter.UnavailableDash;
+        if (winLinkLocalScopeId is long scopeId &&
+            ipv6Text.StartsWith("fe80:", StringComparison.OrdinalIgnoreCase) &&
+            !ipv6Text.Contains('%'))
+        {
+            ipv6Text = $"{ipv6Text}%{scopeId}";
+        }
+
+        NetIpv6Text = ipv6Text;
         NetMacText = string.IsNullOrWhiteSpace(nic.MacAddress) ? MetricFormatter.UnavailableDash : nic.MacAddress;
         NetMtuText = nic.Mtu > 0 ? nic.Mtu.ToString(CultureInfo.CurrentUICulture) : MetricFormatter.UnavailableDash;
 

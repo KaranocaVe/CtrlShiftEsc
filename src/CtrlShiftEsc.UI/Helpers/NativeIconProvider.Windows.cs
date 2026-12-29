@@ -241,14 +241,22 @@ public static partial class NativeIconProvider
     }
 
     [SupportedOSPlatform("windows")]
-    private static Bitmap? ExtractWindowsIcon(string path)
+    private static Bitmap? ExtractWindowsIcon(string path, bool preferSmall = false)
     {
-        // 1. Direct PE embedded icon first (crisp 32x32 Win32 icons for explorer, Taskmgr, Defender, WebView2, Terminal).
+        // 1. Direct PE embedded icon first (crisp 16x16 small or 32x32 large Win32 icons).
         nint hIcon = 0;
         uint extracted = ExtractIconExW(path, 0, out nint hLarge, out nint hSmallTmp, 1);
         if (extracted > 0)
         {
-            if (hLarge != 0)
+            if (preferSmall && hSmallTmp != 0)
+            {
+                hIcon = hSmallTmp;
+                if (hLarge != 0)
+                {
+                    DestroyIcon(hLarge);
+                }
+            }
+            else if (hLarge != 0)
             {
                 hIcon = hLarge;
                 if (hSmallTmp != 0)
@@ -263,11 +271,12 @@ public static partial class NativeIconProvider
         }
 
         // 2. Packaged UWP / SystemApps / WindowsApps with no embedded PE icon: match exact <Application Executable="...">.
-        if (hIcon == 0 &&
+        //    Skip on Details LVSIL_SMALL (preferSmall) because native Win11 Details renders stock .exe icons for Appx hosts.
+        if (hIcon == 0 && !preferSmall &&
             (path.Contains(@"\SystemApps\", StringComparison.OrdinalIgnoreCase) ||
              path.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase)))
         {
-            Bitmap? appxIcon = TryExtractAppxManifestIcon(path);
+            Bitmap? appxIcon = TryExtractAppxManifestIcon(path, preferSmall);
             if (appxIcon is not null)
             {
                 return appxIcon;
@@ -279,10 +288,12 @@ public static partial class NativeIconProvider
         {
             var shfi = new ShFileInfoW();
             uint cb = (uint)Marshal.SizeOf<ShFileInfoW>();
-            nint res = SHGetFileInfoW(path, 0, ref shfi, cb, ShgfiIcon | ShgfiLargeIcon);
+            uint primaryFlag = preferSmall ? ShgfiSmallIcon : ShgfiLargeIcon;
+            uint fallbackFlag = preferSmall ? ShgfiLargeIcon : ShgfiSmallIcon;
+            nint res = SHGetFileInfoW(path, 0, ref shfi, cb, ShgfiIcon | primaryFlag);
             if (res == 0 || shfi.hIcon == 0)
             {
-                res = SHGetFileInfoW(path, 0, ref shfi, cb, ShgfiIcon | ShgfiSmallIcon);
+                res = SHGetFileInfoW(path, 0, ref shfi, cb, ShgfiIcon | fallbackFlag);
             }
 
             if (res != 0 && shfi.hIcon != 0)
@@ -426,7 +437,7 @@ public static partial class NativeIconProvider
     }
 
     [SupportedOSPlatform("windows")]
-    private static Bitmap? TryExtractAppxManifestIcon(string exePath)
+    private static Bitmap? TryExtractAppxManifestIcon(string exePath, bool preferSmall = false)
     {
         try
         {
@@ -487,17 +498,51 @@ public static partial class NativeIconProvider
 
             if (!string.IsNullOrEmpty(assetDir) && Directory.Exists(assetDir))
             {
-                string[] preferredSuffixes =
-                [
-                    ".targetsize-32_altform-lightunplated",
-                    ".targetsize-32_altform-unplated",
-                    ".targetsize-24_altform-lightunplated",
-                    ".targetsize-24_altform-unplated",
-                    ".targetsize-48_altform-lightunplated",
-                    ".targetsize-48_altform-unplated",
-                    ".targetsize-32",
-                    ".targetsize-48",
-                ];
+                string[] preferredSuffixes = (_preferDarkTheme, preferSmall) switch
+                {
+                    (true, true) => [
+                        ".targetsize-16_altform-unplated",
+                        ".targetsize-24_altform-unplated",
+                        ".targetsize-32_altform-unplated",
+                        ".targetsize-16_altform-lightunplated",
+                        ".targetsize-24_altform-lightunplated",
+                        ".targetsize-32_altform-lightunplated",
+                        ".targetsize-16",
+                        ".targetsize-24",
+                        ".targetsize-32",
+                    ],
+                    (false, true) => [
+                        ".targetsize-16_altform-lightunplated",
+                        ".targetsize-16_altform-unplated",
+                        ".targetsize-24_altform-lightunplated",
+                        ".targetsize-24_altform-unplated",
+                        ".targetsize-32_altform-lightunplated",
+                        ".targetsize-32_altform-unplated",
+                        ".targetsize-16",
+                        ".targetsize-24",
+                        ".targetsize-32",
+                    ],
+                    (true, false) => [
+                        ".targetsize-32_altform-unplated",
+                        ".targetsize-24_altform-unplated",
+                        ".targetsize-48_altform-unplated",
+                        ".targetsize-32_altform-lightunplated",
+                        ".targetsize-24_altform-lightunplated",
+                        ".targetsize-48_altform-lightunplated",
+                        ".targetsize-32",
+                        ".targetsize-48",
+                    ],
+                    (false, false) => [
+                        ".targetsize-32_altform-lightunplated",
+                        ".targetsize-32_altform-unplated",
+                        ".targetsize-24_altform-lightunplated",
+                        ".targetsize-24_altform-unplated",
+                        ".targetsize-48_altform-lightunplated",
+                        ".targetsize-48_altform-unplated",
+                        ".targetsize-32",
+                        ".targetsize-48",
+                    ],
+                };
 
                 foreach (string suffix in preferredSuffixes)
                 {

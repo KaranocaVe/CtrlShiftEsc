@@ -257,36 +257,70 @@ public sealed class MemoryCompositionBar : Control
         Span<double> widths = stackalloc double[4];
         ComputeSegmentWidths(innerWidth, widths);
 
-        var cursorX = innerLeft;
-        for (var i = 0; i < 4; i++)
+        // Compute snapped boundary X coordinates with >= 2.5 DIP minimum separation between
+        // consecutive 1.0 DIP dividers so narrow Modified or Free segments never collapse into
+        // a thick double-width blue block (matches Win11 25H2 Task Manager rendering).
+        const double minGap = 2.5;
+        bool hasSeg0 = widths[0] > 0.0;
+        bool hasSeg1 = widths[1] > 0.0;
+        bool hasSeg2 = widths[2] > 0.0;
+        bool hasSeg3 = widths[3] > 0.0;
+
+        double maxDividerX = innerLeft + innerWidth - minGap;
+        double minDividerX = innerLeft + minGap;
+
+        double b1 = innerLeft + widths[0];
+        double b2 = b1 + widths[1];
+        double b3 = b2 + widths[2];
+
+        double Snap(double x) => Math.Floor(x * scale) / scale;
+
+        double d1 = hasSeg0 && (hasSeg1 || hasSeg2 || hasSeg3) ? Math.Clamp(Snap(b1), minDividerX, maxDividerX) : -1.0;
+        double d2 = (hasSeg0 || hasSeg1) && hasSeg1 && (hasSeg2 || hasSeg3) ? Math.Clamp(Snap(b2), minDividerX, maxDividerX) : -1.0;
+        double d3 = (hasSeg0 || hasSeg1 || hasSeg2) && hasSeg3 ? Math.Clamp(Snap(b3), minDividerX, maxDividerX) : -1.0;
+
+        // Enforce forward spacing (d1 -> d2 -> d3) and backward right-edge clearance
+        if (d1 >= 0 && d2 >= 0 && d2 < d1 + minGap)
         {
-            var segW = widths[i];
-            if (segW <= 0.0)
-            {
-                continue;
-            }
+            d2 = Math.Min(maxDividerX, d1 + minGap);
+        }
 
-            // Segment 0 (In use): soft Win11 25H2 Memory area fill (#FF0F1D34 Dark / #FFC9E1FF Light)
-            // Segments 1-3 (Modified, Standby, Free): clean page canvas separated only by 1 DIP accent dividers
-            // Win11 renders zero hover tint or border highlight over segments (tooltip only).
-            if (i == 0)
+        if (d3 >= 0)
+        {
+            double prev = d2 >= 0 ? d2 : d1;
+            if (prev >= 0 && d3 < prev + minGap)
             {
-                var hasFollowing = widths[1] > 0.0 || widths[2] > 0.0 || widths[3] > 0.0;
-                var inUseRight = hasFollowing
-                    ? Math.Clamp(Math.Floor((cursorX + segW) * scale) / scale, innerLeft, innerLeft + innerWidth)
-                    : innerLeft + innerWidth;
-                var inUseRect = new Rect(innerLeft, innerTop, Math.Max(0.0, inUseRight - innerLeft), innerHeight);
-                context.FillRectangle(inUseBrush, inUseRect);
+                d3 = Math.Min(maxDividerX, prev + minGap);
             }
+        }
 
-            // Crisp 1.0 DIP vertical left divider in 100% opaque AccentColor for Modified, Standby, Free
-            if (i > 0 && cursorX > innerLeft + borderThickness && cursorX < innerLeft + innerWidth - borderThickness)
+        // Win11 25H2 shades BOTH In-use (segment 0) AND Modified (segment 1) with the soft Memory
+        // area fill (#FFC9E1FF Light / #FF0F1D34 Dark); Standby and Free remain clean page canvas.
+        if (hasSeg0 || hasSeg1)
+        {
+            double fillRight = hasSeg2 || hasSeg3
+                ? (d2 >= 0 ? d2 : (d1 >= 0 ? d1 : innerLeft + innerWidth))
+                : innerLeft + innerWidth;
+            if (fillRight > innerLeft)
             {
-                var snapX = (Math.Floor(cursorX * scale) / scale) + halfBorder;
-                context.DrawLine(dividerPen, new Point(snapX, innerTop), new Point(snapX, innerTop + innerHeight));
+                context.FillRectangle(inUseBrush, new Rect(innerLeft, innerTop, fillRight - innerLeft, innerHeight));
             }
+        }
 
-            cursorX += segW;
+        // Draw crisp 1.0 DIP vertical segment dividers in 100% opaque AccentColor
+        if (d1 >= 0)
+        {
+            context.DrawLine(dividerPen, new Point(d1 + halfBorder, innerTop), new Point(d1 + halfBorder, innerTop + innerHeight));
+        }
+
+        if (d2 >= 0 && (d1 < 0 || d2 >= d1 + 1.5))
+        {
+            context.DrawLine(dividerPen, new Point(d2 + halfBorder, innerTop), new Point(d2 + halfBorder, innerTop + innerHeight));
+        }
+
+        if (d3 >= 0 && (d2 < 0 || d3 >= d2 + 1.5) && (d1 < 0 || d3 >= d1 + 1.5))
+        {
+            context.DrawLine(dividerPen, new Point(d3 + halfBorder, innerTop), new Point(d3 + halfBorder, innerTop + innerHeight));
         }
 
         // Crisp 100% opaque 1.0 DIP outer frame

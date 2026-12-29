@@ -29,9 +29,10 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::Win32::System::IO::DeviceIoControl;
 use windows::Win32::System::Ioctl::{
-    DEVICE_SEEK_PENALTY_DESCRIPTOR, GET_LENGTH_INFORMATION, IOCTL_DISK_GET_LENGTH_INFO,
-    IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery, STORAGE_DEVICE_DESCRIPTOR,
-    STORAGE_PROPERTY_QUERY, StorageDeviceProperty, StorageDeviceSeekPenaltyProperty,
+    DEVICE_SEEK_PENALTY_DESCRIPTOR, DISK_GEOMETRY_EX, GET_LENGTH_INFORMATION,
+    IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, IOCTL_DISK_GET_LENGTH_INFO, IOCTL_STORAGE_QUERY_PROPERTY,
+    PropertyStandardQuery, STORAGE_DEVICE_DESCRIPTOR, STORAGE_PROPERTY_QUERY,
+    StorageDeviceProperty, StorageDeviceSeekPenaltyProperty,
 };
 use windows::Win32::System::ProcessStatus::{K32GetPerformanceInfo, PERFORMANCE_INFORMATION};
 use windows::Win32::System::SystemInformation::{
@@ -285,6 +286,10 @@ pub(super) fn query_smbios_memory_info() -> SmbiosMemoryInfo {
         pos = next;
     }
 
+    if detect_windows_vm() && slots_total >= 16 {
+        return SmbiosMemoryInfo::default();
+    }
+
     SmbiosMemoryInfo {
         speed_mts,
         slots_used: (slots_used > 0).then_some(slots_used),
@@ -416,7 +421,28 @@ pub(super) fn query_physical_drive_hardware(drive_num: u32) -> PhysicalDriveHard
     {
         Some(len_info.Length as u64)
     } else {
-        None
+        // Fallback: IOCTL_DISK_GET_DRIVE_GEOMETRY_EX uses FILE_ANY_ACCESS and works with access=0.
+        let mut geom_ex = DISK_GEOMETRY_EX::default();
+        let mut geom_returned = 0_u32;
+        if unsafe {
+            DeviceIoControl(
+                handle,
+                IOCTL_DISK_GET_DRIVE_GEOMETRY_EX,
+                None,
+                0,
+                Some((&raw mut geom_ex).cast()),
+                u32::try_from(size_of::<DISK_GEOMETRY_EX>()).unwrap_or(0),
+                Some(&raw mut geom_returned),
+                None,
+            )
+        }
+        .is_ok()
+            && geom_ex.DiskSize > 0
+        {
+            Some(geom_ex.DiskSize as u64)
+        } else {
+            None
+        }
     };
 
     // SAFETY: closes handle opened by CreateFileW.
@@ -542,7 +568,12 @@ pub(super) fn query_windows_adapter_addresses() -> Vec<WinAdapterInfo> {
                     // SAFETY: family == AF_INET6 and length verified.
                     let sin6 = unsafe { sock.cast::<SOCKADDR_IN6>().read_unaligned() };
                     let ip = Ipv6Addr::from(unsafe { sin6.sin6_addr.u.Byte });
-                    ipv6_addresses.push(format!("{ip}/{}", ua.OnLinkPrefixLength));
+                    let scope_id = unsafe { sin6.Anonymous.sin6_scope_id };
+                    if (ip.segments()[0] & 0xFFC0) == 0xFE80 && scope_id > 0 {
+                        ipv6_addresses.push(format!("{ip}%{scope_id}/{}", ua.OnLinkPrefixLength));
+                    } else {
+                        ipv6_addresses.push(format!("{ip}/{}", ua.OnLinkPrefixLength));
+                    }
                 }
             }
             ua_ptr = ua.Next;

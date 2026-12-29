@@ -390,12 +390,19 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
             uRow.IsExpandable = filteredProcs.Count > 0;
             uRow.IsExpanded = isExpanded;
 
+            bool defaultZeroWindowsNetwork = snap.Host.Platform == PlatformId.Windows && snap.Networks.Count > 0;
+            MetricValue<double> userNet = user.NetworkBytesPerSec.IsAvailable
+                ? user.NetworkBytesPerSec
+                : defaultZeroWindowsNetwork
+                    ? MetricValue<double>.Available(0.0)
+                    : user.NetworkBytesPerSec;
+
             ApplyMetrics(
                 uRow,
                 user.CpuPct,
                 user.MemoryBytes,
                 user.DiskBytesPerSec,
-                user.NetworkBytesPerSec,
+                userNet,
                 totalRam,
                 palette,
                 isDark);
@@ -432,7 +439,9 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
                         ? MetricValue<double>.Available(
                             (proc.NetRxBytesPerSec.IsAvailable ? proc.NetRxBytesPerSec.Value : 0) +
                             (proc.NetTxBytesPerSec.IsAvailable ? proc.NetTxBytesPerSec.Value : 0))
-                        : MetricValue<double>.Unavailable(proc.NetRxBytesPerSec.Availability);
+                        : defaultZeroWindowsNetwork
+                            ? MetricValue<double>.Available(0.0)
+                            : MetricValue<double>.Unavailable(proc.NetRxBytesPerSec.Availability);
 
                     ApplyMetrics(pRow, proc.CpuPct, proc.MemoryWorkingBytes, disk, net, totalRam, palette, isDark);
                     desired.Add(pRow);

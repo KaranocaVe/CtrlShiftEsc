@@ -597,9 +597,11 @@ public sealed class TelemetryChartControl : Control
         public readonly SKPaint BadgeBorderPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = true, StrokeWidth = 1f };
         public readonly SKPaint BadgeTextPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = true };
 
-        public readonly SKPathEffect DashEffect = SKPathEffect.CreateDash([1.25f, 0.75f], 0f);
+        public readonly SKPathEffect DashEffect = SKPathEffect.CreateDash([1.5f, 1.0f], 0f);
         public readonly SKFont BadgeFontLatin = new(SkiaChartPrimitives.LatinTypeface, 11f) { Subpixel = true };
         public readonly SKFont BadgeFontCjk = new(SkiaChartPrimitives.CjkTypeface, 11f) { Subpixel = true };
+        public readonly SKFont ScaleRefFontLatin = new(SkiaChartPrimitives.LatinTypeface, 10.5f) { Subpixel = true };
+        public readonly SKFont ScaleRefFontCjk = new(SkiaChartPrimitives.CjkTypeface, 10.5f) { Subpixel = true };
 
         public float[] PrimaryScratch = new float[RingSeries.DefaultCapacity];
         public float[] SecondaryScratch = new float[RingSeries.DefaultCapacity];
@@ -655,6 +657,8 @@ public sealed class TelemetryChartControl : Control
                 DashEffect.Dispose();
                 BadgeFontLatin.Dispose();
                 BadgeFontCjk.Dispose();
+                ScaleRefFontLatin.Dispose();
+                ScaleRefFontCjk.Dispose();
             }
         }
     }
@@ -665,7 +669,7 @@ public sealed class TelemetryChartControl : Control
         RingSeries? secondarySeries,
         ChartRenderParams renderParams) : ICustomDrawOperation
     {
-        private static readonly ImmutableDashStyle SecondaryDashStyle = new([1.25, 0.75], 0.0);
+        private static readonly ImmutableDashStyle SecondaryDashStyle = new([1.5, 1.0], 0.0);
 
         private readonly ulong _primaryTick = primarySeries?.TickIndex ?? 0;
         private readonly ulong _secondaryTick = secondarySeries?.TickIndex ?? 0;
@@ -775,7 +779,7 @@ public sealed class TelemetryChartControl : Control
                 resources.BackgroundPaint.Color = bgSk;
                 canvas.DrawRect(0f, 0f, width, height, resources.BackgroundPaint);
 
-                var drawTopScaleLine = renderParams.ShowTopScaleLine && plotHeight >= 16f;
+                var drawTopScaleLine = renderParams.ShowTopScaleLine && !renderParams.IsSparkline && plotHeight >= 16f;
                 var topScaleY = drawTopScaleLine
                     ? SkiaChartPrimitives.SnapCenter(plotTop + (plotHeight * 0.10f) - invScaleY, scaleY, invScaleY, transY)
                     : 0f;
@@ -791,11 +795,6 @@ public sealed class TelemetryChartControl : Control
                     for (var r = 1; r < rows; r++)
                     {
                         var y = SkiaChartPrimitives.SnapCenter(plotTop + (plotHeight * r / rows), scaleY, invScaleY, transY);
-                        if (drawTopScaleLine && MathF.Abs(y - topScaleY) < invScaleY * 1.5f)
-                        {
-                            continue;
-                        }
-
                         resources.GridPath.MoveTo(plotLeft, y);
                         resources.GridPath.LineTo(plotRight, y);
                     }
@@ -832,8 +831,9 @@ public sealed class TelemetryChartControl : Control
                     canvas.DrawLine(plotLeft + onePx, topScaleY, plotRight - onePx, topScaleY, resources.ScaleLinePaint);
                 }
 
-                // Crisp Win11 1 physical-pixel hairline curves on both 1x and 2x DPI.
-                var seriesStrokeWidth = onePx;
+                // Crisp Win11 1px physical curves (slight boost on main charts prevents 50% subpixel
+                // antialiasing washout on flat horizontal curves like steady Memory usage).
+                var seriesStrokeWidth = renderParams.IsSparkline ? onePx : onePx * 1.15f;
 
                 // 2. Primary flat translucent area fill + crisp opaque stroke (gap-aware for float.NaN)
                 if (primaryCount > 0 && SkiaChartPrimitives.BuildSeriesPaths(
@@ -847,7 +847,11 @@ public sealed class TelemetryChartControl : Control
                     effectiveMax,
                     resources.PrimaryLinePath,
                     resources.PrimaryFillPath,
-                    buildFill: true))
+                    buildFill: true,
+                    snapY: !renderParams.IsSparkline,
+                    scaleY: scaleY,
+                    invScaleY: invScaleY,
+                    transY: transY))
                 {
                     resources.PrimaryFillPaint.Color = fillSk;
                     canvas.DrawPath(resources.PrimaryFillPath, resources.PrimaryFillPaint);
@@ -872,7 +876,11 @@ public sealed class TelemetryChartControl : Control
                         effectiveMax,
                         resources.SecondaryLinePath,
                         resources.SecondaryFillPath,
-                        buildFill: isFilledOverlay))
+                        buildFill: isFilledOverlay,
+                        snapY: !renderParams.IsSparkline,
+                        scaleY: scaleY,
+                        invScaleY: invScaleY,
+                        transY: transY))
                     {
                         if (isFilledOverlay)
                         {
@@ -882,7 +890,7 @@ public sealed class TelemetryChartControl : Control
 
                         resources.SecondaryStrokePaint.PathEffect = resources.DashEffect;
                         resources.SecondaryStrokePaint.Color = strokeSk;
-                        resources.SecondaryStrokePaint.StrokeWidth = seriesStrokeWidth;
+                        resources.SecondaryStrokePaint.StrokeWidth = onePx;
                         canvas.DrawPath(resources.SecondaryLinePath, resources.SecondaryStrokePaint);
                     }
                 }
@@ -892,15 +900,15 @@ public sealed class TelemetryChartControl : Control
                 {
                     var refValue = effectiveMax * 0.9;
                     var refLabel = FormatScaleReferenceValue(refValue, renderParams.UnitSuffix);
-                    var refFont = SkiaChartPrimitives.SelectFont(refLabel, resources.BadgeFontLatin, resources.BadgeFontCjk);
+                    var refFont = SkiaChartPrimitives.SelectFont(refLabel, resources.ScaleRefFontLatin, resources.ScaleRefFontCjk);
                     var labelWidth = refFont.MeasureText(refLabel);
                     var fm = refFont.Metrics;
                     var labelHeight = fm.Descent - fm.Ascent;
-                    var labelX = plotRight - labelWidth - 2.5f;
+                    var labelX = plotRight - labelWidth - 4.5f;
                     var placeAbove = (topScaleY - plotTop) >= (labelHeight + 4f);
                     var labelBaseline = placeAbove
                         ? topScaleY - 2.5f - fm.Descent
-                        : topScaleY - fm.Ascent + 2f;
+                        : topScaleY - fm.Ascent + 2.0f;
 
                     resources.BadgeTextPaint.Color = renderParams.IsDarkTheme
                         ? new SKColor(0xCD, 0xCD, 0xCD, 0xFF)
@@ -1103,7 +1111,7 @@ public sealed class TelemetryChartControl : Control
                     return string.Format(culture, "{0:0.#} MB{1}", value, perSec);
                 }
 
-                return string.Format(culture, "{0:0} KB{1}", Math.Round(value * 1024.0), perSec);
+                return string.Format(culture, "{0:0} KB{1}", Math.Round(value * 1000.0), perSec);
             }
 
             if (trimmedUnit.Equals("Kbps", StringComparison.OrdinalIgnoreCase))

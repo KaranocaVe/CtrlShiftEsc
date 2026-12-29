@@ -81,7 +81,11 @@ internal static class SkiaChartPrimitives
         float effectiveMax,
         SKPath linePath,
         SKPath? fillPath,
-        bool buildFill)
+        bool buildFill,
+        bool snapY = false,
+        float scaleY = 1f,
+        float invScaleY = 1f,
+        float transY = 0f)
     {
         linePath.Rewind();
         if (buildFill)
@@ -118,7 +122,10 @@ internal static class SkiaChartPrimitives
             int slot = startSlot + i;
             float x = plotLeft + (plotWidth * slot / intervals);
             float normalized = Math.Clamp(v / effectiveMax, 0f, 1f);
-            float y = plotTop + ((1f - normalized) * plotHeight);
+            float rawY = plotTop + ((1f - normalized) * plotHeight);
+            float y = snapY
+                ? Math.Clamp(SnapCenter(rawY, scaleY, invScaleY, transY), plotTop, plotBottom)
+                : rawY;
 
             if (!inSegment)
             {

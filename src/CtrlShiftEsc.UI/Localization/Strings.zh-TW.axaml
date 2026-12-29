@@ -241,6 +241,7 @@
   <sys:String x:Key="Str.Perf.Send">傳送</sys:String>
   <sys:String x:Key="Str.Perf.Receive">接收</sys:String>
   <sys:String x:Key="Str.Perf.AdapterName">介面卡名稱</sys:String>
+  <sys:String x:Key="Str.Perf.DnsName">DNS 名稱</sys:String>
   <sys:String x:Key="Str.Perf.Ssid">SSID</sys:String>
   <sys:String x:Key="Str.Perf.ConnectionType">連線類型</sys:String>
   <sys:String x:Key="Str.Perf.SignalStrength">訊號強度</sys:String>

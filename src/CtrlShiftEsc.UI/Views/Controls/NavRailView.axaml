@@ -16,7 +16,7 @@
             IsVisible="{Binding ShowHamburger, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}"
             Command="{Binding ToggleNavPaneCommand}"
             ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
-      <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
+      <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="15" Height="10" />
     </Button>
 
     <!-- Primary 7 Pages (40 DIP vertical pitch: Height=36, Margin=4,2) -->
@@ -50,7 +50,7 @@
                              Width="184"
                              HorizontalAlignment="Left"
                              VerticalAlignment="Center"
-                             Margin="4,-1,8,-1"
+                             Margin="4,2,8,0"
                              TextTrimming="CharacterEllipsis" />
                 </Panel>
               </Grid>
@@ -60,8 +60,8 @@
       </ItemsControl>
     </ScrollViewer>
 
-    <!-- Footer: Settings (Win11 25H2 parity, ~10 DIP bottom clearance) -->
-    <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,10">
+    <!-- Footer: Settings (Win11 25H2 parity, ~6 DIP bottom clearance) -->
+    <StackPanel Grid.Row="2" Spacing="0" Margin="0,0,0,6">
       <Button x:Name="SettingsNavButton"
               Classes="nav-item"
               Margin="4,2,4,0"
@@ -84,7 +84,7 @@
                        Width="184"
                        HorizontalAlignment="Left"
                        VerticalAlignment="Center"
-                       Margin="4,-1,8,-1"
+                       Margin="4,2,8,0"
                        TextTrimming="CharacterEllipsis" />
           </Panel>
         </Grid>

@@ -23,6 +23,9 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
+    <Style Selector="Border.window-frame.win-mica-scrim">
+      <Setter Property="Background" Value="{DynamicResource CseWindowsMicaScrimBrush}" />
+    </Style>
     <Style Selector="Border.window-frame.win11-chrome">
       <Setter Property="Background" Value="{DynamicResource CseMicaBackdropBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource CseWindowBorderBrush}" />
@@ -44,9 +47,9 @@
           Classes="window-frame"
           Classes.win11-chrome="{Binding UseCustomWin11Chrome}"
           Classes.maximized="{Binding IsMaximized}">
-    <Grid RowDefinitions="48,*">
+    <Grid RowDefinitions="51.5,*">
 
-    <!-- ===================== INTEGRATED WIN11 25H2 TITLE BAR (48 DIP) ===================== -->
+    <!-- ===================== INTEGRATED WIN11 25H2 TITLE BAR (51.5 DIP + 0.5px DWM top = 52 DIP) ===================== -->
     <Panel Grid.Row="0"
            x:Name="TitleBarGrid"
            Background="Transparent"
@@ -64,7 +67,7 @@
                   IsVisible="{Binding IsNavMinimalMode}"
                   Command="{Binding ToggleNavPaneCommand}"
                   ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
-            <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="16" Height="16" />
+            <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="15" Height="10" />
           </Button>
 
           <!-- App Icon (native Taskmgr.exe icon on Windows at runtime; shared clean-room MIT waveform card on macOS/Linux) -->
@@ -73,15 +76,16 @@
                  Height="16"
                  Stretch="Uniform"
                  VerticalAlignment="Center"
-                 Margin="15,0,26,0"
+                 Margin="15,-6,25,0"
                  IsHitTestVisible="False" />
 
-          <!-- App Title: 12px Regular @ x=57, trims cleanly at 480 DIP minimum width, dims when window is inactive -->
+          <!-- App Title: 12px Regular @ x=56, trims cleanly at 480 DIP minimum width, dims when window is inactive -->
           <TextBlock x:Name="AppTitleText"
                      Text="{DynamicResource Str.App.Title}"
                      FontFamily="{DynamicResource CseUiFontFamily}"
                      FontSize="12"
                      FontWeight="Normal"
+                     Margin="0,0.5,0,0"
                      Padding="0,0,12,0"
                      TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource CseTitleTextForegroundBrush}"
@@ -94,21 +98,21 @@
                 x:Name="SearchShellBorder"
                 Classes="search-shell"
                 IsVisible="{Binding IsSearchEnabled}"
-                MaxWidth="368"
+                MaxWidth="366.5"
                 MinWidth="80"
                 Height="32"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
-                Margin="8,0,8,0">
+                Margin="8.5,0,35.5,0">
           <Panel>
             <!-- Outer 1px border & fill behind the bottom accent underline so focused 2px bar cleanly covers the bottom edge -->
             <Border Classes="search-frame" IsHitTestVisible="False" />
 
-            <Grid ColumnDefinitions="Auto,*,Auto" Margin="1">
+            <Grid ColumnDefinitions="Auto,*,33.5" Margin="1">
               <PathIcon Grid.Column="0"
                         Data="{DynamicResource Icon.Search.Regular}"
                         Width="11" Height="11"
-                        Margin="14,0,16,0"
+                        Margin="14.5,0,20.5,0"
                         VerticalAlignment="Center"
                         Foreground="{DynamicResource CseTextSecondaryBrush}"
                         IsHitTestVisible="False" />
@@ -119,19 +123,24 @@
                        Text="{Binding SearchQuery, Mode=TwoWay}"
                        PlaceholderText="{Binding SearchPlaceholder}"
                        IsEnabled="{Binding IsSearchEnabled}"
-                       Padding="0,5,4,5" />
+                       Padding="0,3.5,4,6.5" />
 
               <Button Grid.Column="2"
+                      x:Name="ClearSearchButton"
                       Classes="icon-btn"
                       Width="28" Height="28"
                       MinWidth="28" MinHeight="28"
-                      Margin="0,0,2,0"
+                      Margin="0,0,5,0"
                       VerticalAlignment="Center"
                       Click="OnClearSearchClick"
                       IsVisible="{Binding SearchQuery, Converter={x:Static helpers:UiConverters.StringNotEmpty}}"
                       ToolTip.Tip="{DynamicResource Str.App.ClearSearch}">
-                <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="10" Height="10"
-                          Foreground="{DynamicResource CseTextSecondaryBrush}" />
+                <Canvas Width="9" Height="9" UseLayoutRounding="True" IsHitTestVisible="False">
+                  <Path Data="M 0.5,0.5 L 8.5,8.5 M 8.5,0.5 L 0.5,8.5"
+                        Stroke="{DynamicResource CseTextSecondaryBrush}"
+                        StrokeThickness="1"
+                        StrokeLineCap="Flat" />
+                </Canvas>
               </Button>
             </Grid>
 
@@ -160,6 +169,7 @@
           <!-- Pixel-exact Windows 11 46x32 top-aligned caption buttons (Windows seamless Mica & macOS/Linux Windows11 chrome) -->
           <StackPanel Orientation="Horizontal"
                       VerticalAlignment="Top"
+                      Margin="0,0,0.5,0"
                       UseLayoutRounding="True"
                       IsVisible="{Binding ShowWin11CaptionButtons}">
             <!-- Minimize -->
@@ -202,9 +212,10 @@
                     Click="OnCloseClick"
                     ToolTip.Tip="{DynamicResource Str.Window.Close}">
               <Canvas Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
-                <Path Data="M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5"
+                <Path Data="M 0.35,0.35 L 9.65,9.65 M 9.65,0.35 L 0.35,9.65"
                       Stroke="{Binding $parent[Button].Foreground}"
-                      StrokeThickness="1" />
+                      StrokeThickness="1"
+                      StrokeLineCap="Flat" />
               </Canvas>
             </Button>
           </StackPanel>
@@ -262,21 +273,31 @@
       <Panel x:Name="OverlayDrawerHost"
              Grid.Column="0"
              Grid.ColumnSpan="2"
+             ClipToBounds="True"
              IsVisible="False">
         <Border x:Name="OverlayDrawerBackdrop"
                 Background="Transparent"
                 PointerPressed="OnOverlayBackdropPointerPressed" />
+        <!-- Split uniform BorderThickness=0 outer shadow host from non-layout-shifting sibling hairline border
+             so Avalonia's RoundedRect BoxShadow renders cleanly without pushing NavRail items down by 1 DIP. -->
         <Border x:Name="OverlayDrawerCard"
                 Width="240"
                 HorizontalAlignment="Left"
                 Background="{DynamicResource CseFlyoutBackgroundBrush}"
-                BorderBrush="{DynamicResource CseFlyoutBorderBrush}"
-                BorderThickness="0,1,1,1"
-                CornerRadius="0,8,8,0"
-                BoxShadow="{DynamicResource CseFlyoutShadow}">
-          <controls:NavRailView x:Name="OverlayNavRail"
-                                ShowLabels="True"
-                                ShowHamburger="True" />
+                BorderThickness="0"
+                CornerRadius="0,8,0,0"
+                BoxShadow="{DynamicResource CseDrawerShadow}">
+          <Panel>
+            <Border CornerRadius="0,8,0,0" ClipToBounds="True">
+              <controls:NavRailView x:Name="OverlayNavRail"
+                                    ShowLabels="True"
+                                    ShowHamburger="True" />
+            </Border>
+            <Border BorderBrush="{DynamicResource CseFlyoutBorderBrush}"
+                    BorderThickness="0,1,1,0"
+                    CornerRadius="0,8,0,0"
+                    IsHitTestVisible="False" />
+          </Panel>
         </Border>
       </Panel>
     </Grid>

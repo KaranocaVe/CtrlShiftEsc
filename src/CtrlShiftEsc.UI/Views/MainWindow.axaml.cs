@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -27,6 +29,7 @@ public partial class MainWindow : Window
     private PixelPoint _lastNormalPosition;
     private Size _lastNormalSize = new(1180, 740);
     private bool _hasNormalBounds;
+    private TextPresenter? _searchTextPresenter;
 
     public MainWindow()
     {
@@ -55,6 +58,58 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnWindowPreviewPointerPressed, RoutingStrategies.Tunnel);
+        GlobalSearchBox.TemplateApplied += OnSearchBoxTemplateApplied;
+        GlobalSearchBox.TextChanged += (_, _) => UpdateClearSearchButtonVisibility();
+    }
+
+    private void OnSearchBoxTemplateApplied(object? sender, TemplateAppliedEventArgs e)
+    {
+        if (_searchTextPresenter is not null)
+        {
+            _searchTextPresenter.PropertyChanged -= OnSearchPresenterPropertyChanged;
+        }
+
+        _searchTextPresenter = e.NameScope.Find<TextPresenter>("PART_TextPresenter");
+        if (_searchTextPresenter is not null)
+        {
+            _searchTextPresenter.PropertyChanged += OnSearchPresenterPropertyChanged;
+        }
+
+        UpdateClearSearchButtonVisibility();
+    }
+
+    private void OnSearchPresenterPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TextPresenter.PreeditTextProperty)
+        {
+            string? preedit = _searchTextPresenter?.PreeditText;
+            UpdateClearSearchButtonVisibility();
+            _vm?.SetLivePreeditFilter(preedit);
+        }
+    }
+
+    private void UpdateClearSearchButtonVisibility()
+    {
+        if (ClearSearchButton is null)
+        {
+            return;
+        }
+
+        bool hasText = !string.IsNullOrEmpty(GlobalSearchBox.Text) ||
+                       !string.IsNullOrEmpty(_searchTextPresenter?.PreeditText);
+        ClearSearchButton.IsVisible = hasText;
+    }
+
+    private void UpdateProportionalSearchBoxWidth(double windowWidth)
+    {
+        if (SearchShellBorder is null || !double.IsFinite(windowWidth) || windowWidth <= 0)
+        {
+            return;
+        }
+
+        // Win11 25H2 FilterControl tracks ~33.95% of window width (clamped 80..366.5 DIP),
+        // matching 366.5 DIP at 1087 DIP wide and 260.5 DIP at 767 DIP narrow.
+        SearchShellBorder.MaxWidth = Math.Clamp(Math.Round(windowWidth * 0.3395 * 2.0) / 2.0, 80.0, 366.5);
     }
 
     private void OnWindowPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -119,9 +174,10 @@ public partial class MainWindow : Window
 
     private void ApplyBackdropTransparency()
     {
-        if (OperatingSystem.IsWindows() &&
-            (ActualTransparencyLevel == WindowTransparencyLevel.Mica ||
-             ActualTransparencyLevel == WindowTransparencyLevel.AcrylicBlur))
+        bool winMicaActive = OperatingSystem.IsWindows() &&
+                             (ActualTransparencyLevel == WindowTransparencyLevel.Mica ||
+                              ActualTransparencyLevel == WindowTransparencyLevel.AcrylicBlur);
+        if (winMicaActive)
         {
             Background = Brushes.Transparent;
             // Extend DWM Mica across the full window including y=0..32 custom titlebar (official Win11 Mica pattern).
@@ -145,10 +201,12 @@ public partial class MainWindow : Window
             ClearValue(BackgroundProperty);
         }
 
-        // Prevent opaque corner artifacts outside CornerRadius="8" on Linux X11 compositors without RGBA alpha.
+        // Prevent opaque corner artifacts outside CornerRadius="8" on Linux X11 compositors without RGBA alpha,
+        // and apply subtle neutral chroma scrim over Windows DWM Mica to match WinUI 3 MicaController saturation.
         // Guard against null because Win32 fires ActualTransparencyLevelChanged mid-InitializeComponent().
         if (WindowFrameBorder is not null)
         {
+            WindowFrameBorder.Classes.Set("win-mica-scrim", winMicaActive);
             bool noAlphaCorner = !OperatingSystem.IsWindows() &&
                                  (_vm?.UseCustomWin11Chrome ?? false) &&
                                  ActualTransparencyLevel != WindowTransparencyLevel.Transparent;
@@ -178,7 +236,9 @@ public partial class MainWindow : Window
             SyncOverlayDrawer(vm.IsOverlayDrawerOpen, animate: false);
 
             RestoreWindowBounds(vm.Settings.Current.WindowBounds);
-            vm.UpdateResponsiveLayout(Bounds.Width > 0 ? Bounds.Width : Width);
+            double initWidth = Bounds.Width > 0 ? Bounds.Width : Width;
+            vm.UpdateResponsiveLayout(initWidth);
+            UpdateProportionalSearchBoxWidth(initWidth);
             vm.StartPolling();
         }
     }
@@ -482,6 +542,7 @@ public partial class MainWindow : Window
         }
 
         _vm?.UpdateResponsiveLayout(e.NewSize.Width);
+        UpdateProportionalSearchBoxWidth(e.NewSize.Width);
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)

@@ -698,9 +698,9 @@ pub(super) fn collect_scm_services(
                 );
                 for e in entries {
                     // Skip non-instanced per-user service templates (SERVICE_USER_SERVICE 0x40 without
-                    // SERVICE_USERSERVICE_INSTANCE 0x100) to match native Win11 Task Manager's Services tab.
+                    // SERVICE_USERSERVICE_INSTANCE 0x80) to match native Win11 Task Manager's Services tab.
                     let st_bits = e.ServiceStatusProcess.dwServiceType.0;
-                    if (st_bits & 0x40) != 0 && (st_bits & 0x100) == 0 {
+                    if (st_bits & 0x40) != 0 && (st_bits & 0x80) == 0 {
                         continue;
                     }
                     let name = pwstr_to_string(e.lpServiceName);

@@ -364,8 +364,8 @@ public sealed class PerformanceAndAnimationTests
         DispatcherPump.Flush();
         Assert.Contains(expanderChevrons, c => !c.Classes.Contains("expanded"));
 
-        // Verify responsive OverlayDrawerHost toggles synchronously under headless MotionPolicy.
-        window.Width = 760;
+        // Verify responsive OverlayDrawerHost toggles synchronously under headless MotionPolicy (<=640 DIP).
+        window.Width = 600;
         window.CaptureRenderedFrame();
         DispatcherPump.Flush();
         Panel? overlayHost = window.FindControl<Panel>("OverlayDrawerHost");
@@ -464,9 +464,9 @@ public sealed class PerformanceAndAnimationTests
         Assert.NotNull(resizeSvcStatus);
         double origStatusW = vm.ServicesVm.StatusColWidth;
         double origGroupW = vm.ServicesVm.GroupColWidth;
-        resizeSvcStatus!(+30);
-        Assert.Equal(origStatusW + 30.0, vm.ServicesVm.StatusColWidth);
-        Assert.Equal(origGroupW - 30.0, vm.ServicesVm.GroupColWidth);
+        resizeSvcStatus!(+15);
+        Assert.Equal(origStatusW + 15.0, vm.ServicesVm.StatusColWidth);
+        Assert.Equal(origGroupW - 15.0, vm.ServicesVm.GroupColWidth);
         resizeSvcStatus!(0); // returning cursor to drag origin restores exact starting widths
         Assert.Equal(origStatusW, vm.ServicesVm.StatusColWidth);
         Assert.Equal(origGroupW, vm.ServicesVm.GroupColWidth);

@@ -62,9 +62,15 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
     [NotifyPropertyChangedFor(nameof(IsSelectedEfficiencyMode))]
     [NotifyPropertyChangedFor(nameof(CanOpenFileLocation))]
     [NotifyPropertyChangedFor(nameof(CanGoToDetails))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedExpandable))]
+    [NotifyPropertyChangedFor(nameof(CanExpandSelected))]
+    [NotifyPropertyChangedFor(nameof(CanCollapseSelected))]
     private ProcessRowViewModel? _selectedRow;
 
     public bool IsSelectedEfficiencyMode => SelectedRow?.IsEfficiencyMode ?? false;
+    public bool IsSelectedExpandable => SelectedRow is { IsExpandable: true };
+    public bool CanExpandSelected => SelectedRow is { IsExpandable: true, IsExpanded: false };
+    public bool CanCollapseSelected => SelectedRow is { IsExpandable: true, IsExpanded: true };
 
     [ObservableProperty] private string _totalCpuSummary = "0%";
     [ObservableProperty] private string _totalMemorySummary = "0%";
@@ -84,8 +90,7 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
     [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
     private bool _showPowerColumn;
 
-    public Thickness NetworkCellBorderThickness =>
-        (ShowGpuColumn || ShowPowerColumn) ? new Thickness(0, 0, 1, 0) : new Thickness(0);
+    public Thickness NetworkCellBorderThickness => new(0, 0, 1, 0);
 
     public Thickness GpuCellBorderThickness =>
         ShowPowerColumn ? new Thickness(0, 0, 1, 0) : new Thickness(0);
@@ -111,11 +116,11 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
-    private double _memoryColWidth = 84;
+    private double _memoryColWidth = OperatingSystem.IsMacOS() ? 80 : 73;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
-    private double _diskColWidth = 84;
+    private double _diskColWidth = 73;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
@@ -296,7 +301,7 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
         NameColWidth = 360;
         StatusColWidth = 120;
         CpuColWidth = 73;
-        MemoryColWidth = 73;
+        MemoryColWidth = OperatingSystem.IsMacOS() ? 80 : 73;
         DiskColWidth = 73;
         NetworkColWidth = 73;
         GpuColWidth = 73;
@@ -427,8 +432,9 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
     }
 
     [RelayCommand]
-    private void ToggleRowExpanded(ProcessRowViewModel? row)
+    private void ToggleRowExpanded(ProcessRowViewModel? row = null)
     {
+        row ??= SelectedRow;
         if (row is null || !row.IsExpandable)
         {
             return;
@@ -444,6 +450,9 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
             _expandedKeys.Add(row.RowKey);
             row.IsExpanded = true;
         }
+
+        OnPropertyChanged(nameof(CanExpandSelected));
+        OnPropertyChanged(nameof(CanCollapseSelected));
 
         _pendingAnchorRow = row;
         try

@@ -90,17 +90,87 @@ public sealed partial class DetailsViewModel : ObservableObject
     [ObservableProperty] private string _countText = string.Empty;
     [ObservableProperty] private bool _isEmptyState;
 
-    [ObservableProperty] private double _nameColWidth = 145;
-    [ObservableProperty] private double _pidColWidth = 50;
-    [ObservableProperty] private double _statusColWidth = 76;
-    [ObservableProperty] private double _userColWidth = 80;
-    [ObservableProperty] private double _cpuColWidth = 40;
-    [ObservableProperty] private double _memoryColWidth = 124;
-    [ObservableProperty] private double _threadsColWidth = 54;
-    [ObservableProperty] private double _handlesColWidth = 82;
-    [ObservableProperty] private double _priorityColWidth = 86;
-    [ObservableProperty] private double _archColWidth = 64;
-    [ObservableProperty] private double _uacColWidth = 88;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _nameColWidth = 145;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _pidColWidth = 50;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _statusColWidth = 76;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _userColWidth = 80;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _cpuColWidth = 40;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _memoryColWidth = 124;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _threadsColWidth = 54;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _handlesColWidth = 64;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _priorityColWidth = 74;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _archColWidth = 64;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _uacColWidth = 88;
+
+    [ObservableProperty]
+    private double _descriptionColWidth = 160;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showThreadsColumn;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showHandlesColumn;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showPriorityColumn;
+
+    public double FixedColumnsWidth =>
+        NameColWidth + PidColWidth + StatusColWidth + UserColWidth + CpuColWidth +
+        MemoryColWidth +
+        (ShowThreadsColumn ? ThreadsColWidth : 0) +
+        (ShowHandlesColumn ? HandlesColWidth : 0) +
+        (ShowPriorityColumn ? PriorityColWidth : 0) +
+        ArchColWidth +
+        (ShowUacColumn ? UacColWidth : 0);
+
+    public void UpdateDescriptionColumnForViewport(double viewportWidth)
+    {
+        if (!double.IsFinite(viewportWidth) || viewportWidth <= 0)
+        {
+            return;
+        }
+
+        double target = Math.Max(72.0, Math.Floor(viewportWidth) - FixedColumnsWidth);
+        if (Math.Abs(DescriptionColWidth - target) > 0.25)
+        {
+            DescriptionColWidth = target;
+        }
+    }
 
     public bool IsSortedByName => SortColumn == "Name";
     public bool IsSortedByPid => SortColumn == "Pid";
@@ -192,7 +262,7 @@ public sealed partial class DetailsViewModel : ObservableObject
                     continue;
                 }
 
-                Bitmap? icon = NativeIconProvider.TryGetIcon(proc.ExePath);
+                Bitmap? icon = NativeIconProvider.TryGetSmallIcon(proc.ExePath);
                 if (!ReferenceEquals(row.AppIcon, icon))
                 {
                     row.AppIcon = icon;
@@ -256,13 +326,26 @@ public sealed partial class DetailsViewModel : ObservableObject
         StatusColWidth = 76;
         UserColWidth = 80;
         CpuColWidth = 40;
-        MemoryColWidth = 86;
+        MemoryColWidth = 124;
         ThreadsColWidth = 54;
-        HandlesColWidth = 74;
+        HandlesColWidth = 64;
         PriorityColWidth = 74;
         ArchColWidth = 64;
         UacColWidth = 88;
+        DescriptionColWidth = 160;
+        ShowThreadsColumn = false;
+        ShowHandlesColumn = false;
+        ShowPriorityColumn = false;
     }
+
+    [RelayCommand]
+    private void ToggleThreadsColumn() => ShowThreadsColumn = !ShowThreadsColumn;
+
+    [RelayCommand]
+    private void ToggleHandlesColumn() => ShowHandlesColumn = !ShowHandlesColumn;
+
+    [RelayCommand]
+    private void TogglePriorityColumn() => ShowPriorityColumn = !ShowPriorityColumn;
 
     [RelayCommand]
     private void RunNewTask() => _host.OpenRunNewTaskDialog();
@@ -585,7 +668,7 @@ public sealed partial class DetailsViewModel : ObservableObject
             row.IsSuspended = proc.Status is ProcessStatus.Suspended or ProcessStatus.Stopped;
             row.IsEfficiencyMode = proc.EfficiencyMode.IsAvailable && proc.EfficiencyMode.Value;
             row.IsCritical = PlatformFormatter.IsCriticalProcess(proc);
-            row.AppIcon = NativeIconProvider.TryGetIcon(proc.ExePath);
+            row.AppIcon = NativeIconProvider.TryGetSmallIcon(proc.ExePath);
 
             row.SortCpu = proc.CpuPct.IsAvailable ? proc.CpuPct.Value : -1;
             row.SortMemory = proc.MemoryWorkingBytes.IsAvailable ? proc.MemoryWorkingBytes.Value : 0UL;

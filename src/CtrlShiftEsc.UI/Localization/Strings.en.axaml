@@ -241,6 +241,7 @@
   <sys:String x:Key="Str.Perf.Send">Send</sys:String>
   <sys:String x:Key="Str.Perf.Receive">Receive</sys:String>
   <sys:String x:Key="Str.Perf.AdapterName">Adapter name</sys:String>
+  <sys:String x:Key="Str.Perf.DnsName">DNS name</sys:String>
   <sys:String x:Key="Str.Perf.Ssid">SSID</sys:String>
   <sys:String x:Key="Str.Perf.ConnectionType">Connection type</sys:String>
   <sys:String x:Key="Str.Perf.SignalStrength">Signal strength</sys:String>

@@ -18,7 +18,7 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
 {
     private const int FullWidth = 1180;
     private const int FullHeight = 740;
-    private const int CompactWidth = 760;
+    private const int CompactWidth = 600;
     private const int CompactHeight = 620;
     private const double MaxDarkMeanLuminance = 80.0;
     private const double MinLightMeanLuminance = 180.0;
@@ -99,7 +99,7 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
                 darkFull.DiffFraction(lightFull) > 0.70,
                 $"Light and Dark renders should differ substantially (diff={darkFull.DiffFraction(lightFull):P1}).");
 
-            // 3. Compact Breakpoint (760x620) retains 48px icon strip and toggles cleanly
+            // 3. Compact Breakpoint (600x620, below 641px Win11 inline threshold) retains 48px icon strip and toggles cleanly
             ApplyThemeAndLanguage(app, vm, AppThemeOption.Dark, "en");
             window.Width = CompactWidth;
             window.Height = CompactHeight;

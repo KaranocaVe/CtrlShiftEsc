@@ -5,6 +5,15 @@
              x:Class="CtrlShiftEsc.UI.Views.Performance.CpuDetailView"
              x:DataType="vm:PerformanceViewModel">
 
+  <UserControl.Styles>
+    <Style Selector="Grid.cpu-caption-row">
+      <Setter Property="Margin" Value="2,9,0,3" />
+    </Style>
+    <Style Selector="Grid.cpu-caption-row.multi-core">
+      <Setter Property="Margin" Value="4,9,2,3" />
+    </Style>
+  </UserControl.Styles>
+
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -24,7 +33,10 @@
                  ToolTip.Tip="{Binding CpuModelName}" />
     </Grid>
 
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,7,0,4">
+    <Grid Grid.Row="1"
+          Classes="cpu-caption-row"
+          Classes.multi-core="{Binding ShowLogicalProcessors}"
+          ColumnDefinitions="*,Auto">
       <TextBlock Grid.Column="0" Text="{Binding CpuChartTopLeftLabel}" Classes="chart-axis" />
       <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
     </Grid>
@@ -32,6 +44,7 @@
     <Panel Grid.Row="2" MinHeight="200">
       <controls:TelemetryChartControl x:Name="CpuChart"
                                       IsVisible="{Binding !ShowLogicalProcessors}"
+                                      Margin="2,0,0,0"
                                       PrimarySeries="{Binding CpuOverallSeries}"
                                       SecondarySeries="{Binding CpuKernelSeries}"
                                       SecondaryStyle="{Binding CpuSecondaryStyle}"
@@ -46,7 +59,7 @@
 
       <controls:MultiCoreGridControl x:Name="CpuMultiCoreGrid"
                                      IsVisible="{Binding ShowLogicalProcessors}"
-                                     Margin="0,0,0,26"
+                                     Margin="4,0,2,26"
                                      SeriesList="{Binding CoreSeriesList}"
                                      KernelSeriesList="{Binding CoreKernelSeriesList}"
                                      ShowKernelTimes="{Binding ShowKernelTimes}"
@@ -56,17 +69,17 @@
                                      GridColor="{DynamicResource CseChartGridColor}" />
     </Panel>
 
-    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,20" IsVisible="{Binding !ShowLogicalProcessors}">
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="2,2,0,11" IsVisible="{Binding !ShowLogicalProcessors}">
       <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
       <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
     </Grid>
 
     <!-- Authentic Win11 25H2 Two-Column Dynamic KPIs + Static Hardware Metadata -->
-    <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="16" VerticalAlignment="Bottom">
+    <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="2,0,0,3" VerticalAlignment="Bottom">
       <!-- Left Dynamic KPIs (6-KPI Win11 layout + optional Temperature/Power sensors; tight Win11 proportions) -->
-      <StackPanel Grid.Column="0" Spacing="7" VerticalAlignment="Top">
-        <StackPanel Orientation="Horizontal" Spacing="16">
-          <StackPanel MinWidth="44">
+      <StackPanel Grid.Column="0" Spacing="11" VerticalAlignment="Top">
+        <StackPanel Orientation="Horizontal" Spacing="15">
+          <StackPanel MinWidth="41">
             <TextBlock Text="{DynamicResource Str.Perf.Utilization}" Classes="kpi-label" />
             <TextBlock Text="{Binding CpuUtilizationText}" Classes="kpi-value" />
           </StackPanel>
@@ -76,16 +89,16 @@
           </StackPanel>
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal" Spacing="16">
-          <StackPanel MinWidth="44">
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <StackPanel MinWidth="41">
             <TextBlock Text="{DynamicResource Str.Perf.Processes}" Classes="kpi-label" />
             <TextBlock Text="{Binding CpuProcessesText}" Classes="kpi-value" />
           </StackPanel>
-          <StackPanel MinWidth="54">
+          <StackPanel MinWidth="52">
             <TextBlock Text="{DynamicResource Str.Perf.Threads}" Classes="kpi-label" />
             <TextBlock Text="{Binding CpuThreadsText}" Classes="kpi-value" />
           </StackPanel>
-          <StackPanel MinWidth="64" IsVisible="{Binding ShowCpuHandles}" ToolTip.Tip="{Binding CpuHandlesTooltip}">
+          <StackPanel MinWidth="48" IsVisible="{Binding ShowCpuHandles}" ToolTip.Tip="{Binding CpuHandlesTooltip}">
             <TextBlock Text="{Binding CpuHandlesLabel}" Classes="kpi-label" TextTrimming="CharacterEllipsis" />
             <TextBlock Text="{Binding CpuHandlesText}" Classes="kpi-value" />
           </StackPanel>
@@ -114,7 +127,7 @@
       <Grid Grid.Column="1"
             ColumnDefinitions="Auto,*"
             RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
-            ColumnSpacing="12"
+            ColumnSpacing="14"
             VerticalAlignment="Top">
         <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowCpuBaseSpeed}">
           <TextBlock Text="{DynamicResource Str.Perf.BaseSpeed}" Classes="kpi-label" />
@@ -158,11 +171,11 @@
         </StackPanel>
         <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding CpuL1CacheText}" Classes="perf-meta-value" Margin="0,0,0,3" ToolTip.Tip="{Binding CpuL1Tooltip}" />
 
-        <StackPanel Grid.Row="7" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
+        <StackPanel Grid.Row="7" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowCpuL2Cache}">
           <TextBlock Text="{DynamicResource Str.Perf.L2Cache}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding CpuL2CacheText}" Classes="perf-meta-value" Margin="0,0,0,3" ToolTip.Tip="{Binding CpuL2Tooltip}" />
+        <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding CpuL2CacheText}" Classes="perf-meta-value" Margin="0,0,0,3" IsVisible="{Binding ShowCpuL2Cache}" ToolTip.Tip="{Binding CpuL2Tooltip}" />
 
         <StackPanel Grid.Row="8" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowCpuL3Cache}">
           <TextBlock Text="{DynamicResource Str.Perf.L3Cache}" Classes="kpi-label" />

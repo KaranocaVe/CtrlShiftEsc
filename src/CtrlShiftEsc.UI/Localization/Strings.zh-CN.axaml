@@ -241,6 +241,7 @@
   <sys:String x:Key="Str.Perf.Send">发送</sys:String>
   <sys:String x:Key="Str.Perf.Receive">接收</sys:String>
   <sys:String x:Key="Str.Perf.AdapterName">适配器名称</sys:String>
+  <sys:String x:Key="Str.Perf.DnsName">DNS 名称</sys:String>
   <sys:String x:Key="Str.Perf.Ssid">SSID</sys:String>
   <sys:String x:Key="Str.Perf.ConnectionType">连接类型</sys:String>
   <sys:String x:Key="Str.Perf.SignalStrength">信号强度</sys:String>
@@ -348,7 +349,7 @@
   <sys:String x:Key="Str.Settings.ShowHistoryAllProcessesDesc">在应用历史记录中包含后台进程和命令行工具。</sys:String>
   <sys:String x:Key="Str.Settings.ConfirmEndCritical">结束关键进程前要求确认</sys:String>
   <sys:String x:Key="Str.Settings.ConfirmEndCriticalDesc">终止系统关键进程或进程树前弹出安全确认提示。</sys:String>
-  <sys:String x:Key="Str.Settings.ConfirmEfficiencyMode">启用效率模式前要求确认</sys:String>
+  <sys:String x:Key="Str.Settings.ConfirmEfficiencyMode">应用效率模式前询问我</sys:String>
   <sys:String x:Key="Str.Settings.ConfirmEfficiencyModeDesc">对进程启用节流降权前显示说明提示。</sys:String>
 
   <sys:String x:Key="Str.Settings.DiagnosticLogging">诊断日志</sys:String>
@@ -407,7 +408,7 @@
   <sys:String x:Key="Str.Dialog.Ok">确定</sys:String>
   <sys:String x:Key="Str.Dialog.Cancel">取消</sys:String>
   <sys:String x:Key="Str.Dialog.Close">关闭</sys:String>
-  <sys:String x:Key="Str.Dialog.Browse">浏览...</sys:String>
+  <sys:String x:Key="Str.Dialog.Browse">浏览(B)...</sys:String>
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">不再询问</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">新建任务</sys:String>

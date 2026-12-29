@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Primitives;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -48,9 +49,25 @@ public partial class App : Application
             {
                 topLevel.UseLayoutRounding = true;
                 TextOptions.SetTextRenderingMode(topLevel, TextRenderingMode.Antialias);
+                WindowPlatformHelper.ApplyWindowsPopupRoundedCorners(topLevel);
             },
             Avalonia.Interactivity.RoutingStrategies.Direct,
             handledEventsToo: true);
+
+        // Route MenuFlyout popups through Avalonia's window OverlayLayer so they render
+        // crisp WinUI 3 downward-biased ThemeShadow without heavy DWM top-level window shadows.
+        // Disable SlideX so right-aligned shadow bleed padding does not shove the flyout card left.
+        Popup.ChildProperty.Changed.AddClassHandler<Popup>(
+            static (popup, e) =>
+            {
+                if (e.NewValue is MenuFlyoutPresenter)
+                {
+                    popup.ShouldUseOverlayLayer = true;
+                    popup.PlacementConstraintAdjustment =
+                        Avalonia.Controls.Primitives.PopupPositioning.PopupPositionerConstraintAdjustment.FlipY |
+                        Avalonia.Controls.Primitives.PopupPositioning.PopupPositionerConstraintAdjustment.SlideY;
+                }
+            });
     }
 
     public static Func<App, (ICoreClient Client, SettingsService Settings, AppHistoryStore History, AppLaunchOptions Options)>? BootstrapFactory { get; set; }
@@ -66,21 +83,28 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
 
-        // On Windows 11, promote crisp Segoe UI + Microsoft YaHei UI (avoids Skia resolving thin
-        // optical Display masters on Segoe UI Variable) and override Fluent2Theme's Inter fallback.
+        // On Windows 11, promote locale-matched Windows NONCLIENTMETRICS UI font so CJK locales
+        // (e.g. zh-CN Microsoft YaHei UI) render Latin digits/names at the exact same optical cap-height
+        // as native Taskmgr.exe, while Western locales use crisp Segoe UI.
         if (OperatingSystem.IsWindows())
         {
-            var winUiFont = new FontFamily("Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic");
-            Resources["CseUiFontFamily"] = winUiFont;
-            Resources["CseDisplayFontFamily"] = winUiFont;
-            Resources["CseSmallFontFamily"] = winUiFont;
-            Resources["ContentControlThemeFontFamily"] = winUiFont;
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            {
+                // Disable Win32 CS_DROPSHADOW so Avalonia never spawns square SysShadow HWNDs
+                // before DWM rounded corners & shadows take effect on PopupRoot windows.
+                Resources["CsePopupShadowHint"] = false;
+            }
+
+            ApplyWindowsCultureFonts(LocalizationService.Instance.ResolvedLanguageCode);
+            LocalizationService.Instance.LanguageChanged += (_, _) =>
+                ApplyWindowsCultureFonts(LocalizationService.Instance.ResolvedLanguageCode);
             Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
         }
         else if (OperatingSystem.IsMacOS())
         {
             var macUiFont = new FontFamily("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, PingFang SC, PingFang TC, Hiragino Sans, Apple SD Gothic Neo");
             Resources["CseUiFontFamily"] = macUiFont;
+            Resources["CseWinUiFontFamily"] = macUiFont;
             Resources["CseDisplayFontFamily"] = macUiFont;
             Resources["CseSmallFontFamily"] = macUiFont;
             Resources["ContentControlThemeFontFamily"] = macUiFont;
@@ -91,11 +115,30 @@ public partial class App : Application
         {
             var linuxUiFont = new FontFamily("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK JP, Noto Sans CJK KR, DejaVu Sans");
             Resources["CseUiFontFamily"] = linuxUiFont;
+            Resources["CseWinUiFontFamily"] = linuxUiFont;
             Resources["CseDisplayFontFamily"] = linuxUiFont;
             Resources["CseSmallFontFamily"] = linuxUiFont;
             Resources["ContentControlThemeFontFamily"] = linuxUiFont;
             Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
         }
+    }
+
+    private void ApplyWindowsCultureFonts(string? langCode)
+    {
+        string family = langCode switch
+        {
+            "zh-CN" => "Microsoft YaHei UI, Segoe UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic",
+            "zh-TW" => "Microsoft JhengHei UI, Segoe UI, Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic",
+            "ja-JP" => "Yu Gothic UI, Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic",
+            "ko-KR" => "Malgun Gothic, Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI",
+            _ => "Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic",
+        };
+        var uiFont = new FontFamily(family);
+        Resources["CseUiFontFamily"] = uiFont;
+        Resources["CseWinUiFontFamily"] = new FontFamily("Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic");
+        Resources["CseDisplayFontFamily"] = uiFont;
+        Resources["CseSmallFontFamily"] = uiFont;
+        Resources["ContentControlThemeFontFamily"] = uiFont;
     }
 
     private void ApplyRuntimeWindowsNativeIcons()

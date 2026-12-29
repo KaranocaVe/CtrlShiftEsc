@@ -241,6 +241,7 @@
   <sys:String x:Key="Str.Perf.Send">보내기</sys:String>
   <sys:String x:Key="Str.Perf.Receive">받기</sys:String>
   <sys:String x:Key="Str.Perf.AdapterName">어댑터 이름</sys:String>
+  <sys:String x:Key="Str.Perf.DnsName">DNS 이름</sys:String>
   <sys:String x:Key="Str.Perf.Ssid">SSID</sys:String>
   <sys:String x:Key="Str.Perf.ConnectionType">연결 유형</sys:String>
   <sys:String x:Key="Str.Perf.SignalStrength">신호 강도</sys:String>

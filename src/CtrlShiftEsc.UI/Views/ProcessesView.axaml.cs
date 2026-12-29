@@ -70,7 +70,15 @@ public partial class ProcessesView : UserControl
             TableRightClickHelper.ShouldCancelContextMenu(ProcessListBox, vm.HasSelectedProcess))
         {
             e.Cancel = true;
+            return;
         }
+
+        ProcessListBox.Classes.Add("context-menu-open");
+    }
+
+    private void OnContextMenuClosed(object? sender, RoutedEventArgs e)
+    {
+        ProcessListBox.Classes.Remove("context-menu-open");
     }
 
     private void OnRowDoubleTapped(object? sender, TappedEventArgs e)

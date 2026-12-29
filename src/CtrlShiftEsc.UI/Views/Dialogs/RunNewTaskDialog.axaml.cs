@@ -15,11 +15,6 @@ public partial class RunNewTaskDialog : Window
     {
         InitializeComponent();
         WindowPlatformHelper.ApplyPlatformRenderingDefaults(this);
-        CommandInput.PlaceholderText = OperatingSystem.IsWindows()
-            ? "notepad.exe / cmd / powershell"
-            : OperatingSystem.IsMacOS()
-                ? "Calculator.app / open -a Terminal / zsh"
-                : "xdg-open / bash / htop";
         UpdateOkState();
     }
 

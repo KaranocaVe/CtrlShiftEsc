@@ -24,7 +24,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
     private static readonly Color MemoryDarkStroke = Color.Parse("#FF5C9EFA");
     private static readonly Color MemoryDarkFill = Color.Parse("#6600225C");
 
-    private static readonly Color DiskLightStroke = Color.Parse("#FF4D8217");
+    private static readonly Color DiskLightStroke = Color.Parse("#FF4A7500");
     private static readonly Color DiskLightFill = Color.Parse("#4D7DDB0A");
     private static readonly Color DiskDarkStroke = Color.Parse("#FF84C718");
     private static readonly Color DiskDarkFill = Color.Parse("#664B7500");
@@ -162,6 +162,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string? _cpuL1Tooltip;
     [ObservableProperty] private string _cpuL2CacheText = "—";
     [ObservableProperty] private string? _cpuL2Tooltip;
+    [ObservableProperty] private bool _showCpuL2Cache = true;
     [ObservableProperty] private string _cpuL3CacheText = "—";
     [ObservableProperty] private string? _cpuL3Tooltip;
     [ObservableProperty] private bool _showCpuL3Cache = true;
@@ -200,9 +201,11 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string? _memorySlotsTooltip;
     [ObservableProperty] private string _memoryFormFactorText = "—";
     [ObservableProperty] private string? _memoryFormFactorTooltip;
+    [ObservableProperty] private string _memoryHardwareReservedText = "—";
     [ObservableProperty] private bool _showMemorySpeed;
     [ObservableProperty] private bool _showMemorySlots;
     [ObservableProperty] private bool _showMemoryFormFactor;
+    [ObservableProperty] private bool _showMemoryHardwareReserved;
     [ObservableProperty] private bool _showMemoryPressure;
     [ObservableProperty] private bool _isUnifiedMemory;
     [ObservableProperty] private ulong _memoryInUseBytes;
@@ -247,6 +250,8 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string _netTotalRxText = "—";
     [ObservableProperty] private string _netTotalTxText = "—";
     [ObservableProperty] private string _netAdapterNameText = "—";
+    [ObservableProperty] private string _netDnsNameText = string.Empty;
+    [ObservableProperty] private bool _showNetDnsName;
     [ObservableProperty] private string _netConnectionTypeText = "—";
     [ObservableProperty] private string _netOperStateText = "—";
     [ObservableProperty] private string _netIpv4Text = "—";

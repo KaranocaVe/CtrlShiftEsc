@@ -45,7 +45,7 @@
   </Style>
 
   <Style Selector="Popup">
-    <Setter Property="WindowManagerAddShadowHint" Value="True" />
+    <Setter Property="WindowManagerAddShadowHint" Value="{DynamicResource CsePopupShadowHint}" />
   </Style>
 
   <!-- Match WinUI 3 / Windows 11 25H2 tooltip hover cadence (~1s instead of Avalonia's 400ms) -->
@@ -138,6 +138,42 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextOnAccentDisabledBrush}" />
   </Style>
 
+  <!-- Native Win32 RunFileDlg button hierarchy (crisp 0.5 DIP enabled hairline vs bright soft disabled fill in Light) -->
+  <Style Selector="Button.dialog-win32-btn">
+    <Setter Property="Background" Value="{DynamicResource CseWin32BtnBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseWin32BtnBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0.5" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+  </Style>
+
+  <Style Selector="Button.dialog-win32-btn /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseWin32BtnBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseWin32BtnBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+  </Style>
+
+  <Style Selector="Button.dialog-win32-btn:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseWin32BtnHoverBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseWin32BtnBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+  </Style>
+
+  <Style Selector="Button.dialog-win32-btn:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseWin32BtnPressedBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseWin32BtnBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.dialog-win32-btn:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource CseWin32BtnDisabledFgBrush}" />
+  </Style>
+
+  <Style Selector="Button.dialog-win32-btn:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseWin32BtnDisabledBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseWin32BtnDisabledBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseWin32BtnDisabledFgBrush}" />
+  </Style>
+
   <!-- ===================== 2. WIN11 CAPTION CHROME BUTTONS (46x28, TOP-ALIGNED IN 48px TITLEBAR) ===================== -->
 
   <Style Selector="Button.caption-btn">
@@ -211,7 +247,7 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Grid ColumnDefinitions="*,32">
+        <Grid ColumnDefinitions="*,38">
           <Border x:Name="Background"
                   Grid.Column="0"
                   Grid.ColumnSpan="2"
@@ -258,8 +294,8 @@
           <PathIcon x:Name="DropDownGlyph"
                     Grid.Column="1"
                     Data="{DynamicResource Icon.ChevronDown.Regular}"
-                    Width="10"
-                    Height="10"
+                    Width="8"
+                    Height="6"
                     Margin="0,0,16,0"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
@@ -269,30 +305,37 @@
           <Popup x:Name="PART_Popup"
                  Grid.Column="0"
                  IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
-                 MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
                  MaxHeight="{TemplateBinding MaxDropDownHeight}"
                  Placement="AnchorAndGravity"
                  PlacementAnchor="TopLeft"
                  PlacementGravity="BottomRight"
-                 VerticalOffset="-6"
+                 HorizontalOffset="-16"
+                 VerticalOffset="-19"
                  PlacementConstraintAdjustment="SlideY,FlipY"
-                 WindowManagerAddShadowHint="True"
+                 ShouldUseOverlayLayer="True"
+                 WindowManagerAddShadowHint="{DynamicResource CsePopupShadowHint}"
                  IsLightDismissEnabled="True"
                  InheritsTransform="True">
-            <Border x:Name="PopupBorder"
-                    Background="{DynamicResource CseFlyoutSurfaceBrush}"
-                    BorderBrush="{DynamicResource CseFlyoutBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="0,5"
-                    BoxShadow="{DynamicResource CseFlyoutShadow}"
-                    HorizontalAlignment="Stretch">
-              <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-                            VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
-                            IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}">
-                <ItemsPresenter x:Name="PART_ItemsPresenter"
-                                ItemsPanel="{TemplateBinding ItemsPanel}" />
-              </ScrollViewer>
+            <!-- Transparent shadow-bleed host so OverlayPopupHost never clips the Skia ThemeShadow -->
+            <Border x:Name="PART_PopupShadowHost"
+                    Padding="16,12,16,22"
+                    Background="{x:Null}">
+              <Border x:Name="PopupBorder"
+                      MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                      Background="{DynamicResource CseMenuFlyoutSurfaceBrush}"
+                      BorderBrush="{DynamicResource CseMenuFlyoutBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      BoxShadow="{DynamicResource CseFlyoutShadow}"
+                      Padding="0,4"
+                      HorizontalAlignment="Stretch">
+                <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                              IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}">
+                  <ItemsPresenter x:Name="PART_ItemsPresenter"
+                                  ItemsPanel="{TemplateBinding ItemsPanel}" />
+                </ScrollViewer>
+              </Border>
             </Border>
           </Popup>
         </Grid>
@@ -331,9 +374,59 @@
     <Setter Property="CornerRadius" Value="0" />
   </Style>
 
+  <Style Selector="ComboBox.dialog-compact /template/ Popup#PART_Popup">
+    <Setter Property="ShouldUseOverlayLayer" Value="False" />
+    <Setter Property="HorizontalOffset" Value="0" />
+    <Setter Property="VerticalOffset" Value="0" />
+  </Style>
+
+  <Style Selector="ComboBox.dialog-compact /template/ Border#PART_PopupShadowHost">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <Style Selector="ComboBox.dialog-compact /template/ Border#PopupBorder">
+    <Setter Property="BoxShadow" Value="none" />
+  </Style>
+
+  <Style Selector="ComboBox.dialog-compact[IsEditable=True]:focus-within /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource CseControlInputActiveBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDialogCompactFocusBrush}" />
+    <Setter Property="BorderThickness" Value="0.5" />
+  </Style>
+
+  <Style Selector="ComboBox.dialog-compact /template/ TextBox#PART_EditableTextBox">
+    <Setter Property="Padding" Value="5,0,4,1" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <Style Selector="ComboBox.dialog-compact /template/ PathIcon#DropDownGlyph">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="Height" Value="5" />
+    <Setter Property="Margin" Value="0,0,5,0" />
+  </Style>
+
+  <Style Selector="CheckBox.dialog-compact">
+    <Setter Property="Padding" Value="4,0,0,0" />
+    <Setter Property="MinHeight" Value="16" />
+  </Style>
+
+  <Style Selector="CheckBox.dialog-compact /template/ Border#PART_CheckBox">
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="BorderThickness" Value="0.5" />
+    <Setter Property="Background" Value="{DynamicResource CseWin32CheckBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseWin32CheckBorderBrush}" />
+  </Style>
+
+  <Style Selector="CheckBox.dialog-compact /template/ PathIcon#PART_CheckGlyph">
+    <Setter Property="Width" Value="9" />
+    <Setter Property="Height" Value="9" />
+  </Style>
+
   <Style Selector="ComboBoxItem">
-    <Setter Property="MinHeight" Value="32" />
-    <Setter Property="Padding" Value="12,5,11,6" />
+    <Setter Property="MinHeight" Value="33" />
+    <Setter Property="Padding" Value="12,7.5,11,3.5" />
     <Setter Property="Margin" Value="5,2" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
@@ -385,7 +478,7 @@
   </Style>
 
   <Style Selector="ComboBoxItem:selected:pointerover /template/ Border#PART_ItemBg">
-    <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
   </Style>
 
   <Style Selector="ComboBoxItem:selected /template/ Border#PART_SelectionPill">
@@ -536,41 +629,309 @@
 
   <!-- ===================== 6. WINUI 3 FLYOUTS, CONTEXT MENUS & TOOLTIPS ===================== -->
 
+  <!-- WinUI 3 MenuFlyoutPresenter (160 DIP min-width, 8 DIP corners, crisp subtle ThemeShadow via OverlayLayer) -->
   <Style Selector="MenuFlyoutPresenter">
-    <Setter Property="Background" Value="{DynamicResource CseFlyoutSurfaceBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseMenuFlyoutSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseMenuFlyoutBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Padding" Value="0,4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="14" />
     <Setter Property="MinWidth" Value="160" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- Zero right shadow pad because CommandBar MenuFlyouts align flush with the window's right edge -->
+        <Border Padding="14,8,0,22" Background="{x:Null}">
+          <Border x:Name="LayoutRoot"
+                  MinWidth="{TemplateBinding MinWidth}"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  BoxShadow="{DynamicResource CseFlyoutShadow}"
+                  Padding="{TemplateBinding Padding}">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+              <ItemsPresenter x:Name="PART_ItemsPresenter"
+                              ItemsPanel="{TemplateBinding ItemsPanel}"
+                              Grid.IsSharedSizeScope="True" />
+            </ScrollViewer>
+          </Border>
+        </Border>
+      </ControlTemplate>
+    </Setter>
   </Style>
 
+  <!-- Native Win11 25H2 Compact Win32 ContextMenu (4 DIP corners, 24 DIP rows, 12px font, fixed 35 DIP left text gutter) -->
   <Style Selector="ContextMenu">
     <Setter Property="Background" Value="{DynamicResource CseFlyoutSurfaceBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="0,4" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="0,3" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="MinWidth" Value="184" />
-    <Setter Property="WindowManagerAddShadowHint" Value="True" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinWidth" Value="232" />
+    <Setter Property="WindowManagerAddShadowHint" Value="{DynamicResource CsePopupShadowHint}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="LayoutRoot"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <ItemsPresenter x:Name="PART_ItemsPresenter"
+                            ItemsPanel="{TemplateBinding ItemsPanel}" />
+          </ScrollViewer>
+        </Border>
+      </ControlTemplate>
+    </Setter>
   </Style>
 
-  <Style Selector="MenuItem">
-    <Setter Property="MinHeight" Value="28" />
-    <Setter Property="Margin" Value="4,1" />
-    <Setter Property="Padding" Value="11,4,11,4" />
+  <!-- WinUI 3 MenuFlyout MenuItem (32 DIP height, 14px font, 14 DIP icon inset, 39 DIP text rail, 4.5x8 DIP chevron) -->
+  <Style Selector="MenuFlyoutPresenter MenuItem">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Margin" Value="4,0" />
+    <Setter Property="Padding" Value="9,0,10,0" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="14" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border x:Name="PART_LayoutRoot"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="Transparent"
+                  BorderThickness="0"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="FlyoutIcon" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+
+              <Panel x:Name="PART_IconHost"
+                     Grid.Column="0"
+                     Width="14"
+                     Height="14"
+                     Margin="0,0,11,0"
+                     VerticalAlignment="Center"
+                     IsVisible="False">
+                <ContentPresenter x:Name="PART_IconPresenter"
+                                  Content="{TemplateBinding Icon}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  IsVisible="False" />
+                <Path x:Name="PART_CheckGlyph"
+                      Data="M 1,5.2 L 4.0,8.4 L 10.2,1.6"
+                      Width="11"
+                      Height="10"
+                      Stroke="{TemplateBinding Foreground}"
+                      StrokeThickness="1.15"
+                      StrokeLineCap="Round"
+                      StrokeJoin="Round"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      IsVisible="False" />
+                <Ellipse x:Name="PART_RadioDot"
+                         Width="5"
+                         Height="5"
+                         Fill="{TemplateBinding Foreground}"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center"
+                         IsVisible="False" />
+              </Panel>
+
+              <ContentPresenter x:Name="PART_HeaderPresenter"
+                                Grid.Column="1"
+                                Content="{TemplateBinding Header}"
+                                ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                RecognizesAccessKey="True"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center" />
+
+              <Path x:Name="PART_ChevronPath"
+                    Grid.Column="2"
+                    Data="M 0.5,0.5 L 4.0,4.0 L 0.5,7.5"
+                    Width="5"
+                    Height="8"
+                    Stretch="None"
+                    Stroke="{DynamicResource CseTextSecondaryBrush}"
+                    StrokeThickness="0.9"
+                    StrokeLineCap="Round"
+                    StrokeJoin="Round"
+                    Margin="12,0,5,0"
+                    VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+
+          <Popup x:Name="PART_Popup"
+                 Placement="RightEdgeAlignedTop"
+                 HorizontalOffset="-18"
+                 VerticalOffset="-12"
+                 IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}"
+                 ShouldUseOverlayLayer="True"
+                 IsLightDismissEnabled="False"
+                 WindowManagerAddShadowHint="{DynamicResource CsePopupShadowHint}">
+            <Border Padding="14,8,14,22" Background="{x:Null}">
+              <Border Background="{DynamicResource CseMenuFlyoutSurfaceBrush}"
+                      BorderBrush="{DynamicResource CseMenuFlyoutBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      BoxShadow="{DynamicResource CseFlyoutShadow}"
+                      Padding="0,4"
+                      MinWidth="156">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                  <ItemsPresenter x:Name="PART_ItemsPresenter"
+                                  ItemsPanel="{TemplateBinding ItemsPanel}"
+                                  Grid.IsSharedSizeScope="True" />
+                </ScrollViewer>
+              </Border>
+            </Border>
+          </Popup>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
   </Style>
 
-  <Style Selector="MenuItem:pointerover /template/ Border#PART_LayoutRoot">
+  <!-- Compact Win32 ContextMenu MenuItem (24 DIP height, 12px font, fixed 35 DIP left rail across ALL plain/toggle/icon items) -->
+  <Style Selector="ContextMenu MenuItem">
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Margin" Value="2,0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border x:Name="PART_LayoutRoot"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="Transparent"
+                  BorderThickness="0"
+                  CornerRadius="{TemplateBinding CornerRadius}">
+            <Grid ColumnDefinitions="32,*,Auto">
+              <!-- Fixed 32 DIP left gutter (+ 2 DIP margin + 1 DIP border = exact 35.0 DIP text rail for EVERY item) -->
+              <Panel Grid.Column="0" Width="32" VerticalAlignment="Center">
+                <ContentPresenter x:Name="PART_IconPresenter"
+                                  Content="{TemplateBinding Icon}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  IsVisible="False" />
+                <Path x:Name="PART_CheckGlyph"
+                      Data="M 1,4.5 L 3.8,7.5 L 9.5,1.5"
+                      Width="10.5"
+                      Height="9"
+                      Stroke="{TemplateBinding Foreground}"
+                      StrokeThickness="1.15"
+                      StrokeLineCap="Round"
+                      StrokeJoin="Round"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      IsVisible="False" />
+                <Ellipse x:Name="PART_RadioDot"
+                         Width="5"
+                         Height="5"
+                         Fill="{TemplateBinding Foreground}"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center"
+                         IsVisible="False" />
+              </Panel>
+
+              <ContentPresenter x:Name="PART_HeaderPresenter"
+                                Grid.Column="1"
+                                Content="{TemplateBinding Header}"
+                                ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                RecognizesAccessKey="True"
+                                Margin="0,0,10,0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center" />
+
+              <Path x:Name="PART_ChevronPath"
+                    Grid.Column="2"
+                    Data="M 0.5,0.5 L 4.0,3.75 L 0.5,7.0"
+                    Width="5"
+                    Height="7.5"
+                    Stretch="None"
+                    Stroke="{DynamicResource CseTitleTextForegroundBrush}"
+                    StrokeThickness="0.9"
+                    StrokeLineCap="Round"
+                    StrokeJoin="Round"
+                    Margin="12,0,10,0"
+                    VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+
+          <Popup x:Name="PART_Popup"
+                 Placement="RightEdgeAlignedTop"
+                 HorizontalOffset="-2"
+                 VerticalOffset="-3"
+                 IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}"
+                 IsLightDismissEnabled="False"
+                 WindowManagerAddShadowHint="{DynamicResource CsePopupShadowHint}">
+            <Border Background="{DynamicResource CseFlyoutSurfaceBrush}"
+                    BorderBrush="{DynamicResource CseFlyoutBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="0,3"
+                    MinWidth="160">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Auto">
+                <ItemsPresenter x:Name="PART_ItemsPresenter"
+                                ItemsPanel="{TemplateBinding ItemsPanel}" />
+              </ScrollViewer>
+            </Border>
+          </Popup>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ContextMenu MenuItem.default-action">
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+
+  <Style Selector="MenuItem:empty /template/ Path#PART_ChevronPath">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
+  <Style Selector="MenuItem:icon /template/ Panel#PART_IconHost, MenuItem:toggle /template/ Panel#PART_IconHost, MenuItem:radio /template/ Panel#PART_IconHost">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <Style Selector="MenuItem:icon /template/ ContentPresenter#PART_IconPresenter">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <Style Selector="MenuItem:toggle:checked /template/ Path#PART_CheckGlyph">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <Style Selector="MenuItem:radio:checked /template/ Ellipse#PART_RadioDot">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <!-- Suppress spurious focus/selection highlight on mouse-opened MenuFlyout item 0; keep hover, open, and keyboard focus-visible -->
+  <Style Selector="MenuItem:selected /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="MenuItem:pointerover /template/ Border#PART_LayoutRoot, MenuItem:open /template/ Border#PART_LayoutRoot, MenuItem:selected:focus-visible /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="{DynamicResource CseMenuItemHoverBrush}" />
   </Style>
 
@@ -578,9 +939,15 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
   </Style>
 
-  <Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator">
+  <Style Selector="MenuFlyoutPresenter Separator">
     <Setter Property="Height" Value="1" />
     <Setter Property="Margin" Value="0,4" />
+    <Setter Property="Background" Value="{DynamicResource CseMenuSeparatorBrush}" />
+  </Style>
+
+  <Style Selector="ContextMenu Separator">
+    <Setter Property="Height" Value="0.5" />
+    <Setter Property="Margin" Value="2.5,3" />
     <Setter Property="Background" Value="{DynamicResource CseMenuSeparatorBrush}" />
   </Style>
 
@@ -619,11 +986,11 @@
                           Focusable="False">
               <RepeatButton.Template>
                 <ControlTemplate>
-                  <Border Background="Transparent">
+                  <Border Background="Transparent" Padding="{TemplateBinding Padding}">
                     <PathIcon x:Name="PART_ArrowGlyph"
-                              Data="M 4,1.2 L 7.6,5.8 L 0.4,5.8 Z"
-                              Width="7"
-                              Height="5"
+                              Data="M 2.75,0.4 C 2.95,0.4 3.12,0.5 3.25,0.68 L 5.35,3.75 C 5.55,4.05 5.34,4.45 4.98,4.45 L 0.52,4.45 C 0.16,4.45 -0.05,4.05 0.15,3.75 L 2.25,0.68 C 2.38,0.5 2.55,0.4 2.75,0.4 Z"
+                              Width="5.5"
+                              Height="4.5"
                               HorizontalAlignment="Center"
                               VerticalAlignment="Center"
                               Foreground="{DynamicResource CseScrollBarThumbHoverBrush}" />
@@ -654,8 +1021,8 @@
                         <Border x:Name="PART_ThumbPill"
                                 Width="2"
                                 CornerRadius="1"
-                                Opacity="1.0"
-                                Margin="0,0,3,0"
+                                Opacity="0"
+                                Margin="0,0,2,0"
                                 HorizontalAlignment="Right"
                                 Background="{DynamicResource CseScrollBarThumbBrush}" />
                       </Border>
@@ -679,11 +1046,11 @@
                           Focusable="False">
               <RepeatButton.Template>
                 <ControlTemplate>
-                  <Border Background="Transparent">
+                  <Border Background="Transparent" Padding="{TemplateBinding Padding}">
                     <PathIcon x:Name="PART_ArrowGlyph"
-                              Data="M 0.4,1.2 L 7.6,1.2 L 4,5.8 Z"
-                              Width="7"
-                              Height="5"
+                              Data="M 0.52,0.4 L 4.98,0.4 C 5.34,0.4 5.55,0.8 5.35,1.1 L 3.25,4.17 C 3.12,4.35 2.95,4.45 2.75,4.45 C 2.55,4.45 2.38,4.35 2.25,4.17 L 0.15,1.1 C -0.05,0.8 0.16,0.4 0.52,0.4 Z"
+                              Width="5.5"
+                              Height="4.5"
                               HorizontalAlignment="Center"
                               VerticalAlignment="Center"
                               Foreground="{DynamicResource CseScrollBarThumbHoverBrush}" />
@@ -720,6 +1087,10 @@
     <Setter Property="Foreground" Value="{DynamicResource CseScrollBarThumbPressedBrush}" />
   </Style>
 
+  <Style Selector="ScrollBar:vertical:expanded /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill">
+    <Setter Property="Opacity" Value="1.0" />
+  </Style>
+
   <Style Selector="ScrollBar:vertical:pointerover /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill, ScrollBar:vertical /template/ Thumb#PART_Thumb:pressed /template/ Border#PART_ThumbPill">
     <Setter Property="Width" Value="6" />
     <Setter Property="CornerRadius" Value="3" />
@@ -733,10 +1104,16 @@
     <Setter Property="Background" Value="{DynamicResource CseScrollBarThumbPressedBrush}" />
   </Style>
 
-  <!-- Dedicated 16 DIP Table Gutter ScrollBar (Win11 25H2 Processes/Users/Details/Services) -->
-  <Style Selector="ListBox.cse-table ScrollBar:vertical">
-    <Setter Property="Width" Value="16" />
-    <Setter Property="MinWidth" Value="16" />
+  <!-- Dedicated 16.5 DIP Table Gutter ScrollBar (Win11 25H2 Processes/Users/Details/Services: flush 0px margin) -->
+  <Style Selector="ListBox.cse-table ScrollBar:vertical, ListBox.cse-table ScrollViewer /template/ ScrollBar#PART_VerticalScrollBar">
+    <Setter Property="Width" Value="16.5" />
+    <Setter Property="MinWidth" Value="16.5" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ScrollBar:vertical /template/ Track">
+    <Setter Property="Margin" Value="0" />
   </Style>
 
   <Style Selector="ListBox.cse-table ScrollBar:vertical /template/ Border#PART_TrackPill, ListBox.cse-table ScrollBar:vertical:pointerover /template/ Border#PART_TrackPill">
@@ -745,14 +1122,27 @@
     <Setter Property="Background" Value="{DynamicResource CseTableScrollBarTrackBrush}" />
   </Style>
 
-  <Style Selector="ListBox.cse-table ScrollBar:vertical /template/ RepeatButton#PART_LineUpButton, ListBox.cse-table ScrollBar:vertical /template/ RepeatButton#PART_LineDownButton">
-    <Setter Property="Width" Value="16" />
+  <Style Selector="ListBox.cse-table ScrollBar:vertical /template/ RepeatButton#PART_LineUpButton">
+    <Setter Property="Width" Value="16.5" />
     <Setter Property="Height" Value="17" />
+    <Setter Property="Padding" Value="0,4,0,0" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ScrollBar:vertical /template/ RepeatButton#PART_LineDownButton">
+    <Setter Property="Width" Value="16.5" />
+    <Setter Property="Height" Value="17" />
+    <Setter Property="Padding" Value="0,0,0,4" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table ScrollBar:vertical /template/ RepeatButton#PART_LineUpButton /template/ PathIcon#PART_ArrowGlyph, ListBox.cse-table ScrollBar:vertical /template/ RepeatButton#PART_LineDownButton /template/ PathIcon#PART_ArrowGlyph">
+    <Setter Property="Width" Value="5.5" />
+    <Setter Property="Height" Value="5" />
   </Style>
 
   <Style Selector="ListBox.cse-table ScrollBar:vertical /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill">
     <Setter Property="Width" Value="2.5" />
     <Setter Property="CornerRadius" Value="1.25" />
+    <Setter Property="Opacity" Value="1.0" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource CseTableScrollBarThumbBrush}" />
@@ -760,15 +1150,16 @@
 
   <Style Selector="ListBox.cse-table ScrollBar:vertical:pointerover /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill, ListBox.cse-table ScrollBar:vertical /template/ Thumb#PART_Thumb:pressed /template/ Border#PART_ThumbPill">
     <Setter Property="Width" Value="6.5" />
-    <Setter Property="CornerRadius" Value="3.25" />
+    <Setter Property="CornerRadius" Value="2.5" />
+    <Setter Property="Opacity" Value="1.0" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource CseTableScrollBarThumbBrush}" />
   </Style>
 
   <Style Selector="ScrollBar:horizontal">
-    <Setter Property="Height" Value="12" />
-    <Setter Property="MinHeight" Value="12" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="MinHeight" Value="14" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Template">
       <ControlTemplate>
@@ -820,10 +1211,10 @@
                     <ControlTemplate>
                       <Border Background="Transparent">
                         <Border x:Name="PART_ThumbPill"
-                                Height="2"
-                                CornerRadius="1"
+                                Height="2.5"
+                                CornerRadius="1.25"
                                 Opacity="1.0"
-                                Margin="0,0,0,3"
+                                Margin="0,0,0,5.5"
                                 VerticalAlignment="Bottom"
                                 Background="{DynamicResource CseScrollBarThumbBrush}" />
                       </Border>
@@ -896,15 +1287,57 @@
     <Setter Property="Background" Value="{DynamicResource CseScrollBarThumbPressedBrush}" />
   </Style>
 
+  <!-- Dedicated 16.5 DIP Table Gutter Horizontal ScrollBar (matches Win11 #F0F0F0/#171717 track & 17 DIP arrow gutter) -->
+  <Style Selector="ScrollViewer.cse-table-scroller ScrollBar:horizontal, ScrollViewer.cse-table-scroller /template/ ScrollBar#PART_HorizontalScrollBar">
+    <Setter Property="Height" Value="16.5" />
+    <Setter Property="MinHeight" Value="16.5" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <Style Selector="ScrollViewer.cse-table-scroller ScrollBar:horizontal /template/ Track">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+
+  <Style Selector="ScrollViewer.cse-table-scroller ScrollBar:horizontal /template/ Border#PART_TrackPill, ScrollViewer.cse-table-scroller ScrollBar:horizontal:pointerover /template/ Border#PART_TrackPill">
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource CseTableScrollBarTrackBrush}" />
+  </Style>
+
+  <Style Selector="ScrollViewer.cse-table-scroller ScrollBar:horizontal /template/ RepeatButton#PART_LineUpButton, ScrollViewer.cse-table-scroller ScrollBar:horizontal /template/ RepeatButton#PART_LineDownButton">
+    <Setter Property="Width" Value="17" />
+    <Setter Property="Height" Value="16.5" />
+  </Style>
+
+  <Style Selector="ScrollViewer.cse-table-scroller ScrollBar:horizontal /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill">
+    <Setter Property="Height" Value="2.5" />
+    <Setter Property="CornerRadius" Value="1.25" />
+    <Setter Property="Opacity" Value="1.0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource CseTableScrollBarThumbBrush}" />
+  </Style>
+
+  <Style Selector="ScrollViewer.cse-table-scroller ScrollBar:horizontal:pointerover /template/ Thumb#PART_Thumb /template/ Border#PART_ThumbPill, ScrollViewer.cse-table-scroller ScrollBar:horizontal /template/ Thumb#PART_Thumb:pressed /template/ Border#PART_ThumbPill">
+    <Setter Property="Height" Value="6.5" />
+    <Setter Property="CornerRadius" Value="2.5" />
+    <Setter Property="Opacity" Value="1.0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource CseTableScrollBarThumbBrush}" />
+  </Style>
+
   <!-- ===================== 8. WINUI 3 CONTENT DIALOG TWO-TONE SURFACES ===================== -->
 
   <Style Selector="Border.winui-dialog-shell">
     <Setter Property="Background" Value="{DynamicResource CseDialogSurfaceBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseWindowBorderBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <Style Selector="Border.winui-dialog-shell.win11-dialog-chrome">
+    <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="8" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>

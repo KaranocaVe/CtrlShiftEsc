@@ -77,27 +77,27 @@ public sealed partial class NavItemViewModel : ObservableObject
 
     public double IconWidth => Page switch
     {
-        NavPage.Processes => 13.5,
-        NavPage.Performance => 14.5,
-        NavPage.AppHistory => 15.0,
+        NavPage.Processes => 13.0,
+        NavPage.Performance => 14.0,
+        NavPage.AppHistory => 16.0,
         NavPage.StartupApps => 16.0,
         NavPage.Users => 16.0,
-        NavPage.Details => 15.0,
-        NavPage.Services => 15.0,
-        NavPage.Settings => 15.5,
+        NavPage.Details => 16.0,
+        NavPage.Services => 14.0,
+        NavPage.Settings => 14.5,
         _ => 15.0,
     };
 
     public double IconHeight => Page switch
     {
-        NavPage.Processes => 13.5,
-        NavPage.Performance => 14.5,
-        NavPage.AppHistory => 15.0,
-        NavPage.StartupApps => 11.5,
-        NavPage.Users => 13.5,
-        NavPage.Details => 12.0,
-        NavPage.Services => 15.0,
-        NavPage.Settings => 15.5,
+        NavPage.Processes => 13.0,
+        NavPage.Performance => 14.0,
+        NavPage.AppHistory => 16.0,
+        NavPage.StartupApps => 11.0,
+        NavPage.Users => 15.0,
+        NavPage.Details => 10.0,
+        NavPage.Services => 16.0,
+        NavPage.Settings => 15.0,
         _ => 15.0,
     };
 

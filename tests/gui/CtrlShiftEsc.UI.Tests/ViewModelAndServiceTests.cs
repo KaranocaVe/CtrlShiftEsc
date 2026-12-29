@@ -396,8 +396,8 @@ public sealed class ViewModelAndServiceTests : IDisposable
         Assert.Equal(3, pvm.Rows.Count(r => r.IsTierHeader));
 
         // Win11 25H2 6-tier heatmap boundaries & brush contrast across palettes/themes
-        Assert.Equal(0, HeatmapHelper.ComputeCpuOrGpuTier(4.9));
-        Assert.Equal(1, HeatmapHelper.ComputeCpuOrGpuTier(5.0));
+        Assert.Equal(0, HeatmapHelper.ComputeCpuOrGpuTier(0.9));
+        Assert.Equal(1, HeatmapHelper.ComputeCpuOrGpuTier(1.0));
         Assert.Equal(1, HeatmapHelper.ComputeCpuOrGpuTier(24.9));
         Assert.Equal(2, HeatmapHelper.ComputeCpuOrGpuTier(25.0));
         Assert.Equal(2, HeatmapHelper.ComputeCpuOrGpuTier(49.9));
@@ -407,16 +407,17 @@ public sealed class ViewModelAndServiceTests : IDisposable
         Assert.Equal(4, HeatmapHelper.ComputeCpuOrGpuTier(100.0));
         Assert.Equal(0, HeatmapHelper.ComputeCpuOrGpuTier(double.NaN));
 
-        Assert.Equal(0, HeatmapHelper.ComputeMemoryTier(4.9));
-        Assert.Equal(1, HeatmapHelper.ComputeMemoryTier(5.0));
-        Assert.Equal(2, HeatmapHelper.ComputeMemoryTier(15.0));
-        Assert.Equal(3, HeatmapHelper.ComputeMemoryTier(35.0));
-        Assert.Equal(4, HeatmapHelper.ComputeMemoryTier(60.0));
+        Assert.Equal(0, HeatmapHelper.ComputeMemoryTier(0.5));
+        Assert.Equal(1, HeatmapHelper.ComputeMemoryTier(0.6));
+        Assert.Equal(2, HeatmapHelper.ComputeMemoryTier(8.0));
+        Assert.Equal(3, HeatmapHelper.ComputeMemoryTier(25.0));
+        Assert.Equal(4, HeatmapHelper.ComputeMemoryTier(50.0));
 
-        Assert.Equal(0, HeatmapHelper.ComputeDiskTier(500_000));
-        Assert.Equal(1, HeatmapHelper.ComputeDiskTier(2.0 * 1024 * 1024));
-        Assert.Equal(3, HeatmapHelper.ComputeDiskTier(100.0 * 1024 * 1024));
-        Assert.Equal(4, HeatmapHelper.ComputeDiskTier(150.0 * 1024 * 1024));
+        Assert.Equal(0, HeatmapHelper.ComputeDiskTier(100_000));
+        Assert.Equal(1, HeatmapHelper.ComputeDiskTier(200_000));
+        Assert.Equal(2, HeatmapHelper.ComputeDiskTier(5.0 * 1024 * 1024));
+        Assert.Equal(3, HeatmapHelper.ComputeDiskTier(30.0 * 1024 * 1024));
+        Assert.Equal(4, HeatmapHelper.ComputeDiskTier(120.0 * 1024 * 1024));
         Assert.Equal(0, HeatmapHelper.ComputeNetworkTier(50_000));
         Assert.Equal(1, HeatmapHelper.ComputeNetworkTier(500_000)); // 4 Mbps
         Assert.Equal(4, HeatmapHelper.ComputeNetworkTier(25.0 * 1000 * 1000)); // 200 Mbps

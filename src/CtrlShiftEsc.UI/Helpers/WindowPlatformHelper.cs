@@ -2,10 +2,12 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 
 namespace CtrlShiftEsc.UI.Helpers;
@@ -35,12 +37,21 @@ public static class WindowPlatformHelper
     }
 
     private const int GwlStyle = -16;
+    private const int GclStyle = -26;
+    private const nint CsDropShadow = 0x00020000;
     private const nint WsMaximizeBox = 0x00010000;
     private const nint WsMinimizeBox = 0x00020000;
     private const uint SwpNoMove = 0x0002;
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpFrameChanged = 0x0020;
+    private const int DwmwaUseImmersiveDarkMode = 20;
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwaBorderColor = 34;
+    private const int DwmwaCaptionColor = 35;
+    private const int DwmwcpRound = 2;
+    private const int DwmwcpRoundSmall = 3;
+    private const int DwmwaColorNone = unchecked((int)0xFFFFFFFE);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
     private static extern nint GetWindowLongPtr64(nint hWnd, int nIndex);
@@ -48,13 +59,64 @@ public static class WindowPlatformHelper
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern nint SetWindowLongPtr64(nint hWnd, int nIndex, nint dwNewLong);
 
+    [DllImport("user32.dll", EntryPoint = "GetClassLongPtrW", SetLastError = true)]
+    private static extern nint GetClassLongPtr64(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetClassLongPtrW", SetLastError = true)]
+    private static extern nint SetClassLongPtr64(nint hWnd, int nIndex, nint dwNewLong);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(nint hWnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
     /// <summary>
+    /// On Windows 11, opts Avalonia popup windows (ContextMenu, MenuFlyout, ComboBox, ToolTip) into
+    /// native DWM rounded corners &amp; soft elevation shadows while removing legacy square CS_DROPSHADOW
+    /// corners that otherwise jut past 8 DIP rounded flyout borders.
+    /// </summary>
+    public static void ApplyWindowsPopupRoundedCorners(TopLevel topLevel)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) || topLevel is not PopupRoot)
+        {
+            return;
+        }
+
+        if (topLevel.TryGetPlatformHandle()?.Handle is not { } hwnd || hwnd == nint.Zero)
+        {
+            return;
+        }
+
+        try
+        {
+            nint clsStyle = GetClassLongPtr64(hwnd, GclStyle);
+            if ((clsStyle & CsDropShadow) != 0)
+            {
+                _ = SetClassLongPtr64(hwnd, GclStyle, clsStyle & ~CsDropShadow);
+            }
+
+            // Use DWMWCP_ROUNDSMALL (4 DIP corners + light Win32 menu shadow) on native PopupRoot windows
+            // (ContextMenus, submenus, ToolTips, compact dialog dropdowns); WinUI 3 8 DIP MenuFlyouts and
+            // Settings ComboBoxes render in Avalonia's OverlayLayer with lightweight ThemeShadow.
+            int cornerPref = DwmwcpRoundSmall;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref cornerPref, sizeof(int));
+
+            // Suppress DWM's dark #B5B5B5 system border so our crisp 1px flyout border is authoritative.
+            int borderNone = DwmwaColorNone;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref borderNone, sizeof(int));
+        }
+        catch
+        {
+            // Best-effort DWM styling; ignore on older Windows or headless test hosts.
+        }
+    }
+
+    /// <summary>
     /// Strips Win32 minimize and maximize caption buttons from modal dialogs on Windows so the
     /// native title bar displays only the Close button, matching Windows 11 Task Manager dialogs.
+    /// Also aligns Dark-mode dialog title bars to the #2B2B2B dialog surface on Windows 11.
     /// Safe to invoke either during construction or from <see cref="Window.OnOpened"/>.
     /// </summary>
     public static void DisableMinimizeMaximizeButtons(Window window)
@@ -74,6 +136,15 @@ public static class WindowPlatformHelper
                 {
                     _ = SetWindowLongPtr64(hwnd, GwlStyle, updated);
                     _ = SetWindowPos(hwnd, nint.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpFrameChanged);
+                }
+
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && w.ActualThemeVariant == ThemeVariant.Dark)
+                {
+                    int dark = 1;
+                    _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
+                    // COLORREF 0x00BBGGRR for #2B2B2B dialog surface
+                    int captionColor = 0x002B2B2B;
+                    _ = DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref captionColor, sizeof(int));
                 }
 
                 return true;

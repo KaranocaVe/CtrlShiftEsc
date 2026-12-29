@@ -241,6 +241,7 @@
   <sys:String x:Key="Str.Perf.Send">Enviar</sys:String>
   <sys:String x:Key="Str.Perf.Receive">Recibir</sys:String>
   <sys:String x:Key="Str.Perf.AdapterName">Nombre de adaptador</sys:String>
+  <sys:String x:Key="Str.Perf.DnsName">Nombre DNS</sys:String>
   <sys:String x:Key="Str.Perf.Ssid">SSID</sys:String>
   <sys:String x:Key="Str.Perf.ConnectionType">Tipo de conexión</sys:String>
   <sys:String x:Key="Str.Perf.SignalStrength">Intensidad de la señal</sys:String>

@@ -19,7 +19,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public const double OpenPaneLength = 240;
     public const double CompactPaneLength = 48;
     public const double CompactModeThresholdWidth = 540;
-    public const double ExpandedModeThresholdWidth = 1008;
+    public const double ExpandedModeThresholdWidth = 641;
 
     private readonly ICoreClient _coreClient;
     private readonly SettingsService _settings;
@@ -83,6 +83,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         IsMacOs = OperatingSystem.IsMacOS();
         AlwaysOnTop = settings.Current.AlwaysOnTop;
         IsNavPaneExpanded = settings.Current.NavPaneExpanded;
+        NativeIconProvider.SetThemeVariant(IsDarkTheme);
         UpdateDensityHeights();
 
         NavItems =
@@ -241,8 +242,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     [ObservableProperty] private bool _alwaysOnTop;
     [ObservableProperty] private double _rowHeight = 28;
     [ObservableProperty] private double _childRowHeight = 22;
-    [ObservableProperty] private double _detailsRowHeight = 18;
-    [ObservableProperty] private double _servicesRowHeight = 20;
+    [ObservableProperty] private double _detailsRowHeight = 17.5;
+    [ObservableProperty] private double _servicesRowHeight = 19.5;
     [ObservableProperty] private bool _bannerVisible;
     [ObservableProperty] private string _bannerSeverity = "info";
     [ObservableProperty] private string _bannerTitle = string.Empty;
@@ -276,6 +277,23 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     }
 
     partial void OnSearchQueryChanged(string value)
+    {
+        ScheduleSearchPropagation(value);
+    }
+
+    /// <summary>
+    /// Applies live IME composition text (preedit) to the active page filter without mutating
+    /// <see cref="SearchQuery"/> or disrupting ongoing IME composition, matching Windows 11 Task Manager.
+    /// </summary>
+    public void SetLivePreeditFilter(string? preeditText)
+    {
+        string effective = string.IsNullOrEmpty(preeditText)
+            ? SearchQuery
+            : string.Concat(SearchQuery, preeditText);
+        ScheduleSearchPropagation(effective);
+    }
+
+    private void ScheduleSearchPropagation(string value)
     {
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
@@ -358,9 +376,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     public void NotifyThemeVariantChanged()
     {
+        NativeIconProvider.SetThemeVariant(IsDarkTheme);
         ProcessesVm.RefreshVisualThemeOrLocalization();
+        ProcessesVm.RefreshIcons();
         PerformanceVm.UpdateThemeColors();
         UsersVm.RefreshVisualThemeOrLocalization();
+        UsersVm.RefreshIcons();
+        DetailsVm.RefreshIcons();
         AppHistoryVm.RefreshVisualTheme();
     }
 
@@ -693,8 +715,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         bool compact = _settings.Current.Density == RowDensityOption.Compact;
         RowHeight = compact ? 22 : 28;
         ChildRowHeight = compact ? 20 : 22;
-        DetailsRowHeight = compact ? 16 : 18;
-        ServicesRowHeight = compact ? 18 : 20;
+        DetailsRowHeight = compact ? 16 : 17.5;
+        ServicesRowHeight = compact ? 18 : 19.5;
     }
 
     private void PropagateSearchToActivePage(string query)

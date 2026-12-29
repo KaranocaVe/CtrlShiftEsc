@@ -396,12 +396,17 @@ public sealed partial class ProcessesViewModel
             }
         }
 
+        bool defaultZeroWindowsNetwork = snap.Host.Platform == PlatformId.Windows && snap.Networks.Count > 0;
         ApplyRowMetrics(
             row,
             anyCpu ? MetricValue<double>.Available(Math.Min(100.0, sumCpu)) : MetricValue<double>.Unavailable(MetricAvailability.TemporarilyUnavailable),
             anyMem ? MetricValue<ulong>.Available(sumMem) : MetricValue<ulong>.Unavailable(MetricAvailability.TemporarilyUnavailable),
             anyDisk ? MetricValue<double>.Available(sumDisk) : MetricValue<double>.Unavailable(fallbackDiskAvail),
-            anyNet ? MetricValue<double>.Available(sumNet) : MetricValue<double>.Unavailable(fallbackNetAvail),
+            anyNet
+                ? MetricValue<double>.Available(sumNet)
+                : defaultZeroWindowsNetwork
+                    ? MetricValue<double>.Available(0.0)
+                    : MetricValue<double>.Unavailable(fallbackNetAvail),
             anyGpu ? MetricValue<double>.Available(Math.Min(100.0, sumGpu)) : MetricValue<double>.Unavailable(fallbackGpuAvail),
             anyEnergy ? MetricValue<double>.Available(sumEnergy) : MetricValue<double>.Unavailable(MetricAvailability.NotApplicable),
             totalRam,
@@ -461,11 +466,14 @@ public sealed partial class ProcessesViewModel
                 (proc.DiskWriteBytesPerSec.IsAvailable ? proc.DiskWriteBytesPerSec.Value : 0.0))
             : MetricValue<double>.Unavailable(proc.DiskReadBytesPerSec.Availability);
 
+        bool defaultZeroWindowsNetwork = snap.Host.Platform == PlatformId.Windows && snap.Networks.Count > 0;
         MetricValue<double> net = (proc.NetRxBytesPerSec.IsAvailable || proc.NetTxBytesPerSec.IsAvailable)
             ? MetricValue<double>.Available(
                 (proc.NetRxBytesPerSec.IsAvailable ? proc.NetRxBytesPerSec.Value : 0.0) +
                 (proc.NetTxBytesPerSec.IsAvailable ? proc.NetTxBytesPerSec.Value : 0.0))
-            : MetricValue<double>.Unavailable(proc.NetRxBytesPerSec.Availability);
+            : defaultZeroWindowsNetwork
+                ? MetricValue<double>.Available(0.0)
+                : MetricValue<double>.Unavailable(proc.NetRxBytesPerSec.Availability);
 
         ApplyRowMetrics(
             row,

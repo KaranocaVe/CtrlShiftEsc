@@ -15,7 +15,7 @@ public partial class PerformanceView : UserControl
     private PerformanceViewModel? _subscribedVm;
     private readonly List<TelemetryChartControl> _cachedSidebarSparklines = [];
     private bool _sidebarSparklinesDirty = true;
-    private double _savedSidebarWidth = 244.0;
+    private double _savedSidebarWidth = OperatingSystem.IsMacOS() ? 236.0 : 207.0;
 
     public PerformanceView()
     {

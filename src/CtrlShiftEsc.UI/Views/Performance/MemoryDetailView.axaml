@@ -25,13 +25,14 @@
                  TextTrimming="CharacterEllipsis" />
     </Grid>
 
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,7,0,4">
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="2,9,0,3">
       <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.MemoryUsage}" Classes="chart-axis" />
       <TextBlock Grid.Column="1" Text="{Binding MemoryGraphTopLabel}" Classes="chart-axis" FontFeatures="+tnum" />
     </Grid>
 
     <controls:TelemetryChartControl x:Name="MemoryChart"
                                     Grid.Row="2"
+                                    Margin="2,0,0,0"
                                     MinHeight="160"
                                     PrimarySeries="{Binding MemorySeries}"
                                     StrokeColor="{Binding MemoryStrokeColor}"
@@ -43,16 +44,16 @@
                                     UnitSuffix="%"
                                     SeriesTitle="{DynamicResource Str.Perf.Memory}" />
 
-    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,2,0,7">
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="2,2,0,6">
       <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
       <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
     </Grid>
 
     <!-- 4-Segment Memory Composition Bar (52 DIP height, hover tooltips only, NO inline legend row) -->
-    <TextBlock Grid.Row="4" Text="{DynamicResource Str.Perf.MemoryComposition}" Classes="chart-axis" />
+    <TextBlock Grid.Row="4" Text="{DynamicResource Str.Perf.MemoryComposition}" Classes="chart-axis" Margin="2,0,0,0" />
     <controls:MemoryCompositionBar Grid.Row="5"
                                    Height="52"
-                                   Margin="0,5,0,24"
+                                   Margin="2,5,0,24"
                                    InUseBytes="{Binding MemoryInUseBytes}"
                                    CompressedBytes="{Binding MemoryCompressedBytes}"
                                    ModifiedBytes="{Binding MemoryModifiedBytes}"
@@ -63,10 +64,10 @@
                                    InUseFill="{DynamicResource CseBarchartInuseBackgroundBrush}"
                                    CanvasFill="{DynamicResource CseBarchartAvailableBackgroundBrush}" />
 
-    <Grid Grid.Row="6" ColumnDefinitions="Auto,*" ColumnSpacing="16" VerticalAlignment="Bottom">
+    <Grid Grid.Row="6" ColumnDefinitions="Auto,*" ColumnSpacing="11" Margin="2,0,0,3" VerticalAlignment="Bottom">
       <!-- Independent horizontal KPI rows matching native Win11 flow (no rigid 176 DIP column gap) -->
-      <StackPanel Grid.Column="0" Spacing="7" VerticalAlignment="Top">
-        <StackPanel Orientation="Horizontal" Spacing="20">
+      <StackPanel Grid.Column="0" Spacing="11" VerticalAlignment="Top">
+        <StackPanel Orientation="Horizontal" Spacing="19">
           <StackPanel>
             <TextBlock Text="{DynamicResource Str.Perf.InUseCompressed}" Classes="kpi-label" />
             <TextBlock Text="{Binding MemoryInUseText}" Classes="kpi-value" />
@@ -102,8 +103,8 @@
 
       <Grid Grid.Column="1"
             ColumnDefinitions="Auto,*"
-            RowDefinitions="Auto,Auto,Auto,Auto"
-            ColumnSpacing="12"
+            RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+            ColumnSpacing="14"
             VerticalAlignment="Top">
         <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowMemorySpeed}">
           <TextBlock Text="{DynamicResource Str.Perf.MemorySpeed}" Classes="kpi-label" />
@@ -123,11 +124,17 @@
         </StackPanel>
         <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MemoryFormFactorText}" Classes="perf-meta-value" Margin="0,0,0,3" ToolTip.Tip="{Binding MemoryFormFactorTooltip}" IsVisible="{Binding ShowMemoryFormFactor}" />
 
-        <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowMemoryPressure}">
+        <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowMemoryHardwareReserved}">
+          <TextBlock Text="{DynamicResource Str.Perf.HardwareReserved}" Classes="kpi-label" />
+          <TextBlock Text=":" Classes="kpi-label" />
+        </StackPanel>
+        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding MemoryHardwareReservedText}" Classes="perf-meta-value" Margin="0,0,0,3" IsVisible="{Binding ShowMemoryHardwareReserved}" />
+
+        <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowMemoryPressure}">
           <TextBlock Text="{DynamicResource Str.Perf.MemoryPressure}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding MemoryPressureText}" Classes="perf-meta-value" IsVisible="{Binding ShowMemoryPressure}" />
+        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding MemoryPressureText}" Classes="perf-meta-value" IsVisible="{Binding ShowMemoryPressure}" />
       </Grid>
     </Grid>
   </Grid>

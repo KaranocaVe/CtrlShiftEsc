@@ -618,6 +618,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.True(vm.ProcessesVm.GroupByType);
             Assert.Equal(360.0, vm.ProcessesVm.NameColWidth);
             Assert.Equal(40.0, vm.DetailsVm.CpuColWidth);
+            Assert.False(vm.DetailsVm.ShowThreadsColumn);
             Assert.Equal(180.0, vm.ServicesVm.NameColWidth);
             Assert.False(vm.PerformanceVm.ShowLogicalProcessors);
             Assert.Equal(RowDensityOption.Default, vm.Settings.Current.Density);
@@ -831,8 +832,9 @@ public sealed class InteractiveAndBugFixTests : IDisposable
 
             Assert.True(vm.PerformanceVm.IsCpuVirtualMachine);
             Assert.Equal("Yes", vm.PerformanceVm.CpuVirtualizationText);
-            Assert.Equal("768 KB", vm.PerformanceVm.CpuL1CacheText);
-            Assert.Equal("24 MB", vm.PerformanceVm.CpuL2CacheText);
+            Assert.Equal("None", vm.PerformanceVm.CpuL1CacheText);
+            Assert.False(vm.PerformanceVm.ShowCpuL2Cache);
+            Assert.False(vm.PerformanceVm.ShowCpuL3Cache);
 
             vm.PerformanceVm.ShowLogicalProcessors = true;
             Settle(window);
@@ -840,7 +842,8 @@ public sealed class InteractiveAndBugFixTests : IDisposable
 
             vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Memory);
             Settle(window);
-            Assert.False(vm.PerformanceVm.ShowMemorySlots);
+            Assert.True(vm.PerformanceVm.ShowMemorySlots);
+            Assert.Equal("None", vm.PerformanceVm.MemorySlotsText);
 
             vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Disk);
             Settle(window);
@@ -887,11 +890,23 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Equal(prevGroupW + 30, vm.ServicesVm.GroupColWidth);
             SaveInteractiveAudit(window, "v090-services-light.png");
 
-            // 7g. Compact Nav Overlay Drawer (760px width): transparent light-dismiss scrim
+            // 7g. Responsive NavPane threshold (Win11 25H2: 767 DIP stays inline; <=640 DIP opens overlay drawer)
             vm.NavigateToPage(NavPage.Processes);
-            window.Width = 760;
+            window.Width = 767;
             window.Height = 680;
-            vm.UpdateResponsiveLayout(760);
+            vm.UpdateResponsiveLayout(767);
+            bool wasExpanded = vm.IsNavPaneExpanded;
+            vm.ToggleNavPaneCommand.Execute(null);
+            Settle(window);
+            Assert.False(vm.IsOverlayDrawerOpen);
+            Assert.Equal(!wasExpanded, vm.IsNavPaneExpanded);
+            vm.ToggleNavPaneCommand.Execute(null);
+            Settle(window);
+            Assert.Equal(wasExpanded, vm.IsNavPaneExpanded);
+
+            window.Width = 600;
+            window.Height = 680;
+            vm.UpdateResponsiveLayout(600);
             vm.ToggleNavPaneCommand.Execute(null);
             Settle(window);
             Assert.True(vm.IsOverlayDrawerOpen);
@@ -958,19 +973,19 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             ProcessesView procView = window.GetVisualDescendants().OfType<ProcessesView>().First();
             TextBlock pageTitle = procView.GetVisualDescendants().OfType<TextBlock>()
                 .First(t => t.Classes.Contains("page-title"));
-            Assert.Equal(16.0, pageTitle.FontSize);
+            Assert.Equal(14.0, pageTitle.FontSize);
             Assert.Equal(FontWeight.Normal, pageTitle.FontWeight);
 
             TextBlock headerSummary = procView.GetVisualDescendants().OfType<TextBlock>()
                 .First(t => t.Classes.Contains("header-summary"));
-            Assert.Equal(18.0, headerSummary.FontSize);
+            Assert.Equal(17.0, headerSummary.FontSize);
             Assert.Equal(FontWeight.Normal, headerSummary.FontWeight);
-            Assert.Equal(22.0, headerSummary.LineHeight);
+            Assert.Equal(20.0, headerSummary.LineHeight);
 
-            // Command bar Win11 25H2 micro-tile parity (50 DIP bar, 12px buttons, 32px sep, 40x36 overflow)
+            // Command bar Win11 25H2 micro-tile parity (50.5 DIP bar, 12px buttons, 32px sep, 40x36 overflow)
             Border cmdBar = procView.GetVisualDescendants().OfType<Border>()
                 .First(b => b.Classes.Contains("page-commandbar"));
-            Assert.Equal(50.0, cmdBar.Height);
+            Assert.Equal(50.5, cmdBar.Height);
             Button cmdBtn = cmdBar.GetVisualDescendants().OfType<Button>()
                 .First(b => b.Classes.Contains("command-btn"));
             Assert.Equal(12.0, cmdBtn.FontSize);
@@ -1058,8 +1073,8 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Settle(window);
 
             // 8d. Details & Services: classic-grid selection, split row heights, vertical column dividers + left-aligned PID
-            Assert.Equal(18.0, vm.DetailsRowHeight);
-            Assert.Equal(20.0, vm.ServicesRowHeight);
+            Assert.Equal(17.5, vm.DetailsRowHeight);
+            Assert.Equal(19.5, vm.ServicesRowHeight);
             vm.NavigateToPage(NavPage.Details);
             await vm.RequestImmediateRefreshAsync();
             Settle(window);
@@ -1068,7 +1083,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Contains("classic-grid", detailsList.Classes);
             Button detailsPidBtn = detailsView.GetVisualDescendants().OfType<Button>()
                 .First(b => b.Classes.Contains("col-header") && Equals(b.CommandParameter, "Pid"));
-            Assert.Equal(new Thickness(0, 0, 1, 0), detailsPidBtn.BorderThickness);
+            Assert.Equal(new Thickness(0, 0, 0.5, 0), detailsPidBtn.BorderThickness);
             TextBlock detailsPidLabel = detailsPidBtn.GetVisualDescendants().OfType<TextBlock>().First();
             Assert.Equal(HorizontalAlignment.Left, detailsPidLabel.HorizontalAlignment);
 
@@ -1080,7 +1095,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Contains("classic-grid", servicesList.Classes);
             Button servicesPidBtn = servicesView.GetVisualDescendants().OfType<Button>()
                 .First(b => b.Classes.Contains("col-header") && Equals(b.CommandParameter, "Pid"));
-            Assert.Equal(new Thickness(0, 0, 1, 0), servicesPidBtn.BorderThickness);
+            Assert.Equal(new Thickness(0, 0, 0.5, 0), servicesPidBtn.BorderThickness);
             TextBlock servicesPidLabel = servicesPidBtn.GetVisualDescendants().OfType<TextBlock>().First();
             Assert.Equal(HorizontalAlignment.Left, servicesPidLabel.HorizontalAlignment);
 
@@ -1108,13 +1123,13 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             CheckBox settingsCheck = settingsView.GetVisualDescendants().OfType<CheckBox>().First();
             Assert.Equal(new Thickness(8, 0, 0, 0), settingsCheck.Padding);
 
-            // 8e-2. RunNewTaskDialog: compact 416 DIP width + 3 right-aligned footer buttons
+            // 8e-2. RunNewTaskDialog: compact 410 DIP width + 3 right-aligned footer buttons
             var runDlg = new RunNewTaskDialog();
             runDlg.Show();
             try
             {
                 Settle(runDlg);
-                Assert.Equal(416.0, runDlg.Width);
+                Assert.Equal(410.0, runDlg.Width);
                 Button browseBtn = runDlg.FindControl<Button>("BrowseButton")!;
                 Button okBtn = runDlg.FindControl<Button>("OkButton")!;
                 Assert.Same(okBtn.Parent, browseBtn.Parent);
@@ -1207,7 +1222,8 @@ public sealed class InteractiveAndBugFixTests : IDisposable
                 .FirstOrDefault(p => p.Name == "PART_Popup");
             Assert.NotNull(comboPopup);
             Assert.Equal(PlacementMode.AnchorAndGravity, comboPopup.Placement);
-            Assert.Equal(-6.0, comboPopup.VerticalOffset);
+            Assert.Equal(-16.0, comboPopup.HorizontalOffset);
+            Assert.Equal(-19.0, comboPopup.VerticalOffset);
             Assert.True(comboPopup.WindowManagerAddShadowHint);
             Assert.DoesNotContain(settingsCombo.GetTemplateDescendants(), c => c.Name == "Pill");
 
@@ -1384,35 +1400,56 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Settle(window);
             Assert.Equal("统一内存", vm.PerformanceVm.MemoryFormFactorText);
 
-            // 5f. Users command bar has exactly ONE separator (none before overflow "...")
+            // 5f. Users command bar has TWO separators (Run new task | Disconnect + Manage user accounts | "...") matching Win11 25H2
             vm.NavigateToPage(NavPage.Users);
             Settle(window);
             UsersView usersView = window.FindControl<UsersView>("UsersPageView")!;
-            Assert.Single(usersView.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("commandbar-sep"));
+            Assert.Equal(2, usersView.GetVisualDescendants().OfType<Border>().Count(b => b.Classes.Contains("commandbar-sep")));
 
-            // 5g. Details & Services body rows have ZERO vertical column dividers
+            // 5g. Details has synced HeaderScrollViewer + full-height ListBox scrollbar spanning the header row,
+            //     hides optional Threads/Handles/Priority by default (toggleable), and keeps 0.5 DIP dividers across all body cells
             vm.NavigateToPage(NavPage.Details);
             Settle(window);
+            Assert.False(vm.DetailsVm.ShowThreadsColumn);
+            Assert.False(vm.DetailsVm.ShowHandlesColumn);
+            Assert.False(vm.DetailsVm.ShowPriorityColumn);
             DetailsView detailsView = window.FindControl<DetailsView>("DetailsPageView")!;
+            Assert.NotNull(detailsView.FindControl<ScrollViewer>("HeaderScrollViewer"));
             ListBox detailsList = detailsView.FindControl<ListBox>("DetailsListBox")!;
+            Assert.Equal(0, Grid.GetRow(detailsList));
+            Assert.Equal(2, Grid.GetRowSpan(detailsList));
+            Assert.Equal(Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, ScrollViewer.GetHorizontalScrollBarVisibility(detailsList));
             ListBoxItem? firstDetailItem = detailsList.GetVisualDescendants().OfType<ListBoxItem>().FirstOrDefault();
             Assert.NotNull(firstDetailItem);
-            foreach (Border cell in firstDetailItem.GetVisualDescendants().OfType<Border>()
-                .Where(b => b.Name is not "PART_Border" and not "PART_SelectionOverlay"))
+            List<Border> detailCells = firstDetailItem.GetVisualDescendants().OfType<Border>()
+                .Where(b => b.IsVisible && b.Name is not "PART_Border" and not "PART_SelectionOverlay")
+                .ToList();
+            Assert.NotEmpty(detailCells);
+            foreach (Border cell in detailCells)
             {
-                Assert.Equal(new Thickness(0), cell.BorderThickness);
+                Assert.Equal(new Thickness(0, 0, 0.5, 0), cell.BorderThickness);
             }
+
+            vm.DetailsVm.ToggleThreadsColumnCommand.Execute(null);
+            Assert.True(vm.DetailsVm.ShowThreadsColumn);
+            vm.DetailsVm.ToggleThreadsColumnCommand.Execute(null);
+            Assert.False(vm.DetailsVm.ShowThreadsColumn);
 
             vm.NavigateToPage(NavPage.Services);
             Settle(window);
             ServicesView servicesView = window.FindControl<ServicesView>("ServicesPageView")!;
             ListBox servicesList = servicesView.FindControl<ListBox>("ServicesListBox")!;
+            Assert.Equal(0, Grid.GetRow(servicesList));
+            Assert.Equal(2, Grid.GetRowSpan(servicesList));
             ListBoxItem? firstServiceItem = servicesList.GetVisualDescendants().OfType<ListBoxItem>().FirstOrDefault();
             Assert.NotNull(firstServiceItem);
-            foreach (Border cell in firstServiceItem.GetVisualDescendants().OfType<Border>()
-                .Where(b => b.Name is not "PART_Border" and not "PART_SelectionOverlay"))
+            List<Border> serviceCells = firstServiceItem.GetVisualDescendants().OfType<Border>()
+                .Where(b => b.IsVisible && b.Name is not "PART_Border" and not "PART_SelectionOverlay")
+                .ToList();
+            Assert.NotEmpty(serviceCells);
+            foreach (Border cell in serviceCells)
             {
-                Assert.Equal(new Thickness(0), cell.BorderThickness);
+                Assert.Equal(new Thickness(0, 0, 0.5, 0), cell.BorderThickness);
             }
 
             // 5h. Settings PlatformSummaryText is clean human-readable (never raw C# enum names)

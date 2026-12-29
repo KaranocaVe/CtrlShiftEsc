@@ -52,7 +52,7 @@ public static class HeatmapHelper
     [
         TransparentBrush,
         new ImmutableSolidColorBrush(Color.Parse("#FF11243E")),
-        new ImmutableSolidColorBrush(Color.Parse("#FF0A3A78")),
+        new ImmutableSolidColorBrush(Color.Parse("#FF08336E")),
         new ImmutableSolidColorBrush(Color.Parse("#FF084FA6")),
         new ImmutableSolidColorBrush(Color.Parse("#FF0064D2")),
         new ImmutableSolidColorBrush(Color.Parse("#FF0078F0")),
@@ -68,22 +68,22 @@ public static class HeatmapHelper
 
     public static int ComputeMemoryTier(double percentOfRam)
     {
-        if (!double.IsFinite(percentOfRam) || percentOfRam < 5.0)
+        if (!double.IsFinite(percentOfRam) || percentOfRam < 0.6)
         {
             return 0;
         }
 
-        if (percentOfRam < 15.0)
+        if (percentOfRam < 8.0)
         {
             return 1;
         }
 
-        if (percentOfRam < 35.0)
+        if (percentOfRam < 25.0)
         {
             return 2;
         }
 
-        if (percentOfRam < 60.0)
+        if (percentOfRam < 50.0)
         {
             return 3;
         }
@@ -93,7 +93,7 @@ public static class HeatmapHelper
 
     private static int ComputePercentageTier(double percent)
     {
-        if (!double.IsFinite(percent) || percent < 5.0)
+        if (!double.IsFinite(percent) || percent < 1.0)
         {
             return 0;
         }
@@ -124,22 +124,22 @@ public static class HeatmapHelper
         }
 
         double mbPerSec = bytesPerSec / (1024.0 * 1024.0);
-        if (mbPerSec < 1.0)
+        if (mbPerSec < 0.15)
         {
             return 0;
         }
 
-        if (mbPerSec < 10.0)
+        if (mbPerSec < 5.0)
         {
             return 1;
         }
 
-        if (mbPerSec < 50.0)
+        if (mbPerSec < 30.0)
         {
             return 2;
         }
 
-        if (mbPerSec < 150.0)
+        if (mbPerSec < 120.0)
         {
             return 3;
         }

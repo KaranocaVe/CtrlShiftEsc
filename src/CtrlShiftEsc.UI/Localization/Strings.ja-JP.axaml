@@ -241,6 +241,7 @@
   <sys:String x:Key="Str.Perf.Send">送信</sys:String>
   <sys:String x:Key="Str.Perf.Receive">受信</sys:String>
   <sys:String x:Key="Str.Perf.AdapterName">アダプター名</sys:String>
+  <sys:String x:Key="Str.Perf.DnsName">DNS 名</sys:String>
   <sys:String x:Key="Str.Perf.Ssid">SSID</sys:String>
   <sys:String x:Key="Str.Perf.ConnectionType">接続の種類</sys:String>
   <sys:String x:Key="Str.Perf.SignalStrength">シグナルの強さ</sys:String>
