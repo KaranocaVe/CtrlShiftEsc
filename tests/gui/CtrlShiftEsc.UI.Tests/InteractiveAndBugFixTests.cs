@@ -1106,7 +1106,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Equal(130.0, settingsCombo.MinWidth);
             Assert.Equal(0.0, settingsCombo.Padding.Right);
             CheckBox settingsCheck = settingsView.GetVisualDescendants().OfType<CheckBox>().First();
-            Assert.Equal(new Thickness(8, 0, 0, 2), settingsCheck.Padding);
+            Assert.Equal(new Thickness(8, 0, 0, 0), settingsCheck.Padding);
 
             // 8e-2. RunNewTaskDialog: compact 416 DIP width + 3 right-aligned footer buttons
             var runDlg = new RunNewTaskDialog();
@@ -1223,6 +1223,209 @@ public sealed class InteractiveAndBugFixTests : IDisposable
         finally
         {
             window.Close();
+            DispatcherPump.Flush();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task DeepCuaAlignment_ScrollBarArrows_EditableCombo_EmptyFilter_FocusSelection_AndPlatformPolish()
+    {
+        // 1. Application Name must be "CtrlShiftEsc" so macOS menu bar never renders "Avalonia Application".
+        Assert.Equal("CtrlShiftEsc", Application.Current?.Name);
+
+        // 2. MultiCoreGridControl produces clean full rectangles with zero empty holes for 9/10/14/15/18 cores.
+        Assert.Equal((3, 3), MultiCoreGridControl.ComputeGridDimensions(9));
+        Assert.Equal((2, 5), MultiCoreGridControl.ComputeGridDimensions(10));
+        Assert.Equal((2, 7), MultiCoreGridControl.ComputeGridDimensions(14));
+        Assert.Equal((3, 5), MultiCoreGridControl.ComputeGridDimensions(15));
+        Assert.Equal((3, 6), MultiCoreGridControl.ComputeGridDimensions(18));
+
+        // 3. Editable ComboBox in RunNewTaskDialog must have ZERO inner TextBox borders when focused.
+        var runDlg = new RunNewTaskDialog();
+        runDlg.Show();
+        try
+        {
+            Settle(runDlg);
+            ComboBox cmdCombo = runDlg.FindControl<ComboBox>("CommandInput")!;
+            TextBox? innerTb = cmdCombo.GetVisualDescendants().OfType<TextBox>()
+                .FirstOrDefault(t => t.Name == "PART_EditableTextBox");
+            Assert.NotNull(innerTb);
+            Assert.Contains("editable-combo-input", innerTb.Classes);
+            innerTb.Focus();
+            Settle(runDlg);
+            foreach (Border b in innerTb.GetTemplateDescendants().OfType<Border>())
+            {
+                Assert.Equal(new Thickness(0), b.BorderThickness);
+            }
+        }
+        finally
+        {
+            runDlg.Close();
+        }
+
+        // 4. Win11 Dialog Chrome helper injects 32 DIP Win11 titlebar on non-Windows when enabled.
+        if (!OperatingSystem.IsWindows())
+        {
+            var chromeDlg = new RunNewTaskDialog();
+            WindowPlatformHelper.ApplyDialogChrome(chromeDlg, useCustomWin11Chrome: true);
+            chromeDlg.Show();
+            try
+            {
+                Settle(chromeDlg);
+                Border shell = chromeDlg.GetVisualDescendants().OfType<Border>()
+                    .First(b => b.Classes.Contains("winui-dialog-shell"));
+                Assert.Contains("win11-dialog-chrome", shell.Classes);
+                Assert.Contains(shell.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("caption-close"));
+            }
+            finally
+            {
+                chromeDlg.Close();
+            }
+        }
+
+        // 5. Full shell checks: resting scrollbar arrows hidden, unfocused vs focused selection border,
+        //    Win11 Empty Filter State, Users single commandbar-sep, Details/Services body borders,
+        //    localized Unified Memory, and clean PlatformSummaryText.
+        LocalizationService.Instance.SetLanguage("zh-CN");
+        using var fixtureClient = FixtureLocator.CreateSyntheticFixtureClient();
+        PlatformCapabilities baseCaps = fixtureClient.GetCapabilities();
+        PlatformCapabilities macCaps = baseCaps with
+        {
+            Platform = PlatformId.MacOs,
+            Arch = ArchId.Aarch64,
+            ServicesBackend = ServicesBackendKind.MacOsLaunchd,
+            PrivilegeLevel = PrivilegeLevel.Standard,
+            GpuUnifiedMemory = true,
+        };
+        SystemSnapshot baseSnap = await fixtureClient.SampleAsync(SamplingMask.All);
+        SystemSnapshot macSnap = baseSnap with
+        {
+            Host = baseSnap.Host with { Platform = PlatformId.MacOs, Arch = ArchId.Aarch64 },
+            Memory = baseSnap.Memory with
+            {
+                FormFactor = MetricValue<string>.Available("Unified Memory"),
+            },
+        };
+        using var core = new StaticSnapshotCoreClient(macSnap, macCaps);
+        SettingsService settings = _temp.CreateSettingsService();
+        settings.Current.Theme = AppThemeOption.Light;
+        settings.Current.Language = "zh-CN";
+        using AppHistoryStore history = _temp.CreateAppHistoryStore();
+        using var vm = new MainWindowViewModel(core, settings, history, NavPage.Processes, AppThemeOption.Light, "zh-CN");
+        await vm.RequestImmediateRefreshAsync();
+
+        var window = new MainWindow { DataContext = vm, Width = 1100, Height = 800 };
+        window.Show();
+        try
+        {
+            Settle(window);
+
+            // 5a. SearchBox shell has outer clip + inner frame + bottom focus bar
+            Border searchShell = window.FindControl<Border>("SearchShellBorder")!;
+            Assert.Contains(searchShell.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("search-frame"));
+            Assert.Contains(searchShell.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("search-focus-bar"));
+
+            // 5b. Processes table scrollbar arrows MUST stay hidden (Opacity=0) at rest despite AllowAutoHide=False (:expanded)
+            ProcessesView procView = window.FindControl<ProcessesView>("ProcessesPageView")!;
+            ListBox procList = procView.FindControl<ListBox>("ProcessListBox")!;
+            Avalonia.Controls.Primitives.ScrollBar? vBar = procList.GetVisualDescendants()
+                .OfType<Avalonia.Controls.Primitives.ScrollBar>()
+                .FirstOrDefault(sb => sb.Orientation == Orientation.Vertical);
+            Assert.NotNull(vBar);
+            RepeatButton? upBtn = vBar.GetTemplateDescendants().OfType<RepeatButton>()
+                .FirstOrDefault(b => b.Name == "PART_LineUpButton");
+            RepeatButton? dnBtn = vBar.GetTemplateDescendants().OfType<RepeatButton>()
+                .FirstOrDefault(b => b.Name == "PART_LineDownButton");
+            Assert.NotNull(upBtn);
+            Assert.NotNull(dnBtn);
+            Assert.Equal(0.0, upBtn.Opacity);
+            Assert.Equal(0.0, dnBtn.Opacity);
+
+            // 5c. Selected row shows 0.5 DIP border ONLY when focused, drops border when focus leaves to SearchBox
+            ProcessRowViewModel? targetRow = vm.ProcessesVm.Rows.FirstOrDefault(r => r.IsMetricRow);
+            Assert.NotNull(targetRow);
+            vm.ProcessesVm.SelectedRow = targetRow;
+            Settle(window);
+            ListBoxItem? rowItem = procList.ContainerFromItem(targetRow) as ListBoxItem;
+            Assert.NotNull(rowItem);
+            Border overlay = rowItem.GetTemplateDescendants().OfType<Border>()
+                .First(b => b.Name == "PART_SelectionOverlay");
+            rowItem.Focus();
+            Settle(window);
+            Assert.Equal(new Thickness(0.5), overlay.BorderThickness);
+
+            TextBox searchBox = window.FindControl<TextBox>("GlobalSearchBox")!;
+            searchBox.Focus();
+            Settle(window);
+            Assert.Equal(new Thickness(0), overlay.BorderThickness);
+
+            // 5d. Win11 Empty Filter State hides table ScrollViewer and exposes Reset filter inline-link
+            vm.SearchQuery = "zzzzzz_no_match_999";
+            await Task.Delay(160);
+            Settle(window);
+            Assert.True(vm.ProcessesVm.IsEmptySearchResult);
+            ScrollViewer procTableScroller = procView.GetVisualDescendants().OfType<ScrollViewer>()
+                .First(sv => sv.HorizontalScrollBarVisibility == Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
+            Assert.False(procTableScroller.IsVisible);
+            Button resetBtn = procView.GetVisualDescendants().OfType<Button>()
+                .First(b => b.Classes.Contains("inline-link"));
+            Assert.True(resetBtn.IsVisible);
+
+            resetBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+            Assert.Equal(string.Empty, vm.SearchQuery);
+            Assert.False(vm.ProcessesVm.IsEmptySearchResult);
+            Assert.True(procTableScroller.IsVisible);
+
+            // 5e. Performance Memory localizes "Unified Memory" -> "统一内存" in zh-CN
+            vm.NavigateToPage(NavPage.Performance);
+            Settle(window);
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Memory);
+            Settle(window);
+            Assert.Equal("统一内存", vm.PerformanceVm.MemoryFormFactorText);
+
+            // 5f. Users command bar has exactly ONE separator (none before overflow "...")
+            vm.NavigateToPage(NavPage.Users);
+            Settle(window);
+            UsersView usersView = window.FindControl<UsersView>("UsersPageView")!;
+            Assert.Single(usersView.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("commandbar-sep"));
+
+            // 5g. Details & Services body rows have ZERO vertical column dividers
+            vm.NavigateToPage(NavPage.Details);
+            Settle(window);
+            DetailsView detailsView = window.FindControl<DetailsView>("DetailsPageView")!;
+            ListBox detailsList = detailsView.FindControl<ListBox>("DetailsListBox")!;
+            ListBoxItem? firstDetailItem = detailsList.GetVisualDescendants().OfType<ListBoxItem>().FirstOrDefault();
+            Assert.NotNull(firstDetailItem);
+            foreach (Border cell in firstDetailItem.GetVisualDescendants().OfType<Border>()
+                .Where(b => b.Name is not "PART_Border" and not "PART_SelectionOverlay"))
+            {
+                Assert.Equal(new Thickness(0), cell.BorderThickness);
+            }
+
+            vm.NavigateToPage(NavPage.Services);
+            Settle(window);
+            ServicesView servicesView = window.FindControl<ServicesView>("ServicesPageView")!;
+            ListBox servicesList = servicesView.FindControl<ListBox>("ServicesListBox")!;
+            ListBoxItem? firstServiceItem = servicesList.GetVisualDescendants().OfType<ListBoxItem>().FirstOrDefault();
+            Assert.NotNull(firstServiceItem);
+            foreach (Border cell in firstServiceItem.GetVisualDescendants().OfType<Border>()
+                .Where(b => b.Name is not "PART_Border" and not "PART_SelectionOverlay"))
+            {
+                Assert.Equal(new Thickness(0), cell.BorderThickness);
+            }
+
+            // 5h. Settings PlatformSummaryText is clean human-readable (never raw C# enum names)
+            vm.NavigateToPage(NavPage.Settings);
+            Settle(window);
+            Assert.Equal("macOS (ARM64) · launchd", vm.SettingsVm.PlatformSummaryText);
+            Assert.DoesNotContain("MacOs", vm.SettingsVm.PlatformSummaryText, StringComparison.Ordinal);
+            Assert.DoesNotContain("Aarch64", vm.SettingsVm.PlatformSummaryText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+            LocalizationService.Instance.SetLanguage("en");
             DispatcherPump.Flush();
         }
     }

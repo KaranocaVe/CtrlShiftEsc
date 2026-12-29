@@ -9,6 +9,9 @@
   <sys:String x:Key="Str.App.SearchPlaceholder">輸入要搜尋的名稱、發行者或 PID</sys:String>
   <sys:String x:Key="Str.App.SearchUnavailable">此頁面無法使用搜尋</sys:String>
   <sys:String x:Key="Str.App.NoMatchingItems">找不到符合的項目</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResults">無篩選結果</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResultsHint">請嘗試輸入其他名稱、發行者或 PID 進行篩選。</sys:String>
+  <sys:String x:Key="Str.App.ResetFilter">重設篩選器</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">清除搜尋</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">顯示 {0} / {1} 個項目</sys:String>
   <sys:String x:Key="Str.App.PausedBadge">已暫停</sys:String>

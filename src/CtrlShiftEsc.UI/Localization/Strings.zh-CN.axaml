@@ -9,6 +9,9 @@
   <sys:String x:Key="Str.App.SearchPlaceholder">键入要搜索的名称、发布者或 PID</sys:String>
   <sys:String x:Key="Str.App.SearchUnavailable">此页面不支持搜索</sys:String>
   <sys:String x:Key="Str.App.NoMatchingItems">未找到匹配项</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResults">无筛选结果</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResultsHint">请尝试使用其他名称、发布者或 PID 键入以进行筛选。</sys:String>
+  <sys:String x:Key="Str.App.ResetFilter">重置筛选器</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">清除搜索</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">显示 {0} / {1} 项</sys:String>
   <sys:String x:Key="Str.App.PausedBadge">已暂停</sys:String>

@@ -75,7 +75,6 @@ public sealed partial class ProcessesViewModel
                 tierRow.AppIcon = null;
                 tierRow.Tier = tier;
                 tierRow.Name = PlatformFormatter.FormatTierName(tier, snap.Host.Platform);
-                tierRow.CountBadge = $"({tierProcs.Count})";
                 tierRow.IsExpandable = false;
                 tierRow.IsExpanded = true;
                 tierRow.CpuText = string.Empty;
@@ -97,7 +96,7 @@ public sealed partial class ProcessesViewModel
                 tierRow.GpuHeatBrush = Brushes.Transparent;
                 desired.Add(tierRow);
 
-                AppendGroupedOrFlatNodes(
+                int groupCount = AppendGroupedOrFlatNodes(
                     desired,
                     tierProcs,
                     tier,
@@ -109,6 +108,9 @@ public sealed partial class ProcessesViewModel
                     isDark,
                     parentRowHeight,
                     childRowHeight);
+                // Windows 11 Task Manager displays the count of top-level rows in each tier
+                // (e.g. "Apps (3)" when 3 app rows are shown, even if one row is a multi-process group).
+                tierRow.CountBadge = $"({groupCount})";
             }
         }
         else
@@ -143,7 +145,7 @@ public sealed partial class ProcessesViewModel
         }
     }
 
-    private void AppendGroupedOrFlatNodes(
+    private int AppendGroupedOrFlatNodes(
         List<ProcessRowViewModel> output,
         List<ProcessInfo> tierProcs,
         ProcessTier tier,
@@ -228,6 +230,8 @@ public sealed partial class ProcessesViewModel
                 }
             }
         }
+
+        return nodes.Count;
     }
 
     private ProcessRowViewModel PopulateGroupRow(
@@ -287,7 +291,20 @@ public sealed partial class ProcessesViewModel
         row.IconExePath = iconPath;
         row.AppIcon = NativeIconProvider.TryGetIcon(iconPath);
 
-        string displayTitle = friendlyMember?.DisplayName ?? namedMember?.DisplayName ?? groupKey;
+        string? macBundleStem = snap.Host.Platform == PlatformId.MacOs &&
+                                groupKey.EndsWith(".app", StringComparison.OrdinalIgnoreCase) &&
+                                groupKey.Length > 4
+            ? groupKey[..^4]
+            : null;
+        ProcessInfo? bundlePrimaryMember = macBundleStem is not null
+            ? members.FirstOrDefault(m => string.Equals(m.DisplayName, macBundleStem, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+        string displayTitle = bundlePrimaryMember?.DisplayName
+                              ?? friendlyMember?.DisplayName
+                              ?? macBundleStem
+                              ?? namedMember?.DisplayName
+                              ?? groupKey;
 
         if (snap.Host.Platform == PlatformId.Windows &&
             snap.Host.Arch != ArchId.X86 &&

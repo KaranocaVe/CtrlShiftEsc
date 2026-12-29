@@ -80,7 +80,7 @@ public sealed partial class ServicesViewModel : ObservableObject
 
     [ObservableProperty] private double _nameColWidth = 180;
     [ObservableProperty] private double _pidColWidth = 50;
-    [ObservableProperty] private double _statusColWidth = 82;
+    [ObservableProperty] private double _statusColWidth = 108;
     [ObservableProperty] private double _groupColWidth = 132;
 
     public bool IsSortedByName => SortColumn == "Name";

@@ -22,11 +22,13 @@ use self::ecosystem::{
 };
 use self::iokit_storage::{CachedBlockParent, IoDiskCounters, query_iokit_block_storage_drivers};
 use self::proc_mach::{
-    CacheSizes, RusageError, classify_macos_process, map_errno, priority_to_nice,
+    CacheSizes, RusageError, classify_macos_process_with_cache, map_errno, priority_to_nice,
     query_proc_bsdinfo, query_proc_rusage_v6, query_proc_taskinfo, read_boot_time_secs,
     read_cache_sizes, read_mach_vm_stats, read_swap_usage, send_signal, sysctl_i32, sysctl_string,
     sysctl_u64,
 };
+#[cfg(test)]
+use self::proc_mach::{classify_macos_process, is_plist_flag_truthy};
 
 #[derive(Debug, Clone, Copy, Default)]
 struct PrevProcCounters {
@@ -159,6 +161,7 @@ pub struct MacOsProvider {
     prev_disk_counters: HashMap<String, IoDiskCounters>,
     block_parent_cache: HashMap<u64, CachedBlockParent>,
     plist_cache: PlistCache,
+    bundle_bg_cache: HashMap<String, bool>,
 }
 
 impl MacOsProvider {
@@ -232,6 +235,7 @@ impl MacOsProvider {
             prev_disk_counters: HashMap::new(),
             block_parent_cache: HashMap::new(),
             plist_cache: PlistCache::default(),
+            bundle_bg_cache: HashMap::new(),
         })
     }
 
@@ -897,12 +901,13 @@ impl MacOsProvider {
                     .user_id()
                     .and_then(|u| self.base.users.get_user_by_id(u))
                     .map(|u| u.name().to_string());
-                let (tier, display_name, group_key) = classify_macos_process(
+                let (tier, display_name, group_key) = classify_macos_process_with_cache(
                     pid_u32,
                     &name,
                     exe_path.as_deref(),
                     uid,
                     user.as_deref(),
+                    &mut self.bundle_bg_cache,
                 );
                 let is_elevated = uid.map_or_else(MetricValue::temporarily_unavailable, |u| {
                     MetricValue::available(u == 0)
@@ -1415,8 +1420,67 @@ mod tests {
             Some("alice"),
         );
         assert_eq!(tier, ProcessTier::App);
-        assert_eq!(disp, "Antigravity");
+        assert_eq!(disp, "Helper");
         assert_eq!(group, "Antigravity.app");
+
+        // Bundles under /Library/Application Support/ are background helpers, not user Apps.
+        let (tier, disp, group) = classify_macos_process(
+            502,
+            "AdobeIPCBroker",
+            Some(
+                "/Library/Application Support/Adobe/AdobeGCClient/AdobeIPCBroker.app/Contents/MacOS/AdobeIPCBroker",
+            ),
+            Some(501),
+            Some("alice"),
+        );
+        assert_eq!(tier, ProcessTier::Background);
+        assert_eq!(disp, "AdobeIPCBroker");
+        assert_eq!(group, "AdobeIPCBroker.app");
+
+        // Cached LSUIElement / LSBackgroundOnly bundles classify as Background.
+        let mut bg_cache = HashMap::from([("/Applications/MenuBarTool.app".to_string(), true)]);
+        let (tier, disp, group) = classify_macos_process_with_cache(
+            503,
+            "MenuBarTool",
+            Some("/Applications/MenuBarTool.app/Contents/MacOS/MenuBarTool"),
+            Some(501),
+            Some("alice"),
+            &mut bg_cache,
+        );
+        assert_eq!(tier, ProcessTier::Background);
+        assert_eq!(disp, "MenuBarTool");
+        assert_eq!(group, "MenuBarTool.app");
+        assert!(is_plist_flag_truthy(&plist::Value::Boolean(true)));
+        assert!(is_plist_flag_truthy(&plist::Value::String("1".into())));
+        assert!(!is_plist_flag_truthy(&plist::Value::String("0".into())));
+
+        // App extensions (.appex) and LoginItems run independently in Background without
+        // pulling their (possibly closed) host .app into Apps.
+        let (tier, disp, group) = classify_macos_process(
+            504,
+            "CalendarWidgetExtension",
+            Some(
+                "/System/Applications/Calendar.app/Contents/PlugIns/CalendarWidgetExtension.appex/Contents/MacOS/CalendarWidgetExtension",
+            ),
+            Some(501),
+            Some("alice"),
+        );
+        assert_eq!(tier, ProcessTier::Background);
+        assert_eq!(disp, "CalendarWidgetExtension");
+        assert_eq!(group, "CalendarWidgetExtension");
+
+        let (tier, disp, group) = classify_macos_process(
+            505,
+            "PasswordsMenuBarExtra",
+            Some(
+                "/System/Applications/Passwords.app/Contents/Library/LoginItems/PasswordsMenuBarExtra.app/Contents/MacOS/PasswordsMenuBarExtra",
+            ),
+            Some(501),
+            Some("alice"),
+        );
+        assert_eq!(tier, ProcessTier::Background);
+        assert_eq!(disp, "PasswordsMenuBarExtra");
+        assert_eq!(group, "PasswordsMenuBarExtra.app");
 
         let (tier, _, _) =
             classify_macos_process(600, "zsh", Some("/bin/zsh"), Some(501), Some("alice"));

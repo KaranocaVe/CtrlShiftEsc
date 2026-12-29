@@ -101,7 +101,10 @@
                 VerticalAlignment="Center"
                 Margin="8,0,8,0">
           <Panel>
-            <Grid ColumnDefinitions="Auto,*,Auto">
+            <!-- Outer 1px border & fill behind the bottom accent underline so focused 2px bar cleanly covers the bottom edge -->
+            <Border Classes="search-frame" IsHitTestVisible="False" />
+
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="1">
               <PathIcon Grid.Column="0"
                         Data="{DynamicResource Icon.Search.Regular}"
                         Width="11" Height="11"
@@ -132,10 +135,10 @@
               </Button>
             </Grid>
 
-            <!-- Rest 1px bottom elevation hairline -->
+            <!-- Rest 1px bottom elevation hairline flush with rounded bottom corners -->
             <Border Classes="search-rest-underline" />
 
-            <!-- Focused 2px bottom accent underline -->
+            <!-- Focused 2px bottom accent underline flush with rounded bottom corners -->
             <Border Classes="search-focus-bar" />
           </Panel>
         </Border>

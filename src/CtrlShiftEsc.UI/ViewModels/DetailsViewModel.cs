@@ -95,10 +95,10 @@ public sealed partial class DetailsViewModel : ObservableObject
     [ObservableProperty] private double _statusColWidth = 76;
     [ObservableProperty] private double _userColWidth = 80;
     [ObservableProperty] private double _cpuColWidth = 40;
-    [ObservableProperty] private double _memoryColWidth = 86;
+    [ObservableProperty] private double _memoryColWidth = 124;
     [ObservableProperty] private double _threadsColWidth = 54;
-    [ObservableProperty] private double _handlesColWidth = 74;
-    [ObservableProperty] private double _priorityColWidth = 74;
+    [ObservableProperty] private double _handlesColWidth = 82;
+    [ObservableProperty] private double _priorityColWidth = 86;
     [ObservableProperty] private double _archColWidth = 64;
     [ObservableProperty] private double _uacColWidth = 88;
 

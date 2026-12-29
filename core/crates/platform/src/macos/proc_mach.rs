@@ -1,5 +1,7 @@
+use std::collections::HashMap;
 use std::ffi::CString;
 use std::mem::{MaybeUninit, size_of};
+use std::path::Path;
 
 use ctrlshiftesc_core::{CoreError, PriorityLevel, ProcessTier};
 use mach2::host_info::{HOST_VM_INFO64_COUNT, host_flavor_t};
@@ -384,19 +386,68 @@ pub(super) fn read_cache_sizes() -> CacheSizes {
 }
 
 /// Classifies a macOS process into `App`, `Background`, or `System` and derives its bundle `group_key`.
-pub(super) fn classify_macos_process(
+///
+/// Uses cached `<outer>.app/Contents/Info.plist` inspection (`LSUIElement` / `LSBackgroundOnly`) so
+/// menu-bar agents and background helpers land in `Background` rather than inflating `Apps`, while
+/// nested helper processes preserve their own distinct `display_name` under their parent `group_key`.
+pub(super) fn classify_macos_process_with_cache(
     pid: u32,
     name: &str,
     exe_path: Option<&str>,
     uid: Option<u32>,
     user: Option<&str>,
+    bundle_bg_cache: &mut HashMap<String, bool>,
 ) -> (ProcessTier, String, String) {
-    let outer_bundle = exe_path.and_then(extract_outermost_app_bundle);
-    let display_name = outer_bundle
-        .as_deref()
-        .map(|b| b.strip_suffix(".app").unwrap_or(b).to_string())
-        .unwrap_or_else(|| name.to_string());
-    let group_key = outer_bundle.clone().unwrap_or_else(|| name.to_string());
+    let is_extension_or_login_item = exe_path.is_some_and(|p| {
+        p.contains(".appex/")
+            || p.contains("/Contents/Library/LoginItems/")
+            || p.contains("/Contents/XPCServices/")
+    });
+
+    let outer = if is_extension_or_login_item {
+        None
+    } else {
+        exe_path.and_then(extract_outermost_app_bundle)
+    };
+    let inner_name = exe_path.and_then(extract_innermost_app_bundle);
+
+    let outer_name = outer.as_ref().map(|(_, n)| n.as_str());
+    let group_key = if is_extension_or_login_item {
+        // Standalone app extensions / LoginItems / XPC services must not hijack their
+        // (potentially closed) host .app into Apps; group by their own inner bundle or binary name.
+        inner_name
+            .as_deref()
+            .filter(|in_n| exe_path.is_some_and(|p| p.contains(&format!("LoginItems/{in_n}"))))
+            .map(str::to_string)
+            .unwrap_or_else(|| name.to_string())
+    } else {
+        outer_name
+            .map(str::to_string)
+            .unwrap_or_else(|| name.to_string())
+    };
+
+    let display_name = if is_extension_or_login_item {
+        inner_name
+            .as_deref()
+            .filter(|in_n| exe_path.is_some_and(|p| p.contains(&format!("LoginItems/{in_n}"))))
+            .map(|in_n| in_n.strip_suffix(".app").unwrap_or(in_n).to_string())
+            .unwrap_or_else(|| name.to_string())
+    } else {
+        match (outer_name, inner_name.as_deref()) {
+            // Nested helper bundle inside an app (e.g. "Antigravity Helper (Renderer).app")
+            (Some(out_n), Some(in_n)) if !out_n.eq_ignore_ascii_case(in_n) => {
+                in_n.strip_suffix(".app").unwrap_or(in_n).to_string()
+            }
+            // Main executable directly under <Outer>.app/Contents/MacOS/
+            (Some(out_n), _)
+                if exe_path.is_some_and(|p| p.contains(&format!("{out_n}/Contents/MacOS/"))) =>
+            {
+                out_n.strip_suffix(".app").unwrap_or(out_n).to_string()
+            }
+            // Helper binary inside Contents/Helpers, Contents/Resources, etc.
+            _ => name.to_string(),
+        }
+    };
 
     let is_underscore_user = user.is_some_and(|u| u.starts_with('_'));
     let is_root = uid == Some(0);
@@ -412,13 +463,18 @@ pub(super) fn classify_macos_process(
         return (ProcessTier::System, display_name, group_key);
     }
 
-    let is_user_gui_app = outer_bundle.is_some()
-        && exe_path.is_some_and(|p| {
-            p.starts_with("/Applications/")
-                || p.starts_with("/System/Applications/")
-                || p.contains("/Applications/")
-                || (p.contains(".app/Contents/") && !p.starts_with("/System/Library/"))
-        });
+    let is_user_gui_app = outer.as_ref().is_some_and(|(bundle_path, _)| {
+        let in_app_dir = bundle_path.starts_with("/Applications/")
+            || bundle_path.starts_with("/System/Applications/")
+            || (bundle_path.starts_with("/Users/") && bundle_path.contains("/Applications/"));
+        if !in_app_dir {
+            return false;
+        }
+        let is_bg_agent = *bundle_bg_cache
+            .entry(bundle_path.clone())
+            .or_insert_with(|| is_bundle_background_agent(bundle_path));
+        !is_bg_agent
+    });
 
     if is_user_gui_app {
         (ProcessTier::App, display_name, group_key)
@@ -427,11 +483,64 @@ pub(super) fn classify_macos_process(
     }
 }
 
-fn extract_outermost_app_bundle(exe_path: &str) -> Option<String> {
+#[cfg(test)]
+pub(super) fn classify_macos_process(
+    pid: u32,
+    name: &str,
+    exe_path: Option<&str>,
+    uid: Option<u32>,
+    user: Option<&str>,
+) -> (ProcessTier, String, String) {
+    let mut cache = HashMap::new();
+    classify_macos_process_with_cache(pid, name, exe_path, uid, user, &mut cache)
+}
+
+pub(super) fn is_plist_flag_truthy(val: &plist::Value) -> bool {
+    match val {
+        plist::Value::Boolean(b) => *b,
+        plist::Value::Integer(i) => i.as_signed().is_some_and(|v| v != 0),
+        plist::Value::String(s) => {
+            let trimmed = s.trim();
+            trimmed == "1"
+                || trimmed.eq_ignore_ascii_case("true")
+                || trimmed.eq_ignore_ascii_case("yes")
+        }
+        _ => false,
+    }
+}
+
+fn is_bundle_background_agent(bundle_path: &str) -> bool {
+    let info_plist = Path::new(bundle_path).join("Contents").join("Info.plist");
+    let Ok(plist::Value::Dictionary(dict)) = plist::Value::from_file(info_plist) else {
+        return false;
+    };
+    dict.get("LSUIElement").is_some_and(is_plist_flag_truthy)
+        || dict
+            .get("LSBackgroundOnly")
+            .is_some_and(is_plist_flag_truthy)
+}
+
+fn extract_outermost_app_bundle(exe_path: &str) -> Option<(String, String)> {
+    let mut prefix = String::new();
     for segment in exe_path.split('/') {
+        if segment.is_empty() {
+            continue;
+        }
+        prefix.push('/');
+        prefix.push_str(segment);
         if segment.ends_with(".app") && segment.len() > 4 {
-            return Some(segment.to_string());
+            return Some((prefix, segment.to_string()));
         }
     }
     None
+}
+
+fn extract_innermost_app_bundle(exe_path: &str) -> Option<String> {
+    let mut found = None;
+    for segment in exe_path.split('/') {
+        if segment.ends_with(".app") && segment.len() > 4 {
+            found = Some(segment.to_string());
+        }
+    }
+    found
 }

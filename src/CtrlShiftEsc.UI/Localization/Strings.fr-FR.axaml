@@ -9,6 +9,9 @@
   <sys:String x:Key="Str.App.SearchPlaceholder">Tapez un nom, un éditeur ou un PID pour effectuer une recherche</sys:String>
   <sys:String x:Key="Str.App.SearchUnavailable">La recherche n'est pas disponible sur cette page</sys:String>
   <sys:String x:Key="Str.App.NoMatchingItems">Aucun élément correspondant trouvé</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResults">Aucun résultat de filtre</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResultsHint">Essayez de taper un autre nom, éditeur ou PID pour filtrer.</sys:String>
+  <sys:String x:Key="Str.App.ResetFilter">Réinitialiser le filtre</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">Effacer la recherche</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">Affichage de {0} sur {1}</sys:String>
   <sys:String x:Key="Str.App.PausedBadge">En pause</sys:String>

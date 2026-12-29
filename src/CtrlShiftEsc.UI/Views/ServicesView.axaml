@@ -273,8 +273,6 @@
               <Border Grid.Column="0"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).NameColWidth, FallbackValue=180}"
                       Padding="4,0,4,0"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="0,0,1,0"
                       ClipToBounds="True">
                 <Grid ColumnDefinitions="10,*" ColumnSpacing="3">
                   <Image Grid.Column="0"
@@ -298,16 +296,12 @@
               <Border Grid.Column="1"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).PidColWidth, FallbackValue=50}"
                       Padding="4,0,4,0"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="0,0,1,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding PidText}" Classes="metric" FontSize="13" LineHeight="17" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Description -->
               <Border Grid.Column="2"
                       Padding="4,0,4,0"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="0,0,1,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding Description}"
                            FontFamily="{DynamicResource CseUiFontFamily}"
@@ -320,10 +314,8 @@
               </Border>
               <!-- Status -->
               <Border Grid.Column="3"
-                      Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).StatusColWidth, FallbackValue=82}"
+                      Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).StatusColWidth, FallbackValue=108}"
                       Padding="4,0,4,0"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="0,0,1,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding StatusText}"
                            FontFamily="{DynamicResource CseUiFontFamily}"

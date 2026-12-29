@@ -104,10 +104,10 @@
     <Panel Grid.Row="2">
       <ScrollViewer HorizontalScrollBarVisibility="Auto"
                     VerticalScrollBarVisibility="Disabled">
-        <Grid RowDefinitions="34,*" MinWidth="565">
+        <Grid RowDefinitions="34,*" MinWidth="570">
           <!-- ===================== COLUMN HEADERS (34 DIP) ===================== -->
           <Border Grid.Row="0" Classes="table-header-bar">
-      <Grid ColumnDefinitions="215,150,100,100,*">
+      <Grid ColumnDefinitions="220,150,100,100,*">
         <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0,0,0,6">
           <Grid RowDefinitions="14,*">
             <Panel Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsVisible="{Binding IsSortedByName}">
@@ -151,7 +151,7 @@
           <ListBox x:Name="StartupListBox"
                    Grid.Row="1"
                    Classes="cse-table clipped-row-overlay"
-                   helpers:TableLayoutHelper.RowOverlayWidth="565"
+                   helpers:TableLayoutHelper.RowOverlayWidth="570"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    ItemsSource="{Binding Rows}"
                    SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
@@ -173,7 +173,7 @@
 
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:StartupAppRowViewModel">
-            <Grid ColumnDefinitions="215,150,100,100,*"
+            <Grid ColumnDefinitions="220,150,100,100,*"
                   Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=28}"
                   Background="Transparent">
               <ToolTip.Tip>

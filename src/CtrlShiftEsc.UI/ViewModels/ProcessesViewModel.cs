@@ -111,11 +111,11 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
-    private double _memoryColWidth = 73;
+    private double _memoryColWidth = 84;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
-    private double _diskColWidth = 73;
+    private double _diskColWidth = 84;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]

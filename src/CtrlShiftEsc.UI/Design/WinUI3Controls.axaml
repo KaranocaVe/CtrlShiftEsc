@@ -212,6 +212,7 @@
                           IsVisible="{Binding !IsEditable, RelativeSource={RelativeSource TemplatedParent}}" />
 
           <TextBox x:Name="PART_EditableTextBox"
+                   Classes="editable-combo-input"
                    Grid.Column="0"
                    Text="{TemplateBinding Text, Mode=TwoWay}"
                    PlaceholderText="{TemplateBinding PlaceholderText}"
@@ -281,7 +282,8 @@
 
   <Style Selector="ComboBox[IsEditable=True]:focus-within /template/ Border#Background">
     <Setter Property="Background" Value="{DynamicResource CseControlInputActiveBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseTextBoxFocusBorderBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseAccentBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
   </Style>
 
   <Style Selector="ComboBox[IsEditable=True] /template/ TextBlock#PlaceholderTextBlock">
@@ -292,10 +294,11 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
   </Style>
 
-  <Style Selector="ComboBox /template/ TextBox#PART_EditableTextBox /template/ Border">
+  <Style Selector="TextBox.editable-combo-input /template/ Border, TextBox.editable-combo-input:pointerover /template/ Border, TextBox.editable-combo-input:focus /template/ Border, TextBox.editable-combo-input:focus-within /template/ Border, TextBox.editable-combo-input:disabled /template/ Border">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
   </Style>
 
   <Style Selector="ComboBoxItem">
@@ -371,7 +374,7 @@
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="MinHeight" Value="32" />
-    <Setter Property="Padding" Value="8,0,0,2" />
+    <Setter Property="Padding" Value="8,0,0,0" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Template">
@@ -508,10 +511,10 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="0,3" />
+    <Setter Property="Padding" Value="0,4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="MinWidth" Value="152" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="MinWidth" Value="160" />
   </Style>
 
   <Style Selector="ContextMenu">
@@ -519,20 +522,20 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CseFlyoutBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="0,3" />
+    <Setter Property="Padding" Value="0,4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="MinWidth" Value="168" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="MinWidth" Value="184" />
     <Setter Property="WindowManagerAddShadowHint" Value="True" />
   </Style>
 
   <Style Selector="MenuItem">
-    <Setter Property="MinHeight" Value="24" />
-    <Setter Property="Margin" Value="3,0" />
-    <Setter Property="Padding" Value="11,3,11,3" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Margin" Value="4,1" />
+    <Setter Property="Padding" Value="11,4,11,4" />
+    <Setter Property="CornerRadius" Value="4" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
@@ -546,17 +549,17 @@
   </Style>
 
   <Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator">
-    <Setter Property="Height" Value="0.5" />
-    <Setter Property="Margin" Value="0,3" />
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Margin" Value="0,4" />
     <Setter Property="Background" Value="{DynamicResource CseMenuSeparatorBrush}" />
   </Style>
 
   <Style Selector="ToolTip">
     <Setter Property="Background" Value="{DynamicResource CseClassicToolTipBgBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseClassicToolTipBorderBrush}" />
-    <Setter Property="BorderThickness" Value="0.5" />
-    <Setter Property="CornerRadius" Value="2" />
-    <Setter Property="Padding" Value="5,2,5,3" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="8,5,8,6" />
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
@@ -570,10 +573,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border x:Name="PART_TrackPill"
-                Background="Transparent"
-                CornerRadius="6"
-                Margin="0,1,1,1">
+        <Border x:Name="PART_TrackPill">
           <Grid x:Name="PART_Root" RowDefinitions="Auto,*,Auto" Background="Transparent">
             <RepeatButton x:Name="PART_LineUpButton"
                           Grid.Row="0"
@@ -584,7 +584,6 @@
                           Padding="0"
                           Background="Transparent"
                           BorderThickness="0"
-                          Opacity="0"
                           HorizontalAlignment="Center"
                           VerticalAlignment="Center"
                           Focusable="False">
@@ -645,7 +644,6 @@
                           Padding="0"
                           Background="Transparent"
                           BorderThickness="0"
-                          Opacity="0"
                           HorizontalAlignment="Center"
                           VerticalAlignment="Center"
                           Focusable="False">
@@ -669,11 +667,22 @@
     </Setter>
   </Style>
 
+  <Style Selector="ScrollBar:vertical /template/ Border#PART_TrackPill">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Margin" Value="0,1,1,1" />
+  </Style>
+
+  <!-- Keep scrollbar arrows hidden at rest EVEN when AllowAutoHide=False sets :expanded (overrides Fluent2Theme) -->
+  <Style Selector="ScrollBar:vertical /template/ RepeatButton#PART_LineUpButton, ScrollBar:vertical /template/ RepeatButton#PART_LineDownButton, ScrollBar:vertical:expanded /template/ RepeatButton#PART_LineUpButton, ScrollBar:vertical:expanded /template/ RepeatButton#PART_LineDownButton">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+
   <Style Selector="ScrollBar:vertical:pointerover /template/ Border#PART_TrackPill">
     <Setter Property="Background" Value="{DynamicResource CseScrollBarTrackHoverBrush}" />
   </Style>
 
-  <Style Selector="ScrollBar:vertical:pointerover /template/ RepeatButton#PART_LineUpButton, ScrollBar:vertical:pointerover /template/ RepeatButton#PART_LineDownButton">
+  <Style Selector="ScrollBar:vertical:pointerover /template/ RepeatButton#PART_LineUpButton, ScrollBar:vertical:pointerover /template/ RepeatButton#PART_LineDownButton, ScrollBar:vertical:expanded:pointerover /template/ RepeatButton#PART_LineUpButton, ScrollBar:vertical:expanded:pointerover /template/ RepeatButton#PART_LineDownButton">
     <Setter Property="Opacity" Value="1" />
   </Style>
 
@@ -733,10 +742,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border x:Name="PART_TrackPill"
-                Background="Transparent"
-                CornerRadius="6"
-                Margin="1,0,1,1">
+        <Border x:Name="PART_TrackPill">
           <Grid x:Name="PART_Root" ColumnDefinitions="Auto,*,Auto" Background="Transparent">
             <RepeatButton x:Name="PART_LineUpButton"
                           Grid.Column="0"
@@ -747,7 +753,6 @@
                           Padding="0"
                           Background="Transparent"
                           BorderThickness="0"
-                          Opacity="0"
                           HorizontalAlignment="Center"
                           VerticalAlignment="Center"
                           Focusable="False">
@@ -807,7 +812,6 @@
                           Padding="0"
                           Background="Transparent"
                           BorderThickness="0"
-                          Opacity="0"
                           HorizontalAlignment="Center"
                           VerticalAlignment="Center"
                           Focusable="False">
@@ -831,11 +835,21 @@
     </Setter>
   </Style>
 
+  <Style Selector="ScrollBar:horizontal /template/ Border#PART_TrackPill">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Margin" Value="1,0,1,1" />
+  </Style>
+
+  <Style Selector="ScrollBar:horizontal /template/ RepeatButton#PART_LineUpButton, ScrollBar:horizontal /template/ RepeatButton#PART_LineDownButton, ScrollBar:horizontal:expanded /template/ RepeatButton#PART_LineUpButton, ScrollBar:horizontal:expanded /template/ RepeatButton#PART_LineDownButton">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+
   <Style Selector="ScrollBar:horizontal:pointerover /template/ Border#PART_TrackPill">
     <Setter Property="Background" Value="{DynamicResource CseScrollBarTrackHoverBrush}" />
   </Style>
 
-  <Style Selector="ScrollBar:horizontal:pointerover /template/ RepeatButton#PART_LineUpButton, ScrollBar:horizontal:pointerover /template/ RepeatButton#PART_LineDownButton">
+  <Style Selector="ScrollBar:horizontal:pointerover /template/ RepeatButton#PART_LineUpButton, ScrollBar:horizontal:pointerover /template/ RepeatButton#PART_LineDownButton, ScrollBar:horizontal:expanded:pointerover /template/ RepeatButton#PART_LineUpButton, ScrollBar:horizontal:expanded:pointerover /template/ RepeatButton#PART_LineDownButton">
     <Setter Property="Opacity" Value="1" />
   </Style>
 
@@ -858,6 +872,11 @@
     <Setter Property="Background" Value="{DynamicResource CseDialogSurfaceBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseWindowBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
+  </Style>
+
+  <Style Selector="Border.winui-dialog-shell.win11-dialog-chrome">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
   <Style Selector="Border.winui-dialog-body">

@@ -56,6 +56,30 @@ public partial class MainWindow : Window
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnWindowPreviewPointerPressed, RoutingStrategies.Tunnel);
+    }
+
+    private void OnWindowPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (GlobalSearchBox is null || !GlobalSearchBox.IsFocused)
+        {
+            return;
+        }
+
+        if (e.Source is Visual v &&
+            (ReferenceEquals(v, SearchShellBorder) || SearchShellBorder.IsVisualAncestorOf(v)))
+        {
+            return;
+        }
+
+        // Clear search focus when clicking non-input areas (page command bar, empty space, headers),
+        // matching Windows 11 Task Manager's FilterControl focus dismissal behavior.
+        if (e.Source is Visual target &&
+            target.FindAncestorOfType<TextBox>(includeSelf: true) is null &&
+            target.FindAncestorOfType<ComboBox>(includeSelf: true) is null)
+        {
+            FocusManager?.Focus(null);
+        }
     }
 
     private bool _pendingMaximizedRestore;
@@ -798,6 +822,7 @@ public partial class MainWindow : Window
         }
 
         var dlg = new RunNewTaskDialog(_vm.Settings.Current.RunMruHistory);
+        WindowPlatformHelper.ApplyDialogChrome(dlg, _vm.UseCustomWin11Chrome);
         RunNewTaskResult? result = await dlg.ShowDialog<RunNewTaskResult?>(this);
         if (result is null || string.IsNullOrWhiteSpace(result.Command))
         {
@@ -833,12 +858,14 @@ public partial class MainWindow : Window
         }
 
         var dlg = new ProcessPropertiesDialog(process, _vm.Capabilities.Platform);
+        WindowPlatformHelper.ApplyDialogChrome(dlg, _vm.UseCustomWin11Chrome);
         await dlg.ShowDialog(this);
     }
 
     private async Task<ConfirmDialogResult> OnConfirmDialogAsync(ConfirmDialogRequest request)
     {
         var dlg = new ConfirmActionDialog(request);
+        WindowPlatformHelper.ApplyDialogChrome(dlg, _vm?.UseCustomWin11Chrome ?? false);
         ConfirmDialogResult? result = await dlg.ShowDialog<ConfirmDialogResult?>(this);
         return result ?? new ConfirmDialogResult(false, false);
     }
@@ -846,6 +873,7 @@ public partial class MainWindow : Window
     private async Task<ulong?> OnAffinityDialogAsync(ProcessInfo process, uint logicalCores)
     {
         var dlg = new AffinityDialog(process, logicalCores);
+        WindowPlatformHelper.ApplyDialogChrome(dlg, _vm?.UseCustomWin11Chrome ?? false);
         return await dlg.ShowDialog<ulong?>(this);
     }
 

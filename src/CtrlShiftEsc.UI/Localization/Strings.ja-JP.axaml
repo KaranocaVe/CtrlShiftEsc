@@ -9,6 +9,9 @@
   <sys:String x:Key="Str.App.SearchPlaceholder">検索する名前、発行元、または PID を入力します</sys:String>
   <sys:String x:Key="Str.App.SearchUnavailable">このページでは検索を使用できません</sys:String>
   <sys:String x:Key="Str.App.NoMatchingItems">一致する項目が見つかりません</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResults">フィルター結果がありません</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResultsHint">別の名前、発行元、または PID を入力してフィルター処理してみてください。</sys:String>
+  <sys:String x:Key="Str.App.ResetFilter">フィルターをリセット</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">検索をクリア</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">{1} 件中 {0} 件を表示</sys:String>
   <sys:String x:Key="Str.App.PausedBadge">一時停止</sys:String>

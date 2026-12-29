@@ -333,15 +333,20 @@ public sealed class ViewModelAndServiceTests : IDisposable
         ProcessesViewModel pvm = vm.ProcessesVm;
         Assert.True(pvm.GroupByType);
 
-        // 3-tier headers in order: Apps (30), Background (54), System (36)
+        // 3-tier headers in order: Apps, Background, System.
+        // Matching Windows 11 Task Manager, each tier header displays its top-level grouped row count
+        // (not the sum of collapsed child processes).
         List<ProcessRowViewModel> tierHeaders = pvm.Rows.Where(r => r.IsTierHeader).ToList();
         Assert.Equal(3, tierHeaders.Count);
         Assert.Equal(ProcessTier.App, tierHeaders[0].Tier);
-        Assert.Equal("(30)", tierHeaders[0].CountBadge);
+        Assert.Equal("(6)", tierHeaders[0].CountBadge);
         Assert.Equal(ProcessTier.Background, tierHeaders[1].Tier);
-        Assert.Equal("(54)", tierHeaders[1].CountBadge);
         Assert.Equal(ProcessTier.System, tierHeaders[2].Tier);
-        Assert.Equal("(36)", tierHeaders[2].CountBadge);
+        foreach (ProcessRowViewModel header in tierHeaders)
+        {
+            int topLevelCount = pvm.Rows.Count(r => !r.IsTierHeader && r.Depth == 0 && r.Tier == header.Tier);
+            Assert.Equal($"({topLevelCount})", header.CountBadge);
+        }
 
         // Multi-instance AppGroup row exists and expands/collapses children cleanly
         ProcessRowViewModel browserGroup = Assert.Single(

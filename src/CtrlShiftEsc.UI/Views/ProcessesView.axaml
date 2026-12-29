@@ -16,10 +16,6 @@
                     MinWidth="112"
                     VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource Str.Nav.Processes}" Classes="page-title" />
-          <Border Classes="pill-badge"
-                  IsVisible="{Binding MatchCountText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
-            <TextBlock Text="{Binding MatchCountText}" Classes="caption" FontFeatures="+tnum" />
-          </Border>
         </StackPanel>
 
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -108,7 +104,8 @@
     <!-- ===================== FIXED-WIDTH WIN11 25H2 TABLE (HORIZONTAL SCROLL WHEN NARROW) ===================== -->
     <Panel Grid.Row="1">
       <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                    VerticalScrollBarVisibility="Disabled">
+                    VerticalScrollBarVisibility="Disabled"
+                    IsVisible="{Binding !IsEmptySearchResult}">
         <Grid RowDefinitions="50,*">
 
         <!-- ===================== TWO-LINE SUMMARY HEADER BAR (50 DIP) ===================== -->
@@ -648,10 +645,10 @@
                                  Foreground="{Binding CpuForegroundBrush}"
                                  TextTrimming="CharacterEllipsis"
                                  HorizontalAlignment="Right"
-                                 Margin="4,0,5,0" />
+                                 Margin="2,0,5,0" />
                     </Border>
 
-                    <!-- Column 3: Memory (73 DIP, 1px Vertical Heatmap Divider, Zero Horizontal Borders) -->
+                    <!-- Column 3: Memory (84 DIP, 1px Vertical Heatmap Divider, Zero Horizontal Borders) -->
                     <Border Grid.Column="3"
                             Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).MemoryColWidth}"
                             Background="{Binding MemoryHeatBrush}"
@@ -664,10 +661,10 @@
                                  Foreground="{Binding MemoryForegroundBrush}"
                                  TextTrimming="CharacterEllipsis"
                                  HorizontalAlignment="Right"
-                                 Margin="4,0,5,0" />
+                                 Margin="2,0,5,0" />
                     </Border>
 
-                    <!-- Column 4: Disk (73 DIP, 1px Vertical Heatmap Divider, Zero Horizontal Borders) -->
+                    <!-- Column 4: Disk (84 DIP, 1px Vertical Heatmap Divider, Zero Horizontal Borders) -->
                     <Border Grid.Column="4"
                             Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).DiskColWidth}"
                             Background="{Binding DiskHeatBrush}"
@@ -680,7 +677,7 @@
                                  Foreground="{Binding DiskForegroundBrush}"
                                  TextTrimming="CharacterEllipsis"
                                  HorizontalAlignment="Right"
-                                 Margin="4,0,5,0" />
+                                 Margin="2,0,5,0" />
                     </Border>
 
                     <!-- Column 5: Network (73 DIP; right divider ONLY when GPU column is also visible) -->
@@ -696,7 +693,7 @@
                                  Foreground="{Binding NetworkForegroundBrush}"
                                  TextTrimming="CharacterEllipsis"
                                  HorizontalAlignment="Right"
-                                 Margin="4,0,5,0" />
+                                 Margin="2,0,5,0" />
                     </Border>
 
                     <!-- Column 6: GPU (73 DIP; right divider ONLY when Power column is also visible) -->
@@ -713,7 +710,7 @@
                                  Foreground="{Binding GpuForegroundBrush}"
                                  TextTrimming="CharacterEllipsis"
                                  HorizontalAlignment="Right"
-                                 Margin="4,0,5,0" />
+                                 Margin="2,0,5,0" />
                     </Border>
 
                     <!-- Column 7: Power Usage (92 DIP, hidden by default) -->
@@ -736,21 +733,36 @@
       </Grid>
       </ScrollViewer>
 
-      <!-- Empty Search State (centered in visible viewport regardless of horizontal scroll) -->
+      <!-- Win11 25H2 Authentic Empty Filter State (no icon, table hidden, centered title + hint + Reset filter link) -->
       <StackPanel IsVisible="{Binding IsEmptySearchResult}"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Center"
-                  Margin="0,48,0,0"
-                  Spacing="10">
-        <PathIcon Data="{DynamicResource Icon.Search.Regular}"
-                  Width="28" Height="28"
-                  Foreground="{DynamicResource CseTextTertiaryBrush}" />
-        <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
-                   Classes="section-title"
+                  Spacing="0">
+        <TextBlock Text="{DynamicResource Str.App.NoFilterResults}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="14"
+                   FontWeight="Normal"
+                   LineHeight="20"
+                   Foreground="{DynamicResource CseTitleTextForegroundBrush}"
                    HorizontalAlignment="Center" />
-        <Button Content="{DynamicResource Str.App.ClearSearch}"
+        <TextBlock Text="{DynamicResource Str.App.NoFilterResultsHint}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="14"
+                   FontWeight="Normal"
+                   LineHeight="20"
+                   Foreground="{DynamicResource CseTextSecondaryBrush}"
+                   HorizontalAlignment="Center"
+                   Margin="0,2,0,18" />
+        <Button Classes="inline-link"
                 HorizontalAlignment="Center"
-                Click="OnClearSearchClick" />
+                Click="OnClearSearchClick">
+          <Border Classes="inline-link-underline">
+            <TextBlock Text="{DynamicResource Str.App.ResetFilter}"
+                       Classes="link-text"
+                       FontSize="14"
+                       LineHeight="20" />
+          </Border>
+        </Button>
       </StackPanel>
     </Panel>
   </Grid>

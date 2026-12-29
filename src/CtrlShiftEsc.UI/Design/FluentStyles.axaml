@@ -250,18 +250,23 @@
   <!-- ===================== FILTER CONTROL (TITLEBAR SEARCH BOX) ===================== -->
 
   <Style Selector="Border.search-shell">
-    <Setter Property="Background" Value="{DynamicResource CseSearchBoxFillBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseSearchBoxBorderBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
-  <Style Selector="Border.search-shell:pointerover">
+  <Style Selector="Border.search-shell Border.search-frame">
+    <Setter Property="Background" Value="{DynamicResource CseSearchBoxFillBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseSearchBoxBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+
+  <Style Selector="Border.search-shell:pointerover Border.search-frame">
     <Setter Property="Background" Value="{DynamicResource CseSearchBoxHoverFillBrush}" />
   </Style>
 
-  <Style Selector="Border.search-shell:focus-within">
+  <Style Selector="Border.search-shell:focus-within Border.search-frame">
     <Setter Property="Background" Value="{DynamicResource CseControlInputActiveBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseSearchBoxBorderBrush}" />
   </Style>
@@ -395,6 +400,39 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource CseDividerBrush}" />
     <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+
+  <!-- WinUI 3 Inline Hyperlink Button (App History "Delete usage history", Empty Filter "Reset filter") -->
+  <Style Selector="Button.inline-link">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.inline-link:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Button.inline-link:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Opacity" Value="0.75" />
+  </Style>
+
+  <Style Selector="Button.inline-link Border.inline-link-underline">
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="0,0,0,1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Button.inline-link:pointerover Border.inline-link-underline">
+    <Setter Property="BorderBrush" Value="{DynamicResource CseLinkTextBrush}" />
   </Style>
 
   <Style Selector="Button.command-more-btn">
@@ -684,11 +722,18 @@
 
   <Style Selector="ListBox.cse-table ListBoxItem:selected /template/ Border#PART_SelectionOverlay">
     <Setter Property="Background" Value="{DynamicResource CseRowSelectedOverlayBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseTitleTextForegroundBrush}" />
-    <Setter Property="BorderThickness" Value="0.5" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <Style Selector="ListBox.cse-table ListBoxItem:selected:pointerover /template/ Border#PART_SelectionOverlay">
+    <Setter Property="Background" Value="{DynamicResource CseRowSelectedOverlayBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <!-- Win11 25H2: 0.5 DIP focus rectangle appears ONLY when the selected row holds focus (disappears when SearchBox/flyout/drawer takes focus) -->
+  <Style Selector="ListBox.cse-table ListBoxItem:selected:focus /template/ Border#PART_SelectionOverlay, ListBox.cse-table ListBoxItem:selected:focus-within /template/ Border#PART_SelectionOverlay, ListBox.cse-table ListBoxItem:selected:focus:pointerover /template/ Border#PART_SelectionOverlay, ListBox.cse-table ListBoxItem:selected:focus-within:pointerover /template/ Border#PART_SelectionOverlay">
     <Setter Property="Background" Value="{DynamicResource CseRowSelectedOverlayBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseTitleTextForegroundBrush}" />
     <Setter Property="BorderThickness" Value="0.5" />

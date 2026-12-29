@@ -9,6 +9,9 @@
   <sys:String x:Key="Str.App.SearchPlaceholder">Namen, Herausgeber oder PID zum Suchen eingeben</sys:String>
   <sys:String x:Key="Str.App.SearchUnavailable">Suche ist auf dieser Seite nicht verfügbar</sys:String>
   <sys:String x:Key="Str.App.NoMatchingItems">Keine übereinstimmenden Elemente gefunden</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResults">Keine Filterergebnisse</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResultsHint">Versuchen Sie, einen anderen Namen, Herausgeber oder eine andere PID zum Filtern einzugeben.</sys:String>
+  <sys:String x:Key="Str.App.ResetFilter">Filter zurücksetzen</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">Suche löschen</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">{0} von {1} werden angezeigt</sys:String>
   <sys:String x:Key="Str.App.PausedBadge">Angehalten</sys:String>

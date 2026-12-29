@@ -9,6 +9,9 @@
   <sys:String x:Key="Str.App.SearchPlaceholder">검색할 이름, 게시자 또는 PID 입력</sys:String>
   <sys:String x:Key="Str.App.SearchUnavailable">이 페이지에서는 검색을 사용할 수 없습니다</sys:String>
   <sys:String x:Key="Str.App.NoMatchingItems">일치하는 항목을 찾을 수 없습니다</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResults">필터링 결과 없음</sys:String>
+  <sys:String x:Key="Str.App.NoFilterResultsHint">다른 이름, 게시자 또는 PID를 입력하여 필터링해 보세요.</sys:String>
+  <sys:String x:Key="Str.App.ResetFilter">필터 재설정</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">검색 지우기</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">{1}개 중 {0}개 표시</sys:String>
   <sys:String x:Key="Str.App.PausedBadge">일시 중지됨</sys:String>

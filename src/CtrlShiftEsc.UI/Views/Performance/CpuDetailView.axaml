@@ -114,7 +114,7 @@
       <Grid Grid.Column="1"
             ColumnDefinitions="Auto,*"
             RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
-            ColumnSpacing="14"
+            ColumnSpacing="12"
             VerticalAlignment="Top">
         <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3" IsVisible="{Binding ShowCpuBaseSpeed}">
           <TextBlock Text="{DynamicResource Str.Perf.BaseSpeed}" Classes="kpi-label" />

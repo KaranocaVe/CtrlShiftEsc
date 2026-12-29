@@ -224,7 +224,9 @@ public sealed partial class PerformanceViewModel
         if (mem.FormFactor.IsAvailable && !string.IsNullOrWhiteSpace(mem.FormFactor.Value))
         {
             ShowMemoryFormFactor = true;
-            MemoryFormFactorText = mem.FormFactor.Value;
+            MemoryFormFactorText = string.Equals(mem.FormFactor.Value, "Unified Memory", StringComparison.OrdinalIgnoreCase)
+                ? loc.GetString("Str.Perf.UnifiedMemory", "Unified memory")
+                : mem.FormFactor.Value;
             MemoryFormFactorTooltip = null;
         }
         else if (IsUnifiedMemory)

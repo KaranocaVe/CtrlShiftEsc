@@ -1,9 +1,12 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace CtrlShiftEsc.UI.Helpers;
 
@@ -83,6 +86,129 @@ public static class WindowPlatformHelper
         {
             window.Opened += (_, _) => _ = TryStrip(window);
         }
+    }
+
+    /// <summary>
+    /// Applies authentic Windows 11 dialog chrome when running on macOS/Linux in Windows 11 chrome mode:
+    /// strips native macOS traffic-light bars and renders a crisp 32 DIP Win11 dialog title bar
+    /// (16x16 app icon, 12px title, single 46x28 Close button, and drag-to-move). On Windows or
+    /// Native chrome mode, preserves the OS dialog title bar (with Min/Max stripped on Windows).
+    /// </summary>
+    public static void ApplyDialogChrome(Window dialog, bool useCustomWin11Chrome)
+    {
+        if (OperatingSystem.IsWindows() || !useCustomWin11Chrome)
+        {
+            DisableMinimizeMaximizeButtons(dialog);
+            return;
+        }
+
+        if (dialog.Content is not Border shellBorder || !shellBorder.Classes.Contains("winui-dialog-shell"))
+        {
+            return;
+        }
+
+        dialog.WindowDecorations = WindowDecorations.BorderOnly;
+        dialog.ExtendClientAreaToDecorationsHint = true;
+        dialog.ExtendClientAreaTitleBarHeightHint = 32;
+        WindowDrawnDecorations.SetTitleBarDecorations(dialog, TitleBarDecorations.None);
+        dialog.TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        dialog.Background = Brushes.Transparent;
+        shellBorder.Classes.Add("win11-dialog-chrome");
+
+        var titleGrid = new Grid
+        {
+            Height = 32,
+            ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"),
+            Background = Brushes.Transparent,
+        };
+
+        var leftStack = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 8, 0),
+            Spacing = 8,
+            IsHitTestVisible = false,
+        };
+
+        var icon = new Image
+        {
+            Width = 16,
+            Height = 12,
+            Stretch = Stretch.Uniform,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        icon.Bind(Image.SourceProperty, dialog.GetResourceObservable("CseAppIconImage"));
+
+        var titleText = new TextBlock
+        {
+            FontSize = 12,
+            FontWeight = FontWeight.Normal,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        titleText.Bind(TextBlock.FontFamilyProperty, dialog.GetResourceObservable("CseUiFontFamily"));
+        titleText.Bind(TextBlock.ForegroundProperty, dialog.GetResourceObservable("CseTitleTextForegroundBrush"));
+        titleText.Bind(TextBlock.TextProperty, dialog.GetObservable(Window.TitleProperty));
+
+        leftStack.Children.Add(icon);
+        leftStack.Children.Add(titleText);
+
+        var closeCross = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse("M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5"),
+            StrokeThickness = 1,
+        };
+        var closeCanvas = new Canvas
+        {
+            Width = 10,
+            Height = 10,
+            UseLayoutRounding = true,
+            IsHitTestVisible = false,
+        };
+        closeCanvas.Children.Add(closeCross);
+
+        var closeBtn = new Button
+        {
+            Height = 32,
+            MinHeight = 32,
+            Content = closeCanvas,
+        };
+        closeBtn.Classes.Add("caption-btn");
+        closeBtn.Classes.Add("caption-close");
+        closeCross.Bind(Shape.StrokeProperty, closeBtn.GetObservable(Button.ForegroundProperty));
+        closeBtn.Click += (_, _) => dialog.Close();
+
+        Grid.SetColumn(leftStack, 0);
+        Grid.SetColumn(closeBtn, 1);
+        titleGrid.Children.Add(leftStack);
+        titleGrid.Children.Add(closeBtn);
+
+        titleGrid.PointerPressed += (_, e) =>
+        {
+            if (e.GetCurrentPoint(dialog).Properties.IsLeftButtonPressed &&
+                e.Source is Visual v &&
+                v.FindAncestorOfType<Button>(includeSelf: true) is null)
+            {
+                dialog.BeginMoveDrag(e);
+            }
+        };
+
+        Control? originalChild = shellBorder.Child;
+        shellBorder.Child = null;
+        var rootGrid = new Grid
+        {
+            RowDefinitions = RowDefinitions.Parse("32,*"),
+        };
+        Grid.SetRow(titleGrid, 0);
+        rootGrid.Children.Add(titleGrid);
+        if (originalChild is not null)
+        {
+            Grid.SetRow(originalChild, 1);
+            rootGrid.Children.Add(originalChild);
+        }
+
+        shellBorder.Child = rootGrid;
     }
 
     /// <summary>

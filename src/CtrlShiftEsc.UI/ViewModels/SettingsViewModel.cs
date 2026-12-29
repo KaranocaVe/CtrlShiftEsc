@@ -93,13 +93,41 @@ public sealed partial class SettingsViewModel : ObservableObject
             VersionText = $"CtrlShiftEsc {(ver is not null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "0.1.0")}";
             uint abi = _host.CoreClient.AbiVersion;
             AbiVersionText = $"Core ABI v{abi >> 16}.{abi & 0xFFFF}";
-            PlatformSummaryText = $"{_host.Capabilities.Platform} ({_host.Capabilities.Arch}) · {_host.Capabilities.ServicesBackend} · {_host.Capabilities.PrivilegeLevel}";
+            PlatformSummaryText = FormatPlatformSummary(_host.Capabilities);
             SettingsFilePath = _host.Settings.SettingsPath;
         }
         finally
         {
             _suppressSave = false;
         }
+    }
+
+    private static string FormatPlatformSummary(Managed.Models.PlatformCapabilities caps)
+    {
+        string osName = caps.Platform switch
+        {
+            Managed.Models.PlatformId.Windows => "Windows",
+            Managed.Models.PlatformId.MacOs => "macOS",
+            Managed.Models.PlatformId.Linux => "Linux",
+            _ => caps.Platform.ToString(),
+        };
+        string archName = caps.Arch switch
+        {
+            Managed.Models.ArchId.Aarch64 => "ARM64",
+            Managed.Models.ArchId.X86_64 => "x64",
+            Managed.Models.ArchId.X86 => "x86",
+            _ => caps.Arch.ToString(),
+        };
+        string svcName = caps.ServicesBackend switch
+        {
+            Managed.Models.ServicesBackendKind.WindowsScm => "SCM",
+            Managed.Models.ServicesBackendKind.MacOsLaunchd => "launchd",
+            Managed.Models.ServicesBackendKind.LinuxSystemd => "systemd",
+            _ => caps.ServicesBackend.ToString(),
+        };
+        return caps.PrivilegeLevel == Managed.Models.PrivilegeLevel.Elevated
+            ? $"{osName} ({archName}) · {svcName} · {LocalizationService.Instance.GetString("Str.App.ElevatedBadge", "Elevated")}"
+            : $"{osName} ({archName}) · {svcName}";
     }
 
     public void RefreshLocalizedChoices()
@@ -164,6 +192,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             SelectedDensity = DensityChoices.FirstOrDefault(c => c.Value == s.Density) ?? DensityChoices[0];
             SelectedHeatmap = HeatmapChoices.FirstOrDefault(c => c.Value == s.HeatmapPalette) ?? HeatmapChoices[0];
             SelectedWindowChrome = WindowChromeChoices.FirstOrDefault(c => c.Value == s.WindowChromeStyle) ?? WindowChromeChoices[0];
+            PlatformSummaryText = FormatPlatformSummary(_host.Capabilities);
         }
         finally
         {
