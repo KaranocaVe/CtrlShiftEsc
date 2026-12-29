@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
   <!-- =========================================================================
        WINUI 3 (WINDOWS 11 25H2) HIGH-FIDELITY CONTROL STYLES & TEMPLATES
@@ -10,6 +11,21 @@
 
   <Styles.Resources>
     <ResourceDictionary>
+      <!-- Suppress implicit Avalonia Fluent2Theme animation durations (Button/RepeatButton/
+           ToggleButton/ComboBox hover fades, ToolTip opacity fade, ListBoxItem/ComboBoxItem
+           scale transitions, etc.) so controls match Windows 11 Task Manager's crisp Win32/WinUI
+           responsiveness; only explicit Win11 Task Manager motions in FluentMotion.axaml animate. -->
+      <sys:TimeSpan x:Key="ControlFasterAnimationDuration">0:0:0</sys:TimeSpan>
+      <sys:TimeSpan x:Key="ControlFastAnimationDuration">0:0:0</sys:TimeSpan>
+      <sys:TimeSpan x:Key="ControlFastAnimationAfterDuration">0:0:0</sys:TimeSpan>
+      <sys:TimeSpan x:Key="ControlNormalAnimationDuration">0:0:0</sys:TimeSpan>
+      <sys:TimeSpan x:Key="ToolTipOpacityTransitionDuration">0:0:0</sys:TimeSpan>
+      <sys:TimeSpan x:Key="ComboBoxItemScaleAnimationDuration">0:0:0</sys:TimeSpan>
+      <sys:TimeSpan x:Key="ProgressBarOpacityTransitionDuration">0:0:0</sys:TimeSpan>
+      <sys:TimeSpan x:Key="ExpanderChevronAnimationDuration">0:0:0</sys:TimeSpan>
+      <sys:TimeSpan x:Key="TabItemScaleAnimationDuration">0:0:0</sys:TimeSpan>
+      <sys:TimeSpan x:Key="TabStripItemScaleAnimationDuration">0:0:0</sys:TimeSpan>
+
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="CseCaptionButtonForegroundBrush" Color="#D8000000" />
@@ -35,6 +51,20 @@
   <!-- Match WinUI 3 / Windows 11 25H2 tooltip hover cadence (~1s instead of Avalonia's 400ms) -->
   <Style Selector=":is(Control)">
     <Setter Property="ToolTip.ShowDelay" Value="1000" />
+  </Style>
+
+  <!-- Strip implicit Avalonia Fluent2Theme template transitions (including StaticResource-bound
+       ones on ToolTip, Button/RepeatButton/ToggleButton presenters, and ScrollViewer separator) -->
+  <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter, RepeatButton /template/ ContentPresenter#PART_ContentPresenter, ToggleButton /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Transitions" Value="{x:Null}" />
+  </Style>
+
+  <Style Selector="ScrollViewer /template/ Panel#PART_ScrollBarsSeparator">
+    <Setter Property="Transitions" Value="{x:Null}" />
+  </Style>
+
+  <Style Selector="ToolTip">
+    <Setter Property="Transitions" Value="{x:Null}" />
   </Style>
 
   <!-- ===================== 1. WINUI 3 ELEVATION BUTTONS ===================== -->

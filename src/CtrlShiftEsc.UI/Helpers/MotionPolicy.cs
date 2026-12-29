@@ -34,13 +34,10 @@ public static class MotionPolicy
     /// <summary>WinUI 3 Fluent 2 Accelerate exit curve: cubic-bezier(0.7, 0.0, 1.0, 0.5).</summary>
     public static readonly SplineEasing AccelerateEasing = new(0.7, 0.0, 1.0, 0.5);
 
-    public static readonly TimeSpan NavPillDuration = TimeSpan.FromMilliseconds(240);
-    public static readonly TimeSpan NavPaneDuration = TimeSpan.FromMilliseconds(180);
-    public static readonly TimeSpan DrawerOpenDuration = TimeSpan.FromMilliseconds(200);
-    public static readonly TimeSpan DrawerCloseDuration = TimeSpan.FromMilliseconds(150);
-    public static readonly TimeSpan PageEntranceDuration = TimeSpan.FromMilliseconds(200);
-    public static readonly TimeSpan PerfDetailEntranceDuration = TimeSpan.FromMilliseconds(150);
-    public static readonly TimeSpan BannerEntranceDuration = TimeSpan.FromMilliseconds(160);
+    public static readonly TimeSpan NavPillDuration = TimeSpan.FromMilliseconds(220);
+    public static readonly TimeSpan NavPaneDuration = TimeSpan.FromMilliseconds(120);
+    public static readonly TimeSpan DrawerOpenDuration = TimeSpan.FromMilliseconds(160);
+    public static readonly TimeSpan DrawerCloseDuration = TimeSpan.FromMilliseconds(120);
 
     public static bool IsEnabled
     {

@@ -289,13 +289,10 @@
     <Setter Property="Background" Value="{DynamicResource CseAccentBrush}" />
     <Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="Opacity" Value="0" />
-    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
-    <Setter Property="RenderTransform" Value="scaleX(0)" />
   </Style>
 
   <Style Selector="Border.search-shell:focus-within Border.search-focus-bar">
     <Setter Property="Opacity" Value="1" />
-    <Setter Property="RenderTransform" Value="scaleX(1)" />
   </Style>
 
   <Style Selector="TextBox.search-input">

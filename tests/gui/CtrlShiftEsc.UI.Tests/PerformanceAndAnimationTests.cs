@@ -3,7 +3,9 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Reflection;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -496,5 +498,189 @@ public sealed class PerformanceAndAnimationTests
         vm.ProcessesVm.UpdateSnapshot(baseSnap with { Processes = duplicateProcs.Reverse().ToArray() });
         vm.ProcessesVm.UpdateSnapshot(baseSnap with { Processes = duplicateProcs.OrderBy(p => p.Pid % 5).ToArray() });
         Assert.Equal(0, collectionEvents);
+    }
+
+    [AvaloniaFact]
+    public async Task AvaloniaFluent2_UnwantedBuiltInTransitions_AndOverAnimations_AreSuppressed()
+    {
+        using var tmp = new TempTestDirectory("no-unwanted-anim");
+        using var history = tmp.CreateAppHistoryStore();
+        SettingsService settings = tmp.CreateSettingsService();
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+
+        var app = Assert.IsType<App>(Application.Current);
+
+        // 1. All overridden Fluent2Theme duration resources resolve to TimeSpan.Zero.
+        foreach (string key in new[]
+        {
+            "ControlFasterAnimationDuration",
+            "ControlFastAnimationDuration",
+            "ControlNormalAnimationDuration",
+            "ToolTipOpacityTransitionDuration",
+            "ComboBoxItemScaleAnimationDuration",
+        })
+        {
+            Assert.True(app.TryFindResource(key, ThemeVariant.Light, out object? raw), $"Missing duration override '{key}'.");
+            Assert.Equal(TimeSpan.Zero, Assert.IsType<TimeSpan>(raw));
+        }
+
+        // 2. Standalone ToolTip must have NO Fluent2Theme opacity fade transition.
+        var tipHost = new Window { Width = 240, Height = 120 };
+        var tip = new ToolTip { Content = "Instant Win11 ToolTip" };
+        tipHost.Content = tip;
+        tipHost.Show();
+        try
+        {
+            DispatcherPump.Flush();
+            Assert.True(tip.Transitions is null or { Count: 0 }, "ToolTip must not inherit Fluent2Theme opacity fade transition.");
+        }
+        finally
+        {
+            tipHost.Close();
+            DispatcherPump.Flush();
+        }
+
+        // 3. Audit EVERY visual descendant across ALL 8 pages + RunNewTaskDialog under BOTH motion-off and motion-on!
+        MainWindow window = app.InitializeForHeadless(fixture, settings, history);
+        MainWindowViewModel vm = Assert.IsType<MainWindowViewModel>(window.DataContext);
+        window.Width = 1180;
+        window.Height = 740;
+        window.Show();
+
+        bool prevForceDisabled = MotionPolicy.ForceDisabled;
+        bool? prevOverrideEnabled = MotionPolicy.OverrideEnabled;
+        try
+        {
+            await DispatcherPump.WaitUntilAsync(() => vm.ProcessesVm.Rows.Count > 0, TimeSpan.FromSeconds(5));
+            window.CaptureRenderedFrame();
+            DispatcherPump.Flush();
+
+            // 3a. With motion-enabled OFF: ZERO non-zero-duration Transitions may exist anywhere in MainWindow!
+            foreach (NavPage page in Enum.GetValues<NavPage>())
+            {
+                vm.NavigateToPage(page);
+                window.UpdateLayout();
+                DispatcherPump.Flush();
+
+                List<string> offenders = CollectActiveTransitions(window, allowAuthenticChrome: false);
+                Assert.True(offenders.Count == 0,
+                    $"Unexpected active transitions on {page} with motion disabled:\n" + string.Join("\n", offenders));
+            }
+
+            // 3b. With motion-enabled ON: ONLY authentic Win11 Task Manager chrome targets may animate;
+            //     Button presenters (col-header, command-btn, nav-item, etc.), tree chevrons, SearchBox,
+            //     and ScrollViewer separators must stay strictly transition-free, AND page/perf switches
+            //     must snap immediately with Opacity == 1.0 and zero vertical slide offset.
+            MotionPolicy.ForceDisabled = false;
+            MotionPolicy.OverrideEnabled = true;
+            MotionPolicy.ApplyMotionClass(window);
+            Assert.Contains("motion-enabled", window.Classes);
+
+            foreach (NavPage page in Enum.GetValues<NavPage>())
+            {
+                vm.NavigateToPage(page);
+                window.UpdateLayout();
+                DispatcherPump.Flush();
+
+                List<string> offenders = CollectActiveTransitions(window, allowAuthenticChrome: true);
+                Assert.True(offenders.Count == 0,
+                    $"Unexpected non-Win11 transitions on {page} with motion enabled:\n" + string.Join("\n", offenders));
+            }
+
+            // Verify switching pages & Performance tiles never triggers slide-up or opacity fade.
+            vm.NavigateToPage(NavPage.Performance);
+            DispatcherPump.Flush();
+            PerformanceView perfView = window.FindControl<PerformanceView>("PerformancePageView")!;
+            Assert.Equal(1.0, perfView.Opacity);
+            Assert.Null(perfView.RenderTransform);
+
+            vm.PerformanceVm.SelectTileByKind(PerformanceSubsystemKind.Memory);
+            DispatcherPump.Flush();
+            Border detailHost = perfView.FindControl<Border>("DetailViewportHost")!;
+            Assert.Equal(1.0, detailHost.Opacity);
+            Assert.Null(detailHost.RenderTransform);
+
+            // 3c. RunNewTaskDialog buttons, editable ComboBox, and CheckBox must have ZERO active transitions.
+            var dlg = new CtrlShiftEsc.UI.Views.Dialogs.RunNewTaskDialog();
+            dlg.Show();
+            try
+            {
+                dlg.UpdateLayout();
+                DispatcherPump.Flush();
+                List<string> dlgOffenders = CollectActiveTransitions(dlg, allowAuthenticChrome: false);
+                Assert.True(dlgOffenders.Count == 0,
+                    "Unexpected transitions inside RunNewTaskDialog:\n" + string.Join("\n", dlgOffenders));
+            }
+            finally
+            {
+                dlg.Close();
+            }
+        }
+        finally
+        {
+            MotionPolicy.OverrideEnabled = prevOverrideEnabled;
+            MotionPolicy.ForceDisabled = prevForceDisabled;
+            window.Close();
+            vm.Dispose();
+            DispatcherPump.Flush();
+        }
+    }
+
+    private static List<string> CollectActiveTransitions(Visual root, bool allowAuthenticChrome)
+    {
+        var offenders = new List<string>();
+        foreach (Visual visual in root.GetVisualDescendants())
+        {
+            if (visual is not Animatable anim || anim.Transitions is not { Count: > 0 } transitions)
+            {
+                continue;
+            }
+
+            var active = transitions
+                .OfType<TransitionBase>()
+                .Where(t => t.Duration > TimeSpan.Zero)
+                .ToList();
+            if (active.Count == 0)
+            {
+                continue;
+            }
+
+            if (allowAuthenticChrome && IsAllowedWin11ChromeMotionTarget(visual))
+            {
+                continue;
+            }
+
+            string classes = visual is StyledElement se ? string.Join(".", se.Classes) : string.Empty;
+            string name = visual is StyledElement se2 ? se2.Name ?? string.Empty : string.Empty;
+            string desc = string.Join(", ", active.Select(t => $"{t.GetType().Name}({t.Property?.Name},{t.Duration.TotalMilliseconds:F0}ms)"));
+            offenders.Add($"{visual.GetType().Name}#{name}.{classes} -> [{desc}]");
+        }
+
+        return offenders;
+    }
+
+    private static bool IsAllowedWin11ChromeMotionTarget(Visual visual)
+    {
+        if (visual is Border b && b.Classes.Contains("nav-rail-persistent"))
+        {
+            return true;
+        }
+
+        if (visual is PathIcon p && p.Classes.Contains("expander-chevron"))
+        {
+            return true;
+        }
+
+        if (visual is RepeatButton rb && rb.Name is "PART_LineUpButton" or "PART_LineDownButton")
+        {
+            return true;
+        }
+
+        if (visual is Border thumbPill && thumbPill.Name == "PART_ThumbPill")
+        {
+            return true;
+        }
+
+        return false;
     }
 }

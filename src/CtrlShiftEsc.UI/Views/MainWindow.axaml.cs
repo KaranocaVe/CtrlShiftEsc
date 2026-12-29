@@ -22,10 +22,8 @@ public partial class MainWindow : Window
 {
     private readonly TranslateTransform _drawerTranslate = new(-MainWindowViewModel.OpenPaneLength, 0.0);
     private readonly FrameAnimator _drawerAnimator = new();
-    private readonly FrameAnimator _pageAnimator = new();
     private MainWindowViewModel? _vm;
     private Action? _refreshResizeHandles;
-    private Control? _animatingPageControl;
     private PixelPoint _lastNormalPosition;
     private Size _lastNormalSize = new(1180, 740);
     private bool _hasNormalBounds;
@@ -193,7 +191,6 @@ public partial class MainWindow : Window
         }
 
         CancelDrawerAnimation();
-        CancelPageAnimation();
         _vm.PropertyChanged -= OnVmPropertyChanged;
         _vm.RequestOpenRunNewTaskDialog -= OnRequestOpenRunNewTaskDialog;
         _vm.RequestOpenProcessPropertiesDialog -= OnRequestOpenProcessPropertiesDialog;
@@ -270,13 +267,6 @@ public partial class MainWindow : Window
         else if (e.PropertyName == nameof(MainWindowViewModel.IsOverlayDrawerOpen))
         {
             SyncOverlayDrawer(_vm.IsOverlayDrawerOpen, animate: MotionPolicy.IsEnabled);
-        }
-        else if (e.PropertyName == nameof(MainWindowViewModel.SelectedPage))
-        {
-            if (MotionPolicy.IsEnabled)
-            {
-                PlayPageEntrance(_vm.SelectedPage);
-            }
         }
     }
 
@@ -357,77 +347,6 @@ public partial class MainWindow : Window
     private void CancelDrawerAnimation()
     {
         _drawerAnimator.Cancel();
-    }
-
-    private void PlayPageEntrance(NavPage page)
-    {
-        Control? target = page switch
-        {
-            NavPage.Processes => ProcessesPageView,
-            NavPage.Performance => PerformancePageView,
-            NavPage.AppHistory => AppHistoryPageView,
-            NavPage.StartupApps => StartupAppsPageView,
-            NavPage.Users => UsersPageView,
-            NavPage.Details => DetailsPageView,
-            NavPage.Services => ServicesPageView,
-            NavPage.Settings => SettingsPageView,
-            _ => null,
-        };
-
-        if (target is null)
-        {
-            return;
-        }
-
-        RunPageEntrance(target);
-    }
-
-    private void RunPageEntrance(Control target)
-    {
-        CancelPageAnimation();
-        _animatingPageControl = target;
-
-        if (target.RenderTransform is not TranslateTransform translate)
-        {
-            translate = new TranslateTransform(0.0, 0.0);
-            target.RenderTransform = translate;
-        }
-
-        const double startOffsetY = 12.0;
-        _pageAnimator.Run(
-            target,
-            MotionPolicy.PageEntranceDuration,
-            MotionPolicy.DecelerateEasing,
-            eased =>
-            {
-                translate.Y = startOffsetY * (1.0 - eased);
-                target.Opacity = eased;
-            },
-            onCompleted: () =>
-            {
-                translate.Y = 0.0;
-                target.Opacity = 1.0;
-                if (ReferenceEquals(_animatingPageControl, target))
-                {
-                    _animatingPageControl = null;
-                }
-            });
-    }
-
-    private void CancelPageAnimation()
-    {
-        _pageAnimator.Cancel();
-
-        if (_animatingPageControl is { } ctrl)
-        {
-            if (ctrl.RenderTransform is TranslateTransform t)
-            {
-                t.Y = 0.0;
-            }
-
-            ctrl.Opacity = 1.0;
-            _animatingPageControl = null;
-        }
     }
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e)

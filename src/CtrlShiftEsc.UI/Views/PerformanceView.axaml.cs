@@ -3,7 +3,6 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Media;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Helpers;
@@ -13,8 +12,6 @@ namespace CtrlShiftEsc.UI.Views;
 
 public partial class PerformanceView : UserControl
 {
-    private readonly TranslateTransform _detailTranslate = new(0.0, 0.0);
-    private readonly FrameAnimator _detailAnimator = new();
     private PerformanceViewModel? _subscribedVm;
     private readonly List<TelemetryChartControl> _cachedSidebarSparklines = [];
     private bool _sidebarSparklinesDirty = true;
@@ -23,7 +20,6 @@ public partial class PerformanceView : UserControl
     public PerformanceView()
     {
         InitializeComponent();
-        DetailViewportHost.RenderTransform = _detailTranslate;
         TableRightClickHelper.Attach(SidebarListBox);
         DataContextChanged += OnDataContextChanged;
     }
@@ -64,7 +60,6 @@ public partial class PerformanceView : UserControl
             SidebarListBox.ContainerClearing -= OnSidebarContainerChanged;
         }
 
-        CancelDetailEntrance();
         _cachedSidebarSparklines.Clear();
         _sidebarSparklinesDirty = true;
 
@@ -137,10 +132,6 @@ public partial class PerformanceView : UserControl
             DetailScrollViewer.Offset = default;
             UpdateDetailViewportMinHeight();
             RefreshActiveChartControls();
-            if (MotionPolicy.IsEnabled && IsVisible)
-            {
-                PlayDetailEntrance();
-            }
         }
         else if (e.PropertyName == nameof(PerformanceViewModel.HideSidebarGraphs))
         {
@@ -199,37 +190,6 @@ public partial class PerformanceView : UserControl
     private void OnChartsUpdated(object? sender, EventArgs e)
     {
         RefreshActiveChartControls();
-    }
-
-    private void PlayDetailEntrance()
-    {
-        const double startOffsetY = 8.0;
-        const double startOpacity = 0.72;
-
-        _detailAnimator.Run(
-            DetailViewportHost,
-            MotionPolicy.PerfDetailEntranceDuration,
-            MotionPolicy.DecelerateEasing,
-            eased =>
-            {
-                _detailTranslate.Y = startOffsetY * (1.0 - eased);
-                DetailViewportHost.Opacity = startOpacity + ((1.0 - startOpacity) * eased);
-            },
-            onCompleted: () =>
-            {
-                _detailTranslate.Y = 0.0;
-                DetailViewportHost.Opacity = 1.0;
-            });
-    }
-
-    private void CancelDetailEntrance()
-    {
-        _detailAnimator.Cancel();
-        _detailTranslate.Y = 0.0;
-        if (DetailViewportHost is not null)
-        {
-            DetailViewportHost.Opacity = 1.0;
-        }
     }
 
     private void UpdateSummaryViewLayout()
