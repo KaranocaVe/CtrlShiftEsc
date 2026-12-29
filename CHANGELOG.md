@@ -4,6 +4,14 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.3](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.2...v0.13.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* **ui:** achieve pixel-level Win11 25H2 parity across all pages, menus, and dialogs ([d8f9359](https://github.com/KaranocaVe/CtrlShiftEsc/commit/d8f9359e396f9a6b26f456b7854335f6b1ea29c9))
+* **windows:** guard culture font resource updates on UI thread and scope host probes to live snapshots ([0e8bf84](https://github.com/KaranocaVe/CtrlShiftEsc/commit/0e8bf84ab68bcca25e85f137f462573c5f57dacc))
+
 ## [0.13.2](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.1...v0.13.2) (2026-12-29)
 
 
