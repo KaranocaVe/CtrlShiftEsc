@@ -4,6 +4,14 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.2](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.1...v0.13.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **ui:** pixel-align Win11 25H2 scrollbars, focus states, empty filter, dialogs, and macOS tiers ([0f82b41](https://github.com/KaranocaVe/CtrlShiftEsc/commit/0f82b415dbbe792af701c099de90911ef202539a))
+* **ui:** suppress unwanted Avalonia Fluent2Theme transitions and non-Win11 animations ([f0c600d](https://github.com/KaranocaVe/CtrlShiftEsc/commit/f0c600d45aae10cc205866480db31b56bdd5b888))
+
 ## [0.13.1](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.0...v0.13.1) (2026-12-28)
 
 
