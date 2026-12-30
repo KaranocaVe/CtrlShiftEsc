@@ -225,6 +225,7 @@ jobs:
       tag: ${{ needs.verify-tag.outputs.tag }}
       ref: ${{ needs.verify-tag.outputs.checkout_ref }}
       rollback_on_failure: false
+      failure_headline: "VERIFICATION FAILED — RELEASE WITHDRAWN"
     secrets: inherit
 
   finalize-or-rollback:

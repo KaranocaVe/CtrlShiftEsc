@@ -474,7 +474,7 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     Section: utils
     Priority: optional
     Architecture: ${DEB_ARCH}
-    Depends: libx11-6, libice6, libsm6, libfontconfig1, libfreetype6, libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66
+    Depends: libx11-6, libice6, libsm6, libfontconfig1, libfreetype6, libicu80 | libicu79 | libicu78 | libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66
     Maintainer: CtrlShiftEsc Contributors <noreply@github.com>
     Description: Modern cross-platform desktop task manager
      CtrlShiftEsc is an open-source, high-performance desktop task manager
@@ -761,18 +761,31 @@ verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify
     # 1. Install .deb FIRST on a clean runner so DEBIAN/control Depends are genuinely exercised
     DEB_EXIT=0
     DEB_OK=false
+    INSTALL_ERR=""
     if command -v apt-get >/dev/null 2>&1; then
       sudo apt-get update -qq
-      sudo apt-get install -y --no-install-recommends "${DEB_PKG}"
-      test -x /usr/bin/ctrlshiftesc
-      test -f /usr/share/applications/ctrlshiftesc.desktop
-      test -f /usr/share/icons/hicolor/scalable/apps/ctrlshiftesc.svg
       set +e
-      timeout 90s xvfb-run -a -s "-screen 0 1280x800x24" /usr/bin/ctrlshiftesc --self-test "${OUT_DIR}"
-      DEB_EXIT=$?
+      sudo apt-get install -y --no-install-recommends "${DEB_PKG}" > "${OUT_DIR}/deb-install.log" 2>&1
+      APT_EXIT=$?
       set -e
-      if [ "${DEB_EXIT}" -eq 0 ] && grep -q '"passed": true' "${OUT_DIR}/report.json" 2>/dev/null; then
-        DEB_OK=true
+      cat "${OUT_DIR}/deb-install.log"
+      if [ "${APT_EXIT}" -ne 0 ]; then
+        DEB_EXIT="${APT_EXIT}"
+        INSTALL_ERR="$(grep -E '(Depends:|Unable to satisfy|E: )' "${OUT_DIR}/deb-install.log" | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-300)"
+        if [ -z "${INSTALL_ERR}" ]; then
+          INSTALL_ERR="apt-get install failed with exit code ${APT_EXIT}"
+        fi
+      else
+        test -x /usr/bin/ctrlshiftesc
+        test -f /usr/share/applications/ctrlshiftesc.desktop
+        test -f /usr/share/icons/hicolor/scalable/apps/ctrlshiftesc.svg
+        set +e
+        timeout 90s xvfb-run -a -s "-screen 0 1280x800x24" /usr/bin/ctrlshiftesc --self-test "${OUT_DIR}"
+        DEB_EXIT=$?
+        set -e
+        if [ "${DEB_EXIT}" -eq 0 ] && grep -q '"passed": true' "${OUT_DIR}/report.json" 2>/dev/null; then
+          DEB_OK=true
+        fi
       fi
     fi
 
@@ -785,7 +798,7 @@ verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify
     fi
     TAR_OUT="${TMP_WORK}/tar-verify"
     mkdir -p "${TAR_OUT}"
-    # If .deb wasn't run (non-Debian), write primary report directly into OUT_DIR
+    # If .deb failed or wasn't run, write primary report directly into OUT_DIR for diagnostics
     if [ "${DEB_OK}" != "true" ] && [ ! -f "${OUT_DIR}/report.json" ]; then
       TAR_OUT="${OUT_DIR}"
     fi
@@ -800,9 +813,9 @@ verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify
 
     INST_CHECK="deb-install=${DEB_OK}, tar.gz=${TAR_OK}"
     SIZE_BYTES="$(stat -c%s "${TARBALL}")"
-    python3 - "${OUT_DIR}" "${RID}" "CtrlShiftEsc-${RID}.tar.gz + ctrlshiftesc-${DEB_ARCH}.deb" "${SIZE_BYTES}" "${SHA_OK}" "${INST_CHECK}" "${DEB_EXIT}" "${TAR_EXIT}" "${DEB_OK}" "${TAR_OK}" << 'PYEOF'
+    python3 - "${OUT_DIR}" "${RID}" "CtrlShiftEsc-${RID}.tar.gz + ctrlshiftesc-${DEB_ARCH}.deb" "${SIZE_BYTES}" "${SHA_OK}" "${INST_CHECK}" "${DEB_EXIT}" "${TAR_EXIT}" "${DEB_OK}" "${TAR_OK}" "${INSTALL_ERR}" << 'PYEOF'
     import json, os, sys
-    out_dir, rid, artifact, size_bytes, sha_ok, inst_check, deb_exit, tar_exit, deb_ok, tar_ok = sys.argv[1:]
+    out_dir, rid, artifact, size_bytes, sha_ok, inst_check, deb_exit, tar_exit, deb_ok, tar_ok, install_err = sys.argv[1:]
     deb_exit, tar_exit = int(deb_exit), int(tar_exit)
     all_ok = (deb_ok == "true") and (tar_ok == "true")
     meta = {
@@ -813,11 +826,13 @@ verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify
         "installerCheck": inst_check,
         "exitCode": 0 if all_ok else (deb_exit or tar_exit or 1),
     }
+    if install_err:
+        meta["installerError"] = install_err
     with open(os.path.join(out_dir, "package-meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
     report_path = os.path.join(out_dir, "report.json")
     if not all_ok or not os.path.isfile(report_path):
-        print(f"ERROR: Linux package verification failed ({inst_check}, deb_exit={deb_exit}, tar_exit={tar_exit})", file=sys.stderr)
+        print(f"ERROR: Linux package verification failed ({inst_check}, deb_exit={deb_exit}, tar_exit={tar_exit}, install_err={install_err})", file=sys.stderr)
         sys.exit(1)
     with open(report_path, encoding="utf-8") as f:
         rep = json.load(f)
@@ -952,6 +967,8 @@ verify-report reports_dir tag out_md="dist/verification-summary.md" run_url="" f
         if not passed:
             all_passed = False
             errs = list(rep.get("errors") or []) if rep else []
+            if meta.get("installerError"):
+                errs.append(f"Installer check failed ({meta.get('installerCheck', 'install')}): {meta['installerError']}")
             if meta.get("crashReports", 0) > 0:
                 errs.append(f"Detected {meta['crashReports']} native crash report(s)")
             if not errs:

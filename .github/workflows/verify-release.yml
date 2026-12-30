@@ -17,6 +17,11 @@ on:
         required: false
         type: boolean
         default: false
+      failure_headline:
+        description: "Headline shown when verification fails"
+        required: false
+        type: string
+        default: "VERIFICATION FAILED"
     outputs:
       all_passed:
         description: "Whether all 6 platform release packages passed end-to-end verification"
@@ -152,7 +157,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           MATRIX_RESULT: ${{ needs.verify-packages.result }}
-          WILL_ROLLBACK: ${{ github.event_name == 'workflow_call' || inputs.rollback_on_failure }}
+          FAILURE_HEADLINE: ${{ inputs.failure_headline || (inputs.rollback_on_failure && 'VERIFICATION FAILED — RELEASE WITHDRAWN') || 'VERIFICATION FAILED' }}
         run: |
           mkdir -p dist/verification-bundle
           for rid in osx-arm64 osx-x64 win-x64 win-arm64 linux-x64 linux-arm64; do
@@ -161,13 +166,7 @@ jobs:
             fi
           done
 
-          if [ "${WILL_ROLLBACK}" = "true" ]; then
-            HEADLINE="VERIFICATION FAILED — RELEASE WITHDRAWN"
-          else
-            HEADLINE="VERIFICATION FAILED"
-          fi
-
-          just verify-report dist/verification-bundle "${RELEASE_TAG}" dist/verification-bundle/verification-summary.md "${RUN_URL}" "${HEADLINE}"
+          just verify-report dist/verification-bundle "${RELEASE_TAG}" dist/verification-bundle/verification-summary.md "${RUN_URL}" "${FAILURE_HEADLINE}"
           cat dist/verification-bundle/verification-summary.md >> "$GITHUB_STEP_SUMMARY"
 
           ALL_PASSED="$(python3 -c 'import json; d=json.load(open("dist/verification-bundle/summary.json")); print("true" if d.get("allPassed") else "false")')"
