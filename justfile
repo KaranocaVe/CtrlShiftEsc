@@ -1054,7 +1054,7 @@ rollback-release tag summary_md="" run_url="":
     if [ "${RELEASE_STATE}" = "true" ]; then
       echo "Withdrawing unverified draft release ${TAG}..."
       gh release delete "${TAG}" --yes
-      ROLLBACK_ACTION="Draft release \`${TAG}\` was **automatically withdrawn before publication** (no public release or git tag was exposed, and Homebrew Tap was not updated)."
+      ROLLBACK_ACTION="Draft release \`${TAG}\` was **automatically withdrawn before publication** (no public release or git tag was exposed, and Homebrew Tap was not updated). After fixing the root cause, revert the unpublished \`chore(release)\` commit (or reset \`.release-please-manifest.json\` to the last published tag) so Release Please generates a clean changelog diff."
     elif [ "${RELEASE_STATE}" = "false" ]; then
       echo "Attempting to withdraw published release ${TAG}..."
       if gh release delete "${TAG}" --yes --cleanup-tag 2>/tmp/rollback-delete.err; then
