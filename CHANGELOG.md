@@ -4,6 +4,13 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.6](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.5...v0.13.6) (2026-12-30)
+
+
+### Bug Fixes
+
+* **ui:** render pre-rasterized stock icons at 96 DPI to prevent quadrant cropping ([7c86fa4](https://github.com/KaranocaVe/CtrlShiftEsc/commit/7c86fa4f9d6d3c635fa84316a40d4efe7dbc31b3))
+
 ## [0.13.5](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.4...v0.13.5) (2026-12-30)
 
 
