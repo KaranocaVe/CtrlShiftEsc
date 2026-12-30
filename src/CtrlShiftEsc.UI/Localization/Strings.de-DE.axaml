@@ -265,6 +265,9 @@
   <sys:String x:Key="Str.Perf.DriverDate">Treiberdatum</sys:String>
   <sys:String x:Key="Str.Perf.GraphicsApi">Grafik-API</sys:String>
   <sys:String x:Key="Str.Perf.PhysicalLocation">Physischer Speicherort</sys:String>
+  <sys:String x:Key="Str.Perf.DirectXVersion">DirectX-Version</sys:String>
+  <sys:String x:Key="Str.Perf.HardwareReservedMemory">Für Hardware reservierter Arbeitsspeicher</sys:String>
+  <sys:String x:Key="Str.Perf.PciLocationFormat">PCI-Bus {0}, Gerät {1}, Funktion {2}</sys:String>
   <sys:String x:Key="Str.Perf.SharedNpuMemory">Gemeinsam genutzter NPU-Speicher</sys:String>
   <sys:String x:Key="Str.Perf.Engine3D">3D</sys:String>
   <sys:String x:Key="Str.Perf.EngineCopy">Kopieren</sys:String>

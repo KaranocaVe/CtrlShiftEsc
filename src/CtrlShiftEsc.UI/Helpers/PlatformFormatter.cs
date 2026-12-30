@@ -241,6 +241,12 @@ public static class PlatformFormatter
     public static string FormatDiskType(DiskType type) => type switch
     {
         DiskType.NvmeSsd => "SSD (NVMe)",
+        DiskType.SataSsd => "SSD (SATA)",
+        DiskType.SataHdd => "HDD (SATA)",
+        DiskType.UsbRemovable => "Removable (USB)",
+        DiskType.UsbSsd => "SSD (USB)",
+        DiskType.UsbHdd => "HDD (USB)",
+        DiskType.SdCard => "SD",
         DiskType.Ssd => "SSD",
         DiskType.Hdd => "HDD",
         DiskType.Removable => "Removable",
@@ -248,6 +254,60 @@ public static class PlatformFormatter
         DiskType.Virtual => "Virtual",
         _ => MetricFormatter.UnavailableDash,
     };
+
+    public static string FormatDriverDate(string? isoDate)
+    {
+        if (string.IsNullOrWhiteSpace(isoDate))
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
+        if (DateOnly.TryParseExact(isoDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsed))
+        {
+            return parsed.ToString("d", CultureInfo.CurrentUICulture);
+        }
+
+        return isoDate.Trim();
+    }
+
+    public static string FormatPhysicalLocation(string? rawPciLocation)
+    {
+        if (string.IsNullOrWhiteSpace(rawPciLocation))
+        {
+            return MetricFormatter.UnavailableDash;
+        }
+
+        string trimmed = rawPciLocation.Trim();
+        // Parse canonical Windows "PCI bus X, device Y, function Z" and localize into active UI culture.
+        if (trimmed.StartsWith("PCI bus ", StringComparison.OrdinalIgnoreCase))
+        {
+            string[] parts = trimmed.Split(',', StringSplitOptions.TrimEntries);
+            if (parts.Length == 3 &&
+                TryParseTrailingInt(parts[0], out int bus) &&
+                TryParseTrailingInt(parts[1], out int dev) &&
+                TryParseTrailingInt(parts[2], out int func))
+            {
+                string fmt = LocalizationService.Instance.GetString(
+                    "Str.Perf.PciLocationFormat",
+                    "PCI bus {0}, device {1}, function {2}");
+                return string.Format(CultureInfo.CurrentUICulture, fmt, bus, dev, func);
+            }
+        }
+
+        return trimmed;
+    }
+
+    private static bool TryParseTrailingInt(string segment, out int value)
+    {
+        int sp = segment.LastIndexOf(' ');
+        if (sp >= 0 && sp + 1 < segment.Length)
+        {
+            return int.TryParse(segment.AsSpan(sp + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+        }
+
+        value = 0;
+        return false;
+    }
 
     public static string FormatNetworkType(NetworkInterfaceType type)
     {

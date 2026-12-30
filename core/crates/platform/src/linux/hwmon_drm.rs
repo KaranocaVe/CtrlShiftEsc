@@ -204,13 +204,13 @@ pub(super) fn collect_linux_gpus(nvml: Option<&Nvml>) -> (Vec<GpuSnapshot>, Hash
             }
             if engine_enc.is_available() {
                 engines.push(GpuEngineSnapshot {
-                    name: "VideoEncode".to_string(),
+                    name: "Video Encode".to_string(),
                     usage_pct: engine_enc,
                 });
             }
             if engine_dec.is_available() {
                 engines.push(GpuEngineSnapshot {
-                    name: "VideoDecode".to_string(),
+                    name: "Video Decode".to_string(),
                     usage_pct: engine_dec,
                 });
             }
@@ -237,6 +237,8 @@ pub(super) fn collect_linux_gpus(nvml: Option<&Nvml>) -> (Vec<GpuSnapshot>, Hash
                 driver_version: nvml
                     .sys_driver_version()
                     .map_or_else(|_| MetricValue::unsupported(), MetricValue::available),
+                driver_date: MetricValue::unsupported(),
+                graphics_api: MetricValue::available("Vulkan / DRM".to_string()),
                 pci_bus_id: pci_bus.map_or_else(MetricValue::unsupported, MetricValue::available),
                 core_count: MetricValue::unsupported(),
                 is_unified_memory: false,
@@ -259,6 +261,7 @@ pub(super) fn collect_linux_gpus(nvml: Option<&Nvml>) -> (Vec<GpuSnapshot>, Hash
                     .map_or_else(MetricValue::unsupported, |m| MetricValue::available(m.used)),
                 shared_memory_total_bytes: MetricValue::unsupported(),
                 shared_memory_used_bytes: MetricValue::unsupported(),
+                hardware_reserved_memory_bytes: MetricValue::unsupported(),
                 temperature_celsius: temp.map_or_else(MetricValue::unsupported, |t| {
                     MetricValue::available(f64::from(t))
                 }),
@@ -337,6 +340,8 @@ pub(super) fn collect_linux_gpus(nvml: Option<&Nvml>) -> (Vec<GpuSnapshot>, Hash
                 name: format!("{vendor} Graphics ({name})"),
                 vendor,
                 driver_version: MetricValue::unsupported(),
+                driver_date: MetricValue::unsupported(),
+                graphics_api: MetricValue::available("Vulkan / DRM".to_string()),
                 pci_bus_id: pci_addr.map_or_else(MetricValue::unsupported, MetricValue::available),
                 core_count: MetricValue::unsupported(),
                 is_unified_memory: vram_total.is_none() && gtt_total.is_some(),
@@ -359,6 +364,7 @@ pub(super) fn collect_linux_gpus(nvml: Option<&Nvml>) -> (Vec<GpuSnapshot>, Hash
                     .map_or_else(MetricValue::unsupported, MetricValue::available),
                 shared_memory_used_bytes: gtt_used
                     .map_or_else(MetricValue::unsupported, MetricValue::available),
+                hardware_reserved_memory_bytes: MetricValue::unsupported(),
                 temperature_celsius: temp
                     .map_or_else(MetricValue::unsupported, MetricValue::available),
                 power_watts: power.map_or_else(MetricValue::unsupported, MetricValue::available),

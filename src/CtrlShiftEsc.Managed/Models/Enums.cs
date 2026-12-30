@@ -97,6 +97,12 @@ public enum DiskType : byte
     Removable = 4,
     Network = 5,
     Virtual = 6,
+    SataSsd = 7,
+    SataHdd = 8,
+    UsbRemovable = 9,
+    UsbSsd = 10,
+    UsbHdd = 11,
+    SdCard = 12,
 }
 
 public enum NetworkInterfaceType : byte

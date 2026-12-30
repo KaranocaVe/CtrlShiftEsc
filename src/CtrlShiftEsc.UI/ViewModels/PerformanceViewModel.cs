@@ -39,11 +39,41 @@ public sealed partial class PerformanceViewModel : ObservableObject
     private static readonly Color GpuDarkStroke = Color.Parse("#FFDE68F2");
     private static readonly Color GpuDarkFill = Color.Parse("#667D008A");
 
+    private sealed class GpuSeriesState
+    {
+        public RingSeries Overall { get; }
+        public RingSeries DedicatedMemory { get; }
+        public RingSeries SharedMemory { get; }
+        public Dictionary<string, RingSeries> EngineSeries { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public List<string> AvailableEngineNames { get; } = [];
+        public string[] SelectedSlotEngines { get; } = ["3D", "Copy", "Video Encode", "Video Decode"];
+        public string SingleEngineName { get; set; } = "3D";
+        public bool DefaultSlotsInitialized { get; set; }
+
+        public GpuSeriesState(uint gpuIndex)
+        {
+            Overall = new RingSeries(RingSeries.DefaultCapacity, $"GPU {gpuIndex}");
+            DedicatedMemory = new RingSeries(RingSeries.DefaultCapacity, "Dedicated GPU memory");
+            SharedMemory = new RingSeries(RingSeries.DefaultCapacity, "Shared GPU memory");
+        }
+
+        public RingSeries GetOrCreateEngineSeries(string engineName)
+        {
+            if (!EngineSeries.TryGetValue(engineName, out RingSeries? series))
+            {
+                series = new RingSeries(RingSeries.DefaultCapacity, engineName);
+                EngineSeries[engineName] = series;
+            }
+
+            return series;
+        }
+    }
+
     private readonly IUiInteractionHost _host;
     private readonly Dictionary<string, PerformanceTileViewModel> _tilesById = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (RingSeries Active, RingSeries Read, RingSeries Write)> _diskSeries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (RingSeries Rx, RingSeries Tx)> _netSeries = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (RingSeries Overall, RingSeries E3d, RingSeries Copy, RingSeries Decode, RingSeries Encode, RingSeries Memory)> _gpuSeries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, GpuSeriesState> _gpuSeries = new(StringComparer.Ordinal);
 
     private readonly List<RingSeries> _coreSeries = [];
     private readonly List<RingSeries> _coreKernelSeries = [];
@@ -102,7 +132,9 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowMasterDetailSplitter))]
-    [NotifyPropertyChangedFor(nameof(ShowGpuMemoryChartSection))]
+    [NotifyPropertyChangedFor(nameof(ShowGpuDedicatedMemoryChartSection))]
+    [NotifyPropertyChangedFor(nameof(ShowGpuSharedMemoryChartSection))]
+    [NotifyPropertyChangedFor(nameof(ShowGpuAnyMemoryChartSection))]
     private bool _isGraphSummaryView;
 
     public bool ShowMasterDetailSplitter => !IsSummaryView && !IsGraphSummaryView;
@@ -269,20 +301,25 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string _netMacText = "—";
     [ObservableProperty] private string _netLinkSpeedText = "—";
     [ObservableProperty] private string? _netLinkSpeedTooltip;
+    [ObservableProperty] private bool _showNetLinkSpeed;
     [ObservableProperty] private string _netMtuText = "—";
     [ObservableProperty] private RingSeries? _activeNetRxSeries;
     [ObservableProperty] private RingSeries? _activeNetTxSeries;
 
-    // ===================== GPU DETAIL FIELDS =====================
-    [ObservableProperty] private string _gpuTitle = "GPU 0";
+    // ===================== GPU DETAIL FIELDS (Win11 24H2/25H2 1:1) =====================
+    [ObservableProperty] private string _gpuTitle = "GPU";
     [ObservableProperty] private string _gpuModelSubtitle = string.Empty;
     [ObservableProperty] private string _gpuUtilizationText = "—";
+    [ObservableProperty] private string _gpuCombinedMemText = "—";
+    [ObservableProperty] private bool _showGpuCombinedMem;
     [ObservableProperty] private string _gpuDedicatedMemLabel = "Dedicated GPU memory";
     [ObservableProperty] private string _gpuDedicatedMemText = "—";
     [ObservableProperty] private string? _gpuDedicatedMemTooltip;
-    [ObservableProperty] private string _gpuSharedMemLabel = "Unified GPU memory";
+    [ObservableProperty] private bool _showGpuDedicatedMem;
+    [ObservableProperty] private string _gpuSharedMemLabel = "Shared GPU memory";
     [ObservableProperty] private string _gpuSharedMemText = "—";
     [ObservableProperty] private string? _gpuSharedMemTooltip;
+    [ObservableProperty] private bool _showGpuSharedMem;
     [ObservableProperty] private string _gpuTempText = "—";
     [ObservableProperty] private string? _gpuTempTooltip;
     [ObservableProperty] private bool _showGpuTemperature;
@@ -293,34 +330,81 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string? _gpuClockTooltip;
     [ObservableProperty] private bool _showGpuClock;
     [ObservableProperty] private string _gpuCoreCountText = "—";
+    [ObservableProperty] private bool _showGpuCoreCount;
     [ObservableProperty] private string _gpuDriverVersionText = "—";
+    [ObservableProperty] private bool _showGpuDriverVersion;
+    [ObservableProperty] private string _gpuDriverDateText = "—";
+    [ObservableProperty] private bool _showGpuDriverDate;
+    [ObservableProperty] private string _gpuGraphicsApiLabel = "DirectX version";
     [ObservableProperty] private string _gpuGraphicsApiText = "—";
+    [ObservableProperty] private bool _showGpuGraphicsApi;
+    [ObservableProperty] private string _gpuPhysicalLocationText = "—";
+    [ObservableProperty] private bool _showGpuPhysicalLocation;
+    [ObservableProperty] private string _gpuHardwareReservedText = "—";
+    [ObservableProperty] private bool _showGpuHardwareReserved;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowGpuMultiEngineGrid))]
+    [NotifyPropertyChangedFor(nameof(ShowGpuSingleEngineChart))]
+    [NotifyPropertyChangedFor(nameof(ShowGpuOverallFallbackChart))]
     private bool _gpuHasEngines;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowGpuMultiEngineGrid))]
+    [NotifyPropertyChangedFor(nameof(ShowGpuSingleEngineChart))]
     private bool _showGpuSingleEngine;
 
     public bool ShowGpuMultiEngineGrid => GpuHasEngines && !ShowGpuSingleEngine;
+    public bool ShowGpuSingleEngineChart => GpuHasEngines && ShowGpuSingleEngine;
+    public bool ShowGpuOverallFallbackChart => !GpuHasEngines;
 
     [ObservableProperty] private bool _gpuIsUnifiedMemory;
     [ObservableProperty] private bool _gpuIsSleepingD3;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowGpuMemoryChartSection))]
-    private bool _showGpuMemoryChart;
+    // 4 dynamic engine slots + Single engine mode selector
+    [ObservableProperty] private string _gpuSlot0Name = "3D";
+    [ObservableProperty] private string _gpuSlot0PctText = "0%";
+    [ObservableProperty] private string _gpuSlot1Name = "Copy";
+    [ObservableProperty] private string _gpuSlot1PctText = "0%";
+    [ObservableProperty] private string _gpuSlot2Name = "Video Encode";
+    [ObservableProperty] private string _gpuSlot2PctText = "0%";
+    [ObservableProperty] private string _gpuSlot3Name = "Video Decode";
+    [ObservableProperty] private string _gpuSlot3PctText = "0%";
+    [ObservableProperty] private string _gpuSingleEngineName = "3D";
+    [ObservableProperty] private string _gpuSingleEnginePctText = "0%";
+    [ObservableProperty] private IReadOnlyList<string> _availableGpuEngines = Array.Empty<string>();
 
-    public bool ShowGpuMemoryChartSection => ShowGpuMemoryChart && !IsGraphSummaryView;
-    [ObservableProperty] private string _gpuMemoryChartTitle = "GPU Memory";
-    [ObservableProperty] private string _gpuMemoryChartMaxLabel = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowGpuDedicatedMemoryChartSection))]
+    [NotifyPropertyChangedFor(nameof(ShowGpuAnyMemoryChartSection))]
+    private bool _showGpuDedicatedMemoryChart;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowGpuSharedMemoryChartSection))]
+    [NotifyPropertyChangedFor(nameof(ShowGpuAnyMemoryChartSection))]
+    private bool _showGpuSharedMemoryChart;
+
+    public bool ShowGpuDedicatedMemoryChartSection => ShowGpuDedicatedMemoryChart && !IsGraphSummaryView;
+    public bool ShowGpuSharedMemoryChartSection => ShowGpuSharedMemoryChart && !IsGraphSummaryView;
+    public bool ShowGpuAnyMemoryChartSection => (ShowGpuDedicatedMemoryChart || ShowGpuSharedMemoryChart) && !IsGraphSummaryView;
+
+    [ObservableProperty] private string _gpuDedicatedMemChartMaxLabel = string.Empty;
+    [ObservableProperty] private string _gpuSharedMemChartTitle = "Shared GPU memory";
+    [ObservableProperty] private string _gpuSharedMemChartMaxLabel = string.Empty;
+
     [ObservableProperty] private RingSeries? _activeGpuOverallSeries;
-    [ObservableProperty] private RingSeries? _activeGpu3dSeries;
-    [ObservableProperty] private RingSeries? _activeGpuCopySeries;
-    [ObservableProperty] private RingSeries? _activeGpuDecodeSeries;
-    [ObservableProperty] private RingSeries? _activeGpuEncodeSeries;
-    [ObservableProperty] private RingSeries? _activeGpuMemorySeries;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveGpu3dSeries))]
+    private RingSeries? _activeGpuSlot0Series;
+    [ObservableProperty] private RingSeries? _activeGpuSlot1Series;
+    [ObservableProperty] private RingSeries? _activeGpuSlot2Series;
+    [ObservableProperty] private RingSeries? _activeGpuSlot3Series;
+    [ObservableProperty] private RingSeries? _activeGpuSingleSeries;
+    [ObservableProperty] private RingSeries? _activeGpuDedicatedMemorySeries;
+    [ObservableProperty] private RingSeries? _activeGpuSharedMemorySeries;
+
+    /// <summary>Compatibility alias pointing to Slot 0 (defaults to 3D engine).</summary>
+    public RingSeries? ActiveGpu3dSeries => ActiveGpuSlot0Series;
 
     /// <summary>
     /// Controls whether UI label/detail updates and chart invalidation events are emitted on
@@ -543,14 +627,15 @@ public sealed partial class PerformanceViewModel : ObservableObject
             n.Tx.PushGap();
         }
 
-        foreach (var g in _gpuSeries.Values)
+        foreach (GpuSeriesState g in _gpuSeries.Values)
         {
             g.Overall.PushGap();
-            g.E3d.PushGap();
-            g.Copy.PushGap();
-            g.Decode.PushGap();
-            g.Encode.PushGap();
-            g.Memory.PushGap();
+            g.DedicatedMemory.PushGap();
+            g.SharedMemory.PushGap();
+            foreach (RingSeries eng in g.EngineSeries.Values)
+            {
+                eng.PushGap();
+            }
         }
 
         if (_isPageActive)
@@ -628,40 +713,61 @@ public sealed partial class PerformanceViewModel : ObservableObject
             ns.Tx.Push(nic.TxBytesPerSec.IsAvailable ? (float)Math.Max(0, (nic.TxBytesPerSec.Value * 8.0) / 1_000.0) : float.NaN);
         }
 
-        // 5. Push GPU ring buffers
+        // 5. Push GPU ring buffers (dynamic WDDM engines + separate Dedicated & Shared VRAM series)
         for (int i = 0; i < snapshot.Gpus.Count; i++)
         {
             GpuInfo gpu = snapshot.Gpus[i];
             string key = $"gpu:{gpu.Index}:{gpu.Id}";
-            if (!_gpuSeries.TryGetValue(key, out var gs))
+            if (!_gpuSeries.TryGetValue(key, out GpuSeriesState? gs))
             {
-                gs = (
-                    new RingSeries(RingSeries.DefaultCapacity, $"GPU {gpu.Index}"),
-                    new RingSeries(RingSeries.DefaultCapacity, "3D"),
-                    new RingSeries(RingSeries.DefaultCapacity, "Copy"),
-                    new RingSeries(RingSeries.DefaultCapacity, "Video Decode"),
-                    new RingSeries(RingSeries.DefaultCapacity, "Video Encode"),
-                    new RingSeries(RingSeries.DefaultCapacity, "GPU Memory"));
+                gs = new GpuSeriesState(gpu.Index);
                 _gpuSeries[key] = gs;
             }
 
             gs.Overall.Push(gpu.UtilizationPct.IsAvailable ? (float)Math.Clamp(gpu.UtilizationPct.Value, 0, 100) : float.NaN);
-            gs.E3d.Push(gpu.Engine3dPct.IsAvailable ? (float)Math.Clamp(gpu.Engine3dPct.Value, 0, 100) : float.NaN);
-            gs.Copy.Push(gpu.EngineCopyPct.IsAvailable ? (float)Math.Clamp(gpu.EngineCopyPct.Value, 0, 100) : float.NaN);
-            gs.Decode.Push(gpu.EngineVideoDecodePct.IsAvailable ? (float)Math.Clamp(gpu.EngineVideoDecodePct.Value, 0, 100) : float.NaN);
-            gs.Encode.Push(gpu.EngineVideoEncodePct.IsAvailable ? (float)Math.Clamp(gpu.EngineVideoEncodePct.Value, 0, 100) : float.NaN);
 
-            float gpuMemPct = float.NaN;
-            if (gpu.DedicatedMemoryTotalBytes.IsAvailable && gpu.DedicatedMemoryTotalBytes.Value > 0 && gpu.DedicatedMemoryUsedBytes.IsAvailable)
+            List<GpuEngineInfo> resolvedEngines = ResolveGpuEnginesList(gpu);
+            var pushedEngines = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (resolvedEngines.Count > 0)
             {
-                gpuMemPct = (float)Math.Clamp((gpu.DedicatedMemoryUsedBytes.Value * 100.0) / gpu.DedicatedMemoryTotalBytes.Value, 0, 100);
-            }
-            else if (gpu.SharedMemoryTotalBytes.IsAvailable && gpu.SharedMemoryTotalBytes.Value > 0 && gpu.SharedMemoryUsedBytes.IsAvailable)
-            {
-                gpuMemPct = (float)Math.Clamp((gpu.SharedMemoryUsedBytes.Value * 100.0) / gpu.SharedMemoryTotalBytes.Value, 0, 100);
+                gs.AvailableEngineNames.Clear();
+                for (int e = 0; e < resolvedEngines.Count; e++)
+                {
+                    GpuEngineInfo eng = resolvedEngines[e];
+                    gs.AvailableEngineNames.Add(eng.Name);
+                    pushedEngines.Add(eng.Name);
+                    gs.GetOrCreateEngineSeries(eng.Name).Push((float)Math.Clamp(eng.UsagePct, 0, 100));
+                }
+
+                if (!gs.DefaultSlotsInitialized)
+                {
+                    InitializeDefaultGpuEngineSlots(gs);
+                    gs.DefaultSlotsInitialized = true;
+                }
             }
 
-            gs.Memory.Push(gpuMemPct);
+            // Keep previously seen engine buffers time-aligned even if an engine wasn't reported on a tick
+            foreach (KeyValuePair<string, RingSeries> kv in gs.EngineSeries)
+            {
+                if (!pushedEngines.Contains(kv.Key))
+                {
+                    kv.Value.Push(float.NaN);
+                }
+            }
+
+            float dedicatedPct = gpu.DedicatedMemoryTotalBytes.IsAvailable &&
+                                 gpu.DedicatedMemoryTotalBytes.Value > 0 &&
+                                 gpu.DedicatedMemoryUsedBytes.IsAvailable
+                ? (float)Math.Clamp((gpu.DedicatedMemoryUsedBytes.Value * 100.0) / gpu.DedicatedMemoryTotalBytes.Value, 0, 100)
+                : float.NaN;
+            gs.DedicatedMemory.Push(dedicatedPct);
+
+            float sharedPct = gpu.SharedMemoryTotalBytes.IsAvailable &&
+                              gpu.SharedMemoryTotalBytes.Value > 0 &&
+                              gpu.SharedMemoryUsedBytes.IsAvailable
+                ? (float)Math.Clamp((gpu.SharedMemoryUsedBytes.Value * 100.0) / gpu.SharedMemoryTotalBytes.Value, 0, 100)
+                : float.NaN;
+            gs.SharedMemory.Push(sharedPct);
         }
 
         // 6. When Performance tab is inactive, defer all tile/detail UI bindings & chart repaints until activation.

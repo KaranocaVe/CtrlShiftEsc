@@ -661,6 +661,211 @@ public sealed class ViewModelAndServiceTests : IDisposable
         Assert.Equal(perf.MemoryTotalBytes, perf.MemoryInUseBytes);
     }
 
+    [AvaloniaFact]
+    public async Task PerformanceViewModel_Windows11GpuEngines_DualMemory_AndIssue35Stats()
+    {
+        LocalizationService.Instance.SetLanguage("en");
+        DispatcherPump.Flush();
+
+        using var baseClient = FixtureLocator.CreateSyntheticFixtureClient();
+        SettingsService settings = _temp.CreateSettingsService();
+        using AppHistoryStore history = _temp.CreateAppHistoryStore();
+        using var vm = new MainWindowViewModel(baseClient, settings, history, NavPage.Performance);
+        PerformanceViewModel perf = vm.PerformanceVm;
+
+        SystemSnapshot baseSnap = await baseClient.SampleAsync(
+            SamplingMask.All,
+            TestContext.Current.CancellationToken);
+
+        const ulong GiB = 1024UL * 1024UL * 1024UL;
+        const ulong MiB = 1024UL * 1024UL;
+
+        var winGpuIntegrated = new GpuInfo(
+            Index: 0,
+            Id: "0x00000000_0x0000a001",
+            Name: "Intel(R) UHD Graphics 770",
+            Vendor: "Intel",
+            DriverVersion: MetricValue<string>.Available("31.0.101.5590"),
+            PciBusId: MetricValue<string>.Available("PCI bus 0, device 2, function 0"),
+            CoreCount: MetricValue<uint>.Unavailable(MetricAvailability.Unsupported),
+            IsUnifiedMemory: true,
+            IsSleepingD3: false,
+            UtilizationPct: MetricValue<double>.Available(2.0),
+            ScaledUtilizationPct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            Engine3dPct: MetricValue<double>.Available(2.0),
+            EngineCopyPct: MetricValue<double>.Available(0.0),
+            EngineVideoDecodePct: MetricValue<double>.Available(0.0),
+            EngineVideoEncodePct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            EngineComputePct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            DedicatedMemoryTotalBytes: MetricValue<ulong>.Unavailable(MetricAvailability.NotApplicable),
+            DedicatedMemoryUsedBytes: MetricValue<ulong>.Unavailable(MetricAvailability.NotApplicable),
+            SharedMemoryTotalBytes: MetricValue<ulong>.Available((ulong)(15.9 * GiB)),
+            SharedMemoryUsedBytes: MetricValue<ulong>.Available((ulong)(0.2 * GiB)),
+            TemperatureCelsius: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            PowerWatts: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            CoreClockMhz: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            MemoryClockMhz: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            DriverDate: MetricValue<string>.Available("2025-06-18"),
+            GraphicsApi: MetricValue<string>.Available("12 (FL 12.1)"),
+            HardwareReservedMemoryBytes: MetricValue<ulong>.Unavailable(MetricAvailability.Unsupported),
+            Engines:
+            [
+                new GpuEngineInfo("3D", 2.0),
+                new GpuEngineInfo("Copy", 0.0),
+                new GpuEngineInfo("Video Decode", 0.0),
+                new GpuEngineInfo("Video Processing", 0.0),
+            ]);
+
+        var winGpuDiscrete = new GpuInfo(
+            Index: 1,
+            Id: "0x00000000_0x0000b102",
+            Name: "NVIDIA GeForce RTX 5070 Ti",
+            Vendor: "NVIDIA",
+            DriverVersion: MetricValue<string>.Available("32.0.15.8157"),
+            PciBusId: MetricValue<string>.Available("PCI bus 1, device 0, function 0"),
+            CoreCount: MetricValue<uint>.Unavailable(MetricAvailability.Unsupported),
+            IsUnifiedMemory: false,
+            IsSleepingD3: false,
+            UtilizationPct: MetricValue<double>.Available(18.0),
+            ScaledUtilizationPct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            Engine3dPct: MetricValue<double>.Available(18.0),
+            EngineCopyPct: MetricValue<double>.Available(3.0),
+            EngineVideoDecodePct: MetricValue<double>.Available(12.0),
+            EngineVideoEncodePct: MetricValue<double>.Available(1.0),
+            EngineComputePct: MetricValue<double>.Available(7.0),
+            DedicatedMemoryTotalBytes: MetricValue<ulong>.Available(16UL * GiB),
+            DedicatedMemoryUsedBytes: MetricValue<ulong>.Available(3UL * GiB),
+            SharedMemoryTotalBytes: MetricValue<ulong>.Available((ulong)(15.5 * GiB)),
+            SharedMemoryUsedBytes: MetricValue<ulong>.Available((ulong)(0.1 * GiB)),
+            TemperatureCelsius: MetricValue<double>.Available(48.0),
+            PowerWatts: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            CoreClockMhz: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            MemoryClockMhz: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            DriverDate: MetricValue<string>.Available("2025-10-09"),
+            GraphicsApi: MetricValue<string>.Available("12 (FL 12.1)"),
+            HardwareReservedMemoryBytes: MetricValue<ulong>.Available(477UL * MiB),
+            Engines:
+            [
+                new GpuEngineInfo("3D", 18.0),
+                new GpuEngineInfo("Copy", 3.0),
+                new GpuEngineInfo("Video Encode", 1.0),
+                new GpuEngineInfo("Video Decode", 12.0),
+                new GpuEngineInfo("Video Processing", 4.0),
+                new GpuEngineInfo("Compute_0", 7.0),
+            ]);
+
+        SystemSnapshot winSnap = baseSnap with
+        {
+            Capabilities = baseSnap.Capabilities with
+            {
+                Platform = PlatformId.Windows,
+                GpuUnifiedMemory = false,
+                GpuEngines = true,
+                GpuTemperature = true,
+            },
+            Host = baseSnap.Host with { Platform = PlatformId.Windows },
+            Memory = baseSnap.Memory with
+            {
+                TotalBytes = 32UL * GiB,
+                MemoryType = MetricValue<string>.Available("DDR5"),
+            },
+            Disks =
+            [
+                baseSnap.Disks[0] with { Id = "0 C:", DiskType = DiskType.NvmeSsd, MountPoints = ["C:\\"] },
+                baseSnap.Disks[1] with { Id = "1 D:", DiskType = DiskType.SataHdd, IsRemovable = false, MountPoints = ["D:\\"] },
+                baseSnap.Disks[1] with { Id = "2 G:", DiskType = DiskType.UsbRemovable, IsRemovable = true, MountPoints = ["G:\\"] },
+            ],
+            Networks =
+            [
+                baseSnap.Networks[0] with
+                {
+                    Name = "Ethernet",
+                    Description = "Realtek Gaming 2.5GbE Family Controller",
+                    InterfaceType = NetworkInterfaceType.Ethernet,
+                    LinkSpeedRxBps = MetricValue<ulong>.Available(2_500_000_000UL),
+                    LinkSpeedTxBps = MetricValue<ulong>.Available(2_500_000_000UL),
+                },
+            ],
+            Gpus = [winGpuIntegrated, winGpuDiscrete],
+        };
+
+        perf.UpdateSnapshot(winSnap);
+
+        // Issue #35: Memory Type (DDR5), SATA & USB Disk Types, Network Link Speed
+        perf.SelectTileByKind(PerformanceSubsystemKind.Memory);
+        Assert.Contains("DDR5", perf.MemoryHardwareSubtitle, StringComparison.Ordinal);
+
+        Assert.Equal("SSD (SATA)", PlatformFormatter.FormatDiskType(DiskType.SataSsd));
+        Assert.Equal("HDD (SATA)", PlatformFormatter.FormatDiskType(DiskType.SataHdd));
+        Assert.Equal("Removable (USB)", PlatformFormatter.FormatDiskType(DiskType.UsbRemovable));
+        Assert.Equal("SSD (USB)", PlatformFormatter.FormatDiskType(DiskType.UsbSsd));
+
+        perf.SelectTileByKind(PerformanceSubsystemKind.Network);
+        Assert.True(perf.ShowNetLinkSpeed);
+        Assert.Contains("2.5 Gbps", perf.NetLinkSpeedText, StringComparison.Ordinal);
+
+        // Win11 Discrete GPU (GPU 1): 1:1 layout, 2x2 engine defaults, dual VRAM charts, metadata
+        PerformanceTileViewModel discreteTile = perf.Tiles.Single(t => t.Id == "gpu:1:0x00000000_0x0000b102");
+        perf.SelectedTile = discreteTile;
+        Assert.Equal("GPU", perf.GpuTitle);
+        Assert.Equal("NVIDIA GeForce RTX 5070 Ti", perf.GpuModelSubtitle);
+        Assert.True(perf.ShowGpuMultiEngineGrid);
+        Assert.Equal("3D", perf.GpuSlot0Name);
+        Assert.Equal("18%", perf.GpuSlot0PctText);
+        Assert.Equal("Copy", perf.GpuSlot1Name);
+        Assert.Equal("3%", perf.GpuSlot1PctText);
+        Assert.Equal("Video Encode", perf.GpuSlot2Name);
+        Assert.Equal("1%", perf.GpuSlot2PctText);
+        Assert.Equal("Video Decode", perf.GpuSlot3Name);
+        Assert.Equal("12%", perf.GpuSlot3PctText);
+        Assert.Equal(6, perf.AvailableGpuEngines.Count);
+
+        // Dynamic engine dropdown swap
+        perf.SelectGpuEngineForSlot(2, "Compute_0");
+        Assert.Equal("Compute_0", perf.GpuSlot2Name);
+        Assert.Equal("7%", perf.GpuSlot2PctText);
+
+        // Single engine mode + dropdown selection
+        perf.SetGpuSingleEngineCommand.Execute(null);
+        Assert.True(perf.ShowGpuSingleEngineChart);
+        Assert.False(perf.ShowGpuMultiEngineGrid);
+        perf.SelectGpuEngineForSlot(-1, "Video Decode");
+        Assert.Equal("Video Decode", perf.GpuSingleEngineName);
+        Assert.Equal("12%", perf.GpuSingleEnginePctText);
+        perf.SetGpuMultipleEnginesCommand.Execute(null);
+
+        // Dual Dedicated + Shared GPU memory charts & combined GPU Memory KPI
+        Assert.True(perf.ShowGpuDedicatedMemoryChartSection);
+        Assert.True(perf.ShowGpuSharedMemoryChartSection);
+        Assert.True(perf.ShowGpuCombinedMem);
+        Assert.True(perf.ShowGpuDedicatedMem);
+        Assert.True(perf.ShowGpuSharedMem);
+        Assert.True(perf.ShowGpuTemperature);
+        Assert.Equal("DirectX version", perf.GpuGraphicsApiLabel);
+        Assert.Equal("12 (FL 12.1)", perf.GpuGraphicsApiText);
+        Assert.True(perf.ShowGpuDriverDate);
+        Assert.Equal("PCI bus 1, device 0, function 0", perf.GpuPhysicalLocationText);
+        Assert.True(perf.ShowGpuHardwareReserved);
+        Assert.Equal("477 MB", perf.GpuHardwareReservedText);
+
+        // Localized zh-CN formatting check
+        LocalizationService.Instance.SetLanguage("zh-CN");
+        perf.RefreshLocalization();
+        Assert.Equal("DirectX 版本", perf.GpuGraphicsApiLabel);
+        Assert.Equal("PCI 总线 1、设备 0、功能 0", perf.GpuPhysicalLocationText);
+
+        // Win11 Integrated GPU (GPU 0): hides Dedicated GPU memory cleanly, auto-picks [3D, Copy, Video Decode, Video Processing]
+        LocalizationService.Instance.SetLanguage("en");
+        perf.RefreshLocalization();
+        PerformanceTileViewModel igpuTile = perf.Tiles.Single(t => t.Id == "gpu:0:0x00000000_0x0000a001");
+        perf.SelectedTile = igpuTile;
+        Assert.False(perf.ShowGpuDedicatedMem);
+        Assert.False(perf.ShowGpuDedicatedMemoryChartSection);
+        Assert.True(perf.ShowGpuSharedMemoryChartSection);
+        Assert.Equal("Video Decode", perf.GpuSlot2Name);
+        Assert.Equal("Video Processing", perf.GpuSlot3Name);
+    }
+
     // =========================================================================
     // 6. MainWindowViewModel: Demand-Driven SamplingMask & EN <-> zh-CN Hot-Swap
     // =========================================================================

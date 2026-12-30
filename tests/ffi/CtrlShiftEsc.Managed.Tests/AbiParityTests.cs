@@ -12,7 +12,7 @@ public sealed unsafe class AbiParityTests
     public void WireStructSizesMatchRustCompileTimeAssertions()
     {
         Assert.Equal(0x3145_5343u, NativeMethods.CSE_SNAPSHOT_MAGIC);
-        Assert.Equal((1u << 16) | 0u, NativeMethods.CSE_ABI_VERSION);
+        Assert.Equal((2u << 16) | 0u, NativeMethods.CSE_ABI_VERSION);
         Assert.Equal(uint.MaxValue, NativeMethods.CSE_STR_NONE_OFFSET);
 
         if (IntPtr.Size == 8)
@@ -24,11 +24,11 @@ public sealed unsafe class AbiParityTests
         Assert.Equal(16, sizeof(CseSliceDesc));
         Assert.Equal(8, sizeof(CseStrRef));
         Assert.Equal(256, sizeof(CseSnapshotHeader));
-        Assert.Equal(504, sizeof(CseSystemSummary));
+        Assert.Equal(512, sizeof(CseSystemSummary));
         Assert.Equal(56, sizeof(CseCpuCoreRow));
         Assert.Equal(128, sizeof(CseDiskRow));
         Assert.Equal(136, sizeof(CseNetworkRow));
-        Assert.Equal(192, sizeof(CseGpuRow));
+        Assert.Equal(232, sizeof(CseGpuRow));
         Assert.Equal(240, sizeof(CseProcessRow));
         Assert.Equal(56, sizeof(CseStartupAppRow));
         Assert.Equal(88, sizeof(CseUserSessionRow));

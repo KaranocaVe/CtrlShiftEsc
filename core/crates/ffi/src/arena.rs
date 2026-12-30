@@ -106,6 +106,26 @@ impl<'a> StringPool<'a> {
         }
     }
 
+    fn intern_owned(&mut self, value: String) -> Result<CseStrRef, String> {
+        if value.is_empty() {
+            return Ok(CseStrRef { offset: 0, len: 0 });
+        }
+        if let Some(&existing) = self.owned.get(&value) {
+            return Ok(existing);
+        }
+        let offset = u32::try_from(self.bytes.len())
+            .map_err(|_| "string pool offset overflowed u32".to_string())?;
+        let len = u32::try_from(value.len())
+            .map_err(|_| "owned string length overflowed u32".to_string())?;
+        if offset == CSE_STR_NONE_OFFSET {
+            return Err("string pool offset collided with CSE_STR_NONE_OFFSET".to_string());
+        }
+        self.bytes.extend_from_slice(value.as_bytes());
+        let str_ref = CseStrRef { offset, len };
+        self.owned.insert(value, str_ref);
+        Ok(str_ref)
+    }
+
     fn intern_joined(&mut self, values: &'a [String]) -> Result<CseStrRef, String> {
         match values {
             [] => Ok(CseStrRef { offset: 0, len: 0 }),
@@ -351,6 +371,7 @@ fn build_system_summary<'a>(
         cpu_model_name: pool.intern(&cpu.model_name)?,
         cpu_vendor_id: pool.intern(&cpu.vendor_id)?,
         mem_form_factor: pool.intern(&mem.form_factor.value)?,
+        mem_type: pool.intern(&mem.memory_type.value)?,
 
         host_physical_core_count: host.physical_core_count,
         host_logical_core_count: host.logical_core_count,
@@ -409,8 +430,8 @@ fn build_system_summary<'a>(
         mem_slots_used_avail: mem.slots_used.availability as u8,
         mem_slots_total_avail: mem.slots_total.availability as u8,
         mem_form_factor_avail: mem.form_factor.availability as u8,
+        mem_type_avail: mem.memory_type.availability as u8,
         mem_cgroup_limit_bytes_avail: mem.cgroup_limit_bytes.availability as u8,
-        _pad0: 0,
     })
 }
 
@@ -533,6 +554,23 @@ fn build_gpu_row<'a>(
         flags |= CSE_GPU_FLAG_IS_SLEEPING_D3;
     }
 
+    let mut encoded_engines = String::new();
+    let mut engines_count = 0_u32;
+    for eng in &gpu.engines {
+        if eng.name.is_empty() || !eng.usage_pct.is_available() {
+            continue;
+        }
+        if !encoded_engines.is_empty() {
+            encoded_engines.push('\0');
+        }
+        let clean_name = eng.name.replace('\0', " ");
+        let pct = eng.usage_pct.value.clamp(0.0, 100.0);
+        encoded_engines.push_str(&clean_name);
+        encoded_engines.push('\0');
+        encoded_engines.push_str(&format!("{pct:.2}"));
+        engines_count = engines_count.saturating_add(1);
+    }
+
     Ok(CseGpuRow {
         utilization_pct: gpu.utilization_pct.value,
         scaled_utilization_pct: gpu.scaled_utilization_pct.value,
@@ -545,6 +583,7 @@ fn build_gpu_row<'a>(
         dedicated_memory_used_bytes: gpu.dedicated_memory_used_bytes.value,
         shared_memory_total_bytes: gpu.shared_memory_total_bytes.value,
         shared_memory_used_bytes: gpu.shared_memory_used_bytes.value,
+        hardware_reserved_memory_bytes: gpu.hardware_reserved_memory_bytes.value,
         temperature_celsius: gpu.temperature_celsius.value,
         power_watts: gpu.power_watts.value,
         core_clock_mhz: gpu.core_clock_mhz.value,
@@ -553,11 +592,17 @@ fn build_gpu_row<'a>(
         name: pool.intern(&gpu.name)?,
         vendor: pool.intern(&gpu.vendor)?,
         driver_version: pool.intern(&gpu.driver_version.value)?,
+        driver_date: pool.intern(&gpu.driver_date.value)?,
+        graphics_api: pool.intern(&gpu.graphics_api.value)?,
         pci_bus_id: pool.intern(&gpu.pci_bus_id.value)?,
+        engines_encoded: pool.intern_owned(encoded_engines)?,
         index,
         core_count: gpu.core_count.value,
         flags,
+        engines_count,
         driver_version_avail: gpu.driver_version.availability as u8,
+        driver_date_avail: gpu.driver_date.availability as u8,
+        graphics_api_avail: gpu.graphics_api.availability as u8,
         pci_bus_id_avail: gpu.pci_bus_id.availability as u8,
         core_count_avail: gpu.core_count.availability as u8,
         utilization_pct_avail: gpu.utilization_pct.availability as u8,
@@ -571,12 +616,14 @@ fn build_gpu_row<'a>(
         dedicated_memory_used_bytes_avail: gpu.dedicated_memory_used_bytes.availability as u8,
         shared_memory_total_bytes_avail: gpu.shared_memory_total_bytes.availability as u8,
         shared_memory_used_bytes_avail: gpu.shared_memory_used_bytes.availability as u8,
+        hardware_reserved_memory_bytes_avail: gpu.hardware_reserved_memory_bytes.availability as u8,
         temperature_celsius_avail: gpu.temperature_celsius.availability as u8,
         power_watts_avail: gpu.power_watts.availability as u8,
         core_clock_mhz_avail: gpu.core_clock_mhz.availability as u8,
         memory_clock_mhz_avail: gpu.memory_clock_mhz.availability as u8,
         _pad0: 0,
         _pad1: 0,
+        _pad2: 0,
     })
 }
 

@@ -168,6 +168,7 @@ pub fn build_synthetic_desktop_snapshot() -> SystemSnapshot {
         slots_used: MetricValue::not_applicable(),
         slots_total: MetricValue::not_applicable(),
         form_factor: MetricValue::available("Unified LPDDR5X".to_string()),
+        memory_type: MetricValue::available("LPDDR5X".to_string()),
         cgroup_limit_bytes: MetricValue::not_applicable(),
     };
 
@@ -284,6 +285,8 @@ pub fn build_synthetic_desktop_snapshot() -> SystemSnapshot {
         name: "Synthetic Integrated GPU (16-Core)".to_string(),
         vendor: "SyntheticSilicon".to_string(),
         driver_version: MetricValue::available("Metal 3.2".to_string()),
+        driver_date: MetricValue::unsupported(),
+        graphics_api: MetricValue::available("Metal".to_string()),
         pci_bus_id: MetricValue::not_applicable(),
         core_count: MetricValue::available(16),
         is_unified_memory: true,
@@ -305,12 +308,16 @@ pub fn build_synthetic_desktop_snapshot() -> SystemSnapshot {
                 usage_pct: MetricValue::available(2.1),
             },
             GpuEngineSnapshot {
+                name: "Video Encode".to_string(),
+                usage_pct: MetricValue::available(0.0),
+            },
+            GpuEngineSnapshot {
                 name: "Video Decode".to_string(),
                 usage_pct: MetricValue::available(6.5),
             },
             GpuEngineSnapshot {
-                name: "Video Encode".to_string(),
-                usage_pct: MetricValue::available(0.0),
+                name: "Video Processing".to_string(),
+                usage_pct: MetricValue::available(1.4),
             },
             GpuEngineSnapshot {
                 name: "Compute".to_string(),
@@ -321,6 +328,7 @@ pub fn build_synthetic_desktop_snapshot() -> SystemSnapshot {
         dedicated_memory_used_bytes: MetricValue::not_applicable(),
         shared_memory_total_bytes: MetricValue::available(24 * GIB),
         shared_memory_used_bytes: MetricValue::available(2_640 * MIB),
+        hardware_reserved_memory_bytes: MetricValue::not_applicable(),
         temperature_celsius: MetricValue::available(44.0),
         power_watts: MetricValue::available(2.85),
         core_clock_mhz: MetricValue::available(1_120.0),

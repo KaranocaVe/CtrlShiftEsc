@@ -8,11 +8,12 @@
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" MinHeight="190" />
+      <RowDefinition Height="*" MinHeight="184" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
+    <!-- Header: "GPU" (left) + Full Model Name (right), exact Win11 24H2/25H2 parity -->
     <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
       <TextBlock Grid.Column="0" Text="{Binding GpuTitle}" Classes="perf-title" />
       <TextBlock Grid.Column="1" Text="{Binding GpuModelSubtitle}"
@@ -23,9 +24,140 @@
                  ToolTip.Tip="{Binding GpuModelSubtitle}" />
     </Grid>
 
-    <Panel Grid.Row="1" Margin="2,0,0,0" MinHeight="190">
-      <!-- Single Overall GPU Chart (when per-engine counters are unavailable or Single Engine selected) -->
-      <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding !ShowGpuMultiEngineGrid}">
+    <!-- Primary Engine Chart Area: 2x2 Multiple Engines, Single Engine (with dropdown), or Overall Fallback -->
+    <Panel Grid.Row="1" Margin="2,0,0,0" MinHeight="184">
+
+      <!-- Mode A: 2x2 Multi-Engine GPU Grid with Win11 clickable engine dropdowns & live % -->
+      <Grid IsVisible="{Binding ShowGpuMultiEngineGrid}"
+            ColumnDefinitions="*,*"
+            RowDefinitions="*,*"
+            ColumnSpacing="10"
+            RowSpacing="6"
+            Margin="0,6,0,8">
+
+        <!-- Slot 0 (Top-Left, defaults to 3D) -->
+        <Grid Grid.Row="0" Grid.Column="0" RowDefinitions="Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+            <Button x:Name="GpuSlot0Button" Grid.Column="0" Classes="gpu-engine-dropdown" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding GpuSlot0Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft" HorizontalOffset="-8" VerticalOffset="-2" Opening="OnSlot0FlyoutOpening" Closed="OnSlot0FlyoutClosed" />
+              </Button.Flyout>
+            </Button>
+            <TextBlock Grid.Column="1" Text="{Binding GpuSlot0PctText}" Classes="chart-axis" FontFeatures="+tnum" VerticalAlignment="Center" />
+          </Grid>
+          <controls:TelemetryChartControl x:Name="GpuSlot0Chart"
+                                          Grid.Row="1"
+                                          MinHeight="72"
+                                          PrimarySeries="{Binding ActiveGpuSlot0Series}"
+                                          StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
+                                          BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
+                                          MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{Binding GpuSlot0Name}" />
+        </Grid>
+
+        <!-- Slot 1 (Top-Right, defaults to Copy) -->
+        <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+            <Button x:Name="GpuSlot1Button" Grid.Column="0" Classes="gpu-engine-dropdown" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding GpuSlot1Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft" HorizontalOffset="-8" VerticalOffset="-2" Opening="OnSlot1FlyoutOpening" Closed="OnSlot1FlyoutClosed" />
+              </Button.Flyout>
+            </Button>
+            <TextBlock Grid.Column="1" Text="{Binding GpuSlot1PctText}" Classes="chart-axis" FontFeatures="+tnum" VerticalAlignment="Center" />
+          </Grid>
+          <controls:TelemetryChartControl x:Name="GpuSlot1Chart"
+                                          Grid.Row="1"
+                                          MinHeight="72"
+                                          PrimarySeries="{Binding ActiveGpuSlot1Series}"
+                                          StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
+                                          BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
+                                          MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{Binding GpuSlot1Name}" />
+        </Grid>
+
+        <!-- Slot 2 (Bottom-Left, defaults to Video Encode / Video Decode) -->
+        <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+            <Button x:Name="GpuSlot2Button" Grid.Column="0" Classes="gpu-engine-dropdown" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding GpuSlot2Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft" HorizontalOffset="-8" VerticalOffset="-2" Opening="OnSlot2FlyoutOpening" Closed="OnSlot2FlyoutClosed" />
+              </Button.Flyout>
+            </Button>
+            <TextBlock Grid.Column="1" Text="{Binding GpuSlot2PctText}" Classes="chart-axis" FontFeatures="+tnum" VerticalAlignment="Center" />
+          </Grid>
+          <controls:TelemetryChartControl x:Name="GpuSlot2Chart"
+                                          Grid.Row="1"
+                                          MinHeight="72"
+                                          PrimarySeries="{Binding ActiveGpuSlot2Series}"
+                                          StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
+                                          BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
+                                          MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{Binding GpuSlot2Name}" />
+        </Grid>
+
+        <!-- Slot 3 (Bottom-Right, defaults to Video Decode / Video Processing) -->
+        <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+            <Button x:Name="GpuSlot3Button" Grid.Column="0" Classes="gpu-engine-dropdown" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding GpuSlot3Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft" HorizontalOffset="-8" VerticalOffset="-2" Opening="OnSlot3FlyoutOpening" Closed="OnSlot3FlyoutClosed" />
+              </Button.Flyout>
+            </Button>
+            <TextBlock Grid.Column="1" Text="{Binding GpuSlot3PctText}" Classes="chart-axis" FontFeatures="+tnum" VerticalAlignment="Center" />
+          </Grid>
+          <controls:TelemetryChartControl x:Name="GpuSlot3Chart"
+                                          Grid.Row="1"
+                                          MinHeight="72"
+                                          PrimarySeries="{Binding ActiveGpuSlot3Series}"
+                                          StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
+                                          BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
+                                          MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{Binding GpuSlot3Name}" />
+        </Grid>
+      </Grid>
+
+      <!-- Mode B: Single Engine View (with clickable Win11 engine selector dropdown & live %) -->
+      <Grid RowDefinitions="Auto,*" IsVisible="{Binding ShowGpuSingleEngineChart}" Margin="0,6,0,8">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+          <Button x:Name="GpuSingleEngineButton" Grid.Column="0" Classes="gpu-engine-dropdown" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8" Height="8" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding GpuSingleEngineName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft" HorizontalOffset="-8" VerticalOffset="-2" Opening="OnSingleEngineFlyoutOpening" Closed="OnSingleEngineFlyoutClosed" />
+            </Button.Flyout>
+          </Button>
+          <TextBlock Grid.Column="1" Text="{Binding GpuSingleEnginePctText}" Classes="chart-axis" FontFeatures="+tnum" VerticalAlignment="Center" />
+        </Grid>
+        <controls:TelemetryChartControl x:Name="GpuSingleEngineChart"
+                                        Grid.Row="1"
+                                        MinHeight="155"
+                                        PrimarySeries="{Binding ActiveGpuSingleSeries}"
+                                        StrokeColor="{Binding GpuStrokeColor}"
+                                        FillColor="{Binding GpuFillColor}"
+                                        BorderColor="{DynamicResource CseChartBorderColor}"
+                                        GridColor="{DynamicResource CseChartGridColor}"
+                                        MaxValue="100"
+                                        SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
+                                        UnitSuffix="%"
+                                        SeriesTitle="{Binding GpuSingleEngineName}" />
+      </Grid>
+
+      <!-- Mode C: Single Overall GPU Utilization Chart (macOS Apple Silicon / Linux DRM without WDDM engine queues) -->
+      <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding ShowGpuOverallFallbackChart}">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,7,0,4">
           <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.PercentUtilization}" Classes="chart-axis" />
           <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
@@ -44,169 +176,140 @@
                                         UnitSuffix="%"
                                         SeriesTitle="{DynamicResource Str.Perf.Gpu}" />
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,2,0,10">
-          <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
-          <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
-        </Grid>
-      </Grid>
-
-      <!-- 2x2 Multi-Engine GPU Grid (3D, Copy, Video Decode, Video Encode) -->
-      <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowGpuMultiEngineGrid}">
-        <Grid Grid.Row="0"
-              ColumnDefinitions="*,*"
-              RowDefinitions="*,*"
-              ColumnSpacing="10"
-              RowSpacing="8"
-              Margin="0,5,0,6">
-          <Grid Grid.Row="0" Grid.Column="0" RowDefinitions="Auto,*">
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.Engine3D}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-            <controls:TelemetryChartControl x:Name="Gpu3dChart"
-                                            Grid.Row="1"
-                                            MinHeight="80"
-                                            PrimarySeries="{Binding ActiveGpu3dSeries}"
-                                            StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                            BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
-                                            MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.Engine3D}" />
-          </Grid>
-          <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="Auto,*">
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.EngineCopy}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-            <controls:TelemetryChartControl x:Name="GpuCopyChart"
-                                            Grid.Row="1"
-                                            MinHeight="80"
-                                            PrimarySeries="{Binding ActiveGpuCopySeries}"
-                                            StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                            BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
-                                            MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineCopy}" />
-          </Grid>
-          <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="Auto,*">
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.EngineVideoDecode}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-            <controls:TelemetryChartControl x:Name="GpuDecodeChart"
-                                            Grid.Row="1"
-                                            MinHeight="80"
-                                            PrimarySeries="{Binding ActiveGpuDecodeSeries}"
-                                            StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                            BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
-                                            MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineVideoDecode}" />
-          </Grid>
-          <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*">
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-              <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.EngineVideoEncode}" Classes="chart-axis" />
-              <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
-            </Grid>
-            <controls:TelemetryChartControl x:Name="GpuEncodeChart"
-                                            Grid.Row="1"
-                                            MinHeight="80"
-                                            PrimarySeries="{Binding ActiveGpuEncodeSeries}"
-                                            StrokeColor="{Binding GpuStrokeColor}" FillColor="{Binding GpuFillColor}"
-                                            BorderColor="{DynamicResource CseChartBorderColor}" GridColor="{DynamicResource CseChartGridColor}"
-                                            MaxValue="100" SampleIntervalSeconds="{Binding SampleIntervalSeconds}" UnitSuffix="%" SeriesTitle="{DynamicResource Str.Perf.EngineVideoEncode}" />
-          </Grid>
-        </Grid>
-
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,-2,0,8">
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,2,0,8">
           <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
           <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
         </Grid>
       </Grid>
     </Panel>
 
-    <!-- Secondary GPU Memory Chart (72 DIP secondaryChart, hidden in Graph Summary View) -->
-    <StackPanel Grid.Row="2" IsVisible="{Binding ShowGpuMemoryChartSection}" Margin="2,2,0,10">
-      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
-        <TextBlock Grid.Column="0" Text="{Binding GpuMemoryChartTitle}" Classes="chart-axis" />
-        <TextBlock Grid.Column="1" Text="{Binding GpuMemoryChartMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
-      </Grid>
-      <controls:TelemetryChartControl x:Name="GpuMemoryChart"
-                                      Height="72"
-                                      PrimarySeries="{Binding ActiveGpuMemorySeries}"
-                                      StrokeColor="{Binding GpuStrokeColor}"
-                                      FillColor="{Binding GpuFillColor}"
-                                      BorderColor="{DynamicResource CseChartBorderColor}"
-                                      GridColor="{DynamicResource CseChartGridColor}"
-                                      MaxValue="100"
-                                      SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
-                                      UnitSuffix="%"
-                                      SeriesTitle="{Binding GpuMemoryChartTitle}" />
-      <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
-        <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
-        <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
-      </Grid>
+    <!-- Stacked GPU Memory Charts: Dedicated GPU memory + Shared / Unified GPU memory (hidden in Graph Summary View) -->
+    <StackPanel Grid.Row="2" IsVisible="{Binding ShowGpuAnyMemoryChartSection}" Spacing="8" Margin="2,0,0,10">
+      <StackPanel IsVisible="{Binding ShowGpuDedicatedMemoryChartSection}">
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+          <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.DedicatedGpuMemory}" Classes="chart-axis" />
+          <TextBlock Grid.Column="1" Text="{Binding GpuDedicatedMemChartMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
+        </Grid>
+        <controls:TelemetryChartControl x:Name="GpuDedicatedMemoryChart"
+                                        Height="62"
+                                        GridRows="5"
+                                        PrimarySeries="{Binding ActiveGpuDedicatedMemorySeries}"
+                                        StrokeColor="{Binding GpuStrokeColor}"
+                                        FillColor="{Binding GpuFillColor}"
+                                        BorderColor="{DynamicResource CseChartBorderColor}"
+                                        GridColor="{DynamicResource CseChartGridColor}"
+                                        MaxValue="100"
+                                        SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
+                                        UnitSuffix="%"
+                                        SeriesTitle="{DynamicResource Str.Perf.DedicatedGpuMemory}" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding ShowGpuSharedMemoryChartSection}">
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+          <TextBlock Grid.Column="0" Text="{Binding GpuSharedMemChartTitle}" Classes="chart-axis" />
+          <TextBlock Grid.Column="1" Text="{Binding GpuSharedMemChartMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
+        </Grid>
+        <controls:TelemetryChartControl x:Name="GpuSharedMemoryChart"
+                                        Height="62"
+                                        GridRows="5"
+                                        PrimarySeries="{Binding ActiveGpuSharedMemorySeries}"
+                                        StrokeColor="{Binding GpuStrokeColor}"
+                                        FillColor="{Binding GpuFillColor}"
+                                        BorderColor="{DynamicResource CseChartBorderColor}"
+                                        GridColor="{DynamicResource CseChartGridColor}"
+                                        MaxValue="100"
+                                        SampleIntervalSeconds="{Binding SampleIntervalSeconds}"
+                                        UnitSuffix="%"
+                                        SeriesTitle="{Binding GpuSharedMemChartTitle}" />
+      </StackPanel>
     </StackPanel>
 
-    <Grid Grid.Row="3" IsVisible="{Binding !IsGraphSummaryView}" ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="2,2,0,3" VerticalAlignment="Bottom">
-      <Grid Grid.Column="0"
-            ColumnSpacing="20"
-            RowSpacing="7"
-            VerticalAlignment="Top">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" MinWidth="112" />
-          <ColumnDefinition Width="Auto" MinWidth="136" />
-        </Grid.ColumnDefinitions>
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <StackPanel Grid.Row="0" Grid.Column="0">
+    <!-- Bottom 3-Column Win11 24H2/25H2 KPIs & Hardware/Driver Metadata Block -->
+    <Grid Grid.Row="3"
+          IsVisible="{Binding !IsGraphSummaryView}"
+          ColumnDefinitions="Auto,Auto,*"
+          ColumnSpacing="16"
+          Margin="2,2,0,2"
+          VerticalAlignment="Bottom">
+
+      <!-- Column 0: Utilization, GPU Memory, optional Power -->
+      <StackPanel Grid.Column="0" MinWidth="96" Spacing="8" VerticalAlignment="Top">
+        <StackPanel>
           <TextBlock Text="{DynamicResource Str.Perf.Utilization}" Classes="kpi-label" />
           <TextBlock Text="{Binding GpuUtilizationText}" Classes="kpi-value" />
         </StackPanel>
-        <StackPanel Grid.Row="0" Grid.Column="1" ToolTip.Tip="{Binding GpuDedicatedMemTooltip}">
-          <TextBlock Text="{Binding GpuDedicatedMemLabel}" Classes="kpi-label" />
-          <TextBlock Text="{Binding GpuDedicatedMemText}" Classes="kpi-value" />
+        <StackPanel IsVisible="{Binding ShowGpuCombinedMem}">
+          <TextBlock Text="{DynamicResource Str.Perf.GpuMemory}" Classes="kpi-label" />
+          <TextBlock Text="{Binding GpuCombinedMemText}" Classes="kpi-value" />
         </StackPanel>
-
-        <StackPanel Grid.Row="1" Grid.Column="0" ToolTip.Tip="{Binding GpuSharedMemTooltip}">
-          <TextBlock Text="{Binding GpuSharedMemLabel}" Classes="kpi-label" />
-          <TextBlock Text="{Binding GpuSharedMemText}" Classes="kpi-value" />
-        </StackPanel>
-        <StackPanel Grid.Row="1" Grid.Column="1" IsVisible="{Binding ShowGpuTemperature}" ToolTip.Tip="{Binding GpuTempTooltip}">
-          <TextBlock Text="{DynamicResource Str.Perf.GpuTemperature}" Classes="kpi-label" />
-          <TextBlock Text="{Binding GpuTempText}" Classes="kpi-value" />
-        </StackPanel>
-
-        <StackPanel Grid.Row="2" Grid.Column="0" IsVisible="{Binding ShowGpuPower}" ToolTip.Tip="{Binding GpuPowerTooltip}">
+        <StackPanel IsVisible="{Binding ShowGpuPower}" ToolTip.Tip="{Binding GpuPowerTooltip}">
           <TextBlock Text="{DynamicResource Str.Perf.Power}" Classes="kpi-label" />
           <TextBlock Text="{Binding GpuPowerText}" Classes="kpi-value" />
         </StackPanel>
-        <StackPanel Grid.Row="2" Grid.Column="1" IsVisible="{Binding ShowGpuClock}" ToolTip.Tip="{Binding GpuClockTooltip}">
+      </StackPanel>
+
+      <!-- Column 1: Dedicated GPU memory, Shared/Unified GPU memory, Temperature, optional Clock -->
+      <StackPanel Grid.Column="1" MinWidth="126" Spacing="8" VerticalAlignment="Top">
+        <StackPanel IsVisible="{Binding ShowGpuDedicatedMem}" ToolTip.Tip="{Binding GpuDedicatedMemTooltip}">
+          <TextBlock Text="{Binding GpuDedicatedMemLabel}" Classes="kpi-label" />
+          <TextBlock Text="{Binding GpuDedicatedMemText}" Classes="kpi-value" />
+        </StackPanel>
+        <StackPanel IsVisible="{Binding ShowGpuSharedMem}" ToolTip.Tip="{Binding GpuSharedMemTooltip}">
+          <TextBlock Text="{Binding GpuSharedMemLabel}" Classes="kpi-label" />
+          <TextBlock Text="{Binding GpuSharedMemText}" Classes="kpi-value" />
+        </StackPanel>
+        <StackPanel IsVisible="{Binding ShowGpuTemperature}" ToolTip.Tip="{Binding GpuTempTooltip}">
+          <TextBlock Text="{DynamicResource Str.Perf.Temperature}" Classes="kpi-label" />
+          <TextBlock Text="{Binding GpuTempText}" Classes="kpi-value" />
+        </StackPanel>
+        <StackPanel IsVisible="{Binding ShowGpuClock}" ToolTip.Tip="{Binding GpuClockTooltip}">
           <TextBlock Text="{DynamicResource Str.Perf.Clock}" Classes="kpi-label" />
           <TextBlock Text="{Binding GpuClockText}" Classes="kpi-value" />
         </StackPanel>
-      </Grid>
+      </StackPanel>
 
-      <Grid Grid.Column="1"
+      <!-- Column 2: Win11 Right Metadata (Driver version, Driver date, DirectX version / Graphics API, Physical location, Hardware reserved memory, Cores) -->
+      <Grid Grid.Column="2"
             ColumnDefinitions="Auto,*"
-            RowDefinitions="Auto,Auto,Auto"
-            RowSpacing="1.5"
-            ColumnSpacing="14"
+            RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+            ColumnSpacing="10"
             VerticalAlignment="Top">
-        <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+
+        <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,1.5" IsVisible="{Binding ShowGpuCoreCount}">
           <TextBlock Text="{DynamicResource Str.Perf.Cores}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding GpuCoreCountText}" Classes="perf-meta-value" />
+        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding GpuCoreCountText}" Classes="perf-meta-value" Margin="0,0,0,1.5" IsVisible="{Binding ShowGpuCoreCount}" />
 
-        <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-          <TextBlock Text="{DynamicResource Str.Perf.GraphicsApi}" Classes="kpi-label" />
-          <TextBlock Text=":" Classes="kpi-label" />
-        </StackPanel>
-        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding GpuGraphicsApiText}" Classes="perf-meta-value" />
-
-        <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,1.5" IsVisible="{Binding ShowGpuDriverVersion}">
           <TextBlock Text="{DynamicResource Str.Perf.DriverVersion}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding GpuDriverVersionText}" Classes="perf-meta-value" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding GpuDriverVersionText}" Classes="perf-meta-value" Margin="0,0,0,1.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GpuDriverVersionText}" IsVisible="{Binding ShowGpuDriverVersion}" />
+
+        <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,1.5" IsVisible="{Binding ShowGpuDriverDate}">
+          <TextBlock Text="{DynamicResource Str.Perf.DriverDate}" Classes="kpi-label" />
+          <TextBlock Text=":" Classes="kpi-label" />
+        </StackPanel>
+        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding GpuDriverDateText}" Classes="perf-meta-value" Margin="0,0,0,1.5" IsVisible="{Binding ShowGpuDriverDate}" />
+
+        <StackPanel Grid.Row="3" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,1.5" IsVisible="{Binding ShowGpuGraphicsApi}">
+          <TextBlock Text="{Binding GpuGraphicsApiLabel}" Classes="kpi-label" />
+          <TextBlock Text=":" Classes="kpi-label" />
+        </StackPanel>
+        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding GpuGraphicsApiText}" Classes="perf-meta-value" Margin="0,0,0,1.5" TextTrimming="CharacterEllipsis" IsVisible="{Binding ShowGpuGraphicsApi}" />
+
+        <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,1.5" IsVisible="{Binding ShowGpuPhysicalLocation}">
+          <TextBlock Text="{DynamicResource Str.Perf.PhysicalLocation}" Classes="kpi-label" />
+          <TextBlock Text=":" Classes="kpi-label" />
+        </StackPanel>
+        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding GpuPhysicalLocationText}" Classes="perf-meta-value" Margin="0,0,0,1.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GpuPhysicalLocationText}" IsVisible="{Binding ShowGpuPhysicalLocation}" />
+
+        <StackPanel Grid.Row="5" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowGpuHardwareReserved}">
+          <TextBlock Text="{DynamicResource Str.Perf.HardwareReservedMemory}" Classes="kpi-label" />
+          <TextBlock Text=":" Classes="kpi-label" />
+        </StackPanel>
+        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding GpuHardwareReservedText}" Classes="perf-meta-value" IsVisible="{Binding ShowGpuHardwareReserved}" />
       </Grid>
     </Grid>
   </Grid>

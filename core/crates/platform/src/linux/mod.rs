@@ -397,6 +397,7 @@ impl LinuxProvider {
                 slots_used: MetricValue::unsupported(),
                 slots_total: MetricValue::unsupported(),
                 form_factor: MetricValue::unsupported(),
+                memory_type: MetricValue::unsupported(),
                 cgroup_limit_bytes: cgroup_limit
                     .map_or_else(MetricValue::not_applicable, MetricValue::available),
             }
@@ -435,6 +436,7 @@ impl LinuxProvider {
                 slots_used: MetricValue::unsupported(),
                 slots_total: MetricValue::unsupported(),
                 form_factor: MetricValue::unsupported(),
+                memory_type: MetricValue::unsupported(),
                 cgroup_limit_bytes: cgroup_limit
                     .map_or_else(MetricValue::not_applicable, MetricValue::available),
             }

@@ -130,11 +130,11 @@
         </StackPanel>
         <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding NetMacText}" Classes="perf-meta-value" Margin="0,0,0,1.5" IsVisible="{Binding !IsWindows}" />
 
-        <StackPanel Grid.Row="7" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding !IsWindows}">
+        <StackPanel Grid.Row="7" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowNetLinkSpeed}">
           <TextBlock Text="{DynamicResource Str.Perf.LinkSpeed}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding NetLinkSpeedText}" Classes="perf-meta-value" ToolTip.Tip="{Binding NetLinkSpeedTooltip}" IsVisible="{Binding !IsWindows}" />
+        <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding NetLinkSpeedText}" Classes="perf-meta-value" ToolTip.Tip="{Binding NetLinkSpeedTooltip}" IsVisible="{Binding ShowNetLinkSpeed}" />
       </Grid>
     </Grid>
   </Grid>

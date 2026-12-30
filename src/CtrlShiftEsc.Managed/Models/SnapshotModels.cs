@@ -83,7 +83,8 @@ public sealed record MemoryInfo(
     MetricValue<uint> SlotsUsed,
     MetricValue<uint> SlotsTotal,
     MetricValue<string> FormFactor,
-    MetricValue<ulong> CgroupLimitBytes);
+    MetricValue<ulong> CgroupLimitBytes,
+    MetricValue<string> MemoryType = default);
 
 public sealed record DiskInfo(
     string Id,
@@ -126,6 +127,10 @@ public sealed record NetworkInfo(
     ulong RxErrors,
     ulong TxErrors);
 
+public sealed record GpuEngineInfo(
+    string Name,
+    double UsagePct);
+
 public sealed record GpuInfo(
     uint Index,
     string Id,
@@ -150,7 +155,11 @@ public sealed record GpuInfo(
     MetricValue<double> TemperatureCelsius,
     MetricValue<double> PowerWatts,
     MetricValue<double> CoreClockMhz,
-    MetricValue<double> MemoryClockMhz);
+    MetricValue<double> MemoryClockMhz,
+    MetricValue<string> DriverDate = default,
+    MetricValue<string> GraphicsApi = default,
+    MetricValue<ulong> HardwareReservedMemoryBytes = default,
+    IReadOnlyList<GpuEngineInfo>? Engines = null);
 
 public sealed record ProcessInfo(
     uint Pid,

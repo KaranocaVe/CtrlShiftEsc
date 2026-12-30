@@ -4,6 +4,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using CtrlShiftEsc.Managed;
+using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Localization;
 using CtrlShiftEsc.UI.Services;
@@ -562,6 +564,208 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
         finally
         {
             bmp.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Performance_Windows11DiscreteGpu_MultiAndSingleEngine_RenderInLightDarkAndChinese()
+    {
+        var app = Assert.IsType<App>(Application.Current);
+        using var client = new AnimatedFixtureCoreClient(FixtureLocator.ResolveSyntheticDesktopPath());
+        SettingsService settings = _temp.CreateSettingsService();
+        settings.Current.Theme = AppThemeOption.Light;
+        settings.Current.Language = "en";
+        settings.Current.UpdateSpeed = UpdateSpeedOption.Paused;
+        settings.Save();
+        using AppHistoryStore history = _temp.CreateAppHistoryStore();
+
+        MainWindow window = app.InitializeForHeadless(
+            client,
+            settings,
+            history,
+            new AppLaunchOptions(
+                InitialPage: "performance",
+                ThemeOverride: "light",
+                LanguageOverride: "en",
+                WindowWidth: 1140,
+                WindowHeight: 760));
+        MainWindowViewModel vm = Assert.IsType<MainWindowViewModel>(app.MainViewModel);
+
+        try
+        {
+            window.Show();
+            DispatcherPump.Flush();
+
+            const ulong GiB = 1024UL * 1024UL * 1024UL;
+            const ulong MiB = 1024UL * 1024UL;
+
+            for (int tick = 0; tick < 40; tick++)
+            {
+                SystemSnapshot baseSnap = await client.SampleAsync(
+                    SamplingMask.All,
+                    TestContext.Current.CancellationToken);
+                double p = tick * 0.35;
+                double e3d = Math.Clamp(18.0 + (22.0 * Math.Abs(Math.Sin(p))) + (tick % 11 == 5 ? 24.0 : 0.0), 1.0, 78.0);
+                double eCopy = Math.Clamp(2.0 + (12.0 * Math.Pow(Math.Max(0, Math.Sin(p * 1.4 + 0.8)), 2)), 0.0, 38.0);
+                double eEnc = Math.Clamp(tick > 18 ? 4.0 + (9.0 * Math.Abs(Math.Cos(p * 0.7))) : 0.0, 0.0, 28.0);
+                double eDec = Math.Clamp(6.0 + (16.0 * Math.Abs(Math.Sin(p * 0.6 + 1.5))), 0.0, 42.0);
+                double eProc = Math.Clamp(3.0 + (7.0 * Math.Abs(Math.Cos(p))), 0.0, 24.0);
+                double eComp = Math.Clamp(5.0 + (14.0 * Math.Abs(Math.Sin(p * 0.5))), 0.0, 46.0);
+                double maxUtil = Math.Max(Math.Max(e3d, eCopy), Math.Max(eEnc, eDec));
+
+                var igpu = new GpuInfo(
+                    Index: 0,
+                    Id: "luid_igpu",
+                    Name: "Intel(R) UHD Graphics 770",
+                    Vendor: "Intel",
+                    DriverVersion: MetricValue<string>.Available("31.0.101.5590"),
+                    PciBusId: MetricValue<string>.Available("PCI bus 0, device 2, function 0"),
+                    CoreCount: MetricValue<uint>.Unavailable(MetricAvailability.Unsupported),
+                    IsUnifiedMemory: true,
+                    IsSleepingD3: false,
+                    UtilizationPct: MetricValue<double>.Available(Math.Round(1.0 + Math.Abs(Math.Sin(p)) * 4.0)),
+                    ScaledUtilizationPct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    Engine3dPct: MetricValue<double>.Available(Math.Round(1.0 + Math.Abs(Math.Sin(p)) * 4.0)),
+                    EngineCopyPct: MetricValue<double>.Available(0.0),
+                    EngineVideoDecodePct: MetricValue<double>.Available(0.0),
+                    EngineVideoEncodePct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    EngineComputePct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    DedicatedMemoryTotalBytes: MetricValue<ulong>.Unavailable(MetricAvailability.NotApplicable),
+                    DedicatedMemoryUsedBytes: MetricValue<ulong>.Unavailable(MetricAvailability.NotApplicable),
+                    SharedMemoryTotalBytes: MetricValue<ulong>.Available((ulong)(15.9 * GiB)),
+                    SharedMemoryUsedBytes: MetricValue<ulong>.Available((ulong)(0.3 * GiB)),
+                    TemperatureCelsius: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    PowerWatts: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    CoreClockMhz: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    MemoryClockMhz: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    DriverDate: MetricValue<string>.Available("2025-06-18"),
+                    GraphicsApi: MetricValue<string>.Available("12 (FL 12.1)"),
+                    HardwareReservedMemoryBytes: MetricValue<ulong>.Unavailable(MetricAvailability.Unsupported),
+                    Engines:
+                    [
+                        new GpuEngineInfo("3D", Math.Round(1.0 + Math.Abs(Math.Sin(p)) * 4.0)),
+                        new GpuEngineInfo("Copy", 0.0),
+                        new GpuEngineInfo("Video Decode", 0.0),
+                        new GpuEngineInfo("Video Processing", 0.0),
+                    ]);
+
+                var dgpu = new GpuInfo(
+                    Index: 1,
+                    Id: "luid_rtx",
+                    Name: "NVIDIA GeForce RTX 5070 Ti",
+                    Vendor: "NVIDIA",
+                    DriverVersion: MetricValue<string>.Available("32.0.15.8157"),
+                    PciBusId: MetricValue<string>.Available("PCI bus 1, device 0, function 0"),
+                    CoreCount: MetricValue<uint>.Unavailable(MetricAvailability.Unsupported),
+                    IsUnifiedMemory: false,
+                    IsSleepingD3: false,
+                    UtilizationPct: MetricValue<double>.Available(maxUtil),
+                    ScaledUtilizationPct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    Engine3dPct: MetricValue<double>.Available(e3d),
+                    EngineCopyPct: MetricValue<double>.Available(eCopy),
+                    EngineVideoDecodePct: MetricValue<double>.Available(eDec),
+                    EngineVideoEncodePct: MetricValue<double>.Available(eEnc),
+                    EngineComputePct: MetricValue<double>.Available(eComp),
+                    DedicatedMemoryTotalBytes: MetricValue<ulong>.Available(16UL * GiB),
+                    DedicatedMemoryUsedBytes: MetricValue<ulong>.Available((ulong)((3.2 + 0.15 * Math.Sin(p * 0.4)) * GiB)),
+                    SharedMemoryTotalBytes: MetricValue<ulong>.Available((ulong)(15.5 * GiB)),
+                    SharedMemoryUsedBytes: MetricValue<ulong>.Available((ulong)((0.2 + 0.05 * Math.Abs(Math.Cos(p * 0.3))) * GiB)),
+                    TemperatureCelsius: MetricValue<double>.Available(48.0),
+                    PowerWatts: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    CoreClockMhz: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    MemoryClockMhz: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+                    DriverDate: MetricValue<string>.Available("2025-10-09"),
+                    GraphicsApi: MetricValue<string>.Available("12 (FL 12.1)"),
+                    HardwareReservedMemoryBytes: MetricValue<ulong>.Available(477UL * MiB),
+                    Engines:
+                    [
+                        new GpuEngineInfo("3D", e3d),
+                        new GpuEngineInfo("Copy", eCopy),
+                        new GpuEngineInfo("Video Encode", eEnc),
+                        new GpuEngineInfo("Video Decode", eDec),
+                        new GpuEngineInfo("Video Processing", eProc),
+                        new GpuEngineInfo("Compute_0", eComp),
+                    ]);
+
+                SystemSnapshot winSnap = baseSnap with
+                {
+                    Capabilities = baseSnap.Capabilities with
+                    {
+                        Platform = PlatformId.Windows,
+                        GpuUnifiedMemory = false,
+                        GpuEngines = true,
+                        GpuTemperature = true,
+                    },
+                    Host = baseSnap.Host with { Platform = PlatformId.Windows },
+                    Memory = baseSnap.Memory with
+                    {
+                        TotalBytes = 32UL * GiB,
+                        MemoryType = MetricValue<string>.Available("DDR5"),
+                    },
+                    Disks =
+                    [
+                        baseSnap.Disks[0] with { Id = "0 C:", DiskType = DiskType.NvmeSsd, MountPoints = ["C:\\"] },
+                        baseSnap.Disks[1] with { Id = "1 D:", DiskType = DiskType.SataHdd, IsRemovable = false, MountPoints = ["D:\\"] },
+                        baseSnap.Disks[1] with { Id = "2 G:", DiskType = DiskType.UsbRemovable, IsRemovable = true, MountPoints = ["G:\\"] },
+                    ],
+                    Networks =
+                    [
+                        baseSnap.Networks[0] with
+                        {
+                            Name = "Ethernet",
+                            Description = "Realtek Gaming 2.5GbE Family Controller",
+                            InterfaceType = NetworkInterfaceType.Ethernet,
+                            LinkSpeedRxBps = MetricValue<ulong>.Available(2_500_000_000UL),
+                            LinkSpeedTxBps = MetricValue<ulong>.Available(2_500_000_000UL),
+                        },
+                    ],
+                    Gpus = [igpu, dgpu],
+                };
+
+                vm.PerformanceVm.UpdateSnapshot(winSnap);
+            }
+
+            vm.NavigateToPage(NavPage.Performance);
+            vm.PerformanceVm.SelectedTile = vm.PerformanceVm.Tiles.Single(t => t.Id == "gpu:1:luid_rtx");
+
+            ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "en");
+            _ = CaptureAndVerify(window, 1140, 760, isDark: false, auditName: "win11-gpu-light-en.png");
+
+            // Open Slot 0 engine dropdown flyout to visually verify the Win11 engine picker menu
+            Button? slot0Btn = window.GetVisualDescendants()
+                .OfType<Button>()
+                .FirstOrDefault(b => b.Name == "GpuSlot0Button");
+            Assert.NotNull(slot0Btn);
+            slot0Btn!.Flyout?.ShowAt(slot0Btn);
+            DispatcherPump.Flush();
+            MenuFlyoutPresenter? presenter = window.GetVisualDescendants()
+                .OfType<MenuFlyoutPresenter>()
+                .FirstOrDefault();
+            Assert.NotNull(presenter);
+            Assert.Equal(6, presenter!.ItemCount);
+            _ = CaptureAndVerify(window, 1140, 760, isDark: false, auditName: "win11-gpu-dropdown-open.png");
+            slot0Btn.Flyout?.Hide();
+            DispatcherPump.Flush();
+
+            ApplyThemeAndLanguage(app, vm, AppThemeOption.Dark, "en");
+            _ = CaptureAndVerify(window, 1140, 760, isDark: true, auditName: "win11-gpu-dark-en.png");
+
+            ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "en");
+            vm.PerformanceVm.SetGpuSingleEngineCommand.Execute(null);
+            _ = CaptureAndVerify(window, 1140, 760, isDark: false, auditName: "win11-gpu-single-en.png");
+
+            vm.PerformanceVm.SetGpuMultipleEnginesCommand.Execute(null);
+            ApplyThemeAndLanguage(app, vm, AppThemeOption.Light, "zh-CN");
+            _ = CaptureAndVerify(window, 1140, 760, isDark: false, auditName: "win11-gpu-light-zh.png");
+
+            ApplyThemeAndLanguage(app, vm, AppThemeOption.Dark, "en");
+            vm.PerformanceVm.SelectedTile = vm.PerformanceVm.Tiles.Single(t => t.Id == "gpu:0:luid_igpu");
+            _ = CaptureAndVerify(window, 1140, 760, isDark: true, auditName: "win11-igpu-dark-en.png");
+        }
+        finally
+        {
+            window.Close();
+            DispatcherPump.Flush();
         }
     }
 

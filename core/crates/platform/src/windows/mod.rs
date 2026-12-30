@@ -1,5 +1,6 @@
 mod actions;
 mod ecosystem;
+mod gpu;
 mod hardware;
 mod nt_process;
 mod pdh;
@@ -31,11 +32,11 @@ use self::ecosystem::{
     collect_windows_startup_apps, collect_wts_sessions, enumerate_visible_window_pids,
     query_wts_process_users,
 };
+use self::gpu::WindowsGpuMonitor;
 use self::hardware::{
-    CpuTopologyInfo, PhysicalDriveHardwareInfo, SmbiosMemoryInfo, collect_windows_gpus,
-    detect_windows_virtualization, query_cpu_topology, query_performance_info,
-    query_physical_drive_hardware, query_smbios_memory_info, query_system_times,
-    query_windows_adapter_addresses,
+    CpuTopologyInfo, PhysicalDriveHardwareInfo, SmbiosMemoryInfo, detect_windows_virtualization,
+    query_cpu_topology, query_performance_info, query_physical_drive_hardware,
+    query_smbios_memory_info, query_system_times, query_windows_adapter_addresses,
 };
 use self::nt_process::{
     NT_PROC_INITIAL_BYTES, NtProcessRecord, PeVersionInfo, extract_memory_compression_bytes,
@@ -73,6 +74,7 @@ pub struct WindowsProvider {
     base: SysinfoBase,
     pdh: Option<PdhCollector>,
     nvml: Option<Nvml>,
+    gpu_monitor: WindowsGpuMonitor,
     topology: CpuTopologyInfo,
     smbios_mem: SmbiosMemoryInfo,
     system_drive_root: String,
@@ -134,10 +136,10 @@ impl WindowsProvider {
             memory_pressure: true,
             memory_hardware_info: smbios_mem.has_any(),
             disk_iops_latency: has_disk_pdh,
-            gpu_utilization: has_gpu_pdh,
-            gpu_engines: has_gpu_pdh,
+            gpu_utilization: true,
+            gpu_engines: true,
             gpu_unified_memory: false,
-            gpu_temperature: nvml.is_some(),
+            gpu_temperature: true,
             gpu_power: nvml.is_some(),
             process_gpu: has_gpu_pdh,
             process_network: false,
@@ -156,6 +158,7 @@ impl WindowsProvider {
             base,
             pdh,
             nvml,
+            gpu_monitor: WindowsGpuMonitor::new(),
             topology,
             smbios_mem,
             system_drive_root,
@@ -453,6 +456,11 @@ impl WindowsProvider {
                 .form_factor
                 .clone()
                 .map_or_else(MetricValue::unsupported, MetricValue::available),
+            memory_type: self
+                .smbios_mem
+                .memory_type
+                .clone()
+                .map_or_else(MetricValue::unsupported, MetricValue::available),
             cgroup_limit_bytes: MetricValue::not_applicable(),
         };
 
@@ -554,8 +562,8 @@ impl WindowsProvider {
                 Some(h) if h.disk_type != DiskType::Unknown => h.disk_type,
                 _ => fallback_type,
             };
-            let is_removable =
-                hw.as_ref().is_some_and(|h| h.is_removable) || disk_type == DiskType::Removable;
+            let is_removable = hw.as_ref().is_some_and(|h| h.is_removable)
+                || matches!(disk_type, DiskType::Removable | DiskType::UsbRemovable);
             let model = hw.and_then(|h| h.model).unwrap_or_default();
             let fs_name = matching
                 .first()
@@ -1140,7 +1148,8 @@ impl PlatformProvider for WindowsProvider {
         };
 
         let gpus = if mask.contains(SamplingMask::GPUS) {
-            collect_windows_gpus(self.nvml.as_ref(), &pdh_sample)
+            self.gpu_monitor
+                .collect(self.nvml.as_ref(), &pdh_sample, ctx)
         } else {
             Vec::new()
         };

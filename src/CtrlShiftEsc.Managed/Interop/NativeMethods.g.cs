@@ -21,7 +21,7 @@ namespace CtrlShiftEsc.Managed.Interop
         /// <summary>
         ///  Major ABI version (breaking layout change).
         /// </summary>
-        internal const uint CSE_ABI_VERSION_MAJOR = 1;
+        internal const uint CSE_ABI_VERSION_MAJOR = 2;
         /// <summary>
         ///  Minor ABI version (backward-compatible extension).
         /// </summary>
@@ -29,7 +29,7 @@ namespace CtrlShiftEsc.Managed.Interop
         /// <summary>
         ///  Packed ABI version: `(MAJOR &lt;&lt; 16) | MINOR`.
         /// </summary>
-        internal const uint CSE_ABI_VERSION = 65536;
+        internal const uint CSE_ABI_VERSION = 131072;
         /// <summary>
         ///  Sentinel `CseStrRef::offset` value indicating an absent (`None` / `null`) optional string.
         /// </summary>
@@ -343,6 +343,7 @@ namespace CtrlShiftEsc.Managed.Interop
         public CseStrRef cpu_model_name;
         public CseStrRef cpu_vendor_id;
         public CseStrRef mem_form_factor;
+        public CseStrRef mem_type;
         public uint host_physical_core_count;
         public uint host_logical_core_count;
         public uint cpu_physical_cores;
@@ -399,8 +400,8 @@ namespace CtrlShiftEsc.Managed.Interop
         public byte mem_slots_used_avail;
         public byte mem_slots_total_avail;
         public byte mem_form_factor_avail;
+        public byte mem_type_avail;
         public byte mem_cgroup_limit_bytes_avail;
-        public byte _pad0;
     }
 
     /// <summary>
@@ -519,6 +520,7 @@ namespace CtrlShiftEsc.Managed.Interop
         public ulong dedicated_memory_used_bytes;
         public ulong shared_memory_total_bytes;
         public ulong shared_memory_used_bytes;
+        public ulong hardware_reserved_memory_bytes;
         public double temperature_celsius;
         public double power_watts;
         public double core_clock_mhz;
@@ -527,11 +529,20 @@ namespace CtrlShiftEsc.Managed.Interop
         public CseStrRef name;
         public CseStrRef vendor;
         public CseStrRef driver_version;
+        public CseStrRef driver_date;
+        public CseStrRef graphics_api;
         public CseStrRef pci_bus_id;
+        /// <summary>
+        ///  NUL-delimited (`\0`) pairs of `engine_name\0usage_pct_f64` for dynamic per-engine charts.
+        /// </summary>
+        public CseStrRef engines_encoded;
         public uint index;
         public uint core_count;
         public uint flags;
+        public uint engines_count;
         public byte driver_version_avail;
+        public byte driver_date_avail;
+        public byte graphics_api_avail;
         public byte pci_bus_id_avail;
         public byte core_count_avail;
         public byte utilization_pct_avail;
@@ -545,12 +556,14 @@ namespace CtrlShiftEsc.Managed.Interop
         public byte dedicated_memory_used_bytes_avail;
         public byte shared_memory_total_bytes_avail;
         public byte shared_memory_used_bytes_avail;
+        public byte hardware_reserved_memory_bytes_avail;
         public byte temperature_celsius_avail;
         public byte power_watts_avail;
         public byte core_clock_mhz_avail;
         public byte memory_clock_mhz_avail;
         public byte _pad0;
         public byte _pad1;
+        public byte _pad2;
     }
 
     /// <summary>

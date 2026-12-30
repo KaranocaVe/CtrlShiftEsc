@@ -1,17 +1,8 @@
-use std::collections::HashMap;
 use std::mem::size_of;
 use std::net::{Ipv4Addr, Ipv6Addr};
 
-use ctrlshiftesc_core::{
-    DiskType, GpuEngineSnapshot, GpuSnapshot, MetricValue, NetworkInterfaceType, NetworkOperState,
-};
-use nvml_wrapper::Nvml;
-use nvml_wrapper::enum_wrappers::device::{Clock, TemperatureSensor};
+use ctrlshiftesc_core::{DiskType, MetricValue, NetworkInterfaceType, NetworkOperState};
 use windows::Win32::Foundation::{CloseHandle, ERROR_BUFFER_OVERFLOW, ERROR_SUCCESS, FILETIME};
-use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory1, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL,
-    DXGI_QUERY_VIDEO_MEMORY_INFO, IDXGIAdapter3, IDXGIDevice, IDXGIFactory6,
-};
 use windows::Win32::NetworkManagement::IpHelper::{
     GAA_FLAG_INCLUDE_PREFIX, GetAdaptersAddresses, IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211,
     IF_TYPE_PROP_VIRTUAL, IF_TYPE_SOFTWARE_LOOPBACK, IF_TYPE_TUNNEL, IF_TYPE_WWANPP,
@@ -24,8 +15,9 @@ use windows::Win32::Networking::WinSock::{
     AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_IN, SOCKADDR_IN6,
 };
 use windows::Win32::Storage::FileSystem::{
-    BusTypeFileBackedVirtual, BusTypeNvme, BusTypeVirtual, CreateFileW, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING, STORAGE_BUS_TYPE,
+    BusTypeAta, BusTypeFileBackedVirtual, BusTypeMmc, BusTypeNvme, BusTypeSata, BusTypeSd,
+    BusTypeUsb, BusTypeVirtual, CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, OPEN_EXISTING, STORAGE_BUS_TYPE,
 };
 use windows::Win32::System::IO::DeviceIoControl;
 use windows::Win32::System::Ioctl::{
@@ -42,15 +34,11 @@ use windows::Win32::System::SystemInformation::{
 use windows::Win32::System::Threading::{
     GetSystemTimes, IsProcessorFeaturePresent, PF_VIRT_FIRMWARE_ENABLED,
 };
-use windows::core::{Interface as _, PCWSTR};
+use windows::core::PCWSTR;
 
 use crate::common::classify_interface_type;
 
-use super::pdh::PdhSample;
-use super::win_util::{
-    format_luid, pwstr_to_string, read_cstr_at_offset, read_hklm_string, to_wide_null,
-    utf16_slice_to_string,
-};
+use super::win_util::{pwstr_to_string, read_cstr_at_offset, read_hklm_string, to_wide_null};
 
 #[derive(Debug, Clone)]
 pub(super) struct PhysicalDriveHardwareInfo {
@@ -66,6 +54,7 @@ pub(super) struct SmbiosMemoryInfo {
     pub(super) slots_used: Option<u32>,
     pub(super) slots_total: Option<u32>,
     pub(super) form_factor: Option<String>,
+    pub(super) memory_type: Option<String>,
 }
 
 impl SmbiosMemoryInfo {
@@ -74,6 +63,7 @@ impl SmbiosMemoryInfo {
             || self.slots_used.is_some()
             || self.slots_total.is_some()
             || self.form_factor.is_some()
+            || self.memory_type.is_some()
     }
 }
 
@@ -219,6 +209,7 @@ pub(super) fn query_smbios_memory_info() -> SmbiosMemoryInfo {
     let mut slots_used = 0_u32;
     let mut speed_mts: Option<u32> = None;
     let mut form_factor: Option<String> = None;
+    let mut memory_type: Option<String> = None;
 
     let mut pos = 0_usize;
     while pos + 4 <= data.len() {
@@ -245,6 +236,9 @@ pub(super) fn query_smbios_memory_info() -> SmbiosMemoryInfo {
                         0x0F => Some("Row of chips".to_string()),
                         _ => None,
                     };
+                }
+                if memory_type.is_none() && rec_len > 18 {
+                    memory_type = decode_smbios_memory_type(rec[18]).map(str::to_string);
                 }
                 let cfg_speed = if rec_len >= 34 {
                     u16::from_le_bytes([rec[32], rec[33]])
@@ -295,6 +289,26 @@ pub(super) fn query_smbios_memory_info() -> SmbiosMemoryInfo {
         slots_used: (slots_used > 0).then_some(slots_used),
         slots_total: (slots_total > 0).then_some(slots_total.max(slots_used)),
         form_factor,
+        memory_type,
+    }
+}
+
+/// Decodes DMTF SMBIOS Type 17 offset 0x12 (`Memory Type`) into Windows 11 Task Manager strings.
+fn decode_smbios_memory_type(code: u8) -> Option<&'static str> {
+    match code {
+        0x12 => Some("DDR"),
+        0x13 => Some("DDR2"),
+        0x14 => Some("DDR2 FB-DIMM"),
+        0x18 => Some("DDR3"),
+        0x1A => Some("DDR4"),
+        0x1B => Some("LPDDR"),
+        0x1C => Some("LPDDR2"),
+        0x1D => Some("LPDDR3"),
+        0x1E => Some("LPDDR4"),
+        0x22 => Some("DDR5"),
+        0x23 => Some("LPDDR5"),
+        0x24 => Some("LPDDR5X"),
+        _ => None,
     }
 }
 
@@ -454,6 +468,24 @@ pub(super) fn query_physical_drive_hardware(drive_num: u32) -> PhysicalDriveHard
         DiskType::NvmeSsd
     } else if bus_type == BusTypeVirtual || bus_type == BusTypeFileBackedVirtual {
         DiskType::Virtual
+    } else if bus_type == BusTypeUsb {
+        if is_removable {
+            DiskType::UsbRemovable
+        } else {
+            match incurs_seek_penalty {
+                Some(false) => DiskType::UsbSsd,
+                Some(true) => DiskType::UsbHdd,
+                None => DiskType::UsbRemovable,
+            }
+        }
+    } else if bus_type == BusTypeSata || bus_type == BusTypeAta {
+        match incurs_seek_penalty {
+            Some(false) => DiskType::SataSsd,
+            Some(true) => DiskType::SataHdd,
+            None => DiskType::SataSsd,
+        }
+    } else if bus_type == BusTypeSd || bus_type == BusTypeMmc {
+        DiskType::SdCard
     } else if is_removable {
         DiskType::Removable
     } else {
@@ -690,191 +722,4 @@ fn detect_windows_vm() -> bool {
     }
 
     false
-}
-
-pub(super) fn collect_windows_gpus(nvml: Option<&Nvml>, pdh: &PdhSample) -> Vec<GpuSnapshot> {
-    let mut gpus = Vec::new();
-    // SAFETY: CreateDXGIFactory1 initializes a DXGI factory COM object.
-    let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory6>() }) else {
-        return gpus;
-    };
-
-    struct NvmlTelemetry {
-        temp_c: Option<f64>,
-        power_w: Option<f64>,
-        gfx_mhz: Option<f64>,
-        mem_mhz: Option<f64>,
-    }
-    let mut nvml_by_name: HashMap<String, NvmlTelemetry> = HashMap::new();
-    if let Some(nvml) = nvml
-        && let Ok(cnt) = nvml.device_count()
-    {
-        for i in 0..cnt {
-            if let Ok(dev) = nvml.device_by_index(i)
-                && let Ok(name) = dev.name()
-            {
-                let temp = dev.temperature(TemperatureSensor::Gpu).ok().map(f64::from);
-                let power = dev.power_usage().ok().map(|mw| f64::from(mw) / 1000.0);
-                let gfx = dev.clock_info(Clock::Graphics).ok().map(f64::from);
-                let mem = dev.clock_info(Clock::Memory).ok().map(f64::from);
-                nvml_by_name.insert(
-                    name.to_ascii_lowercase(),
-                    NvmlTelemetry {
-                        temp_c: temp,
-                        power_w: power,
-                        gfx_mhz: gfx,
-                        mem_mhz: mem,
-                    },
-                );
-            }
-        }
-    }
-
-    let mut idx = 0_u32;
-    loop {
-        // SAFETY: EnumAdapters1 returns DXGI_ERROR_NOT_FOUND when done.
-        let Ok(adapter1) = (unsafe { factory.EnumAdapters1(idx) }) else {
-            break;
-        };
-        idx += 1;
-
-        let Ok(desc) = (unsafe { adapter1.GetDesc1() }) else {
-            continue;
-        };
-        // Skip Microsoft Basic Render Driver (software adapter).
-        if (desc.Flags & 2) != 0 {
-            continue;
-        }
-        let name = utf16_slice_to_string(&desc.Description);
-        let vendor = match desc.VendorId {
-            0x10DE => "NVIDIA",
-            0x1002 | 0x1022 => "AMD",
-            0x8086 => "Intel",
-            0x5143 => "Qualcomm",
-            _ => "Unknown",
-        }
-        .to_string();
-
-        // Query UMD driver version packed in a 64-bit LARGE_INTEGER (a.b.c.d).
-        // SAFETY: CheckInterfaceSupport queries UMD driver version for IDXGIDevice.
-        let driver_version = match unsafe { adapter1.CheckInterfaceSupport(&IDXGIDevice::IID) } {
-            Ok(raw_ver) if raw_ver != 0 => {
-                let v = raw_ver as u64;
-                MetricValue::available(format!(
-                    "{}.{}.{}.{}",
-                    (v >> 48) & 0xFFFF,
-                    (v >> 32) & 0xFFFF,
-                    (v >> 16) & 0xFFFF,
-                    v & 0xFFFF
-                ))
-            }
-            _ => MetricValue::unsupported(),
-        };
-
-        let luid_key = format_luid(desc.AdapterLuid);
-        let mut local_used = MetricValue::unsupported();
-        let mut shared_used = MetricValue::unsupported();
-
-        if let Ok(adapter3) = adapter1.cast::<IDXGIAdapter3>() {
-            let mut local_info = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
-            // SAFETY: QueryVideoMemoryInfo writes local segment usage.
-            if unsafe {
-                adapter3.QueryVideoMemoryInfo(
-                    0,
-                    DXGI_MEMORY_SEGMENT_GROUP_LOCAL,
-                    &raw mut local_info,
-                )
-            }
-            .is_ok()
-            {
-                local_used = MetricValue::available(local_info.CurrentUsage);
-            }
-
-            let mut shared_info = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
-            // SAFETY: QueryVideoMemoryInfo writes non-local/shared segment usage.
-            if unsafe {
-                adapter3.QueryVideoMemoryInfo(
-                    0,
-                    DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL,
-                    &raw mut shared_info,
-                )
-            }
-            .is_ok()
-            {
-                shared_used = MetricValue::available(shared_info.CurrentUsage);
-            }
-        }
-
-        let mut eng_3d = MetricValue::unsupported();
-        let mut eng_copy = MetricValue::unsupported();
-        let mut eng_dec = MetricValue::unsupported();
-        let mut eng_enc = MetricValue::unsupported();
-        let mut eng_compute = MetricValue::unsupported();
-        let mut engines = Vec::new();
-        let mut overall = MetricValue::unsupported();
-
-        if let Some(eng_map) = pdh.gpu_engines_by_luid.get(&luid_key) {
-            let mut max_util = 0.0_f64;
-            for (ename, &u) in eng_map {
-                let clamped = u.clamp(0.0, 100.0);
-                max_util = max_util.max(clamped);
-                engines.push(GpuEngineSnapshot {
-                    name: ename.clone(),
-                    usage_pct: MetricValue::available(clamped),
-                });
-                let lower = ename.to_ascii_lowercase();
-                if lower == "3d" {
-                    eng_3d = MetricValue::available(clamped);
-                } else if lower.contains("copy") {
-                    eng_copy = MetricValue::available(clamped);
-                } else if lower.contains("decode") {
-                    eng_dec = MetricValue::available(clamped);
-                } else if lower.contains("encode") {
-                    eng_enc = MetricValue::available(clamped);
-                } else if lower.contains("compute") {
-                    eng_compute = MetricValue::available(clamped);
-                }
-            }
-            overall = MetricValue::available(max_util);
-        }
-
-        let nv = nvml_by_name.get(&name.to_ascii_lowercase());
-
-        gpus.push(GpuSnapshot {
-            id: luid_key,
-            name,
-            vendor,
-            driver_version,
-            pci_bus_id: MetricValue::unsupported(),
-            core_count: MetricValue::unsupported(),
-            is_unified_memory: desc.DedicatedVideoMemory == 0,
-            is_sleeping_d3: false,
-            utilization_pct: overall,
-            scaled_utilization_pct: MetricValue::unsupported(),
-            engine_3d_pct: eng_3d,
-            engine_copy_pct: eng_copy,
-            engine_video_decode_pct: eng_dec,
-            engine_video_encode_pct: eng_enc,
-            engine_compute_pct: eng_compute,
-            engines,
-            dedicated_memory_total_bytes: MetricValue::available(desc.DedicatedVideoMemory as u64),
-            dedicated_memory_used_bytes: local_used,
-            shared_memory_total_bytes: MetricValue::available(desc.SharedSystemMemory as u64),
-            shared_memory_used_bytes: shared_used,
-            temperature_celsius: nv
-                .and_then(|v| v.temp_c)
-                .map_or_else(MetricValue::unsupported, MetricValue::available),
-            power_watts: nv
-                .and_then(|v| v.power_w)
-                .map_or_else(MetricValue::unsupported, MetricValue::available),
-            core_clock_mhz: nv
-                .and_then(|v| v.gfx_mhz)
-                .map_or_else(MetricValue::unsupported, MetricValue::available),
-            memory_clock_mhz: nv
-                .and_then(|v| v.mem_mhz)
-                .map_or_else(MetricValue::unsupported, MetricValue::available),
-        });
-    }
-
-    gpus
 }

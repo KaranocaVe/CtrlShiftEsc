@@ -10,13 +10,13 @@ use std::mem::{align_of, size_of};
 pub const CSE_SNAPSHOT_MAGIC: u32 = 0x3145_5343;
 
 /// Major ABI version (breaking layout change).
-pub const CSE_ABI_VERSION_MAJOR: u32 = 1;
+pub const CSE_ABI_VERSION_MAJOR: u32 = 2;
 
 /// Minor ABI version (backward-compatible extension).
 pub const CSE_ABI_VERSION_MINOR: u32 = 0;
 
 /// Packed ABI version: `(MAJOR << 16) | MINOR`.
-pub const CSE_ABI_VERSION: u32 = 0x0001_0000;
+pub const CSE_ABI_VERSION: u32 = 0x0002_0000;
 
 /// Sentinel `CseStrRef::offset` value indicating an absent (`None` / `null`) optional string.
 pub const CSE_STR_NONE_OFFSET: u32 = 0xFFFF_FFFF;
@@ -261,7 +261,7 @@ pub struct CseSystemSummary {
     pub mem_pressure_pct: f64,
     pub mem_cgroup_limit_bytes: u64,
 
-    // 4-byte aligned string references (9 * 8 = 72 bytes; offset 344..416)
+    // 4-byte aligned string references (10 * 8 = 80 bytes; offset 344..424)
     pub host_hostname: CseStrRef,
     pub host_os_name: CseStrRef,
     pub host_os_version: CseStrRef,
@@ -271,8 +271,9 @@ pub struct CseSystemSummary {
     pub cpu_model_name: CseStrRef,
     pub cpu_vendor_id: CseStrRef,
     pub mem_form_factor: CseStrRef,
+    pub mem_type: CseStrRef,
 
-    // 4-byte aligned counters (10 * 4 = 40 bytes; offset 416..456)
+    // 4-byte aligned counters (10 * 4 = 40 bytes; offset 424..464)
     pub host_physical_core_count: u32,
     pub host_logical_core_count: u32,
     pub cpu_physical_cores: u32,
@@ -284,7 +285,7 @@ pub struct CseSystemSummary {
     pub mem_slots_used: u32,
     pub mem_slots_total: u32,
 
-    // 1-byte enums, booleans, and MetricAvailability fields (48 bytes; offset 456..504)
+    // 1-byte enums, booleans, and MetricAvailability fields (48 bytes; offset 464..512)
     pub host_platform: u8,
     pub host_arch: u8,
     pub host_privilege_level: u8,
@@ -331,8 +332,8 @@ pub struct CseSystemSummary {
     pub mem_slots_used_avail: u8,
     pub mem_slots_total_avail: u8,
     pub mem_form_factor_avail: u8,
+    pub mem_type_avail: u8,
     pub mem_cgroup_limit_bytes_avail: u8,
-    pub _pad0: u8,
 }
 
 /// Per-logical-core CPU telemetry row.
@@ -435,6 +436,7 @@ pub struct CseGpuRow {
     pub dedicated_memory_used_bytes: u64,
     pub shared_memory_total_bytes: u64,
     pub shared_memory_used_bytes: u64,
+    pub hardware_reserved_memory_bytes: u64,
     pub temperature_celsius: f64,
     pub power_watts: f64,
     pub core_clock_mhz: f64,
@@ -443,11 +445,18 @@ pub struct CseGpuRow {
     pub name: CseStrRef,
     pub vendor: CseStrRef,
     pub driver_version: CseStrRef,
+    pub driver_date: CseStrRef,
+    pub graphics_api: CseStrRef,
     pub pci_bus_id: CseStrRef,
+    /// NUL-delimited (`\0`) pairs of `engine_name\0usage_pct_f64` for dynamic per-engine charts.
+    pub engines_encoded: CseStrRef,
     pub index: u32,
     pub core_count: u32,
     pub flags: u32,
+    pub engines_count: u32,
     pub driver_version_avail: u8,
+    pub driver_date_avail: u8,
+    pub graphics_api_avail: u8,
     pub pci_bus_id_avail: u8,
     pub core_count_avail: u8,
     pub utilization_pct_avail: u8,
@@ -461,12 +470,14 @@ pub struct CseGpuRow {
     pub dedicated_memory_used_bytes_avail: u8,
     pub shared_memory_total_bytes_avail: u8,
     pub shared_memory_used_bytes_avail: u8,
+    pub hardware_reserved_memory_bytes_avail: u8,
     pub temperature_celsius_avail: u8,
     pub power_watts_avail: u8,
     pub core_clock_mhz_avail: u8,
     pub memory_clock_mhz_avail: u8,
     pub _pad0: u8,
     pub _pad1: u8,
+    pub _pad2: u8,
 }
 
 /// Per-process telemetry row.
@@ -608,7 +619,7 @@ const _: () = {
     assert!(size_of::<CseSnapshotHeader>() == 256);
     assert!(align_of::<CseSnapshotHeader>() == 8);
 
-    assert!(size_of::<CseSystemSummary>() == 504);
+    assert!(size_of::<CseSystemSummary>() == 512);
     assert!(align_of::<CseSystemSummary>() == 8);
 
     assert!(size_of::<CseCpuCoreRow>() == 56);
@@ -620,7 +631,7 @@ const _: () = {
     assert!(size_of::<CseNetworkRow>() == 136);
     assert!(align_of::<CseNetworkRow>() == 8);
 
-    assert!(size_of::<CseGpuRow>() == 192);
+    assert!(size_of::<CseGpuRow>() == 232);
     assert!(align_of::<CseGpuRow>() == 8);
 
     assert!(size_of::<CseProcessRow>() == 240);

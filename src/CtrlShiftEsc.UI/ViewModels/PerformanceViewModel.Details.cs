@@ -362,9 +362,18 @@ public sealed partial class PerformanceViewModel
 
         double totalGb = mem.TotalBytes / (1024.0 * 1024.0 * 1024.0);
         MemoryGraphTopLabel = string.Format(CultureInfo.CurrentUICulture, "{0:F1} GB", totalGb);
-        MemoryHardwareSubtitle = IsUnifiedMemory
-            ? $"{MemoryGraphTopLabel} {loc.GetString("Str.Perf.UnifiedMemory", "Unified memory")}"
-            : MemoryGraphTopLabel;
+        if (IsUnifiedMemory)
+        {
+            MemoryHardwareSubtitle = $"{MemoryGraphTopLabel} {loc.GetString("Str.Perf.UnifiedMemory", "Unified memory")}";
+        }
+        else if (mem.MemoryType.IsAvailable && !string.IsNullOrWhiteSpace(mem.MemoryType.Value))
+        {
+            MemoryHardwareSubtitle = $"{MemoryGraphTopLabel} {mem.MemoryType.Value}";
+        }
+        else
+        {
+            MemoryHardwareSubtitle = MemoryGraphTopLabel;
+        }
 
         string compressedPart = mem.CompressedBytes.IsAvailable && mem.CompressedBytes.Value > 0
             ? $" ({FormatPoolBytes(mem.CompressedBytes.Value)})"
@@ -679,16 +688,19 @@ public sealed partial class PerformanceViewModel
 
         if (nic.LinkSpeedRxBps.IsAvailable && nic.LinkSpeedRxBps.Value > 0)
         {
-            NetLinkSpeedText = MetricFormatter.FormatBitsPerSec(nic.LinkSpeedRxBps.Value);
+            ShowNetLinkSpeed = true;
+            NetLinkSpeedText = FormatLinkSpeedBps(nic.LinkSpeedRxBps.Value);
             NetLinkSpeedTooltip = null;
         }
         else if (nic.LinkSpeedTxBps.IsAvailable && nic.LinkSpeedTxBps.Value > 0)
         {
-            NetLinkSpeedText = MetricFormatter.FormatBitsPerSec(nic.LinkSpeedTxBps.Value);
+            ShowNetLinkSpeed = true;
+            NetLinkSpeedText = FormatLinkSpeedBps(nic.LinkSpeedTxBps.Value);
             NetLinkSpeedTooltip = null;
         }
         else
         {
+            ShowNetLinkSpeed = !IsWindows;
             NetLinkSpeedText = MetricFormatter.UnavailableDash;
             NetLinkSpeedTooltip = MetricFormatter.FormatAvailabilityTooltip(nic.LinkSpeedRxBps.Availability);
         }
@@ -708,6 +720,206 @@ public sealed partial class PerformanceViewModel
         }
     }
 
+    public void SelectGpuEngineForSlot(int slotIndex, string engineName)
+    {
+        if (string.IsNullOrWhiteSpace(engineName) || SelectedTile is null || SelectedTile.Kind != PerformanceSubsystemKind.Gpu)
+        {
+            return;
+        }
+
+        if (!_gpuSeries.TryGetValue(SelectedTile.Id, out GpuSeriesState? gs))
+        {
+            return;
+        }
+
+        if (slotIndex < 0)
+        {
+            gs.SingleEngineName = engineName;
+        }
+        else if (slotIndex < gs.SelectedSlotEngines.Length)
+        {
+            gs.SelectedSlotEngines[slotIndex] = engineName;
+        }
+        else
+        {
+            return;
+        }
+
+        if (_lastSnapshot is not null)
+        {
+            UpdateGpuDetail(_lastSnapshot, SelectedTile.Id);
+        }
+
+        if (_isPageActive)
+        {
+            ChartsUpdated?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public string GetSelectedGpuEngineForSlot(int slotIndex) => slotIndex switch
+    {
+        0 => GpuSlot0Name,
+        1 => GpuSlot1Name,
+        2 => GpuSlot2Name,
+        3 => GpuSlot3Name,
+        _ => GpuSingleEngineName,
+    };
+
+    private static List<GpuEngineInfo> ResolveGpuEnginesList(GpuInfo gpu)
+    {
+        if (gpu.Engines is { Count: > 0 } dynamicList)
+        {
+            return new List<GpuEngineInfo>(dynamicList);
+        }
+
+        var fallback = new List<GpuEngineInfo>(5);
+        if (gpu.Engine3dPct.IsAvailable)
+        {
+            fallback.Add(new GpuEngineInfo("3D", gpu.Engine3dPct.Value));
+        }
+
+        if (gpu.EngineCopyPct.IsAvailable)
+        {
+            fallback.Add(new GpuEngineInfo("Copy", gpu.EngineCopyPct.Value));
+        }
+
+        if (gpu.EngineVideoEncodePct.IsAvailable)
+        {
+            fallback.Add(new GpuEngineInfo("Video Encode", gpu.EngineVideoEncodePct.Value));
+        }
+
+        if (gpu.EngineVideoDecodePct.IsAvailable)
+        {
+            fallback.Add(new GpuEngineInfo("Video Decode", gpu.EngineVideoDecodePct.Value));
+        }
+
+        if (gpu.EngineComputePct.IsAvailable)
+        {
+            fallback.Add(new GpuEngineInfo("Compute", gpu.EngineComputePct.Value));
+        }
+
+        return fallback;
+    }
+
+    private static void InitializeDefaultGpuEngineSlots(GpuSeriesState gs)
+    {
+        List<string> avail = gs.AvailableEngineNames;
+        if (avail.Count == 0)
+        {
+            return;
+        }
+
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        string PickPreferred(params string[] candidates)
+        {
+            foreach (string cand in candidates)
+            {
+                string? exact = avail.FirstOrDefault(e =>
+                    !used.Contains(e) && string.Equals(e, cand, StringComparison.OrdinalIgnoreCase));
+                if (exact is not null)
+                {
+                    used.Add(exact);
+                    return exact;
+                }
+            }
+
+            foreach (string cand in candidates)
+            {
+                string? partial = avail.FirstOrDefault(e =>
+                    !used.Contains(e) && e.Contains(cand, StringComparison.OrdinalIgnoreCase));
+                if (partial is not null)
+                {
+                    used.Add(partial);
+                    return partial;
+                }
+            }
+
+            string? next = avail.FirstOrDefault(e => !used.Contains(e));
+            if (next is not null)
+            {
+                used.Add(next);
+                return next;
+            }
+
+            return avail[0];
+        }
+
+        // Exact Windows 11 24H2/25H2 2x2 default layout:
+        // [3D | Copy] top row, [Video Encode | Video Decode] bottom row (or [Video Decode | Video Processing] on Intel iGPU).
+        gs.SelectedSlotEngines[0] = PickPreferred("3D");
+        gs.SelectedSlotEngines[1] = PickPreferred("Copy");
+        gs.SelectedSlotEngines[2] = PickPreferred("Video Encode", "Video Decode", "Compute");
+        gs.SelectedSlotEngines[3] = PickPreferred("Video Decode", "Video Processing", "Compute", "Cuda");
+        gs.SingleEngineName = gs.SelectedSlotEngines[0];
+    }
+
+    private static string FormatLinkSpeedBps(ulong bitsPerSec)
+    {
+        if (bitsPerSec >= 1_000_000_000UL)
+        {
+            return string.Format(CultureInfo.CurrentUICulture, "{0:0.##} Gbps", bitsPerSec / 1_000_000_000.0);
+        }
+
+        if (bitsPerSec >= 1_000_000UL)
+        {
+            return string.Format(CultureInfo.CurrentUICulture, "{0:0.#} Mbps", bitsPerSec / 1_000_000.0);
+        }
+
+        if (bitsPerSec >= 1_000UL)
+        {
+            return string.Format(CultureInfo.CurrentUICulture, "{0:0.#} Kbps", bitsPerSec / 1_000.0);
+        }
+
+        return string.Format(CultureInfo.CurrentUICulture, "{0} bps", bitsPerSec);
+    }
+
+    private static string FormatWin11HardwareReservedBytes(ulong bytes)
+    {
+        const double gib = 1024.0 * 1024.0 * 1024.0;
+        const double mib = 1024.0 * 1024.0;
+        const double kib = 1024.0;
+        if (bytes >= (ulong)gib)
+        {
+            double val = bytes / gib;
+            return string.Format(CultureInfo.CurrentUICulture, val >= 100.0 ? "{0:F0} GB" : "{0:F1} GB", val);
+        }
+
+        if (bytes >= (ulong)mib)
+        {
+            double val = bytes / mib;
+            return string.Format(CultureInfo.CurrentUICulture, val >= 100.0 ? "{0:F0} MB" : "{0:F1} MB", val);
+        }
+
+        if (bytes >= (ulong)kib)
+        {
+            double val = bytes / kib;
+            return string.Format(CultureInfo.CurrentUICulture, val >= 100.0 ? "{0:F0} KB" : "{0:F1} KB", val);
+        }
+
+        return string.Format(CultureInfo.CurrentUICulture, "{0} B", bytes);
+    }
+
+    private static string FormatCompactGpuMemRatio(ulong usedBytes, ulong totalBytes)
+    {
+        const double gib = 1024.0 * 1024.0 * 1024.0;
+        const double mib = 1024.0 * 1024.0;
+        if (totalBytes >= (ulong)(0.9 * gib))
+        {
+            return string.Format(
+                CultureInfo.CurrentUICulture,
+                "{0:F1}/{1:F1} GB",
+                usedBytes / gib,
+                totalBytes / gib);
+        }
+
+        return string.Format(
+            CultureInfo.CurrentUICulture,
+            "{0:F0}/{1:F0} MB",
+            usedBytes / mib,
+            totalBytes / mib);
+    }
+
     private void UpdateGpuDetail(SystemSnapshot snap, string tileId)
     {
         var loc = LocalizationService.Instance;
@@ -717,7 +929,10 @@ public sealed partial class PerformanceViewModel
             return;
         }
 
-        GpuTitle = $"{loc.GetString("Str.Perf.Gpu", "GPU")} {gpu.Index}";
+        bool isWindowsSnap = snap.Host.Platform == PlatformId.Windows;
+
+        // Win11 24H2/25H2 detail header is "GPU" (sidebar tile keeps "GPU 0", "GPU 1").
+        GpuTitle = loc.GetString("Str.Perf.Gpu", "GPU");
         GpuModelSubtitle = gpu.Name;
         GpuUtilizationText = gpu.UtilizationPct.IsAvailable
             ? string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", gpu.UtilizationPct.Value)
@@ -726,48 +941,46 @@ public sealed partial class PerformanceViewModel
         GpuIsUnifiedMemory = gpu.IsUnifiedMemory;
         GpuIsSleepingD3 = gpu.IsSleepingD3;
 
-        // Dedicated GPU VRAM: NEVER collapse known DXGI VRAM total to "—" when Used is unavailable
+        // Dedicated GPU VRAM KPI (hidden cleanly on iGPU / Apple Silicon with 0 dedicated VRAM, matching Win11)
+        bool hasDedicated = gpu.DedicatedMemoryTotalBytes.IsAvailable && gpu.DedicatedMemoryTotalBytes.Value > 0;
         GpuDedicatedMemLabel = loc.GetString("Str.Perf.DedicatedGpuMemory", "Dedicated GPU memory");
-        if (gpu.DedicatedMemoryTotalBytes.IsAvailable && gpu.DedicatedMemoryTotalBytes.Value > 0)
+        ShowGpuDedicatedMem = hasDedicated;
+        if (hasDedicated)
         {
-            string totalText = MetricFormatter.FormatBytes(gpu.DedicatedMemoryTotalBytes.Value);
             if (gpu.DedicatedMemoryUsedBytes.IsAvailable)
             {
-                GpuDedicatedMemText = $"{MetricFormatter.FormatBytes(gpu.DedicatedMemoryUsedBytes.Value)} / {totalText}";
+                GpuDedicatedMemText = FormatCompactGpuMemRatio(gpu.DedicatedMemoryUsedBytes.Value, gpu.DedicatedMemoryTotalBytes.Value);
                 GpuDedicatedMemTooltip = null;
             }
             else
             {
-                GpuDedicatedMemText = $"{MetricFormatter.UnavailableDash} / {totalText}";
+                GpuDedicatedMemText = $"{MetricFormatter.UnavailableDash}/{MetricFormatter.FormatBytes(gpu.DedicatedMemoryTotalBytes.Value)}";
                 GpuDedicatedMemTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.DedicatedMemoryUsedBytes.Availability);
             }
-        }
-        else if (gpu.DedicatedMemoryUsedBytes.IsAvailable && gpu.DedicatedMemoryUsedBytes.Value > 0)
-        {
-            GpuDedicatedMemText = MetricFormatter.FormatBytes(gpu.DedicatedMemoryUsedBytes.Value);
-            GpuDedicatedMemTooltip = null;
         }
         else
         {
             GpuDedicatedMemText = MetricFormatter.UnavailableDash;
-            GpuDedicatedMemTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.DedicatedMemoryTotalBytes.Availability);
+            GpuDedicatedMemTooltip = null;
         }
 
-        // Shared / Unified GPU memory: preserve known total even if Used is unavailable
-        GpuSharedMemLabel = gpu.IsUnifiedMemory
+        // Shared / Unified GPU memory KPI
+        bool hasShared = (gpu.SharedMemoryTotalBytes.IsAvailable && gpu.SharedMemoryTotalBytes.Value > 0) ||
+                         gpu.SharedMemoryUsedBytes.IsAvailable;
+        GpuSharedMemLabel = gpu.IsUnifiedMemory && !isWindowsSnap
             ? loc.GetString("Str.Perf.UnifiedGpuMemory", "Unified GPU memory")
             : loc.GetString("Str.Perf.SharedGpuMemory", "Shared GPU memory");
+        ShowGpuSharedMem = hasShared;
         if (gpu.SharedMemoryTotalBytes.IsAvailable && gpu.SharedMemoryTotalBytes.Value > 0)
         {
-            string totalText = MetricFormatter.FormatBytes(gpu.SharedMemoryTotalBytes.Value);
             if (gpu.SharedMemoryUsedBytes.IsAvailable)
             {
-                GpuSharedMemText = $"{MetricFormatter.FormatBytes(gpu.SharedMemoryUsedBytes.Value)} / {totalText}";
+                GpuSharedMemText = FormatCompactGpuMemRatio(gpu.SharedMemoryUsedBytes.Value, gpu.SharedMemoryTotalBytes.Value);
                 GpuSharedMemTooltip = null;
             }
             else
             {
-                GpuSharedMemText = $"{MetricFormatter.UnavailableDash} / {totalText}";
+                GpuSharedMemText = $"{MetricFormatter.UnavailableDash}/{MetricFormatter.FormatBytes(gpu.SharedMemoryTotalBytes.Value)}";
                 GpuSharedMemTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.SharedMemoryUsedBytes.Availability);
             }
         }
@@ -782,6 +995,24 @@ public sealed partial class PerformanceViewModel
             GpuSharedMemTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.SharedMemoryTotalBytes.Availability);
         }
 
+        // Combined "GPU Memory" KPI (Win11 24H2/25H2: (dedicated_used + shared_used) / (dedicated_total + shared_total))
+        ulong combinedTotal = (hasDedicated ? gpu.DedicatedMemoryTotalBytes.Value : 0UL) +
+                              (gpu.SharedMemoryTotalBytes.IsAvailable ? gpu.SharedMemoryTotalBytes.Value : 0UL);
+        bool hasCombinedUsed = (hasDedicated && gpu.DedicatedMemoryUsedBytes.IsAvailable) ||
+                               gpu.SharedMemoryUsedBytes.IsAvailable;
+        // Show combined "GPU Memory" whenever dedicated + shared both exist, or on Windows iGPU (exact Win11 parity).
+        ShowGpuCombinedMem = combinedTotal > 0 && hasCombinedUsed && (hasDedicated || isWindowsSnap);
+        if (ShowGpuCombinedMem)
+        {
+            ulong combinedUsed = (gpu.DedicatedMemoryUsedBytes.IsAvailable ? gpu.DedicatedMemoryUsedBytes.Value : 0UL) +
+                                 (gpu.SharedMemoryUsedBytes.IsAvailable ? gpu.SharedMemoryUsedBytes.Value : 0UL);
+            GpuCombinedMemText = FormatCompactGpuMemRatio(combinedUsed, combinedTotal);
+        }
+        else
+        {
+            GpuCombinedMemText = MetricFormatter.UnavailableDash;
+        }
+
         ShowGpuTemperature = gpu.TemperatureCelsius.IsAvailable;
         (GpuTempText, GpuTempTooltip) = PlatformFormatter.FormatMetricTempC(gpu.TemperatureCelsius);
 
@@ -791,44 +1022,104 @@ public sealed partial class PerformanceViewModel
         ShowGpuClock = gpu.CoreClockMhz.IsAvailable;
         (GpuClockText, GpuClockTooltip) = PlatformFormatter.FormatMetricFreqMhz(gpu.CoreClockMhz);
 
-        GpuCoreCountText = gpu.CoreCount.IsAvailable
+        // Right metadata column (Win11 order: Driver version, Driver date, DirectX version / Graphics API, Physical location, Hardware reserved memory; plus Cores on Apple Silicon)
+        ShowGpuCoreCount = gpu.CoreCount.IsAvailable && gpu.CoreCount.Value > 0;
+        GpuCoreCountText = ShowGpuCoreCount
             ? gpu.CoreCount.Value.ToString(CultureInfo.CurrentUICulture)
             : MetricFormatter.UnavailableDash;
-        GpuDriverVersionText = gpu.DriverVersion.IsAvailable && !string.IsNullOrWhiteSpace(gpu.DriverVersion.Value)
+
+        ShowGpuDriverVersion = gpu.DriverVersion.IsAvailable && !string.IsNullOrWhiteSpace(gpu.DriverVersion.Value);
+        GpuDriverVersionText = ShowGpuDriverVersion
             ? gpu.DriverVersion.Value
             : MetricFormatter.UnavailableDash;
-        GpuGraphicsApiText = PlatformFormatter.FormatPlatformGraphicsApi(snap.Host.Platform);
 
-        GpuHasEngines = gpu.Engine3dPct.IsAvailable || gpu.EngineCopyPct.IsAvailable ||
-                        gpu.EngineVideoDecodePct.IsAvailable || gpu.EngineVideoEncodePct.IsAvailable;
+        ShowGpuDriverDate = gpu.DriverDate.IsAvailable && !string.IsNullOrWhiteSpace(gpu.DriverDate.Value);
+        GpuDriverDateText = ShowGpuDriverDate
+            ? PlatformFormatter.FormatDriverDate(gpu.DriverDate.Value)
+            : MetricFormatter.UnavailableDash;
 
-        if (gpu.DedicatedMemoryTotalBytes.IsAvailable && gpu.DedicatedMemoryTotalBytes.Value > 0 && gpu.DedicatedMemoryUsedBytes.IsAvailable)
-        {
-            ShowGpuMemoryChart = true;
-            GpuMemoryChartTitle = GpuDedicatedMemLabel;
-            GpuMemoryChartMaxLabel = MetricFormatter.FormatBytes(gpu.DedicatedMemoryTotalBytes.Value);
-        }
-        else if (gpu.SharedMemoryTotalBytes.IsAvailable && gpu.SharedMemoryTotalBytes.Value > 0 && gpu.SharedMemoryUsedBytes.IsAvailable)
-        {
-            ShowGpuMemoryChart = true;
-            GpuMemoryChartTitle = GpuSharedMemLabel;
-            GpuMemoryChartMaxLabel = MetricFormatter.FormatBytes(gpu.SharedMemoryTotalBytes.Value);
-        }
-        else
-        {
-            ShowGpuMemoryChart = false;
-            GpuMemoryChartTitle = loc.GetString("Str.Perf.GpuMemory", "GPU Memory");
-            GpuMemoryChartMaxLabel = string.Empty;
-        }
+        GpuGraphicsApiLabel = isWindowsSnap
+            ? loc.GetString("Str.Perf.DirectXVersion", "DirectX version")
+            : loc.GetString("Str.Perf.GraphicsApi", "Graphics API");
+        string apiValue = gpu.GraphicsApi.IsAvailable && !string.IsNullOrWhiteSpace(gpu.GraphicsApi.Value)
+            ? gpu.GraphicsApi.Value
+            : PlatformFormatter.FormatPlatformGraphicsApi(snap.Host.Platform);
+        ShowGpuGraphicsApi = !string.IsNullOrWhiteSpace(apiValue) && apiValue != MetricFormatter.UnavailableDash;
+        GpuGraphicsApiText = ShowGpuGraphicsApi ? apiValue : MetricFormatter.UnavailableDash;
 
-        if (_gpuSeries.TryGetValue(tileId, out var gs))
+        ShowGpuPhysicalLocation = gpu.PciBusId.IsAvailable && !string.IsNullOrWhiteSpace(gpu.PciBusId.Value);
+        GpuPhysicalLocationText = ShowGpuPhysicalLocation
+            ? PlatformFormatter.FormatPhysicalLocation(gpu.PciBusId.Value)
+            : MetricFormatter.UnavailableDash;
+
+        ShowGpuHardwareReserved = gpu.HardwareReservedMemoryBytes.IsAvailable && gpu.HardwareReservedMemoryBytes.Value > 0;
+        GpuHardwareReservedText = ShowGpuHardwareReserved
+            ? FormatWin11HardwareReservedBytes(gpu.HardwareReservedMemoryBytes.Value)
+            : MetricFormatter.UnavailableDash;
+
+        // Dual stacked GPU memory charts (Dedicated + Shared on discrete GPUs; Shared/Unified only on iGPU / Apple Silicon)
+        ShowGpuDedicatedMemoryChart = hasDedicated && gpu.DedicatedMemoryUsedBytes.IsAvailable;
+        GpuDedicatedMemChartMaxLabel = hasDedicated
+            ? MetricFormatter.FormatBytes(gpu.DedicatedMemoryTotalBytes.Value)
+            : string.Empty;
+
+        ShowGpuSharedMemoryChart = gpu.SharedMemoryTotalBytes.IsAvailable &&
+                                   gpu.SharedMemoryTotalBytes.Value > 0 &&
+                                   gpu.SharedMemoryUsedBytes.IsAvailable;
+        GpuSharedMemChartTitle = GpuSharedMemLabel;
+        GpuSharedMemChartMaxLabel = gpu.SharedMemoryTotalBytes.IsAvailable && gpu.SharedMemoryTotalBytes.Value > 0
+            ? MetricFormatter.FormatBytes(gpu.SharedMemoryTotalBytes.Value)
+            : string.Empty;
+
+        // Dynamic engine list + 4 slot bindings + Single Engine binding
+        List<GpuEngineInfo> engines = ResolveGpuEnginesList(gpu);
+        GpuHasEngines = engines.Count > 0;
+
+        if (_gpuSeries.TryGetValue(tileId, out GpuSeriesState? gs))
         {
             ActiveGpuOverallSeries = gs.Overall;
-            ActiveGpu3dSeries = gs.E3d;
-            ActiveGpuCopySeries = gs.Copy;
-            ActiveGpuDecodeSeries = gs.Decode;
-            ActiveGpuEncodeSeries = gs.Encode;
-            ActiveGpuMemorySeries = gs.Memory;
+            ActiveGpuDedicatedMemorySeries = gs.DedicatedMemory;
+            ActiveGpuSharedMemorySeries = gs.SharedMemory;
+
+            if (gs.AvailableEngineNames.Count > 0)
+            {
+                AvailableGpuEngines = gs.AvailableEngineNames.ToArray();
+
+                var liveByName = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                foreach (GpuEngineInfo e in engines)
+                {
+                    liveByName[e.Name] = e.UsagePct;
+                }
+
+                string ResolveLivePct(string engName) =>
+                    liveByName.TryGetValue(engName, out double pct)
+                        ? string.Format(CultureInfo.CurrentUICulture, "{0:F0}%", pct)
+                        : "0%";
+
+                GpuSlot0Name = gs.SelectedSlotEngines[0];
+                GpuSlot0PctText = ResolveLivePct(GpuSlot0Name);
+                ActiveGpuSlot0Series = gs.GetOrCreateEngineSeries(GpuSlot0Name);
+
+                GpuSlot1Name = gs.SelectedSlotEngines[1];
+                GpuSlot1PctText = ResolveLivePct(GpuSlot1Name);
+                ActiveGpuSlot1Series = gs.GetOrCreateEngineSeries(GpuSlot1Name);
+
+                GpuSlot2Name = gs.SelectedSlotEngines[2];
+                GpuSlot2PctText = ResolveLivePct(GpuSlot2Name);
+                ActiveGpuSlot2Series = gs.GetOrCreateEngineSeries(GpuSlot2Name);
+
+                GpuSlot3Name = gs.SelectedSlotEngines[3];
+                GpuSlot3PctText = ResolveLivePct(GpuSlot3Name);
+                ActiveGpuSlot3Series = gs.GetOrCreateEngineSeries(GpuSlot3Name);
+
+                GpuSingleEngineName = gs.SingleEngineName;
+                GpuSingleEnginePctText = ResolveLivePct(GpuSingleEngineName);
+                ActiveGpuSingleSeries = gs.GetOrCreateEngineSeries(GpuSingleEngineName);
+            }
+            else
+            {
+                AvailableGpuEngines = Array.Empty<string>();
+            }
         }
     }
 
@@ -891,20 +1182,28 @@ public sealed partial class PerformanceViewModel
                 sb.AppendLine($"\tIPv4 address:\t{NetIpv4Text}");
                 sb.AppendLine($"\tIPv6 address:\t{NetIpv6Text}");
                 sb.AppendLine($"\tMAC address:\t{NetMacText}");
+                if (ShowNetLinkSpeed) sb.AppendLine($"\tLink speed:\t{NetLinkSpeedText}");
                 sb.AppendLine($"\tSend:\t{NetSendText}");
                 sb.AppendLine($"\tReceive:\t{NetReceiveText}");
                 break;
 
             case PerformanceSubsystemKind.Gpu:
-                sb.AppendLine($"{GpuTitle}\t{GpuModelSubtitle}");
+                sb.AppendLine($"{tile.Title}\t{GpuModelSubtitle}");
+                sb.AppendLine();
+                if (ShowGpuDriverVersion) sb.AppendLine($"\tDriver version:\t{GpuDriverVersionText}");
+                if (ShowGpuDriverDate) sb.AppendLine($"\tDriver date:\t{GpuDriverDateText}");
+                if (ShowGpuGraphicsApi) sb.AppendLine($"\t{GpuGraphicsApiLabel}:\t{GpuGraphicsApiText}");
+                if (ShowGpuPhysicalLocation) sb.AppendLine($"\tPhysical location:\t{GpuPhysicalLocationText}");
+                if (ShowGpuHardwareReserved) sb.AppendLine($"\tHardware reserved memory:\t{GpuHardwareReservedText}");
+                if (ShowGpuCoreCount) sb.AppendLine($"\tCores:\t{GpuCoreCountText}");
                 sb.AppendLine();
                 sb.AppendLine($"\tUtilization:\t{GpuUtilizationText}");
-                sb.AppendLine($"\t{GpuDedicatedMemLabel}:\t{GpuDedicatedMemText}");
-                sb.AppendLine($"\t{GpuSharedMemLabel}:\t{GpuSharedMemText}");
-                sb.AppendLine($"\tTemperature:\t{GpuTempText}");
-                sb.AppendLine($"\tPower:\t{GpuPowerText}");
-                sb.AppendLine($"\tClock:\t{GpuClockText}");
-                sb.AppendLine($"\tGraphics API:\t{GpuGraphicsApiText}");
+                if (ShowGpuDedicatedMem) sb.AppendLine($"\t{GpuDedicatedMemLabel}:\t{GpuDedicatedMemText}");
+                if (ShowGpuSharedMem) sb.AppendLine($"\t{GpuSharedMemLabel}:\t{GpuSharedMemText}");
+                if (ShowGpuCombinedMem) sb.AppendLine($"\tGPU Memory:\t{GpuCombinedMemText}");
+                if (ShowGpuTemperature) sb.AppendLine($"\tTemperature:\t{GpuTempText}");
+                if (ShowGpuPower) sb.AppendLine($"\tPower:\t{GpuPowerText}");
+                if (ShowGpuClock) sb.AppendLine($"\tClock:\t{GpuClockText}");
                 break;
         }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using CtrlShiftEsc.Managed.Interop;
@@ -15,7 +16,7 @@ public static unsafe class ArenaReader
     [ThreadStatic]
     private static Dictionary<ulong, string>? s_stringCache;
 
-    private const int InternSlotCount = 4096;
+    private const int InternSlotCount = 8192;
     private const int InternSlotMask = InternSlotCount - 1;
     private const int MaxInternUtf8Bytes = 512;
 
@@ -63,7 +64,7 @@ public static unsafe class ArenaReader
             return s1.Value!;
         }
 
-        int idx2 = (int)((hash >> 12) & InternSlotMask);
+        int idx2 = (int)((hash >> 13) & InternSlotMask);
         ref InternSlot s2 = ref table[idx2];
         if (s2.Hash == hash && s2.Utf8 is { } b2 && span.SequenceEqual(b2))
         {
@@ -224,7 +225,8 @@ public static unsafe class ArenaReader
             SlotsUsed: Metric(summary.mem_slots_used, summary.mem_slots_used_avail),
             SlotsTotal: Metric(summary.mem_slots_total, summary.mem_slots_total_avail),
             FormFactor: Metric(ReadString(pool, summary.mem_form_factor, strCache), summary.mem_form_factor_avail),
-            CgroupLimitBytes: Metric(summary.mem_cgroup_limit_bytes, summary.mem_cgroup_limit_bytes_avail));
+            CgroupLimitBytes: Metric(summary.mem_cgroup_limit_bytes, summary.mem_cgroup_limit_bytes_avail),
+            MemoryType: Metric(ReadString(pool, summary.mem_type, strCache), summary.mem_type_avail));
 
         var diskRows = view.Disks;
         var disks = new DiskInfo[diskRows.Length];
@@ -312,7 +314,11 @@ public static unsafe class ArenaReader
                 TemperatureCelsius: Metric(row.temperature_celsius, row.temperature_celsius_avail),
                 PowerWatts: Metric(row.power_watts, row.power_watts_avail),
                 CoreClockMhz: Metric(row.core_clock_mhz, row.core_clock_mhz_avail),
-                MemoryClockMhz: Metric(row.memory_clock_mhz, row.memory_clock_mhz_avail));
+                MemoryClockMhz: Metric(row.memory_clock_mhz, row.memory_clock_mhz_avail),
+                DriverDate: Metric(ReadString(pool, row.driver_date, strCache), row.driver_date_avail),
+                GraphicsApi: Metric(ReadString(pool, row.graphics_api, strCache), row.graphics_api_avail),
+                HardwareReservedMemoryBytes: Metric(row.hardware_reserved_memory_bytes, row.hardware_reserved_memory_bytes_avail),
+                Engines: ParseEncodedGpuEngines(ReadJoinedStrings(pool, row.engines_encoded)));
         }
 
         var procRows = view.Processes;
@@ -686,6 +692,33 @@ public static unsafe class ArenaReader
         }
 
         return result;
+    }
+
+    private static IReadOnlyList<GpuEngineInfo> ParseEncodedGpuEngines(IReadOnlyList<string> tokens)
+    {
+        if (tokens.Count < 2)
+        {
+            return Array.Empty<GpuEngineInfo>();
+        }
+
+        int pairCount = tokens.Count / 2;
+        var list = new List<GpuEngineInfo>(pairCount);
+        for (int i = 0; i + 1 < tokens.Count; i += 2)
+        {
+            string name = tokens[i];
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            if (double.TryParse(tokens[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out double pct) &&
+                double.IsFinite(pct))
+            {
+                list.Add(new GpuEngineInfo(name, Math.Clamp(pct, 0.0, 100.0)));
+            }
+        }
+
+        return list;
     }
 
     private static ReadOnlySpan<byte> SliceStrRef(ReadOnlySpan<byte> pool, CseStrRef strRef)

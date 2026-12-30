@@ -363,6 +363,7 @@ pub struct MemorySnapshot {
     pub slots_used: MetricValue<u32>,
     pub slots_total: MetricValue<u32>,
     pub form_factor: MetricValue<String>,
+    pub memory_type: MetricValue<String>,
     pub cgroup_limit_bytes: MetricValue<u64>,
 }
 
@@ -378,6 +379,12 @@ pub enum DiskType {
     Removable = 4,
     Network = 5,
     Virtual = 6,
+    SataSsd = 7,
+    SataHdd = 8,
+    UsbRemovable = 9,
+    UsbSsd = 10,
+    UsbHdd = 11,
+    SdCard = 12,
 }
 
 /// Disk capacity and live I/O telemetry.
@@ -467,6 +474,8 @@ pub struct GpuSnapshot {
     pub name: String,
     pub vendor: String,
     pub driver_version: MetricValue<String>,
+    pub driver_date: MetricValue<String>,
+    pub graphics_api: MetricValue<String>,
     pub pci_bus_id: MetricValue<String>,
     pub core_count: MetricValue<u32>,
     pub is_unified_memory: bool,
@@ -483,6 +492,7 @@ pub struct GpuSnapshot {
     pub dedicated_memory_used_bytes: MetricValue<u64>,
     pub shared_memory_total_bytes: MetricValue<u64>,
     pub shared_memory_used_bytes: MetricValue<u64>,
+    pub hardware_reserved_memory_bytes: MetricValue<u64>,
     pub temperature_celsius: MetricValue<f64>,
     pub power_watts: MetricValue<f64>,
     pub core_clock_mhz: MetricValue<f64>,

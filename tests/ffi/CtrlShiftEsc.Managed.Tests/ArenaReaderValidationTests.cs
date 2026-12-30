@@ -56,6 +56,8 @@ public sealed class ArenaReaderValidationTests
         Assert.True(snap.Memory.CompressedBytes.IsAvailable);
         Assert.Equal(MetricAvailability.Unsupported, snap.Memory.SpeedMts.Availability);
         Assert.Equal("Unified LPDDR5X", snap.Memory.FormFactor.Value);
+        Assert.True(snap.Memory.MemoryType.IsAvailable);
+        Assert.Equal("LPDDR5X", snap.Memory.MemoryType.Value);
 
         Assert.Equal(2, snap.Disks.Count);
         Assert.Equal(2, snap.Disks[0].MountPoints.Count);
@@ -73,6 +75,10 @@ public sealed class ArenaReaderValidationTests
         Assert.True(snap.Gpus[0].IsUnifiedMemory);
         Assert.True(snap.Gpus[0].Engine3dPct.IsAvailable);
         Assert.True(snap.Gpus[0].EngineComputePct.IsAvailable);
+        Assert.True(snap.Gpus[0].GraphicsApi.IsAvailable);
+        Assert.Equal("Metal", snap.Gpus[0].GraphicsApi.Value);
+        Assert.NotNull(snap.Gpus[0].Engines);
+        Assert.True(snap.Gpus[0].Engines!.Count >= 5);
         Assert.Equal(MetricAvailability.NotApplicable, snap.Gpus[0].DedicatedMemoryTotalBytes.Availability);
 
         Assert.Equal(120, snap.Processes.Count);
@@ -110,7 +116,7 @@ public sealed class ArenaReaderValidationTests
 
         // 3. Incompatible ABI major
         var badAbi = (byte[])valid.Clone();
-        BinaryPrimitives.WriteUInt32LittleEndian(badAbi.AsSpan(4, 4), (2u << 16) | 0u);
+        BinaryPrimitives.WriteUInt32LittleEndian(badAbi.AsSpan(4, 4), (99u << 16) | 0u);
         Assert.Throws<InvalidDataException>(() => ArenaReader.Parse(badAbi));
 
         // 4. Truncated payload (total_bytes > buffer.Length)

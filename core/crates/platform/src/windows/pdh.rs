@@ -37,6 +37,8 @@ pub(super) struct PdhSample {
     pub(super) gpu_collected: bool,
     /// Keyed by lowercase LUID string `0x........_0x........` -> engine name -> utilization %.
     pub(super) gpu_engines_by_luid: HashMap<String, HashMap<String, f64>>,
+    /// Keyed by lowercase LUID string -> system-wide `(dedicated_used_bytes, shared_used_bytes)`.
+    pub(super) gpu_adapter_mem_by_luid: HashMap<String, (u64, u64)>,
     /// Per-PID GPU utilization % and dominant engine name.
     pub(super) proc_gpu_util: HashMap<u32, (f64, String)>,
     /// Per-PID GPU local + shared memory bytes.
@@ -128,6 +130,8 @@ struct DiskPdhGroup {
 struct GpuPdhGroup {
     handle: PdhQueryHandle,
     c_gpu_engine: Option<PDH_HCOUNTER>,
+    c_gpu_adapter_dedicated: Option<PDH_HCOUNTER>,
+    c_gpu_adapter_shared: Option<PDH_HCOUNTER>,
     c_gpu_mem_local: Option<PDH_HCOUNTER>,
     c_gpu_mem_shared: Option<PDH_HCOUNTER>,
 }
@@ -182,6 +186,9 @@ impl PdhCollector {
         let gpu = PdhQueryHandle::open().map(|handle| {
             let mut group = GpuPdhGroup {
                 c_gpu_engine: handle.add_counter(r"\GPU Engine(*)\Utilization Percentage"),
+                c_gpu_adapter_dedicated: handle
+                    .add_counter(r"\GPU Adapter Memory(*)\Dedicated Usage"),
+                c_gpu_adapter_shared: handle.add_counter(r"\GPU Adapter Memory(*)\Shared Usage"),
                 c_gpu_mem_local: handle.add_counter(r"\GPU Process Memory(*)\Local Usage"),
                 c_gpu_mem_shared: handle.add_counter(r"\GPU Process Memory(*)\Shared Usage"),
                 handle,
@@ -265,44 +272,89 @@ impl PdhCollector {
             && gpu.handle.collect_ready()
         {
             sample.gpu_collected = true;
-            // Single wildcard pass for GPU Engine -> adapter/engine rollup + per-PID GPU %.
+            // Single wildcard pass for GPU Engine -> per-hardware-node rollup + per-PID GPU %.
+            // Group strictly by (luid, phys, eng_idx) so distinct hardware queues sharing an
+            // engtype (e.g. Copy 0 + Copy 1, or unlabeled engines) are never summed together.
             if let Some(c) = gpu.c_gpu_engine {
-                let mut proc_engines: HashMap<u32, HashMap<String, f64>> = HashMap::new();
+                let mut adapter_nodes: HashMap<String, HashMap<(u32, u32, String), f64>> =
+                    HashMap::new();
+                let mut proc_engines: HashMap<u32, HashMap<(u32, u32, String), f64>> =
+                    HashMap::new();
                 for (inst, val) in pdh_read_array(c) {
                     if !val.is_finite() || val < 0.0 {
                         continue;
                     }
-                    let (pid_opt, luid_opt, eng_opt) = parse_gpu_engine_instance(&inst);
-                    let eng = eng_opt.unwrap_or_else(|| "Other".to_string());
+                    let (pid_opt, luid_opt, phys, eng_idx, eng_opt) =
+                        parse_gpu_engine_instance(&inst);
+                    let eng = match eng_opt.as_deref() {
+                        Some(s) if !s.is_empty() => normalize_pdh_engine_name(s),
+                        _ => format!("Engine {eng_idx}"),
+                    };
                     if let Some(luid) = luid_opt {
-                        *sample
-                            .gpu_engines_by_luid
+                        *adapter_nodes
                             .entry(luid)
                             .or_default()
-                            .entry(eng.clone())
+                            .entry((phys, eng_idx, eng.clone()))
                             .or_insert(0.0) += val;
                     }
                     if let Some(pid) = pid_opt {
                         *proc_engines
                             .entry(pid)
                             .or_default()
-                            .entry(eng)
+                            .entry((phys, eng_idx, eng))
                             .or_insert(0.0) += val;
+                    }
+                }
+                for (luid, nodes) in adapter_nodes {
+                    let mut ordered: Vec<((u32, u32, String), f64)> = nodes.into_iter().collect();
+                    ordered.sort_by_key(|((p, e, _), _)| (*p, *e));
+                    let mut name_counts: HashMap<String, u32> = HashMap::new();
+                    let luid_map = sample.gpu_engines_by_luid.entry(luid).or_default();
+                    for ((_, _, base_name), util) in ordered {
+                        let cnt = name_counts.entry(base_name.clone()).or_insert(0);
+                        let label = if *cnt == 0 {
+                            base_name
+                        } else {
+                            format!("{base_name} {}", *cnt)
+                        };
+                        *cnt += 1;
+                        luid_map.insert(label, util.clamp(0.0, 100.0));
                     }
                 }
                 for (pid, eng_map) in proc_engines {
                     let mut best_eng = String::new();
                     let mut best_val = 0.0_f64;
-                    for (eng, val) in eng_map {
-                        if val > best_val {
-                            best_val = val;
+                    for ((_, _, eng), val) in eng_map {
+                        let clamped = val.clamp(0.0, 100.0);
+                        if clamped > best_val {
+                            best_val = clamped;
                             best_eng = eng;
                         }
                     }
                     if best_val > 0.0 {
-                        sample
-                            .proc_gpu_util
-                            .insert(pid, (best_val.clamp(0.0, 100.0), best_eng));
+                        sample.proc_gpu_util.insert(pid, (best_val, best_eng));
+                    }
+                }
+            }
+
+            // System-wide GPU Adapter Memory (Dedicated + Shared bytes per adapter LUID).
+            if let Some(c) = gpu.c_gpu_adapter_dedicated {
+                for (inst, val) in pdh_read_array(c) {
+                    if val.is_finite()
+                        && val >= 0.0
+                        && let Some(luid) = parse_luid_from_gpu_instance(&inst)
+                    {
+                        sample.gpu_adapter_mem_by_luid.entry(luid).or_default().0 += val as u64;
+                    }
+                }
+            }
+            if let Some(c) = gpu.c_gpu_adapter_shared {
+                for (inst, val) in pdh_read_array(c) {
+                    if val.is_finite()
+                        && val >= 0.0
+                        && let Some(luid) = parse_luid_from_gpu_instance(&inst)
+                    {
+                        sample.gpu_adapter_mem_by_luid.entry(luid).or_default().1 += val as u64;
                     }
                 }
             }
@@ -385,6 +437,11 @@ fn pdh_read_array(counter: PDH_HCOUNTER) -> Vec<(String, f64)> {
     };
     let mut out = Vec::with_capacity(items.len());
     for item in items {
+        // PDH_CSTATUS_VALID_DATA (0) and PDH_CSTATUS_NEW_DATA (1) are the only valid counter states;
+        // skipping invalid/stale instances prevents uninitialized or saturated 100% spikes.
+        if item.FmtValue.CStatus > 1 {
+            continue;
+        }
         let name = unsafe { pwstr_to_string(item.szName) };
         let val = unsafe { item.FmtValue.Anonymous.doubleValue };
         if !name.is_empty() && val.is_finite() {
@@ -394,17 +451,53 @@ fn pdh_read_array(counter: PDH_HCOUNTER) -> Vec<(String, f64)> {
     out
 }
 
-fn parse_gpu_engine_instance(inst: &str) -> (Option<u32>, Option<String>, Option<String>) {
+fn parse_gpu_engine_instance(
+    inst: &str,
+) -> (Option<u32>, Option<String>, u32, u32, Option<String>) {
     let pid = parse_pid_from_gpu_instance(inst);
-    let luid = inst.find("luid_").and_then(|start| {
+    let luid = parse_luid_from_gpu_instance(inst);
+    let phys = inst
+        .find("_phys_")
+        .and_then(|s| {
+            let rest = &inst[s + 6..];
+            let end = rest.find('_').unwrap_or(rest.len());
+            rest[..end].parse::<u32>().ok()
+        })
+        .unwrap_or(0);
+    let eng_idx = inst
+        .find("_eng_")
+        .and_then(|s| {
+            let rest = &inst[s + 5..];
+            let end = rest.find('_').unwrap_or(rest.len());
+            rest[..end].parse::<u32>().ok()
+        })
+        .unwrap_or(0);
+    let eng = inst
+        .find("engtype_")
+        .map(|start| inst[start + 8..].trim().to_string());
+    (pid, luid, phys, eng_idx, eng)
+}
+
+fn parse_luid_from_gpu_instance(inst: &str) -> Option<String> {
+    inst.find("luid_").and_then(|start| {
         let rest = &inst[start + 5..];
         let parts: Vec<&str> = rest.split('_').take(2).collect();
         (parts.len() == 2).then(|| format!("{}_{}", parts[0], parts[1]).to_ascii_lowercase())
-    });
-    let eng = inst
-        .find("engtype_")
-        .map(|start| inst[start + 8..].to_string());
-    (pid, luid, eng)
+    })
+}
+
+fn normalize_pdh_engine_name(raw: &str) -> String {
+    match raw {
+        "VideoDecode" => "Video Decode".to_string(),
+        "VideoEncode" => "Video Encode".to_string(),
+        "VideoProcessing" => "Video Processing".to_string(),
+        "SceneAssembly" => "Scene Assembly".to_string(),
+        "LegacyOverlay" => "Legacy Overlay".to_string(),
+        "HighPriority3D" => "High Priority 3D".to_string(),
+        "HighPriorityCompute" => "High Priority Compute".to_string(),
+        "GDIRender" => "GDI Render".to_string(),
+        other => other.to_string(),
+    }
 }
 
 fn parse_pid_from_gpu_instance(inst: &str) -> Option<u32> {

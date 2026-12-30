@@ -83,6 +83,20 @@
                           IsChecked="{Binding ShowKernelTimes, Mode=OneWay}"
                           Command="{Binding ToggleKernelTimesCommand}"
                           IsVisible="{Binding IsCpuSelected}" />
+                <MenuItem Header="{DynamicResource Str.Cmd.ChangeGraphTo}"
+                          IsVisible="{Binding IsGpuSelected}"
+                          IsEnabled="{Binding GpuHasEngines}">
+                  <MenuItem Header="{DynamicResource Str.Cmd.GraphMultipleEngines}"
+                            ToggleType="Radio"
+                            GroupName="OverflowGpuGraphMode"
+                            IsChecked="{Binding !ShowGpuSingleEngine, Mode=OneWay}"
+                            Command="{Binding SetGpuMultipleEnginesCommand}" />
+                  <MenuItem Header="{DynamicResource Str.Cmd.GraphSingleEngine}"
+                            ToggleType="Radio"
+                            GroupName="OverflowGpuGraphMode"
+                            IsChecked="{Binding ShowGpuSingleEngine, Mode=OneWay}"
+                            Command="{Binding SetGpuSingleEngineCommand}" />
+                </MenuItem>
                 <MenuItem Header="{DynamicResource Str.Cmd.HideGraphs}"
                           ToggleType="CheckBox"
                           IsChecked="{Binding HideSidebarGraphs, Mode=OneWay}"

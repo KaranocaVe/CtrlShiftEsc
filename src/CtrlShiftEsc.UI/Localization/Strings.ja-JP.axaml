@@ -265,6 +265,9 @@
   <sys:String x:Key="Str.Perf.DriverDate">ドライバーの日付</sys:String>
   <sys:String x:Key="Str.Perf.GraphicsApi">グラフィックス API</sys:String>
   <sys:String x:Key="Str.Perf.PhysicalLocation">物理的な場所</sys:String>
+  <sys:String x:Key="Str.Perf.DirectXVersion">DirectX バージョン</sys:String>
+  <sys:String x:Key="Str.Perf.HardwareReservedMemory">ハードウェア予約済みメモリ</sys:String>
+  <sys:String x:Key="Str.Perf.PciLocationFormat">PCI バス {0}、デバイス {1}、機能 {2}</sys:String>
   <sys:String x:Key="Str.Perf.SharedNpuMemory">共有 NPU メモリ</sys:String>
   <sys:String x:Key="Str.Perf.Engine3D">3D</sys:String>
   <sys:String x:Key="Str.Perf.EngineCopy">コピー</sys:String>

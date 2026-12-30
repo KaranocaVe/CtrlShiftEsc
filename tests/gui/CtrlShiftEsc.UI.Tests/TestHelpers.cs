@@ -265,6 +265,8 @@ internal sealed class AnimatedFixtureCoreClient : ICoreClient
             double eCopy = Math.Clamp(4.0 + (3.5 * Math.Abs(waveB)), 0.5, 25.0);
             double eDecode = Math.Clamp(8.0 + (6.0 * Math.Abs(waveA)), 0.0, 45.0);
             double eEncode = Math.Clamp(2.0 + (4.0 * Math.Max(0.0, waveA)), 0.0, 35.0);
+            double eProc = Math.Clamp(1.5 + (3.0 * Math.Abs(waveB)), 0.0, 20.0);
+            double eCompute = Math.Clamp(5.0 + (8.0 * Math.Abs(Math.Sin(phase * 0.5))), 0.0, 50.0);
             variedGpus[i] = g with
             {
                 UtilizationPct = MetricValue<double>.Available(util),
@@ -272,6 +274,16 @@ internal sealed class AnimatedFixtureCoreClient : ICoreClient
                 EngineCopyPct = MetricValue<double>.Available(eCopy),
                 EngineVideoDecodePct = MetricValue<double>.Available(eDecode),
                 EngineVideoEncodePct = MetricValue<double>.Available(eEncode),
+                EngineComputePct = MetricValue<double>.Available(eCompute),
+                Engines =
+                [
+                    new GpuEngineInfo("3D", e3d),
+                    new GpuEngineInfo("Copy", eCopy),
+                    new GpuEngineInfo("Video Encode", eEncode),
+                    new GpuEngineInfo("Video Decode", eDecode),
+                    new GpuEngineInfo("Video Processing", eProc),
+                    new GpuEngineInfo("Compute", eCompute),
+                ],
             };
         }
 

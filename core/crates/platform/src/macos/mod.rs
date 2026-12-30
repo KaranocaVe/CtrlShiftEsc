@@ -540,6 +540,7 @@ impl MacOsProvider {
             } else {
                 MetricValue::unsupported()
             },
+            memory_type: MetricValue::unsupported(),
             cgroup_limit_bytes: MetricValue::not_applicable(),
         };
 
@@ -759,6 +760,8 @@ impl MacOsProvider {
                     name,
                     vendor: "Apple".to_string(),
                     driver_version: MetricValue::available(self.os_version.clone()),
+                    driver_date: MetricValue::not_applicable(),
+                    graphics_api: MetricValue::available("Metal".to_string()),
                     pci_bus_id: MetricValue::not_applicable(),
                     core_count: if soc.gpu_cores > 0 {
                         MetricValue::available(u32::from(soc.gpu_cores))
@@ -787,6 +790,7 @@ impl MacOsProvider {
                     shared_memory_used_bytes: mm
                         .gpu_mem_in_use
                         .map_or_else(MetricValue::temporarily_unavailable, MetricValue::available),
+                    hardware_reserved_memory_bytes: MetricValue::not_applicable(),
                     temperature_celsius: mm
                         .temp
                         .gpu_temp_avg
@@ -818,6 +822,8 @@ impl MacOsProvider {
                     name: gpu.model().unwrap_or("macOS GPU").to_string(),
                     vendor: gpu.vendor().unwrap_or("Apple").to_string(),
                     driver_version: MetricValue::unsupported(),
+                    driver_date: MetricValue::not_applicable(),
+                    graphics_api: MetricValue::available("Metal".to_string()),
                     pci_bus_id: MetricValue::unsupported(),
                     core_count: MetricValue::unsupported(),
                     is_unified_memory: cfg!(target_arch = "aarch64"),
@@ -840,6 +846,7 @@ impl MacOsProvider {
                         .map_or_else(MetricValue::unsupported, MetricValue::available),
                     shared_memory_total_bytes: MetricValue::unsupported(),
                     shared_memory_used_bytes: MetricValue::unsupported(),
+                    hardware_reserved_memory_bytes: MetricValue::not_applicable(),
                     temperature_celsius: MetricValue::unsupported(),
                     power_watts: MetricValue::unsupported(),
                     core_clock_mhz: MetricValue::unsupported(),

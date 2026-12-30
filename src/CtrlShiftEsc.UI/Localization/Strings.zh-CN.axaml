@@ -265,6 +265,9 @@
   <sys:String x:Key="Str.Perf.DriverDate">驱动程序日期</sys:String>
   <sys:String x:Key="Str.Perf.GraphicsApi">图形 API</sys:String>
   <sys:String x:Key="Str.Perf.PhysicalLocation">物理位置</sys:String>
+  <sys:String x:Key="Str.Perf.DirectXVersion">DirectX 版本</sys:String>
+  <sys:String x:Key="Str.Perf.HardwareReservedMemory">为硬件保留的内存</sys:String>
+  <sys:String x:Key="Str.Perf.PciLocationFormat">PCI 总线 {0}、设备 {1}、功能 {2}</sys:String>
   <sys:String x:Key="Str.Perf.SharedNpuMemory">共享 NPU 内存</sys:String>
   <sys:String x:Key="Str.Perf.Engine3D">3D</sys:String>
   <sys:String x:Key="Str.Perf.EngineCopy">复制</sys:String>
