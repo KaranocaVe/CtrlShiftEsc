@@ -4,6 +4,14 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.2](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.1...v0.14.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **release:** stop update-tap from overwriting homebrew-tap README ([bcb2cb3](https://github.com/KaranocaVe/CtrlShiftEsc/commit/bcb2cb32d6aa32889470a5c73f91164550cea932))
+* **ui:** remove non-Win11 notification banner, paused pill, and brand giveaways ([f54d427](https://github.com/KaranocaVe/CtrlShiftEsc/commit/f54d427edeb7499797c8c873034a858865ae59fd))
+
 ## [0.14.1](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.0...v0.14.1) (2026-12-30)
 
 
