@@ -377,19 +377,24 @@ public partial class App : Application
             return;
         }
 
-        int pxW = Math.Max(1, (int)Math.Ceiling(dipSize.Width * 2.0));
-        int pxH = Math.Max(1, (int)Math.Ceiling(dipSize.Height * 2.0));
+        // Render at 3x resolution with 96 DPI so PixelSize == Size (matching NativeIconProvider
+        // bitmaps). Non-96 DPI RenderTargetBitmaps cause Avalonia's Image.Render to pass DIP
+        // sourceRects into pixel-space DrawBitmap, cropping the icon to its top-left quadrant.
+        const double rasterScale = 3.0;
+        int pxW = Math.Max(1, (int)Math.Ceiling(dipSize.Width * rasterScale));
+        int pxH = Math.Max(1, (int)Math.Ceiling(dipSize.Height * rasterScale));
+        var pixelSize = new Size(pxW, pxH);
         var img = new Image
         {
             Source = drawingImage,
-            Width = dipSize.Width,
-            Height = dipSize.Height,
+            Width = pxW,
+            Height = pxH,
             Stretch = Stretch.Uniform,
         };
-        img.Measure(dipSize);
-        img.Arrange(new Rect(dipSize));
+        img.Measure(pixelSize);
+        img.Arrange(new Rect(pixelSize));
 
-        var rtb = new RenderTargetBitmap(new PixelSize(pxW, pxH), new Vector(192, 192));
+        var rtb = new RenderTargetBitmap(new PixelSize(pxW, pxH), new Vector(96, 96));
         rtb.Render(img);
         themeDict[key] = rtb;
         owned.Add(rtb);

@@ -9,6 +9,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.Managed;
@@ -320,6 +321,62 @@ public sealed class PerformanceAndAnimationTests
         Assert.IsAssignableFrom<IImage>(lightGear);
         Assert.IsAssignableFrom<IImage>(darkGear);
         Assert.NotSame(lightGear, darkGear);
+
+        // Pre-rasterized non-Windows stock icons MUST keep 96 DPI (PixelSize == Size) and render
+        // their full uncropped bounds inside <Image Stretch="Uniform"/> (never cropped to top-left 1/4).
+        if (!OperatingSystem.IsWindows())
+        {
+            Bitmap exeBmp = Assert.IsAssignableFrom<Bitmap>(lightExe);
+            Assert.Equal(96.0, exeBmp.Dpi.X, precision: 1);
+            Assert.Equal(96.0, exeBmp.Dpi.Y, precision: 1);
+            Assert.Equal(exeBmp.PixelSize.Width, exeBmp.Size.Width, precision: 1);
+            Assert.Equal(exeBmp.PixelSize.Height, exeBmp.Size.Height, precision: 1);
+
+            Bitmap gearBmp = Assert.IsAssignableFrom<Bitmap>(lightGear);
+            Assert.Equal(96.0, gearBmp.Dpi.X, precision: 1);
+            Assert.Equal(96.0, gearBmp.Dpi.Y, precision: 1);
+
+            // Render CseDefaultExeIcon through an <Image Width="32" Height="32" Stretch="Uniform"/>
+            // and verify the blue inner tile sits centered (NOT pushed into the bottom-right corner).
+            using SKBitmap exeRendered = RenderImageControlToSkBitmap(exeBmp, 32, 32);
+            SKColor centerPx = exeRendered.GetPixel(16, 17);
+            SKColor rightEdgePx = exeRendered.GetPixel(28, 22);
+            Assert.True(centerPx.Blue > centerPx.Red + 80, $"Expected centered blue accent tile in CseDefaultExeIcon, got {centerPx}");
+            Assert.True(rightEdgePx.Red > 180 && rightEdgePx.Green > 180 && rightEdgePx.Blue > 180,
+                $"Expected light window interior near right edge of CseDefaultExeIcon (uncropped), got {rightEdgePx}");
+
+            // Render CseServiceGearIcon through <Image Width="32" Height="32" Stretch="Uniform"/>
+            // and verify BOTH the top-left blue gear and bottom-right gray gear are present.
+            using SKBitmap gearRendered = RenderImageControlToSkBitmap(gearBmp, 32, 32);
+            bool hasBlueTopLeft = false;
+            bool hasGrayBottomRight = false;
+            for (int y = 4; y < 18; y++)
+            {
+                for (int x = 4; x < 18; x++)
+                {
+                    SKColor p = gearRendered.GetPixel(x, y);
+                    if (p.Alpha > 200 && p.Blue > p.Red + 30)
+                    {
+                        hasBlueTopLeft = true;
+                    }
+                }
+            }
+
+            for (int y = 18; y < 30; y++)
+            {
+                for (int x = 18; x < 30; x++)
+                {
+                    SKColor p = gearRendered.GetPixel(x, y);
+                    if (p.Alpha > 200 && Math.Abs(p.Red - p.Blue) < 35 && p.Red > 70 && p.Red < 235)
+                    {
+                        hasGrayBottomRight = true;
+                    }
+                }
+            }
+
+            Assert.True(hasBlueTopLeft, "Expected top-left blue gear in rendered CseServiceGearIcon.");
+            Assert.True(hasGrayBottomRight, "Expected bottom-right gray gear in rendered CseServiceGearIcon (uncropped).");
+        }
 
         Assert.True(app.TryGetResource("CseSectionFontWeight", ThemeVariant.Light, out object? weight));
         Assert.Equal(FontWeight.SemiBold, Assert.IsType<FontWeight>(weight));
@@ -1065,5 +1122,25 @@ public sealed class PerformanceAndAnimationTests
             vm.Dispose();
             DispatcherPump.Flush();
         }
+    }
+
+    private static SKBitmap RenderImageControlToSkBitmap(IImage source, int width, int height)
+    {
+        var img = new Image
+        {
+            Source = source,
+            Width = width,
+            Height = height,
+            Stretch = Stretch.Uniform,
+        };
+        var size = new Size(width, height);
+        img.Measure(size);
+        img.Arrange(new Rect(size));
+        using var rtb = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
+        rtb.Render(img);
+        using var ms = new MemoryStream();
+        rtb.Save(ms, new PngBitmapEncoderOptions());
+        ms.Position = 0;
+        return SKBitmap.Decode(ms);
     }
 }
