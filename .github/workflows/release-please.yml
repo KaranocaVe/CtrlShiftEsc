@@ -94,7 +94,7 @@ jobs:
       pull-requests: write
       id-token: write
       attestations: write
-    uses: ./.github/workflows/release.yml
+    uses: ./.github/workflows/release.yml # zizmor: ignore[self-repository]
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
       ref: ${{ needs.release-please.outputs.sha || github.sha }}
