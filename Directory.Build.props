@@ -17,6 +17,6 @@
     <Copyright>Copyright © 2026 CtrlShiftEsc Contributors</Copyright>
     <RepositoryUrl>https://github.com/KaranocaVe/CtrlShiftEsc</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>0.15.0</Version> <!-- x-release-please-version -->
+    <Version>0.15.1</Version> <!-- x-release-please-version -->
   </PropertyGroup>
 </Project>
