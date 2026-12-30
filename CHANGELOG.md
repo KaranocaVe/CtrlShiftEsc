@@ -4,6 +4,13 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.5](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.4...v0.14.5) (2026-12-30)
+
+
+### Bug Fixes
+
+* **macos:** fix 4x undercount in fast BSD process count via proc_listallpids ([80ec138](https://github.com/KaranocaVe/CtrlShiftEsc/commit/80ec138780c4f69c40c8e5dc1d4c442d837965dc))
+
 ## [0.14.4](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.3...v0.14.4) (2026-12-30)
 
 
