@@ -512,9 +512,9 @@ update-tap version arm64_sha x64_sha tap_repo="KaranocaVe/homebrew-tap":
     trap 'rm -rf "${TMP_TAP}"' EXIT
 
     if [ -n "${HOMEBREW_TAP_TOKEN:-}" ]; then
-      git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${TAP_REPO}.git" "${TMP_TAP}"
+      git clone --depth 1 "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${TAP_REPO}.git" "${TMP_TAP}"
     else
-      gh repo clone "${TAP_REPO}" "${TMP_TAP}"
+      gh repo clone "${TAP_REPO}" "${TMP_TAP}" -- --depth 1
     fi
 
     mkdir -p "${TMP_TAP}/Casks"
@@ -553,34 +553,10 @@ update-tap version arm64_sha x64_sha tap_repo="KaranocaVe/homebrew-tap":
     end
     EOF
 
-    cat > "${TMP_TAP}/README.md" <<'EOF'
-    # KaranocaVe Homebrew Tap
-
-    Official Homebrew Tap for [CtrlShiftEsc](https://github.com/KaranocaVe/CtrlShiftEsc) — Windows 11 Task Manager for macOS.
-
-    ## Install
-
-    ```bash
-    brew install --cask karanocave/tap/ctrlshiftesc
-    ```
-
-    ## Upgrade
-
-    ```bash
-    brew upgrade --cask ctrlshiftesc
-    ```
-
-    ## Uninstall
-
-    ```bash
-    brew uninstall --cask ctrlshiftesc
-    ```
-    EOF
-
     cd "${TMP_TAP}"
     git config user.name "${GIT_AUTHOR_NAME:-github-actions[bot]}"
     git config user.email "${GIT_AUTHOR_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
-    git add Casks/ctrlshiftesc.rb README.md
+    git add Casks/ctrlshiftesc.rb
     if git diff --cached --quiet; then
       echo "Homebrew tap already up to date for v${VERSION}."
       exit 0
