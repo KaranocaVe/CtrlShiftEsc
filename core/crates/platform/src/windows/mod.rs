@@ -91,6 +91,9 @@ pub struct WindowsProvider {
     disk_hw_cache: HashMap<u32, (PhysicalDriveHardwareInfo, Instant)>,
     pagefile_drives_cache: Option<(Option<Vec<String>>, Instant)>,
     service_config_cache: HashMap<String, CachedServiceConfig>,
+    last_process_count: Option<u32>,
+    last_thread_count: Option<u32>,
+    last_handle_count: Option<u64>,
 }
 
 impl WindowsProvider {
@@ -171,6 +174,9 @@ impl WindowsProvider {
             disk_hw_cache: HashMap::new(),
             pagefile_drives_cache: None,
             service_config_cache: HashMap::new(),
+            last_process_count: None,
+            last_thread_count: None,
+            last_handle_count: None,
         })
     }
 
@@ -202,7 +208,7 @@ impl WindowsProvider {
         mask: SamplingMask,
         pdh: &PdhSample,
         perf: Option<&PERFORMANCE_INFORMATION>,
-        nt_proc_count: Option<u32>,
+        nt_totals: Option<(u32, u32, u64)>,
     ) -> CpuSnapshot {
         self.base.refresh_cpu();
         let logical_cores = self.base.logical_cores();
@@ -273,6 +279,34 @@ impl WindowsProvider {
             (MetricValue::unsupported(), MetricValue::unsupported())
         };
 
+        let process_count = perf
+            .map(|p| p.ProcessCount)
+            .filter(|&v| v > 0)
+            .or_else(|| nt_totals.map(|t| t.0).filter(|&v| v > 0))
+            .or(self.last_process_count)
+            .unwrap_or_else(|| u32::try_from(self.base.system.processes().len()).unwrap_or(0));
+        if process_count > 0 {
+            self.last_process_count = Some(process_count);
+        }
+
+        let thread_count = perf
+            .map(|p| p.ThreadCount)
+            .filter(|&v| v > 0)
+            .or_else(|| nt_totals.map(|t| t.1).filter(|&v| v > 0))
+            .or(self.last_thread_count);
+        if let Some(v) = thread_count {
+            self.last_thread_count = Some(v);
+        }
+
+        let handle_count = perf
+            .map(|p| u64::from(p.HandleCount))
+            .filter(|&v| v > 0)
+            .or_else(|| nt_totals.map(|t| t.2).filter(|&v| v > 0))
+            .or(self.last_handle_count);
+        if let Some(v) = handle_count {
+            self.last_handle_count = Some(v);
+        }
+
         CpuSnapshot {
             model_name,
             vendor_id,
@@ -310,16 +344,11 @@ impl WindowsProvider {
             ane_power_watts: MetricValue::not_applicable(),
             dram_power_watts: MetricValue::unsupported(),
             virtualization_enabled: self.static_host_info.virtualization_enabled,
-            process_count: perf
-                .map(|p| p.ProcessCount)
-                .or(nt_proc_count)
-                .unwrap_or_else(|| u32::try_from(self.base.system.processes().len()).unwrap_or(0)),
-            thread_count: perf.map_or_else(MetricValue::temporarily_unavailable, |p| {
-                MetricValue::available(p.ThreadCount)
-            }),
-            handle_or_fd_count: perf.map_or_else(MetricValue::temporarily_unavailable, |p| {
-                MetricValue::available(u64::from(p.HandleCount))
-            }),
+            process_count,
+            thread_count: thread_count
+                .map_or_else(MetricValue::temporarily_unavailable, MetricValue::available),
+            handle_or_fd_count: handle_count
+                .map_or_else(MetricValue::temporarily_unavailable, MetricValue::available),
             uptime_secs: System::uptime().unwrap_or(0),
             load_avg_1m: MetricValue::not_applicable(),
             load_avg_5m: MetricValue::not_applicable(),
@@ -1071,16 +1100,23 @@ impl PlatformProvider for WindowsProvider {
         } else {
             None
         };
-        let nt_proc_count = nt_procs
-            .as_ref()
-            .map(|recs| u32::try_from(recs.len()).unwrap_or(u32::MAX));
+        let nt_totals = nt_procs.as_ref().map(|recs| {
+            let procs = u32::try_from(recs.len()).unwrap_or(u32::MAX);
+            let mut threads: u32 = 0;
+            let mut handles: u64 = 0;
+            for rec in recs {
+                threads = threads.saturating_add(rec.thread_count);
+                handles = handles.saturating_add(u64::from(rec.handle_count));
+            }
+            (procs, threads, handles)
+        });
 
         let compressed_bytes = nt_procs
             .as_deref()
             .and_then(extract_memory_compression_bytes);
 
         let cpu = if mask.intersects(SamplingMask::SYSTEM_SUMMARY | SamplingMask::CPU_CORES) {
-            self.collect_cpu(mask, &pdh_sample, perf_info.as_ref(), nt_proc_count)
+            self.collect_cpu(mask, &pdh_sample, perf_info.as_ref(), nt_totals)
         } else {
             CpuSnapshot::default()
         };

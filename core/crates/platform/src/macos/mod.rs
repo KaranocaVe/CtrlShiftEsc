@@ -22,10 +22,10 @@ use self::ecosystem::{
 };
 use self::iokit_storage::{CachedBlockParent, IoDiskCounters, query_iokit_block_storage_drivers};
 use self::proc_mach::{
-    CacheSizes, RusageError, classify_macos_process_with_cache, map_errno, priority_to_nice,
-    query_proc_bsdinfo, query_proc_rusage_v6, query_proc_taskinfo, read_boot_time_secs,
-    read_cache_sizes, read_mach_vm_stats, read_swap_usage, send_signal, sysctl_i32, sysctl_string,
-    sysctl_u64,
+    CacheSizes, RusageError, classify_macos_process_with_cache, count_macos_processes, map_errno,
+    priority_to_nice, query_proc_bsdinfo, query_proc_rusage_v6, query_proc_taskinfo,
+    read_boot_time_secs, read_cache_sizes, read_mach_processor_set_load_info, read_mach_vm_stats,
+    read_swap_usage, send_signal, sysctl_i32, sysctl_string, sysctl_u64,
 };
 #[cfg(test)]
 use self::proc_mach::{classify_macos_process, is_plist_flag_truthy};
@@ -162,6 +162,9 @@ pub struct MacOsProvider {
     block_parent_cache: HashMap<u64, CachedBlockParent>,
     plist_cache: PlistCache,
     bundle_bg_cache: HashMap<String, bool>,
+    last_process_count: Option<u32>,
+    last_thread_count: Option<u32>,
+    last_open_fd_count: Option<u64>,
 }
 
 impl MacOsProvider {
@@ -236,6 +239,9 @@ impl MacOsProvider {
             block_parent_cache: HashMap::new(),
             plist_cache: PlistCache::default(),
             bundle_bg_cache: HashMap::new(),
+            last_process_count: None,
+            last_thread_count: None,
+            last_open_fd_count: None,
         })
     }
 
@@ -276,6 +282,22 @@ impl MacOsProvider {
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "Apple".to_string());
 
+        let pset_load = read_mach_processor_set_load_info();
+        if let Some((_, threads)) = pset_load {
+            self.last_thread_count = Some(threads);
+        }
+        let live_proc_count = count_macos_processes()
+            .or_else(|| pset_load.map(|(tasks, _)| tasks))
+            .or(self.last_process_count)
+            .unwrap_or_else(|| u32::try_from(self.base.system.processes().len()).unwrap_or(0));
+        if live_proc_count > 0 {
+            self.last_process_count = Some(live_proc_count);
+        }
+        let live_open_fds = sysctl_u64("kern.num_files").filter(|&n| n > 0);
+        if let Some(fds) = live_open_fds {
+            self.last_open_fd_count = Some(fds);
+        }
+
         let mut snap = CpuSnapshot {
             model_name: self.cpu_model.clone(),
             vendor_id,
@@ -311,9 +333,14 @@ impl MacOsProvider {
             virtualization_enabled: self
                 .hv_support
                 .map_or_else(MetricValue::unsupported, MetricValue::available),
-            process_count: u32::try_from(self.base.system.processes().len()).unwrap_or(0),
-            thread_count: MetricValue::temporarily_unavailable(),
-            handle_or_fd_count: MetricValue::temporarily_unavailable(),
+            process_count: live_proc_count,
+            thread_count: pset_load
+                .map(|(_, threads)| threads)
+                .or(self.last_thread_count)
+                .map_or_else(MetricValue::temporarily_unavailable, MetricValue::available),
+            handle_or_fd_count: live_open_fds
+                .or(self.last_open_fd_count)
+                .map_or_else(MetricValue::temporarily_unavailable, MetricValue::available),
             uptime_secs: System::uptime().unwrap_or(0),
             load_avg_1m: MetricValue::unsupported(),
             load_avg_5m: MetricValue::unsupported(),
@@ -1218,12 +1245,21 @@ impl PlatformProvider for MacOsProvider {
         let need_procs = mask.intersects(SamplingMask::PROCESSES | SamplingMask::USERS);
         let processes = if need_procs {
             let (procs, total_threads, total_fds) = self.collect_processes(mask, ctx);
-            cpu.process_count = u32::try_from(procs.len()).unwrap_or(0);
-            if total_threads > 0 {
-                cpu.thread_count = MetricValue::available(total_threads);
+            let proc_count = u32::try_from(procs.len()).unwrap_or(0);
+            if proc_count > 0 {
+                cpu.process_count = proc_count;
+                self.last_process_count = Some(proc_count);
             }
-            if mask.contains(SamplingMask::PROCESS_DETAILS) && total_fds > 0 {
+            if !cpu.thread_count.is_available() && total_threads > 0 {
+                cpu.thread_count = MetricValue::available(total_threads);
+                self.last_thread_count = Some(total_threads);
+            }
+            if !cpu.handle_or_fd_count.is_available()
+                && mask.contains(SamplingMask::PROCESS_DETAILS)
+                && total_fds > 0
+            {
                 cpu.handle_or_fd_count = MetricValue::available(total_fds);
+                self.last_open_fd_count = Some(total_fds);
             }
             procs
         } else {
@@ -1517,6 +1553,10 @@ mod tests {
             Err(e) => panic!("sample failed: {e}"),
         };
         assert!(snap.cpu.logical_cores >= 1);
+        assert!(snap.cpu.process_count > 0);
+        assert!(snap.cpu.thread_count.is_available());
+        assert!(snap.cpu.thread_count.value > 0);
+        assert!(snap.cpu.handle_or_fd_count.is_available());
         assert!(snap.memory.total_bytes > 0);
         assert!(snap.memory.wired_bytes.is_available());
         assert!(snap.memory.compressed_bytes.is_available());

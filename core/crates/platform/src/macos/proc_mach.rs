@@ -5,17 +5,47 @@ use std::path::Path;
 
 use ctrlshiftesc_core::{CoreError, PriorityLevel, ProcessTier};
 use mach2::host_info::{HOST_VM_INFO64_COUNT, host_flavor_t};
-use mach2::kern_return::KERN_SUCCESS;
+use mach2::kern_return::{KERN_SUCCESS, kern_return_t};
 use mach2::mach_host::host_statistics64;
 use mach2::mach_init::mach_host_self;
+use mach2::mach_port::mach_port_deallocate;
+use mach2::mach_types::{host_t, processor_set_name_t};
+use mach2::message::mach_msg_type_number_t;
+use mach2::port::MACH_PORT_NULL;
+use mach2::traps::mach_task_self;
 use mach2::vm_page_size::vm_page_size;
 use mach2::vm_statistics::vm_statistics64_data_t;
+use mach2::vm_types::{integer_t, natural_t};
 use sysctl::Sysctl as _;
 
 /// macOS `RUSAGE_INFO_V6` flavor constant from `<sys/resource.h>`.
 const RUSAGE_INFO_V6: libc::c_int = 6;
 /// macOS `HOST_VM_INFO64` flavor constant from `<mach/host_info.h>`.
 const HOST_VM_INFO64: host_flavor_t = 4;
+/// macOS `PROCESSOR_SET_LOAD_INFO` flavor constant from `<mach/processor_info.h>`.
+const PROCESSOR_SET_LOAD_INFO: libc::c_int = 4;
+
+/// SDK-verified ABI layout of `struct processor_set_load_info` from `<mach/processor_info.h>`.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct ProcessorSetLoadInfo {
+    task_count: libc::c_int,
+    thread_count: libc::c_int,
+    load_average: integer_t,
+    mach_factor: integer_t,
+}
+
+unsafe extern "C" {
+    fn processor_set_default(host: host_t, default_set: *mut processor_set_name_t)
+    -> kern_return_t;
+
+    fn processor_set_statistics(
+        pset: processor_set_name_t,
+        flavor: libc::c_int,
+        info_out: *mut integer_t,
+        info_out_cnt: *mut mach_msg_type_number_t,
+    ) -> kern_return_t;
+}
 
 /// SDK-verified ABI layout of `struct rusage_info_v6` from macOS `<sys/resource.h>`.
 #[repr(C)]
@@ -261,6 +291,64 @@ pub(super) fn read_mach_vm_stats() -> Option<MachVmStats> {
         page_size: ps,
         stats,
     })
+}
+
+/// Queries the default Mach processor set in O(1) (unprivileged, same call as `hostinfo`) to
+/// obtain exact kernel-wide `(task_count, thread_count)` across all tasks including root/SIP.
+pub(super) fn read_mach_processor_set_load_info() -> Option<(u32, u32)> {
+    let mut pset: processor_set_name_t = MACH_PORT_NULL;
+    let mut info = ProcessorSetLoadInfo::default();
+    let mut count = mach_msg_type_number_t::try_from(
+        size_of::<ProcessorSetLoadInfo>() / size_of::<natural_t>(),
+    )
+    .ok()?;
+
+    // SAFETY: mach_host_self, processor_set_default, processor_set_statistics, and
+    // mach_port_deallocate follow XNU Mach port ownership rules; every returned send right is
+    // deallocated before return.
+    let kr = unsafe {
+        let host = mach_host_self();
+        let kr_pset = processor_set_default(host, &raw mut pset);
+        let kr_stats = if kr_pset == KERN_SUCCESS && pset != MACH_PORT_NULL {
+            processor_set_statistics(
+                pset,
+                PROCESSOR_SET_LOAD_INFO,
+                (&raw mut info).cast::<integer_t>(),
+                &raw mut count,
+            )
+        } else {
+            kr_pset
+        };
+
+        let self_task = mach_task_self();
+        if pset != MACH_PORT_NULL {
+            let _ = mach_port_deallocate(self_task, pset);
+        }
+        if host != MACH_PORT_NULL {
+            let _ = mach_port_deallocate(self_task, host);
+        }
+
+        kr_stats
+    };
+
+    if kr != KERN_SUCCESS {
+        return None;
+    }
+
+    let tasks = u32::try_from(info.task_count).ok()?;
+    let threads = u32::try_from(info.thread_count).ok()?;
+    (threads > 0).then_some((tasks, threads))
+}
+
+/// Counts live BSD processes in O(1) via `proc_listallpids(NULL, 0)` without reading process tables.
+pub(super) fn count_macos_processes() -> Option<u32> {
+    // SAFETY: passing a null buffer and length 0 queries the required byte size for all PIDs.
+    let bytes = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
+    if bytes <= 0 {
+        return None;
+    }
+    let count = usize::try_from(bytes).ok()? / size_of::<libc::c_int>();
+    u32::try_from(count).ok().filter(|&n| n > 0)
 }
 
 pub(super) fn sysctl_u64(name: &str) -> Option<u64> {

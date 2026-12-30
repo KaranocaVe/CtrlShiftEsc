@@ -409,6 +409,34 @@ pub(super) fn read_linux_open_fds() -> Option<u64> {
     Some(allocated.saturating_sub(unused))
 }
 
+/// Parses the total kernel schedulable task/thread count (`nr_threads`) from `/proc/loadavg`
+/// field 4 (`<runnable>/<total_threads>`).
+pub(super) fn parse_proc_loadavg_threads(content: &str) -> Option<u32> {
+    let entities = content.split_whitespace().nth(3)?;
+    let (_, total) = entities.split_once('/')?;
+    total.parse::<u32>().ok().filter(|&n| n > 0)
+}
+
+/// Reads total live OS thread count in O(1) from `/proc/loadavg` without scanning `/proc/<pid>`.
+pub(super) fn read_linux_thread_count() -> Option<u32> {
+    let content = fs::read_to_string("/proc/loadavg").ok()?;
+    parse_proc_loadavg_threads(&content)
+}
+
+/// Counts live PID directories in `/proc` without opening per-process files.
+pub(super) fn count_linux_processes() -> Option<u32> {
+    let entries = fs::read_dir("/proc").ok()?;
+    let mut count: u32 = 0;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let bytes = name.as_encoded_bytes();
+        if !bytes.is_empty() && bytes.iter().all(u8::is_ascii_digit) {
+            count = count.saturating_add(1);
+        }
+    }
+    (count > 0).then_some(count)
+}
+
 pub(super) fn read_linux_socket_count() -> Option<u32> {
     let mut sockets = HashSet::new();
     let entries = fs::read_dir("/sys/devices/system/cpu").ok()?;

@@ -187,7 +187,7 @@
           <TextBlock Text="{DynamicResource Str.Perf.LoadAverage}" Classes="kpi-label" />
           <TextBlock Text=":" Classes="kpi-label" />
         </StackPanel>
-        <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding CpuLoadAvgText}" Classes="perf-meta-value" IsVisible="{Binding ShowLoadAvg}" />
+        <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding CpuLoadAvgText}" Classes="perf-meta-value" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CpuLoadAvgText}" IsVisible="{Binding ShowLoadAvg}" />
       </Grid>
     </Grid>
   </Grid>

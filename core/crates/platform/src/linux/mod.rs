@@ -31,12 +31,14 @@ use self::ecosystem::{
 use self::hwmon_drm::{
     collect_linux_gpus, has_awake_nvidia_pci_device, has_drm_gpu_card, read_linux_cpu_temperature,
 };
+#[cfg(test)]
+use self::procfs::parse_proc_loadavg_threads;
 use self::procfs::{
-    CacheSizes, PrevProcIo, ProcStatSnapshot, detect_container_runtime, read_cgroup_memory_limit,
-    read_linux_cache_sizes, read_linux_cpu_flags, read_linux_cpu_max_freqs,
-    read_linux_cpu_model_fallback, read_linux_open_fds, read_linux_socket_count,
-    read_proc_cpuinfo_mhz, read_proc_io, read_proc_stat_fields, read_proc_stat_snapshot,
-    read_sysfs_cpu_freq_mhz,
+    CacheSizes, PrevProcIo, ProcStatSnapshot, count_linux_processes, detect_container_runtime,
+    read_cgroup_memory_limit, read_linux_cache_sizes, read_linux_cpu_flags,
+    read_linux_cpu_max_freqs, read_linux_cpu_model_fallback, read_linux_open_fds,
+    read_linux_socket_count, read_linux_thread_count, read_proc_cpuinfo_mhz, read_proc_io,
+    read_proc_stat_fields, read_proc_stat_snapshot, read_sysfs_cpu_freq_mhz,
 };
 use self::storage::{PrevDiskStat, collect_linux_disks};
 
@@ -70,6 +72,8 @@ pub struct LinuxProvider {
     prev_disks: HashMap<String, PrevDiskStat>,
     prev_proc_io: HashMap<ProcessIdentity, PrevProcIo>,
     proc_meta_cache: HashMap<ProcessIdentity, CachedLinuxProcMeta>,
+    last_process_count: Option<u32>,
+    last_thread_count: Option<u32>,
 }
 
 impl LinuxProvider {
@@ -142,6 +146,8 @@ impl LinuxProvider {
             prev_disks: HashMap::new(),
             prev_proc_io: HashMap::new(),
             proc_meta_cache: HashMap::new(),
+            last_process_count: None,
+            last_thread_count: None,
         })
     }
 
@@ -274,6 +280,17 @@ impl LinuxProvider {
         };
         let open_fds = read_linux_open_fds();
 
+        let live_threads = read_linux_thread_count();
+        if let Some(t) = live_threads {
+            self.last_thread_count = Some(t);
+        }
+        let live_procs = count_linux_processes()
+            .or(self.last_process_count)
+            .unwrap_or_else(|| u32::try_from(self.base.system.processes().len()).unwrap_or(0));
+        if live_procs > 0 {
+            self.last_process_count = Some(live_procs);
+        }
+
         let mut snap = CpuSnapshot {
             model_name,
             vendor_id,
@@ -307,8 +324,10 @@ impl LinuxProvider {
             virtualization_enabled: self
                 .virtualization_enabled
                 .map_or_else(MetricValue::unsupported, MetricValue::available),
-            process_count: u32::try_from(self.base.system.processes().len()).unwrap_or(0),
-            thread_count: MetricValue::temporarily_unavailable(),
+            process_count: live_procs,
+            thread_count: live_threads
+                .or(self.last_thread_count)
+                .map_or_else(MetricValue::temporarily_unavailable, MetricValue::available),
             handle_or_fd_count: open_fds
                 .map_or_else(MetricValue::unsupported, MetricValue::available),
             uptime_secs: System::uptime().unwrap_or(0),
@@ -725,9 +744,14 @@ impl PlatformProvider for LinuxProvider {
         let need_procs = mask.intersects(SamplingMask::PROCESSES | SamplingMask::USERS);
         let processes = if need_procs {
             let (procs, threads) = self.collect_processes(mask, ctx, &proc_gpu_mem);
-            cpu.process_count = u32::try_from(procs.len()).unwrap_or(0);
-            if threads > 0 {
+            let proc_count = u32::try_from(procs.len()).unwrap_or(0);
+            if proc_count > 0 {
+                cpu.process_count = proc_count;
+                self.last_process_count = Some(proc_count);
+            }
+            if !cpu.thread_count.is_available() && threads > 0 {
                 cpu.thread_count = MetricValue::available(threads);
+                self.last_thread_count = Some(threads);
             }
             procs
         } else {
@@ -1008,6 +1032,28 @@ mod tests {
             assert!(f.num_threads >= 1);
             assert!(f.start_time_ticks > 0);
         }
+    }
+
+    #[test]
+    fn parses_proc_loadavg_and_samples_threads_without_processes_mask() {
+        assert_eq!(
+            parse_proc_loadavg_threads("30.35 21.25 18.74 4/1482 99123\n"),
+            Some(1482)
+        );
+        assert_eq!(parse_proc_loadavg_threads("0.10 0.05 0.01 0/0 12"), None);
+        assert!(read_linux_thread_count().is_some_and(|t| t > 0));
+        assert!(count_linux_processes().is_some_and(|p| p > 0));
+
+        let mut provider = LinuxProvider::new().expect("LinuxProvider::new");
+        let snap = provider
+            .sample(
+                SamplingMask::SYSTEM_SUMMARY | SamplingMask::CPU_CORES,
+                &SampleContext::default(),
+            )
+            .expect("summary sample");
+        assert!(snap.cpu.process_count > 0);
+        assert!(snap.cpu.thread_count.is_available());
+        assert!(snap.cpu.thread_count.value > 0);
     }
 
     #[test]
