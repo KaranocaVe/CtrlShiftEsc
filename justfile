@@ -370,11 +370,21 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     ln -s /Applications "${DMG_STAGE}/Applications"
 
     DMG_PATH="${OUT_DIR}/CtrlShiftEsc-${RID}.dmg"
-    rm -f "${DMG_PATH}"
-    hdiutil create -volname "CtrlShiftEsc ${VERSION}" \
-      -srcfolder "${DMG_STAGE}" \
-      -ov -format UDZO \
-      "${DMG_PATH}"
+    for attempt in 1 2 3 4 5; do
+      rm -f "${DMG_PATH}"
+      if hdiutil create -volname "CtrlShiftEsc ${VERSION}" \
+        -srcfolder "${DMG_STAGE}" \
+        -ov -format UDZO \
+        "${DMG_PATH}"; then
+        break
+      fi
+      if [ "${attempt}" -eq 5 ]; then
+        echo "ERROR: hdiutil create failed after 5 attempts" >&2
+        exit 1
+      fi
+      echo "WARN: hdiutil create failed (attempt ${attempt}/5), retrying after Spotlight settle..." >&2
+      sleep 3
+    done
 
     echo "Built macOS DMG:"
     ls -lh "${DMG_PATH}"
@@ -621,7 +631,18 @@ verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify
     }
     trap cleanup EXIT
 
-    hdiutil attach "${DMG}" -noverify -noautoopen -nobrowse -readonly -mountpoint "${MNT_DIR}"
+    for attempt in 1 2 3 4 5; do
+      if hdiutil attach "${DMG}" -noverify -noautoopen -nobrowse -readonly -mountpoint "${MNT_DIR}"; then
+        break
+      fi
+      if [ "${attempt}" -eq 5 ]; then
+        echo "ERROR: hdiutil attach failed after 5 attempts" >&2
+        exit 1
+      fi
+      echo "WARN: hdiutil attach failed (attempt ${attempt}/5), retrying..." >&2
+      hdiutil detach "${MNT_DIR}" -force >/dev/null 2>&1 || true
+      sleep 2
+    done
     if [ ! -d "${MNT_DIR}/CtrlShiftEsc.app" ] || [ ! -L "${MNT_DIR}/Applications" ]; then
       echo "ERROR: DMG layout invalid (expected CtrlShiftEsc.app and Applications symlink)" >&2
       ls -la "${MNT_DIR}" >&2
