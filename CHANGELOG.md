@@ -4,6 +4,19 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.5](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.4...v0.13.5) (2026-12-30)
+
+
+### Bug Fixes
+
+* **ui:** keep headless icon test theme-distinct on Windows ([79a8206](https://github.com/KaranocaVe/CtrlShiftEsc/commit/79a8206f86ba467aedbab00faf798bbd9414707c))
+
+
+### Performance Improvements
+
+* **ui:** eliminate interactive motion jank with in-place virtualization ([01ac5d9](https://github.com/KaranocaVe/CtrlShiftEsc/commit/01ac5d9aa8138f64a0e541a244bd446bd47c1f1d))
+* **ui:** optimize GUI hot paths and complete Avalonia 12 desktop integration ([0532bd3](https://github.com/KaranocaVe/CtrlShiftEsc/commit/0532bd3873a8171c8544e3e3ecebc412d992b0ae))
+
 ## [0.13.4](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.3...v0.13.4) (2026-12-30)
 
 
