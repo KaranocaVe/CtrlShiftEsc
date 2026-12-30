@@ -270,7 +270,7 @@ jobs:
     permissions:
       contents: write
       issues: write
-    uses: ./.github/workflows/verify-release.yml
+    uses: ./.github/workflows/verify-release.yml # zizmor: ignore[self-repository]
     with:
       tag: ${{ needs.verify-tag.outputs.tag }}
       ref: ${{ needs.verify-tag.outputs.checkout_ref }}
