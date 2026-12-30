@@ -102,6 +102,20 @@ public partial class App : Application
                 }
             });
 
+        // Prevent empty/whitespace string bindings (e.g. blank Group/Description/Subtitle) from
+        // opening an empty bordered tooltip pill anywhere in the app.
+        ToolTip.ToolTipOpeningEvent.AddClassHandler<Control>(
+            static (control, e) =>
+            {
+                object? tip = ToolTip.GetTip(control);
+                if (tip is null ||
+                    (tip is string s && string.IsNullOrWhiteSpace(s)) ||
+                    (tip is TextBlock tb && string.IsNullOrWhiteSpace(tb.Text)))
+                {
+                    e.Cancel = true;
+                }
+            });
+
         // Enforce grayscale antialiasing and exact 1-physical-pixel hairlines on EVERY TopLevel
         // (Windows, Dialogs, and PopupRoot windows hosting ToolTips, ContextMenus, MenuFlyouts, and ComboBox popups).
         Control.LoadedEvent.AddClassHandler<TopLevel>(

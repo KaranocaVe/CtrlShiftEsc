@@ -793,9 +793,15 @@ public partial class MainWindow : Window
         }
 
         // Escape: clear search / exit summary view / exit graph summary view / close overlay drawer
+        // Let open MenuFlyouts, ContextMenus, and ComboBox dropdowns consume Escape first!
         if (e.Key == Key.Escape)
         {
-            if (!string.IsNullOrEmpty(_vm.SearchQuery))
+            if (HasOpenPopupOrDropdown(e.Source as Visual))
+            {
+                return;
+            }
+
+            if (_vm.IsSearchEnabled && !string.IsNullOrEmpty(_vm.SearchQuery))
             {
                 _vm.SearchQuery = string.Empty;
                 if (GlobalSearchBox.IsFocused)
@@ -807,7 +813,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (GlobalSearchBox.IsFocused)
+            if (_vm.IsSearchEnabled && GlobalSearchBox.IsFocused)
             {
                 FocusManager?.Focus(null);
                 e.Handled = true;
@@ -1109,5 +1115,47 @@ public partial class MainWindow : Window
         {
             app.ApplyTheme(theme);
         }
+    }
+
+    private bool HasOpenPopupOrDropdown(Visual? eventSource)
+    {
+        static bool IsPopupOrOpenCombo(Visual? visual)
+        {
+            if (visual is null)
+            {
+                return false;
+            }
+
+            if (visual.FindAncestorOfType<MenuFlyoutPresenter>(includeSelf: true) is not null ||
+                visual.FindAncestorOfType<ContextMenu>(includeSelf: true) is not null ||
+                visual.FindAncestorOfType<OverlayPopupHost>(includeSelf: true) is not null ||
+                visual.FindAncestorOfType<PopupRoot>(includeSelf: true) is not null ||
+                visual.FindAncestorOfType<ComboBoxItem>(includeSelf: true) is not null)
+            {
+                return true;
+            }
+
+            return visual.FindAncestorOfType<ComboBox>(includeSelf: true) is { IsDropDownOpen: true };
+        }
+
+        if (IsPopupOrOpenCombo(eventSource) || IsPopupOrOpenCombo(FocusManager?.GetFocusedElement() as Visual))
+        {
+            return true;
+        }
+
+        // MenuFlyout and Settings ComboBox popups host inside this window's OverlayLayer
+        // (ShouldUseOverlayLayer = true), even when keyboard focus remains on the trigger button.
+        if (OverlayLayer.GetOverlayLayer(this) is { } overlayLayer)
+        {
+            foreach (Control child in overlayLayer.Children)
+            {
+                if (child.IsVisible && child is OverlayPopupHost)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

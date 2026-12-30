@@ -472,7 +472,7 @@
                 <TextBlock Text="{Binding ThreadsText}" Classes="detail-metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- 7: Handles / File descriptors -->
-              <Border Classes="detail-cell" Padding="4,0,4,0" ToolTip.Tip="{Binding HandlesTooltip}">
+              <Border Classes="detail-cell" Background="Transparent" Padding="4,0,4,0" ToolTip.Tip="{Binding HandlesTooltip}">
                 <TextBlock Text="{Binding HandlesText}" Classes="detail-metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- 8: Base priority -->

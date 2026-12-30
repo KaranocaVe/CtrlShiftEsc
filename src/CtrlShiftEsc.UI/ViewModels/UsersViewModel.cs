@@ -84,13 +84,28 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
     private bool _suppressScrollAnchor;
     private UserTreeRowViewModel? _pendingAnchorRow;
 
+    private int _rowMetricsVersion;
+
     public event Action<object?>? BeforeRowsReconciled;
     public event Action<object?>? AfterRowsReconciled;
 
     public bool ShouldAnchorBackgroundTick => !_suppressScrollAnchor && SortColumn is "User" or "SessionId" or "Status";
 
+    public int RowMetricsVersion => _rowMetricsVersion;
+
     public double GetRowHeight(object row) =>
         row is UserTreeRowViewModel r ? r.EffectiveRowHeight : 28.0;
+
+    public void UpdateDensityHeights(double userRowHeight, double childRowHeight)
+    {
+        foreach (UserTreeRowViewModel row in _cache.Values)
+        {
+            row.EffectiveRowHeight = row.Depth >= 1 ? childRowHeight : userRowHeight;
+        }
+
+        _rowMetricsVersion++;
+        OnPropertyChanged(nameof(RowMetricsVersion));
+    }
 
     public UsersViewModel(IUiInteractionHost host)
     {

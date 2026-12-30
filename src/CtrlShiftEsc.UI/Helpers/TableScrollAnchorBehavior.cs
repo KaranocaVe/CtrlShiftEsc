@@ -19,6 +19,7 @@ public interface ITreeScrollAnchorSource
     event Action<object?>? AfterRowsReconciled;
     bool ShouldAnchorBackgroundTick { get; }
     double GetRowHeight(object row);
+    int RowMetricsVersion => 0;
 }
 
 /// <summary>

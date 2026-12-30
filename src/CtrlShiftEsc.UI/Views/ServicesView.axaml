@@ -295,7 +295,7 @@
 
         <controls:RecyclingListBox.RowTemplate>
           <DataTemplate x:DataType="vm:ServiceRowViewModel">
-            <controls:FixedColumnsRowPanel ToolTip.Tip="{Binding ReadOnlyTooltip}">
+            <controls:FixedColumnsRowPanel Background="Transparent" ToolTip.Tip="{Binding ReadOnlyTooltip}">
               <!-- 0: Name + double-gear icon -->
               <Border Classes="svc-cell" Padding="4,0,2,0" ClipToBounds="True">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="3">
@@ -309,7 +309,7 @@
                              Text="{Binding Name}"
                              Classes="svc-text"
                              TextTrimming="CharacterEllipsis"
-                             ToolTip.Tip="{Binding Name}" />
+                             ToolTip.Tip="{Binding NameTooltip}" />
                 </Grid>
               </Border>
               <!-- 1: PID -->
@@ -321,7 +321,7 @@
                 <TextBlock Text="{Binding Description}"
                            Classes="svc-text"
                            TextTrimming="CharacterEllipsis"
-                           ToolTip.Tip="{Binding Description}" />
+                           ToolTip.Tip="{Binding DescriptionTooltip}" />
               </Border>
               <!-- 3: Status -->
               <Border Classes="svc-cell" Padding="4,0,4,0">
@@ -334,7 +334,7 @@
                 <TextBlock Text="{Binding GroupText}"
                            Classes="svc-text"
                            TextTrimming="CharacterEllipsis"
-                           ToolTip.Tip="{Binding GroupText}" />
+                           ToolTip.Tip="{Binding GroupTooltip}" />
               </Border>
             </controls:FixedColumnsRowPanel>
           </DataTemplate>

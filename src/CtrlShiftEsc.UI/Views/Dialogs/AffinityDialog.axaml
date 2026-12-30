@@ -36,7 +36,7 @@
                           Classes="dialog-compact"
                           Content="{DynamicResource Str.Dialog.Affinity.AllProcessors}"
                           FontSize="12"
-                          IsThreeState="True"
+                          IsThreeState="False"
                           IsChecked="True"
                           IsCheckedChanged="OnAllCheckChanged" />
               </StackPanel>

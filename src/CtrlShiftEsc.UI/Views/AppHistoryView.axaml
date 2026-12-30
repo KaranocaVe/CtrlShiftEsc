@@ -144,7 +144,7 @@
         </ListBox.ContextMenu>
         <controls:RecyclingListBox.RowTemplate>
           <DataTemplate x:DataType="vm:AppHistoryRowViewModel">
-            <controls:FixedColumnsRowPanel ToolTip.Tip="{Binding RowTooltip}">
+            <controls:FixedColumnsRowPanel Background="Transparent" ToolTip.Tip="{Binding RowTooltip}">
               <!-- Column 0: 16x16 Native App Icon + App Name (198 DIP) -->
               <Border Padding="36,0,8,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"

@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -61,6 +62,8 @@ public sealed class MultiCoreGridControl : Control
 
     private SkiaGridResources? _resources;
     private int _hoveredCoreIndex = -1;
+    private Point _lastPointerPos;
+    private Point _lastCommittedTooltipPos = new(double.NaN, double.NaN);
     private long _lastAutomationUpdateTimestamp;
     private Color? _cachedThemeGridColor;
 
@@ -83,6 +86,11 @@ public sealed class MultiCoreGridControl : Control
     public MultiCoreGridControl()
     {
         ClipToBounds = true;
+        ToolTip.SetShowDelay(this, 400);
+        ToolTip.SetPlacement(this, PlacementMode.Custom);
+        ToolTip.SetCustomPopupPlacementCallback(this, PositionTooltipNearPointer);
+        ToolTip.SetHorizontalOffset(this, 0.0);
+        ToolTip.SetVerticalOffset(this, 0.0);
     }
 
     public IReadOnlyList<RingSeries>? SeriesList
@@ -219,10 +227,21 @@ public sealed class MultiCoreGridControl : Control
     {
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         _cachedThemeGridColor = null;
+        ClearHoverTooltip();
         base.OnDetachedFromVisualTree(e);
 
         var res = Interlocked.Exchange(ref _resources, null);
         res?.Dispose();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == IsVisibleProperty && !change.GetNewValue<bool>())
+        {
+            ClearHoverTooltip();
+        }
     }
 
     protected override void OnGotFocus(FocusChangedEventArgs e)
@@ -231,32 +250,104 @@ public sealed class MultiCoreGridControl : Control
         UpdateAutomationNameIfDue(force: true);
     }
 
+    protected override void OnPointerEntered(PointerEventArgs e)
+    {
+        base.OnPointerEntered(e);
+        UpdatePointerHover(e.GetPosition(this));
+    }
+
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-
-        var series = SeriesList;
-        if (series is null || series.Count == 0)
-        {
-            return;
-        }
-
-        var pos = e.GetPosition(this);
-        var idx = HitTestCoreIndex(pos, Bounds.Size, series.Count, CellSpacing);
-        if (idx != _hoveredCoreIndex)
-        {
-            _hoveredCoreIndex = idx;
-            UpdateHoveredTooltip();
-        }
+        UpdatePointerHover(e.GetPosition(this));
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
+        ClearHoverTooltip();
+    }
 
-        if (_hoveredCoreIndex != -1)
+    private void UpdatePointerHover(Point pos)
+    {
+        var series = SeriesList;
+        if (series is null || series.Count == 0)
         {
-            _hoveredCoreIndex = -1;
+            ClearHoverTooltip();
+            return;
+        }
+
+        var spacing = Math.Clamp(CellSpacing, 0.0, 24.0);
+        var idx = HitTestCoreIndex(pos, Bounds.Size, series.Count, spacing);
+        if (idx < 0)
+        {
+            ClearHoverTooltip();
+            return;
+        }
+
+        _lastPointerPos = pos;
+        bool cellChanged = idx != _hoveredCoreIndex;
+        _hoveredCoreIndex = idx;
+
+        if (cellChanged)
+        {
+            UpdateHoveredTooltip();
+            CommitTooltipPointerPosition(pos);
+        }
+        else if (!ToolTip.GetIsOpen(this) && HasMovedEnoughForReposition(pos))
+        {
+            // Keep pre-open target synced with the resting cursor so the popup appears
+            // directly beneath the pointer when ShowDelay elapses.
+            CommitTooltipPointerPosition(pos);
+        }
+    }
+
+    private bool HasMovedEnoughForReposition(Point pos)
+    {
+        if (double.IsNaN(_lastCommittedTooltipPos.X) || double.IsNaN(_lastCommittedTooltipPos.Y))
+        {
+            return true;
+        }
+
+        return Math.Abs(pos.X - _lastCommittedTooltipPos.X) >= 2.0 ||
+               Math.Abs(pos.Y - _lastCommittedTooltipPos.Y) >= 2.0;
+    }
+
+    private void CommitTooltipPointerPosition(Point pos)
+    {
+        double rx = Math.Round(Math.Clamp(pos.X, 0.0, Math.Max(0.0, Bounds.Width)));
+        double ry = Math.Round(Math.Clamp(pos.Y, 0.0, Math.Max(0.0, Bounds.Height)));
+        _lastCommittedTooltipPos = new Point(rx, ry);
+        ToolTip.SetHorizontalOffset(this, rx);
+        ToolTip.SetVerticalOffset(this, ry);
+    }
+
+    private void PositionTooltipNearPointer(CustomPopupPlacement placement)
+    {
+        double x = Math.Clamp(_lastPointerPos.X, 0.0, Math.Max(0.0, Bounds.Width));
+        double y = Math.Clamp(_lastPointerPos.Y, 0.0, Math.Max(0.0, Bounds.Height));
+        placement.AnchorRectangle = new Rect(
+            placement.AnchorRectangle.X + x,
+            placement.AnchorRectangle.Y + y,
+            1.0,
+            20.0);
+        placement.Anchor = PopupAnchor.BottomLeft;
+        placement.Gravity = PopupGravity.BottomRight;
+        placement.Offset = default;
+        placement.ConstraintAdjustment =
+            PopupPositionerConstraintAdjustment.FlipY |
+            PopupPositionerConstraintAdjustment.SlideX |
+            PopupPositionerConstraintAdjustment.SlideY;
+    }
+
+    private void ClearHoverTooltip()
+    {
+        bool hadHover = _hoveredCoreIndex != -1 || ToolTip.GetTip(this) is not null || ToolTip.GetIsOpen(this);
+        _hoveredCoreIndex = -1;
+        _lastCommittedTooltipPos = new Point(double.NaN, double.NaN);
+        if (hadHover)
+        {
+            ToolTip.SetIsOpen(this, false);
             ToolTip.SetTip(this, null);
         }
     }
@@ -340,6 +431,7 @@ public sealed class MultiCoreGridControl : Control
         var series = SeriesList;
         if (series is null || _hoveredCoreIndex < 0 || _hoveredCoreIndex >= series.Count)
         {
+            ClearHoverTooltip();
             return;
         }
 
@@ -396,13 +488,14 @@ public sealed class MultiCoreGridControl : Control
         return (rows, cols);
     }
 
-    private static int HitTestCoreIndex(Point pos, Size size, int count, double spacing)
+    internal static int HitTestCoreIndex(Point pos, Size size, int count, double spacing)
     {
         if (size.Width <= 1.0 || size.Height <= 1.0 || count <= 0)
         {
             return -1;
         }
 
+        spacing = Math.Clamp(spacing, 0.0, 24.0);
         var (rows, cols) = ComputeGridDimensions(count, size.Width / size.Height);
         if (cols > 8)
         {

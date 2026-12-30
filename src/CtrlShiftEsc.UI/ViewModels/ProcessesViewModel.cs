@@ -35,13 +35,39 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
     private bool _suppressScrollAnchor;
     private ProcessRowViewModel? _pendingAnchorRow;
 
+    private int _rowMetricsVersion;
+
     public event Action<object?>? BeforeRowsReconciled;
     public event Action<object?>? AfterRowsReconciled;
 
     public bool ShouldAnchorBackgroundTick => !_suppressScrollAnchor && SortColumn is "Name" or "Status";
 
+    public int RowMetricsVersion => _rowMetricsVersion;
+
     public double GetRowHeight(object row) =>
         row is ProcessRowViewModel r ? r.EffectiveRowHeight : 28.0;
+
+    public void UpdateDensityHeights(double parentRowHeight, double childRowHeight)
+    {
+        foreach (ProcessRowViewModel row in _rowCache.Values)
+        {
+            if (!row.IsTierHeader)
+            {
+                row.EffectiveRowHeight = row.Depth >= 1 ? childRowHeight : parentRowHeight;
+            }
+        }
+
+        foreach (ProcessRowViewModel row in _singleProcessRowCache.Values)
+        {
+            if (!row.IsTierHeader)
+            {
+                row.EffectiveRowHeight = row.Depth >= 1 ? childRowHeight : parentRowHeight;
+            }
+        }
+
+        _rowMetricsVersion++;
+        OnPropertyChanged(nameof(RowMetricsVersion));
+    }
 
     public ProcessesViewModel(IUiInteractionHost host)
     {

@@ -113,8 +113,8 @@ public partial class AffinityDialog : Window
         }
 
         _syncing = true;
-        // Clicking from indeterminate resolves to checked; clicking checked unchecks all.
-        bool target = AllProcessorsCheck.IsChecked != false;
+        // Clicking when all cores are checked unchecks all; clicking when unchecked or indeterminate checks all.
+        bool target = !_coreBoxes.All(c => c.IsChecked == true);
         AllProcessorsCheck.IsChecked = target;
         foreach (CheckBox cb in _coreBoxes)
         {

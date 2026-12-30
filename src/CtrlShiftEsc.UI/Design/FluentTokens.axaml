@@ -553,8 +553,8 @@
       <SolidColorBrush x:Key="CseRowSelectedHoverOverlayBrush" Color="#0CFFFFFF" />
       <SolidColorBrush x:Key="CseDetailsRowHoverBgBrush" Color="#FF1D2E3B" />
       <SolidColorBrush x:Key="CseDetailsRowSelectedBgBrush" Color="#FF143047" />
-      <SolidColorBrush x:Key="CseDetailsRowSelectedBorderBrush" Color="#FF000000" />
-      <SolidColorBrush x:Key="CseDetailsRowSelectedHoverBorderBrush" Color="#FF000000" />
+      <SolidColorBrush x:Key="CseDetailsRowSelectedBorderBrush" Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="CseDetailsRowSelectedHoverBorderBrush" Color="#FFFFFFFF" />
       <SolidColorBrush x:Key="CseDetailsHeaderDividerBrush" Color="#FF636363" />
       <SolidColorBrush x:Key="CseDetailsHeaderHoverBgBrush" Color="#FF3A3A3A" />
       <SolidColorBrush x:Key="CseDetailsHeaderPressedBgBrush" Color="#FF4A4A4A" />

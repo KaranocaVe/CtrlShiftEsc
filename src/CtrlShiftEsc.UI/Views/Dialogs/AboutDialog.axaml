@@ -42,7 +42,7 @@
                      Foreground="{DynamicResource CseTextPrimaryBrush}" />
 
           <!-- Technical Environment Summary -->
-          <Border Background="{DynamicResource CseCardBackgroundBrush}"
+          <Border Background="{DynamicResource CseCardSecondaryBrush}"
                   BorderBrush="{DynamicResource CseCardStrokeBrush}"
                   BorderThickness="{DynamicResource CseHairlineThickness}"
                   CornerRadius="4"

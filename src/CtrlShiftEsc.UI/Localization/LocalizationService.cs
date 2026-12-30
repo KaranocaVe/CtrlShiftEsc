@@ -185,14 +185,15 @@ public sealed class LocalizationService
     }
 
     /// <summary>
-    /// Returns the localized explanatory tooltip for a non-Available <see cref="MetricAvailability"/> state.
+    /// Returns the localized explanatory tooltip for a non-Available <see cref="MetricAvailability"/> state,
+    /// or <c>null</c> when the metric is <see cref="MetricAvailability.Available"/> so no blank tooltip opens.
     /// </summary>
-    public string GetAvailabilityTooltip(MetricAvailability availability)
+    public string? GetAvailabilityTooltip(MetricAvailability availability)
     {
         string[] table = Volatile.Read(ref _availabilityTooltips);
         return availability switch
         {
-            MetricAvailability.Available => string.Empty,
+            MetricAvailability.Available => null,
             MetricAvailability.Unsupported => table[1],
             MetricAvailability.PermissionDenied => table[2],
             MetricAvailability.TemporarilyUnavailable => table[3],
@@ -501,9 +502,10 @@ public static class MetricFormatter
         availability == MetricAvailability.Available ? string.Empty : UnavailableDash;
 
     /// <summary>
-    /// Returns the localized explanatory tooltip for a <see cref="MetricAvailability"/> value.
+    /// Returns the localized explanatory tooltip for a <see cref="MetricAvailability"/> value,
+    /// or <c>null</c> for <see cref="MetricAvailability.Available"/>.
     /// </summary>
-    public static string FormatAvailabilityTooltip(MetricAvailability availability) =>
+    public static string? FormatAvailabilityTooltip(MetricAvailability availability) =>
         LocalizationService.Instance.GetAvailabilityTooltip(availability);
 
     /// <summary>

@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -57,6 +58,8 @@ public sealed class MemoryCompositionBar : Control
         AvaloniaProperty.Register<MemoryCompositionBar, IBrush?>(nameof(CanvasFill));
 
     private int _hoveredSegment = -1;
+    private Point _lastPointerPos;
+    private Point _lastCommittedTooltipPos = new(double.NaN, double.NaN);
     private long _lastAutomationUpdateMs;
     private Color _cachedAccentColor;
     private double _cachedStrokeWidth;
@@ -84,6 +87,10 @@ public sealed class MemoryCompositionBar : Control
         MinHeight = DefaultBarHeight;
         ClipToBounds = true;
         ToolTip.SetShowDelay(this, 400);
+        ToolTip.SetPlacement(this, PlacementMode.Custom);
+        ToolTip.SetCustomPopupPlacementCallback(this, PositionTooltipNearPointer);
+        ToolTip.SetHorizontalOffset(this, 0.0);
+        ToolTip.SetVerticalOffset(this, 0.0);
     }
 
     public ulong InUseBytes
@@ -172,6 +179,7 @@ public sealed class MemoryCompositionBar : Control
         }
 
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
+        ClearHoverTooltip();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -192,6 +200,12 @@ public sealed class MemoryCompositionBar : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+
+        if (change.Property == IsVisibleProperty && !change.GetNewValue<bool>())
+        {
+            ClearHoverTooltip();
+            return;
+        }
 
         if (change.Property == InUseBytesProperty ||
             change.Property == CompressedBytesProperty ||
@@ -214,26 +228,94 @@ public sealed class MemoryCompositionBar : Control
         }
     }
 
+    protected override void OnPointerEntered(PointerEventArgs e)
+    {
+        base.OnPointerEntered(e);
+        UpdatePointerHover(e.GetPosition(this));
+    }
+
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-
-        var pos = e.GetPosition(this);
-        var segment = HitTestSegment(pos.X, Bounds.Width);
-        if (segment != _hoveredSegment)
-        {
-            _hoveredSegment = segment;
-            UpdateSegmentTooltip(segment);
-        }
+        UpdatePointerHover(e.GetPosition(this));
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
+        ClearHoverTooltip();
+    }
 
-        if (_hoveredSegment != -1)
+    private void UpdatePointerHover(Point pos)
+    {
+        var segment = HitTestSegment(pos.X, Bounds.Width);
+        if (segment < 0)
         {
-            _hoveredSegment = -1;
+            ClearHoverTooltip();
+            return;
+        }
+
+        _lastPointerPos = pos;
+        bool segChanged = segment != _hoveredSegment;
+        _hoveredSegment = segment;
+
+        if (segChanged)
+        {
+            UpdateSegmentTooltip(segment);
+            CommitTooltipPointerPosition(pos);
+        }
+        else if (!ToolTip.GetIsOpen(this) && HasMovedEnoughForReposition(pos))
+        {
+            CommitTooltipPointerPosition(pos);
+        }
+    }
+
+    private bool HasMovedEnoughForReposition(Point pos)
+    {
+        if (double.IsNaN(_lastCommittedTooltipPos.X) || double.IsNaN(_lastCommittedTooltipPos.Y))
+        {
+            return true;
+        }
+
+        return Math.Abs(pos.X - _lastCommittedTooltipPos.X) >= 2.0 ||
+               Math.Abs(pos.Y - _lastCommittedTooltipPos.Y) >= 2.0;
+    }
+
+    private void CommitTooltipPointerPosition(Point pos)
+    {
+        double rx = Math.Round(Math.Clamp(pos.X, 0.0, Math.Max(0.0, Bounds.Width)));
+        double ry = Math.Round(Math.Clamp(pos.Y, 0.0, Math.Max(0.0, Bounds.Height)));
+        _lastCommittedTooltipPos = new Point(rx, ry);
+        ToolTip.SetHorizontalOffset(this, rx);
+        ToolTip.SetVerticalOffset(this, ry);
+    }
+
+    private void PositionTooltipNearPointer(CustomPopupPlacement placement)
+    {
+        double x = Math.Clamp(_lastPointerPos.X, 0.0, Math.Max(0.0, Bounds.Width));
+        double y = Math.Clamp(_lastPointerPos.Y, 0.0, Math.Max(0.0, Bounds.Height));
+        placement.AnchorRectangle = new Rect(
+            placement.AnchorRectangle.X + x,
+            placement.AnchorRectangle.Y + y,
+            1.0,
+            20.0);
+        placement.Anchor = PopupAnchor.BottomLeft;
+        placement.Gravity = PopupGravity.BottomRight;
+        placement.Offset = default;
+        placement.ConstraintAdjustment =
+            PopupPositionerConstraintAdjustment.FlipY |
+            PopupPositionerConstraintAdjustment.SlideX |
+            PopupPositionerConstraintAdjustment.SlideY;
+    }
+
+    private void ClearHoverTooltip()
+    {
+        bool hadHover = _hoveredSegment != -1 || ToolTip.GetTip(this) is not null || ToolTip.GetIsOpen(this);
+        _hoveredSegment = -1;
+        _lastCommittedTooltipPos = new Point(double.NaN, double.NaN);
+        if (hadHover)
+        {
+            ToolTip.SetIsOpen(this, false);
             ToolTip.SetTip(this, null);
         }
     }
@@ -279,52 +361,22 @@ public sealed class MemoryCompositionBar : Control
         var innerWidth = Math.Max(0.0, width - (borderThickness * 2.0));
         var innerHeight = Math.Max(0.0, height - (borderThickness * 2.0));
 
-        Span<double> widths = stackalloc double[4];
-        ComputeSegmentWidths(innerWidth, widths);
-
-        // Compute snapped boundary X coordinates with >= 2.5 DIP minimum separation between
-        // consecutive 1.0 DIP dividers so narrow Modified or Free segments never collapse into
-        // a thick double-width blue block (matches Win11 25H2 Task Manager rendering).
-        const double minGap = 2.5;
-        bool hasSeg0 = widths[0] > 0.0;
-        bool hasSeg1 = widths[1] > 0.0;
-        bool hasSeg2 = widths[2] > 0.0;
-        bool hasSeg3 = widths[3] > 0.0;
-
-        double maxDividerX = innerLeft + innerWidth - minGap;
-        double minDividerX = innerLeft + minGap;
-
-        double b1 = innerLeft + widths[0];
-        double b2 = b1 + widths[1];
-        double b3 = b2 + widths[2];
-
-        double Snap(double x) => Math.Floor(x * scale) / scale;
-
-        double d1 = hasSeg0 && (hasSeg1 || hasSeg2 || hasSeg3) ? Math.Clamp(Snap(b1), minDividerX, maxDividerX) : -1.0;
-        double d2 = (hasSeg0 || hasSeg1) && hasSeg1 && (hasSeg2 || hasSeg3) ? Math.Clamp(Snap(b2), minDividerX, maxDividerX) : -1.0;
-        double d3 = (hasSeg0 || hasSeg1 || hasSeg2) && hasSeg3 ? Math.Clamp(Snap(b3), minDividerX, maxDividerX) : -1.0;
-
-        // Enforce forward spacing (d1 -> d2 -> d3) and backward right-edge clearance
-        if (d1 >= 0 && d2 >= 0 && d2 < d1 + minGap)
-        {
-            d2 = Math.Min(maxDividerX, d1 + minGap);
-        }
-
-        if (d3 >= 0)
-        {
-            double prev = d2 >= 0 ? d2 : d1;
-            if (prev >= 0 && d3 < prev + minGap)
-            {
-                d3 = Math.Min(maxDividerX, prev + minGap);
-            }
-        }
+        DividerLayout layout = ComputeDividerLayout(
+            innerLeft,
+            innerWidth,
+            scale,
+            InUseBytes,
+            ModifiedBytes,
+            StandbyBytes,
+            FreeBytes,
+            EffectiveTotal());
 
         // Win11 25H2 shades BOTH In-use (segment 0) AND Modified (segment 1) with the soft Memory
         // area fill (#FFC9E1FF Light / #FF0F1D34 Dark); Standby and Free remain clean page canvas.
-        if (hasSeg0 || hasSeg1)
+        if (layout.HasSeg0 || layout.HasSeg1)
         {
-            double fillRight = hasSeg2 || hasSeg3
-                ? (d2 >= 0 ? d2 : (d1 >= 0 ? d1 : innerLeft + innerWidth))
+            double fillRight = layout.HasSeg2 || layout.HasSeg3
+                ? (layout.D2 >= 0 ? layout.D2 : (layout.D1 >= 0 ? layout.D1 : innerLeft + innerWidth))
                 : innerLeft + innerWidth;
             if (fillRight > innerLeft)
             {
@@ -333,19 +385,19 @@ public sealed class MemoryCompositionBar : Control
         }
 
         // Draw crisp 1.0 DIP vertical segment dividers in 100% opaque AccentColor
-        if (d1 >= 0)
+        if (layout.D1 >= 0)
         {
-            context.DrawLine(dividerPen, new Point(d1 + halfBorder, innerTop), new Point(d1 + halfBorder, innerTop + innerHeight));
+            context.DrawLine(dividerPen, new Point(layout.D1 + halfBorder, innerTop), new Point(layout.D1 + halfBorder, innerTop + innerHeight));
         }
 
-        if (d2 >= 0 && (d1 < 0 || d2 >= d1 + 1.5))
+        if (layout.D2 >= 0 && (layout.D1 < 0 || layout.D2 >= layout.D1 + 1.5))
         {
-            context.DrawLine(dividerPen, new Point(d2 + halfBorder, innerTop), new Point(d2 + halfBorder, innerTop + innerHeight));
+            context.DrawLine(dividerPen, new Point(layout.D2 + halfBorder, innerTop), new Point(layout.D2 + halfBorder, innerTop + innerHeight));
         }
 
-        if (d3 >= 0 && (d2 < 0 || d3 >= d2 + 1.5) && (d1 < 0 || d3 >= d1 + 1.5))
+        if (layout.D3 >= 0 && (layout.D2 < 0 || layout.D3 >= layout.D2 + 1.5) && (layout.D1 < 0 || layout.D3 >= layout.D1 + 1.5))
         {
-            context.DrawLine(dividerPen, new Point(d3 + halfBorder, innerTop), new Point(d3 + halfBorder, innerTop + innerHeight));
+            context.DrawLine(dividerPen, new Point(layout.D3 + halfBorder, innerTop), new Point(layout.D3 + halfBorder, innerTop + innerHeight));
         }
 
         // Crisp 100% opaque 1.0 DIP outer frame
@@ -363,30 +415,103 @@ public sealed class MemoryCompositionBar : Control
         return Math.Max(TotalBytes, sum);
     }
 
-    private void ComputeSegmentWidths(double availableWidth, Span<double> widths)
+    internal readonly record struct DividerLayout(
+        bool HasSeg0,
+        bool HasSeg1,
+        bool HasSeg2,
+        bool HasSeg3,
+        double D1,
+        double D2,
+        double D3);
+
+    /// <summary>
+    /// Computes pixel-snapped divider coordinates with both forward (<c>d1 -> d2 -> d3</c>) and
+    /// backward (<c>d3 -> d2 -> d1</c>) <c>minGap</c> clearance so narrow segments remain distinct
+    /// and <see cref="Render"/> and <see cref="HitTestSegment"/> agree on every pixel.
+    /// </summary>
+    internal static DividerLayout ComputeDividerLayout(
+        double innerLeft,
+        double innerWidth,
+        double scale,
+        ulong inUseBytes,
+        ulong modifiedBytes,
+        ulong standbyBytes,
+        ulong freeBytes,
+        ulong totalBytes)
     {
-        widths.Clear();
-        if (availableWidth <= 0.0)
+        if (innerWidth <= 0.0)
         {
-            return;
+            return new DividerLayout(false, false, false, false, -1.0, -1.0, -1.0);
         }
 
-        var total = EffectiveTotal();
-        if (total == 0)
+        Span<double> widths = stackalloc double[4];
+        if (totalBytes == 0)
         {
-            widths[3] = availableWidth;
-            return;
+            widths[3] = innerWidth;
+        }
+        else
+        {
+            double totalD = totalBytes;
+            widths[0] = innerWidth * (inUseBytes / totalD);
+            widths[1] = innerWidth * (modifiedBytes / totalD);
+            widths[2] = innerWidth * (standbyBytes / totalD);
+            widths[3] = Math.Max(0.0, innerWidth - (widths[0] + widths[1] + widths[2]));
         }
 
-        double totalD = total;
-        widths[0] = availableWidth * (InUseBytes / totalD);
-        widths[1] = availableWidth * (ModifiedBytes / totalD);
-        widths[2] = availableWidth * (StandbyBytes / totalD);
-        var used = widths[0] + widths[1] + widths[2];
-        widths[3] = Math.Max(0.0, availableWidth - used);
+        bool hasSeg0 = widths[0] > 0.0;
+        bool hasSeg1 = widths[1] > 0.0;
+        bool hasSeg2 = widths[2] > 0.0;
+        bool hasSeg3 = widths[3] > 0.0;
+
+        double safeScale = double.IsFinite(scale) && scale > 0.0 ? scale : 1.0;
+        const double minGap = 2.5;
+        double minDividerX = innerLeft + minGap;
+        double maxDividerX = Math.Max(minDividerX, innerLeft + innerWidth - minGap);
+
+        double b1 = innerLeft + widths[0];
+        double b2 = b1 + widths[1];
+        double b3 = b2 + widths[2];
+
+        double Snap(double x) => Math.Floor(x * safeScale) / safeScale;
+
+        double d1 = hasSeg0 && (hasSeg1 || hasSeg2 || hasSeg3) ? Math.Clamp(Snap(b1), minDividerX, maxDividerX) : -1.0;
+        double d2 = (hasSeg0 || hasSeg1) && hasSeg1 && (hasSeg2 || hasSeg3) ? Math.Clamp(Snap(b2), minDividerX, maxDividerX) : -1.0;
+        double d3 = (hasSeg0 || hasSeg1 || hasSeg2) && hasSeg3 ? Math.Clamp(Snap(b3), minDividerX, maxDividerX) : -1.0;
+
+        // Forward spacing pass (d1 -> d2 -> d3)
+        if (d1 >= 0 && d2 >= 0 && d2 < d1 + minGap)
+        {
+            d2 = Math.Min(maxDividerX, d1 + minGap);
+        }
+
+        if (d3 >= 0)
+        {
+            double prev = d2 >= 0 ? d2 : d1;
+            if (prev >= 0 && d3 < prev + minGap)
+            {
+                d3 = Math.Min(maxDividerX, prev + minGap);
+            }
+        }
+
+        // Backward right-edge clearance pass (d3 -> d2 -> d1) so high InUse never crushes Modified/Free dividers
+        if (d3 >= 0 && d2 >= 0 && d2 > d3 - minGap)
+        {
+            d2 = Math.Max(minDividerX, d3 - minGap);
+        }
+
+        if (d1 >= 0)
+        {
+            double next = d2 >= 0 ? d2 : d3;
+            if (next >= 0 && d1 > next - minGap)
+            {
+                d1 = Math.Max(minDividerX, next - minGap);
+            }
+        }
+
+        return new DividerLayout(hasSeg0, hasSeg1, hasSeg2, hasSeg3, d1, d2, d3);
     }
 
-    private int HitTestSegment(double x, double totalWidth)
+    internal int HitTestSegment(double x, double totalWidth)
     {
         var innerWidth = Math.Max(0.0, totalWidth - 2.0);
         if (innerWidth <= 0.0 || x < 1.0 || x > totalWidth - 1.0)
@@ -394,21 +519,41 @@ public sealed class MemoryCompositionBar : Control
             return -1;
         }
 
-        Span<double> widths = stackalloc double[4];
-        ComputeSegmentWidths(innerWidth, widths);
+        DividerLayout layout = ComputeDividerLayout(
+            1.0,
+            innerWidth,
+            _renderScaling,
+            InUseBytes,
+            ModifiedBytes,
+            StandbyBytes,
+            FreeBytes,
+            EffectiveTotal());
 
-        var localX = x - 1.0;
-        var acc = 0.0;
-        for (var i = 0; i < 4; i++)
+        if (layout.HasSeg0 && (layout.D1 < 0 || x <= layout.D1))
         {
-            acc += widths[i];
-            if (localX <= acc && widths[i] > 0.0)
-            {
-                return i;
-            }
+            return 0;
         }
 
-        return 3;
+        if (layout.HasSeg1 && (layout.D2 < 0 || x <= layout.D2))
+        {
+            return 1;
+        }
+
+        if (layout.HasSeg2 && (layout.D3 < 0 || x <= layout.D3))
+        {
+            return 2;
+        }
+
+        if (layout.HasSeg3)
+        {
+            return 3;
+        }
+
+        // Fallback to the last non-empty segment rather than hardcoding Free (3).
+        if (layout.HasSeg2) return 2;
+        if (layout.HasSeg1) return 1;
+        if (layout.HasSeg0) return 0;
+        return -1;
     }
 
     private void UpdateSegmentTooltip(int segmentIndex)

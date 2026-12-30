@@ -34,6 +34,9 @@ public sealed partial class ServiceRowViewModel : ObservableObject
     [ObservableProperty] private bool _canStop;
     [ObservableProperty] private bool _canRestart;
     [ObservableProperty] private string? _readOnlyTooltip;
+    [ObservableProperty] private string? _nameTooltip;
+    [ObservableProperty] private string? _descriptionTooltip;
+    [ObservableProperty] private string? _groupTooltip;
 
     public ServiceInfo? Raw { get; set; }
     public int SortStatusRank { get; set; }
@@ -565,6 +568,9 @@ public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnc
                     ? loc.GetString("Str.Services.SipProtectedTooltip", "Protected by macOS System Integrity Protection (SIP); read-only.")
                     : loc.GetString("Str.Services.ReadOnlyTooltip", "Administrator privileges are required to control this service."))
                 : null;
+            row.NameTooltip = CombineCellTooltip(row.Name, row.ReadOnlyTooltip);
+            row.DescriptionTooltip = CombineCellTooltip(row.Description, row.ReadOnlyTooltip);
+            row.GroupTooltip = CombineCellTooltip(row.GroupText, row.ReadOnlyTooltip);
             desired.Add(row);
         }
 
@@ -744,6 +750,23 @@ public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnc
             "loaded (idle)" or "loaded/idle" or "idle" or "loaded" => loc.GetString("Str.Status.LoadedIdle", "Loaded (Idle)"),
             _ => string.IsNullOrWhiteSpace(status) ? string.Empty : status,
         };
+    }
+
+    private static string? CombineCellTooltip(string? cellText, string? readOnlyTooltip)
+    {
+        bool hasCell = !string.IsNullOrWhiteSpace(cellText);
+        bool hasRo = !string.IsNullOrWhiteSpace(readOnlyTooltip);
+        if (hasCell && hasRo)
+        {
+            return $"{cellText}\n{readOnlyTooltip}";
+        }
+
+        if (hasCell)
+        {
+            return cellText;
+        }
+
+        return hasRo ? readOnlyTooltip : null;
     }
 
     private void NotifySortProperties()

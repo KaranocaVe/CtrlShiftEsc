@@ -356,6 +356,8 @@ public sealed class TelemetryChartControl : Control
     {
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         _cachedThemeGridColor = null;
+        _isPointerOver = false;
+        _lastHoverSlot = -1;
         base.OnDetachedFromVisualTree(e);
 
         var res = Interlocked.Exchange(ref _resources, null);
@@ -365,6 +367,14 @@ public sealed class TelemetryChartControl : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+
+        if ((change.Property == ShowHoverCrosshairProperty && !change.GetNewValue<bool>()) ||
+            (change.Property == IsSparklineProperty && change.GetNewValue<bool>()) ||
+            (change.Property == IsVisibleProperty && !change.GetNewValue<bool>()))
+        {
+            _isPointerOver = false;
+            _lastHoverSlot = -1;
+        }
 
         if (change.Property == PrimarySeriesProperty ||
             change.Property == SecondarySeriesProperty ||

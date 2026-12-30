@@ -42,6 +42,7 @@ public sealed class InPlaceVirtualizingStackPanel : VirtualizingPanel
 
     private double[] _itemTops = [];
     private int _cachedItemCount = -1;
+    private int _cachedMetricsVersion = -1;
     private bool _heightsDirty = true;
     private double _fallbackRowHeight = 28.0;
 
@@ -837,7 +838,10 @@ public sealed class InPlaceVirtualizingStackPanel : VirtualizingPanel
     private void EnsureItemTops(IReadOnlyList<object?> items)
     {
         int count = items.Count;
-        if (!_heightsDirty && _cachedItemCount == count)
+        ITreeScrollAnchorSource? anchorSource = ItemsControl?.DataContext as ITreeScrollAnchorSource;
+        int metricsVersion = anchorSource?.RowMetricsVersion ?? 0;
+
+        if (!_heightsDirty && _cachedItemCount == count && _cachedMetricsVersion == metricsVersion)
         {
             // Fast sanity check in case density changed without explicit InvalidateRowMetrics call.
             double firstH = ResolveItemHeight(items, 0);
@@ -853,7 +857,6 @@ public sealed class InPlaceVirtualizingStackPanel : VirtualizingPanel
             _itemTops = new double[nextCap];
         }
 
-        ITreeScrollAnchorSource? anchorSource = ItemsControl?.DataContext as ITreeScrollAnchorSource;
         double uniformFallback = GetUniformRowHeightFallback();
 
         double y = 0.0;
@@ -875,6 +878,7 @@ public sealed class InPlaceVirtualizingStackPanel : VirtualizingPanel
         }
 
         _cachedItemCount = count;
+        _cachedMetricsVersion = metricsVersion;
         _heightsDirty = false;
     }
 

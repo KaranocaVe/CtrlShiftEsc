@@ -354,7 +354,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             StackPanel cpuList = Assert.IsType<StackPanel>(affDlg.FindControl<StackPanel>("CpuCheckList"));
             Button okBtn = Assert.IsType<Button>(affDlg.FindControl<Button>("OkButton"));
 
-            Assert.True(allCheck.IsThreeState);
+            Assert.False(allCheck.IsThreeState);
             Assert.Equal(true, allCheck.IsChecked);
             Assert.True(okBtn.IsEnabled);
 
@@ -364,7 +364,33 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             List<CheckBox> cpuChecks = allListChecks.Skip(1).ToList();
             Assert.Equal(8, cpuChecks.Count);
 
-            // Unchecking CPU 0 + CPU 1 puts <All Processors> in indeterminate (null) state
+            // Clicking <All Processors> while all cores are checked must uncheck ALL CPUs and disable OK
+            allCheck.IsChecked = false;
+            DispatcherPump.Flush();
+            Assert.All(cpuChecks, cb => Assert.Equal(false, cb.IsChecked));
+            Assert.False(okBtn.IsEnabled);
+
+            // Clicking <All Processors> while unchecked restores all CPUs and re-enables OK
+            allCheck.IsChecked = true;
+            DispatcherPump.Flush();
+            Assert.All(cpuChecks, cb => Assert.Equal(true, cb.IsChecked));
+            Assert.True(okBtn.IsEnabled);
+
+            // Unchecking CPU 0 + CPU 1 puts <All Processors> in programmatic indeterminate (null) state
+            cpuChecks[0].IsChecked = false;
+            cpuChecks[1].IsChecked = false;
+            DispatcherPump.Flush();
+            Assert.Null(allCheck.IsChecked);
+            Assert.True(okBtn.IsEnabled);
+
+            // Clicking <All Processors> while indeterminate resolves to ALL checked (not unchecked)
+            allCheck.IsChecked = false; // Simulate ToggleButton.Toggle() stepping from null -> false
+            DispatcherPump.Flush();
+            Assert.Equal(true, allCheck.IsChecked);
+            Assert.All(cpuChecks, cb => Assert.Equal(true, cb.IsChecked));
+            Assert.True(okBtn.IsEnabled);
+
+            // Re-enter indeterminate state for screenshot audit
             cpuChecks[0].IsChecked = false;
             cpuChecks[1].IsChecked = false;
             DispatcherPump.Flush();
@@ -1675,6 +1701,212 @@ public sealed class InteractiveAndBugFixTests : IDisposable
         public Task ExecuteServiceActionAsync(string name, ServiceActionKind action, string? scope = null, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task ExecuteStartupActionAsync(string id, StartupActionKind action, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public void Dispose() { }
+    }
+
+    [AvaloniaFact]
+    public async Task TooltipPositioning_HitTesting_EscapeRouting_AndDialogFixes_WorkEndToEnd()
+    {
+        var app = Assert.IsType<App>(Application.Current);
+
+        // 1. MultiCoreGridControl: live-tracking Custom placement follows pointer across cells & clears on gaps/hide
+        var gridSeries = Enumerable.Range(0, 10)
+            .Select(i =>
+            {
+                var s = new RingSeries(60, i < 6 ? $"E{i}" : $"P{i - 6}");
+                s.Push(10f + (i * 5f));
+                return s;
+            })
+            .ToArray();
+
+        var grid = new MultiCoreGridControl
+        {
+            Width = 500,
+            Height = 200,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+            SeriesList = gridSeries,
+            CellSpacing = 4.0,
+        };
+        var hostWin = new Window { Width = 600, Height = 300, Content = grid };
+        try
+        {
+            hostWin.Show();
+            Settle(hostWin);
+
+            Assert.Equal(PlacementMode.Custom, ToolTip.GetPlacement(grid));
+            var placementCb = ToolTip.GetCustomPopupPlacementCallback(grid);
+            Assert.NotNull(placementCb);
+
+            // HitTest clamps outrageous spacing identically to Render
+            Assert.Equal(0, MultiCoreGridControl.HitTestCoreIndex(new Point(10, 10), new Size(500, 200), 10, 999.0));
+
+            // Hover cell 1 (E1: top row, col 1 -> x ~ 140, y ~ 40)
+            hostWin.MouseMove(new Point(140, 40));
+            DispatcherPump.Flush();
+            Assert.Contains("E1:", ToolTip.GetTip(grid)?.ToString() ?? string.Empty);
+            double x1 = ToolTip.GetHorizontalOffset(grid);
+            double y1 = ToolTip.GetVerticalOffset(grid);
+            Assert.InRange(x1, 130, 150);
+            Assert.InRange(y1, 30, 50);
+
+            // Move to cell 8 (P2: bottom row, col 3 -> x ~ 350, y ~ 150) — tooltip MUST reposition!
+            hostWin.MouseMove(new Point(350, 150));
+            DispatcherPump.Flush();
+            Assert.Contains("P2:", ToolTip.GetTip(grid)?.ToString() ?? string.Empty);
+            double x2 = ToolTip.GetHorizontalOffset(grid);
+            double y2 = ToolTip.GetVerticalOffset(grid);
+            Assert.True(x2 > x1 + 150, $"Expected tooltip X to track cursor to P2 (was {x1}, now {x2}).");
+            Assert.True(y2 > y1 + 80, $"Expected tooltip Y to track cursor to P2 (was {y1}, now {y2}).");
+
+            // Move into horizontal gap between row 0 and row 1 (cellH = (200 - 4) / 2 = 98 -> gap is [98..102])
+            hostWin.MouseMove(new Point(140, 100));
+            DispatcherPump.Flush();
+            Assert.Null(ToolTip.GetTip(grid));
+            Assert.False(ToolTip.GetIsOpen(grid));
+
+            // Hover again, then hide control -> must clear tooltip state
+            hostWin.MouseMove(new Point(40, 40));
+            DispatcherPump.Flush();
+            Assert.NotNull(ToolTip.GetTip(grid));
+            grid.IsVisible = false;
+            DispatcherPump.Flush();
+            Assert.Null(ToolTip.GetTip(grid));
+        }
+        finally
+        {
+            hostWin.Close();
+            DispatcherPump.Flush();
+        }
+
+        // 2. MemoryCompositionBar: live-tracking tooltip + backward clearance pass + zero-Free right-edge hit test
+        var memBar = new MemoryCompositionBar
+        {
+            Width = 300,
+            Height = 52,
+            InUseBytes = 998UL * 1024 * 1024,
+            ModifiedBytes = 1UL * 1024 * 1024,
+            StandbyBytes = 1UL * 1024 * 1024,
+            FreeBytes = 0UL,
+            TotalBytes = 1000UL * 1024 * 1024,
+        };
+        var layout = MemoryCompositionBar.ComputeDividerLayout(1.0, 298.0, 2.0, memBar.InUseBytes, memBar.ModifiedBytes, memBar.StandbyBytes, memBar.FreeBytes, memBar.TotalBytes);
+        Assert.True(layout.D1 >= 0 && layout.D2 >= 0, "Expected distinct D1 and D2 under 99.8% InUse.");
+        Assert.True(layout.D2 - layout.D1 >= 2.49, $"Backward clearance pass must keep D2 - D1 >= 2.5 DIP (got {layout.D2 - layout.D1:F2}).");
+        Assert.Equal(-1.0, layout.D3);
+        // Right edge when FreeBytes == 0 must hit Standby (2), never Free (3)!
+        Assert.Equal(2, memBar.HitTestSegment(298.5, 300.0));
+        Assert.Equal(PlacementMode.Custom, ToolTip.GetPlacement(memBar));
+        Assert.NotNull(ToolTip.GetCustomPopupPlacementCallback(memBar));
+
+        // 3. Empty/whitespace ToolTip suppression (Availability = Available returns null; ToolTipOpening cancels empty strings)
+        Assert.Null(LocalizationService.Instance.GetAvailabilityTooltip(MetricAvailability.Available));
+        Assert.Null(MetricFormatter.FormatAvailabilityTooltip(MetricAvailability.Available));
+        var emptyTipBtn = new Button();
+        ToolTip.SetTip(emptyTipBtn, "   ");
+        var cancelArgs = new Avalonia.Interactivity.CancelRoutedEventArgs(ToolTip.ToolTipOpeningEvent);
+        emptyTipBtn.RaiseEvent(cancelArgs);
+        Assert.True(cancelArgs.Cancel, "Global ToolTipOpeningEvent guard must cancel empty/whitespace tooltip pills.");
+
+        // 4. RunNewTaskDialog editable ComboBox leaves rightmost chevron zone outside PART_EditableTextBox
+        var runDlg = new RunNewTaskDialog(["open -a Terminal"]);
+        try
+        {
+            runDlg.Show();
+            Settle(runDlg);
+            ComboBox combo = Assert.IsType<ComboBox>(runDlg.FindControl<ComboBox>("CommandInput"));
+            TextBox? editBox = combo.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.Name == "PART_EditableTextBox");
+            Assert.NotNull(editBox);
+            Assert.True(editBox!.Margin.Right >= 20.0, $"Expected PART_EditableTextBox.Margin.Right >= 20 so dropdown chevron is clickable (got {editBox.Margin.Right}).");
+
+            // Actually click the right-edge dropdown chevron and verify MRU dropdown opens!
+            Point? chevronPos = combo.TranslatePoint(new Point(combo.Bounds.Width - 8.0, combo.Bounds.Height * 0.5), runDlg);
+            Assert.NotNull(chevronPos);
+            runDlg.MouseDown(chevronPos!.Value, MouseButton.Left);
+            runDlg.MouseUp(chevronPos.Value, MouseButton.Left);
+            Settle(runDlg);
+            Assert.True(combo.IsDropDownOpen, "Clicking the RunNewTaskDialog ComboBox dropdown arrow must open MRU history.");
+        }
+        finally
+        {
+            runDlg.Close();
+            DispatcherPump.Flush();
+        }
+
+        // 5. AboutDialog summary card resolves non-null brush, ProcessPropertiesDialog Title falls back to Name,
+        //    and Dark theme Details selected-row border is visible (not opaque black).
+        var aboutDlg = new AboutDialog();
+        try
+        {
+            aboutDlg.Show();
+            Settle(aboutDlg);
+            Border? summaryCard = aboutDlg.GetVisualDescendants()
+                .OfType<Border>()
+                .FirstOrDefault(b => b.CornerRadius == new CornerRadius(4) && b.Padding == new Thickness(12, 10));
+            Assert.NotNull(summaryCard);
+            Assert.NotNull(summaryCard!.Background);
+        }
+        finally
+        {
+            aboutDlg.Close();
+            DispatcherPump.Flush();
+        }
+
+        Assert.True(app.TryFindResource("CseDetailsRowSelectedBorderBrush", Avalonia.Styling.ThemeVariant.Dark, out object? darkSelBorder));
+        SolidColorBrush darkSelBrush = Assert.IsType<SolidColorBrush>(darkSelBorder);
+        Assert.NotEqual(Color.Parse("#FF000000"), darkSelBrush.Color);
+
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+        SystemSnapshot snap = await fixture.SampleAsync(SamplingMask.All, TestContext.Current.CancellationToken);
+        ProcessInfo unnamedProc = snap.Processes[0] with { DisplayName = string.Empty, Name = "fallback_worker.exe" };
+        var propDlg = new ProcessPropertiesDialog(unnamedProc, snap.Host.Platform);
+        Assert.StartsWith("fallback_worker.exe", propDlg.Title, StringComparison.Ordinal);
+
+        // 6. MainWindow Escape on Performance Summary View does NOT swallow Escape into hidden SearchQuery,
+        //    and toggling RowDensity updates ProcessesVm.RowMetricsVersion even while GroupByType == true.
+        using var tmp = new TempTestDirectory("tooltip-escape-density");
+        using var history = tmp.CreateAppHistoryStore();
+        SettingsService settings = tmp.CreateSettingsService();
+        MainWindow mainWin = app.InitializeForHeadless(
+            fixture,
+            settings,
+            history,
+            new AppLaunchOptions(InitialPage: "processes", ThemeOverride: "dark", LanguageOverride: "en", WindowWidth: 1080, WindowHeight: 680));
+        MainWindowViewModel mainVm = Assert.IsType<MainWindowViewModel>(app.MainViewModel);
+        try
+        {
+            mainWin.Show();
+            await mainVm.RequestImmediateRefreshAsync();
+            Settle(mainWin);
+
+            // Set search on Processes, switch to Performance Summary View, press Escape -> must exit Summary View!
+            mainVm.SearchQuery = "edge";
+            mainVm.NavigateToPage(NavPage.Performance);
+            mainVm.PerformanceVm.IsSummaryView = true;
+            Settle(mainWin);
+
+            mainWin.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Settle(mainWin);
+            Assert.False(mainVm.PerformanceVm.IsSummaryView, "Escape on Performance Summary View must exit Summary View instead of clearing hidden SearchQuery.");
+            Assert.Equal("edge", mainVm.SearchQuery);
+
+            // Toggle RowDensity with GroupByType == true -> RowMetricsVersion must bump and metric rows update height!
+            mainVm.SearchQuery = string.Empty;
+            mainVm.NavigateToPage(NavPage.Processes);
+            Settle(mainWin);
+            Assert.True(mainVm.ProcessesVm.GroupByType);
+            int verBefore = mainVm.ProcessesVm.RowMetricsVersion;
+            mainVm.SettingsVm.SelectedDensity = mainVm.SettingsVm.DensityChoices.First(c => c.Value == RowDensityOption.Compact);
+            Settle(mainWin);
+            Assert.True(mainVm.ProcessesVm.RowMetricsVersion > verBefore);
+            ProcessRowViewModel? metricRow = mainVm.ProcessesVm.Rows.FirstOrDefault(r => r.IsMetricRow && r.Depth == 0);
+            Assert.NotNull(metricRow);
+            Assert.Equal(22.0, metricRow!.EffectiveRowHeight);
+        }
+        finally
+        {
+            mainWin.Close();
+            DispatcherPump.Flush();
+        }
     }
 
     private static void Settle(Window window)

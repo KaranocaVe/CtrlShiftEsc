@@ -14,6 +14,7 @@ namespace CtrlShiftEsc.UI.Views;
 public partial class UsersView : UserControl
 {
     private readonly TableColumnLayout _columnLayout = new(6);
+    private UsersViewModel? _boundVm;
 
     public UsersView()
     {
@@ -29,6 +30,36 @@ public partial class UsersView : UserControl
         TableRightClickHelper.Attach(UsersListBox);
         TableScrollAnchorBehavior.Attach(UsersListBox);
         UsersListBox.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
+        DataContextChanged += (_, _) => RebindViewModel();
+        AttachedToVisualTree += (_, _) => RebindViewModel();
+        DetachedFromVisualTree += (_, _) => UnbindViewModel();
+    }
+
+    private void RebindViewModel()
+    {
+        UnbindViewModel();
+        if (DataContext is UsersViewModel vm)
+        {
+            _boundVm = vm;
+            vm.PropertyChanged += OnVmPropertyChanged;
+        }
+    }
+
+    private void UnbindViewModel()
+    {
+        if (_boundVm is not null)
+        {
+            _boundVm.PropertyChanged -= OnVmPropertyChanged;
+            _boundVm = null;
+        }
+    }
+
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(UsersViewModel.RowMetricsVersion))
+        {
+            UsersListBox.InvalidateRowMetrics();
+        }
     }
 
     private void OnChevronClick(object? sender, RoutedEventArgs e)

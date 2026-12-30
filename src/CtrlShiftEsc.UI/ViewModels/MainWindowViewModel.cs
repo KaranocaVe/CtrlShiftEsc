@@ -850,6 +850,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         ChildRowHeight = compact ? 20 : 22;
         DetailsRowHeight = compact ? 16 : 17.5;
         ServicesRowHeight = compact ? 18 : 19.5;
+        ProcessesVm.UpdateDensityHeights(RowHeight, ChildRowHeight);
+        UsersVm.UpdateDensityHeights(RowHeight, ChildRowHeight);
         DetailsVm.RowHeight = DetailsRowHeight;
         ServicesVm.RowHeight = ServicesRowHeight;
         AppHistoryVm.RowHeight = RowHeight;

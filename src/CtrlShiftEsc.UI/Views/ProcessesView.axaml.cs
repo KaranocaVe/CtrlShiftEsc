@@ -60,6 +60,12 @@ public partial class ProcessesView : UserControl
             return;
         }
 
+        if (e.PropertyName == nameof(ProcessesViewModel.RowMetricsVersion))
+        {
+            ProcessListBox.InvalidateRowMetrics();
+            return;
+        }
+
         if (e.PropertyName is nameof(ProcessesViewModel.NameColWidth)
             or nameof(ProcessesViewModel.StatusColWidth)
             or nameof(ProcessesViewModel.CpuColWidth)

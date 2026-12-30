@@ -21,8 +21,9 @@ public partial class ProcessPropertiesDialog : Window
     public ProcessPropertiesDialog(ProcessInfo proc, PlatformId platform) : this()
     {
         _exePath = proc.ExePath;
-        Title = $"{proc.DisplayName} — {LocalizationService.Instance.GetString("Str.Cmd.Properties", "Properties")}";
-        ProcessTitleText.Text = string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.Name : proc.DisplayName;
+        string displayName = string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.Name : proc.DisplayName;
+        Title = $"{displayName} — {LocalizationService.Instance.GetString("Str.Cmd.Properties", "Properties")}";
+        ProcessTitleText.Text = displayName;
         ProcessSubtitleText.Text = !string.IsNullOrWhiteSpace(proc.GroupKey) &&
                                    !string.Equals(proc.GroupKey, proc.Name, StringComparison.OrdinalIgnoreCase)
             ? $"{proc.Name} · {proc.GroupKey}"
