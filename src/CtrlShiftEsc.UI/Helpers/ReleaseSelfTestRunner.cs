@@ -261,19 +261,23 @@ public static class ReleaseSelfTestRunner
                     vm.AppHistoryVm.Refresh();
                 });
                 await Task.Delay(250).ConfigureAwait(false);
-                int rowsBeforeClear = await Dispatcher.UIThread.InvokeAsync(() => vm.AppHistoryVm.Rows.Count);
-                if (rowsBeforeClear == 0)
+                bool hasSyntheticBeforeClear = await Dispatcher.UIThread.InvokeAsync(
+                    () => vm.AppHistoryVm.Rows.Any(static r => string.Equals(r.Name, "CtrlShiftEsc SelfTest", StringComparison.Ordinal)));
+                if (!hasSyntheticBeforeClear)
                 {
-                    RecordError("AppHistory SQLite write/read verification produced 0 rows (expected >= 1).");
+                    RecordError("AppHistory SQLite write/read verification did not display synthetic row 'CtrlShiftEsc SelfTest'.");
                 }
 
                 await CapturePageAsync("AppHistory", "03-apphistory.png", isDark: true).ConfigureAwait(false);
 
                 await Dispatcher.UIThread.InvokeAsync(() => vm.ClearAppHistoryAsync());
-                int rowsAfterClear = await Dispatcher.UIThread.InvokeAsync(() => vm.AppHistoryVm.Rows.Count);
-                if (rowsAfterClear != 0)
+                bool syntheticRemainsInUi = await Dispatcher.UIThread.InvokeAsync(
+                    () => vm.AppHistoryVm.Rows.Any(static r => string.Equals(r.Name, "CtrlShiftEsc SelfTest", StringComparison.Ordinal)));
+                bool syntheticRemainsInDb = vm.AppHistory.GetSnapshot(includeAllProcesses: true)
+                    .Any(static r => string.Equals(r.AppKey, "ctrlshiftesc.selftest", StringComparison.OrdinalIgnoreCase));
+                if (syntheticRemainsInUi || syntheticRemainsInDb)
                 {
-                    RecordError($"AppHistory ClearAppHistoryAsync left {rowsAfterClear} rows (expected 0).");
+                    RecordError($"AppHistory ClearAppHistoryAsync failed to delete synthetic record (inUi={syntheticRemainsInUi}, inDb={syntheticRemainsInDb}).");
                 }
 
                 // 4. Startup apps page

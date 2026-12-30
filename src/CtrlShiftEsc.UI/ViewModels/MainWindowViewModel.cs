@@ -617,6 +617,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         }
 
         await _appHistory.ClearHistoryAsync();
+
+        // Bump epoch again after SQLite clear completes so any in-flight poll tick that started
+        // during the async clear is discarded instead of immediately repopulating the table.
+        Interlocked.Increment(ref _historyClearEpoch);
         AppHistoryVm.ClearAndRefresh();
     }
     public void NotifyMinimizeOnUse() => MinimizeOnUseRequested?.Invoke();
