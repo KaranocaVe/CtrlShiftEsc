@@ -736,9 +736,9 @@ fn query_adapter_perf_data(luid: LUID) -> Option<D3dkmtPerfSample> {
     }
     // WDDM reports Temperature in deci-Celsius (tenths of a degree C); guard against 0 / sentinel.
     let temp_c = (perf.Temperature > 0 && perf.Temperature < 1500)
-        .then(|| f64::from(perf.Temperature) / 10.0);
+        .then_some(f64::from(perf.Temperature) / 10.0);
     let mem_clock_mhz =
-        (perf.MemoryFrequency > 0).then(|| (perf.MemoryFrequency as f64) / 1_000_000.0);
+        (perf.MemoryFrequency > 0).then_some((perf.MemoryFrequency as f64) / 1_000_000.0);
     Some(D3dkmtPerfSample {
         temp_c,
         mem_clock_mhz,
