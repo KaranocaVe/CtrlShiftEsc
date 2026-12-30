@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: "Release tag to verify (e.g. v0.16.0)"
+        description: "Release tag to verify (e.g. v0.17.0)"
         required: true
         type: string
       ref:
@@ -32,18 +32,25 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to verify (e.g. v0.16.0)"
+        description: "Release tag to verify (e.g. v0.17.0)"
         required: true
         type: string
+      ref:
+        description: "Optional git ref or commit SHA (needed when verifying a Draft Release before its tag exists)"
+        required: false
+        type: string
+        default: ""
       rollback_on_failure:
         description: "Withdraw release (if mutable) & open rollback issue if any platform fails"
         required: false
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  issues: write
+permissions: {}
+
+concurrency:
+  group: verify-release-${{ inputs.tag }}
+  cancel-in-progress: false
 
 jobs:
   verify-packages:
@@ -79,22 +86,25 @@ jobs:
             asset_patterns: CtrlShiftEsc-linux-arm64.tar.gz ctrlshiftesc-arm64.deb
     runs-on: ${{ matrix.os }}
     permissions:
+      # GitHub's Release API hides Draft Releases from read-only tokens; persist-credentials is false
+      # so no token is ever written to .git/config while freshly packaged binaries execute.
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || inputs.tag }}
+          persist-credentials: false
 
       - name: Install just
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
           tool: just
 
-      - name: Install Xvfb for headless Linux GUI verification
+      - name: Install Xvfb & Linux desktop metadata validators
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth
+          sudo apt-get install -y --no-install-recommends xvfb xauth desktop-file-utils appstream
 
       - name: Download release package & SHA256SUMS.txt
         shell: bash
@@ -105,29 +115,34 @@ jobs:
         run: |
           mkdir -p dist/download
           ARGS=(-D dist/download --clobber -p "SHA256SUMS.txt")
-          for pattern in ${ASSET_PATTERNS}; do
+          read -ra PATTERNS <<< "${ASSET_PATTERNS}"
+          for pattern in "${PATTERNS[@]}"; do
             ARGS+=(-p "${pattern}")
           done
           gh release download "${RELEASE_TAG}" "${ARGS[@]}"
           ls -lh dist/download
 
-      - name: Verify packaged binary (checksum, install, live telemetry & screenshots)
-        run: just verify-package ${{ matrix.rid }} dist/download dist/verify/${{ matrix.rid }}
+      - name: Verify packaged binary (checksum, install, live telemetry & 9-page screenshots)
+        shell: bash
+        env:
+          TARGET_RID: ${{ matrix.rid }}
+        run: just verify-package "$TARGET_RID" dist/download "dist/verify/$TARGET_RID"
 
       - name: Upload per-platform verification report & screenshots
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verify-result-${{ matrix.rid }}
           path: dist/verify/${{ matrix.rid }}/**
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 1
 
   aggregate-report:
     name: Aggregate Verification Report
     needs: [verify-packages]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
       issues: write
@@ -135,23 +150,40 @@ jobs:
       all_passed: ${{ steps.eval.outputs.all_passed }}
       report_artifact: release-verification-report-${{ inputs.tag }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || inputs.tag }}
+          persist-credentials: false
 
       - name: Install just
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
           tool: just
 
+      - name: Install Pillow for visual contact-sheet collage
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil
+
       - name: Download all per-platform verification results
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           pattern: verify-result-*
           path: dist/raw-reports
 
-      - name: Normalize bundle layout & generate Markdown report
+      - name: Fetch previous published release metrics baseline (best-effort)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          PREV_TAG="$(gh release list --exclude-drafts --exclude-pre-releases --limit 5 --json tagName --jq ".[] | select(.tagName != \"${RELEASE_TAG}\") | .tagName" | head -n 1 || true)"
+          if [ -n "${PREV_TAG}" ]; then
+            echo "Found previous published release baseline: ${PREV_TAG}"
+            gh release download "${PREV_TAG}" -p "verification-metrics.json" -D dist/prev-baseline --clobber 2>/dev/null || true
+          fi
+
+      - name: Normalize bundle layout, stitch contact-sheet.png & generate Markdown report
         id: eval
         env:
           RELEASE_TAG: ${{ inputs.tag }}
@@ -166,7 +198,18 @@ jobs:
             fi
           done
 
-          just verify-report dist/verification-bundle "${RELEASE_TAG}" dist/verification-bundle/verification-summary.md "${RUN_URL}" "${FAILURE_HEADLINE}"
+          PREV_JSON=""
+          if [ -f dist/prev-baseline/verification-metrics.json ]; then
+            PREV_JSON="dist/prev-baseline/verification-metrics.json"
+          fi
+
+          just verify-report \
+            dist/verification-bundle \
+            "${RELEASE_TAG}" \
+            dist/verification-bundle/verification-summary.md \
+            "${RUN_URL}" \
+            "${FAILURE_HEADLINE}" \
+            "${PREV_JSON}"
           cat dist/verification-bundle/verification-summary.md >> "$GITHUB_STEP_SUMMARY"
 
           ALL_PASSED="$(python3 -c 'import json; d=json.load(open("dist/verification-bundle/summary.json")); print("true" if d.get("allPassed") else "false")')"
@@ -175,8 +218,8 @@ jobs:
           fi
           echo "all_passed=${ALL_PASSED}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload consolidated verification report & screenshots bundle
-        uses: actions/upload-artifact@v7
+      - name: Upload consolidated verification report, contact-sheet & screenshots bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-verification-report-${{ inputs.tag }}
           path: dist/verification-bundle/**
@@ -188,7 +231,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: just rollback-release "${RELEASE_TAG}" dist/verification-bundle/verification-summary.md "${RUN_URL}"
+        run: just rollback-release "${RELEASE_TAG}" dist/verification-bundle/verification-summary.md "${RUN_URL}" "manual-rollback"
 
       - name: Fail job when any platform package failed verification
         if: ${{ steps.eval.outputs.all_passed != 'true' }}

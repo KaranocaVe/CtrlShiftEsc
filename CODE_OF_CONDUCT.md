@@ -22,7 +22,7 @@ Examples of unacceptable behavior:
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the repository maintainers via GitHub. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported privately to the repository maintainers via [GitHub Private Security Advisories](https://github.com/KaranocaVe/CtrlShiftEsc/security/advisories/new) (or directly to `@KaranocaVe`). All complaints will be reviewed and investigated promptly and fairly.
 
 ## Attribution
 

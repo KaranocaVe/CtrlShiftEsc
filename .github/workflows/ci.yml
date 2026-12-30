@@ -3,24 +3,15 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "LICENSE"
   pull_request:
     branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "LICENSE"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -28,48 +19,146 @@ env:
   DOTNET_NOLOGO: 1
 
 jobs:
+  changes:
+    name: Detect Changed Areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.eval.outputs.code }}
+      workflows: ${{ steps.eval.outputs.workflows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Classify changed paths (PRs)
+        if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        with:
+          filters: |
+            code:
+              - 'core/**'
+              - 'src/**'
+              - 'tests/**'
+              - 'assets/**'
+              - 'packaging/**'
+              - 'docker/**'
+              - 'Directory.Build.props'
+              - 'Directory.Packages.props'
+              - 'CtrlShiftEsc.sln'
+              - 'global.json'
+              - 'nuget.config'
+              - 'justfile'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/release.yml'
+              - '.github/workflows/verify-release.yml'
+            workflows:
+              - '.github/workflows/**'
+
+      - name: Resolve execution flags
+        id: eval
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_CODE: ${{ steps.filter.outputs.code }}
+          PR_WORKFLOWS: ${{ steps.filter.outputs.workflows }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            CODE="${PR_CODE:-false}"
+            WF="${PR_WORKFLOWS:-false}"
+          elif [ "${EVENT_NAME}" = "push" ] && [[ "${HEAD_MSG}" == "chore(release): release "* ]]; then
+            # Release Please merge commits immediately trigger the full 6-OS release & verification pipeline;
+            # run workflow/static lint here without duplicating 6-OS builds.
+            CODE="false"
+            WF="true"
+          else
+            CODE="true"
+            WF="true"
+          fi
+          {
+            echo "code=${CODE}"
+            echo "workflows=${WF}"
+          } >> "$GITHUB_OUTPUT"
+
   lint-and-audit:
     name: Lint, Format & Security Audit
-    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' || needs.changes.outputs.workflows == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+
+      - name: Install just, cargo-deny, zizmor, and shellcheck
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: just,cargo-deny,zizmor,shellcheck
+
+      - name: Audit GitHub Actions workflows (YAML & zizmor pedantic)
+        run: just lint-workflows
+
+      - name: Setup Rust toolchain
+        if: needs.changes.outputs.code == 'true'
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
           components: rustfmt, clippy
 
-      - uses: Swatinem/rust-cache@v2
+      - name: Restore Rust build cache
+        if: needs.changes.outputs.code == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: core -> target
+          key: x86_64-unknown-linux-gnu
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - uses: actions/setup-dotnet@v6
+      - name: Setup .NET 10 SDK
+        if: needs.changes.outputs.code == 'true'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "10.0.x"
           cache: true
           cache-dependency-path: Directory.Packages.props
 
-      - name: Install just and cargo-deny
-        uses: taiki-e/install-action@v2
-        with:
-          tool: just,cargo-deny
-
-      - name: Restore .NET packages & enforce NuGetAudit
+      - name: Restore .NET packages & enforce NuGetAudit (level=low)
+        if: needs.changes.outputs.code == 'true'
         run: just restore-dotnet
 
       - name: Check formatting (justfile, Rust, .NET)
+        if: needs.changes.outputs.code == 'true'
         run: just fmt-check
 
-      - name: Clippy (strict)
+      - name: Clippy (strict, --locked)
+        if: needs.changes.outputs.code == 'true'
         run: just clippy-host
 
-      - name: License & advisory policy (cargo-deny)
+      - name: Verify csbindgen generated interop bindings have no drift
+        if: needs.changes.outputs.code == 'true'
+        run: just check-bindgen
+
+      - name: License & advisory policy (cargo-deny --locked)
+        if: needs.changes.outputs.code == 'true'
         run: just deny
 
-      - name: Report .NET vulnerable packages
+      - name: Enforce zero vulnerable .NET packages
+        if: needs.changes.outputs.code == 'true'
         run: just audit-dotnet
 
   build-and-test:
     name: Build & Test (${{ matrix.name }})
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -80,42 +169,50 @@ jobs:
             rid: osx-arm64
             lib_name: libctrlshiftesc_core.dylib
             run_tests: true
+            smoke_package: true
           - name: macOS x64 (cross)
             os: macos-15
             rust_target: x86_64-apple-darwin
             rid: osx-x64
             lib_name: libctrlshiftesc_core.dylib
             run_tests: false
+            smoke_package: false
           - name: Windows x64
             os: windows-latest
             rust_target: x86_64-pc-windows-msvc
             rid: win-x64
             lib_name: ctrlshiftesc_core.dll
             run_tests: true
+            smoke_package: true
           - name: Windows ARM64
             os: windows-11-arm
             rust_target: aarch64-pc-windows-msvc
             rid: win-arm64
             lib_name: ctrlshiftesc_core.dll
             run_tests: true
+            smoke_package: false
           - name: Linux x64
-            os: ubuntu-latest
+            os: ubuntu-24.04
             rust_target: x86_64-unknown-linux-gnu
             rid: linux-x64
             lib_name: libctrlshiftesc_core.so
             run_tests: true
+            smoke_package: true
           - name: Linux ARM64
             os: ubuntu-24.04-arm
             rust_target: aarch64-unknown-linux-gnu
             rid: linux-arm64
             lib_name: libctrlshiftesc_core.so
             run_tests: true
+            smoke_package: false
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install just
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
           tool: just
 
@@ -123,38 +220,61 @@ jobs:
         if: runner.os == 'Linux'
         run: just install-linux-deps
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: ${{ matrix.rust_target }}
           components: clippy
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: core -> target
           key: ${{ matrix.rust_target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "10.0.x"
           cache: true
           cache-dependency-path: Directory.Packages.props
 
-      - name: Clippy (target)
-        run: just clippy ${{ matrix.rust_target }}
+      - name: Clippy (target, --locked)
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: just clippy "$RUST_TARGET"
+        shell: bash
 
-      - name: Build Rust Core, FFI & CLI
-        run: just build-rust ${{ matrix.rust_target }}
+      - name: Build Rust Core, FFI & CLI (--locked)
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: just build-rust "$RUST_TARGET"
+        shell: bash
 
-      - name: Run Rust Core Tests
+      - name: Verify csbindgen generated interop bindings
+        if: runner.os != 'Windows'
+        run: just check-bindgen
+
+      - name: Run Rust Core Tests (--locked)
         if: matrix.run_tests
-        run: just test-rust ${{ matrix.rust_target }}
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: just test-rust "$RUST_TARGET"
+        shell: bash
 
-      - name: Run cse-cli Smoke Check
+      - name: Run cse-cli Smoke & JSON Schema Check
         if: matrix.run_tests
-        run: just smoke-cli ${{ matrix.rust_target }}
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: just smoke-cli "$RUST_TARGET"
+        shell: bash
 
       - name: Stage native FFI binary
-        run: just stage ${{ matrix.rid }} ${{ matrix.rust_target }} ${{ matrix.lib_name }}
+        env:
+          TARGET_RID: ${{ matrix.rid }}
+          RUST_TARGET: ${{ matrix.rust_target }}
+          LIB_NAME: ${{ matrix.lib_name }}
+        run: just stage "$TARGET_RID" "$RUST_TARGET" "$LIB_NAME"
+        shell: bash
 
       - name: Build .NET Solution
         run: just build-dotnet
@@ -163,20 +283,65 @@ jobs:
         if: matrix.run_tests
         run: just test-dotnet
 
-      - name: Upload Native Core Binary (Windows ARM64)
-        if: matrix.rid == 'win-arm64'
-        uses: actions/upload-artifact@v7
-        with:
-          name: native-core-win-arm64
-          path: core/target/aarch64-pc-windows-msvc/release/ctrlshiftesc_core.dll
-          retention-days: 3
+      - name: Publish Test Summary to Job Summary
+        if: always() && matrix.run_tests && runner.os != 'Windows'
+        env:
+          SUITE_LABEL: ".NET Test Results (${{ matrix.name }})"
+        run: just test-summary "$SUITE_LABEL" "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload Visual Regression Artifacts on Failure
+      - name: Install Linux packaging validators for PR smoke check
+        if: matrix.smoke_package && github.event_name == 'pull_request' && runner.os == 'Linux'
+        run: sudo apt-get install -y --no-install-recommends xvfb xauth desktop-file-utils appstream
+
+      - name: PR Smoke Check — Trimmed/R2R Publish, Package & Live --self-test
+        if: matrix.smoke_package && github.event_name == 'pull_request'
+        env:
+          TARGET_RID: ${{ matrix.rid }}
+          # Isolate self-contained runtime packs from the shared CI NuGet cache
+          NUGET_PACKAGES: ${{ runner.temp }}/nuget-smoke-${{ matrix.rid }}
+        run: |
+          just publish 0.0.0-ci "$TARGET_RID"
+          just package 0.0.0-ci "$TARGET_RID"
+          just verify-package "$TARGET_RID" dist/release "dist/verify/$TARGET_RID"
+        shell: bash
+
+      - name: Upload Visual & Test Failure Artifacts
         if: failure() && matrix.run_tests
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-artifacts-${{ matrix.rid }}
           path: |
             **/TestResults/**
             tests/gui/**/actual/**
+            dist/verify/**
           if-no-files-found: ignore
+          retention-days: 7
+
+  ci-gate:
+    name: CI Gate
+    needs: [changes, lint-and-audit, build-and-test]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Evaluate required CI checks
+        env:
+          CHANGES_RES: ${{ needs.changes.result }}
+          LINT_RES: ${{ needs.lint-and-audit.result }}
+          BUILD_RES: ${{ needs.build-and-test.result }}
+        run: |
+          echo "changes=${CHANGES_RES}, lint-and-audit=${LINT_RES}, build-and-test=${BUILD_RES}"
+          if [ "${CHANGES_RES}" != "success" ]; then
+            echo "ERROR: changes job did not succeed (${CHANGES_RES})" >&2
+            exit 1
+          fi
+          if [ "${LINT_RES}" != "success" ] && [ "${LINT_RES}" != "skipped" ]; then
+            echo "ERROR: lint-and-audit failed (${LINT_RES})" >&2
+            exit 1
+          fi
+          if [ "${BUILD_RES}" != "success" ] && [ "${BUILD_RES}" != "skipped" ]; then
+            echo "ERROR: build-and-test failed (${BUILD_RES})" >&2
+            exit 1
+          fi
+          echo "All applicable CI checks passed."

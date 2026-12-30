@@ -2,7 +2,33 @@
 
 ## Supported Versions
 
-CtrlShiftEsc is currently under active pre-1.0 development. Security fixes are applied to the `main` branch and the latest tagged release.
+CtrlShiftEsc is currently under active pre-1.0 development. Security fixes are applied to `main` and shipped in the latest tagged release:
+
+| Version | Supported |
+|---|---|
+| Latest release (`v0.16+`) | Yes |
+| Older `0.x` releases | No (upgrade to latest) |
+
+## Verifying Release Integrity & Provenance
+
+Every CtrlShiftEsc release is verified end-to-end across all 6 native OS/architecture runners before publication, sealed as an **Immutable GitHub Release**, and accompanied by:
+
+1. **SHA-256 Checksums (`SHA256SUMS.txt`):**
+   ```bash
+   sha256sum -c SHA256SUMS.txt --ignore-missing
+   ```
+2. **Keyless Sigstore Signature (`SHA256SUMS.txt.sigstore.json`):**
+   ```bash
+   cosign verify-blob SHA256SUMS.txt \
+     --bundle SHA256SUMS.txt.sigstore.json \
+     --certificate-identity-regexp "^https://github.com/KaranocaVe/CtrlShiftEsc/.github/workflows/release.yml@" \
+     --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+   ```
+3. **GitHub SLSA Build Provenance & SPDX 2.3 SBOM Attestations:**
+   ```bash
+   gh attestation verify <downloaded-artifact> --repo KaranocaVe/CtrlShiftEsc
+   ```
+   A polyglot SPDX 2.3 SBOM (`CtrlShiftEsc-<version>.spdx.json`) covering both Rust (`Cargo.lock`) and `.NET` dependencies is attached directly to every release.
 
 ## Privilege Model & Design Commitments
 

@@ -3,3 +3,6 @@ contact_links:
   - name: Report a Security Vulnerability
     url: https://github.com/KaranocaVe/CtrlShiftEsc/security/advisories/new
     about: Please report security issues privately through GitHub Security Advisories rather than public issues.
+  - name: Ask a Question or Start a Discussion
+    url: https://github.com/KaranocaVe/CtrlShiftEsc/discussions
+    about: Use GitHub Discussions for general questions, tips, or ideas before filing a bug report.

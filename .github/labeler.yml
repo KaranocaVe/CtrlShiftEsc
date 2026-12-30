@@ -1,0 +1,65 @@
+core-rust:
+  - changed-files:
+      - any-glob-to-any-file:
+          - core/**
+
+ffi:
+  - changed-files:
+      - any-glob-to-any-file:
+          - core/crates/ffi/**
+          - src/CtrlShiftEsc.Managed/**
+
+gui-avalonia:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/CtrlShiftEsc.UI/**
+          - src/CtrlShiftEsc.App/**
+
+platform:macos:
+  - changed-files:
+      - any-glob-to-any-file:
+          - core/crates/platform/src/macos/**
+          - packaging/macos/**
+
+platform:windows:
+  - changed-files:
+      - any-glob-to-any-file:
+          - core/crates/platform/src/windows/**
+          - src/CtrlShiftEsc.App/app.manifest
+
+platform:linux:
+  - changed-files:
+      - any-glob-to-any-file:
+          - core/crates/platform/src/linux/**
+          - docker/**
+
+i18n:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/CtrlShiftEsc.UI/Localization/**
+          - src/CtrlShiftEsc.UI/Assets/Fonts/**
+
+testing:
+  - changed-files:
+      - any-glob-to-any-file:
+          - tests/**
+
+packaging:
+  - changed-files:
+      - any-glob-to-any-file:
+          - justfile
+          - packaging/**
+          - release-please-config.json
+          - .github/workflows/release*.yml
+          - .github/workflows/verify-release.yml
+
+github_actions:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**.md"
+          - docs/**

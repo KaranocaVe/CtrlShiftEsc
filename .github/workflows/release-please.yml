@@ -6,8 +6,7 @@ on:
       - main
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: release-please-${{ github.ref }}
@@ -16,7 +15,8 @@ concurrency:
 jobs:
   release-please:
     name: Maintain Release PR & Draft Release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
@@ -28,9 +28,9 @@ jobs:
     steps:
       # Step 1: Create draft release when a release PR is merged.
       # Skip PR creation here because a GitHub Draft Release does not create its git tag until
-      # build-and-publish finishes publishing it; running PR creation in the same step causes
-      # release-please to miss the new tag and replay the entire repository history into a bogus PR.
-      - uses: googleapis/release-please-action@v5
+      # build-and-publish finishes verifying & publishing it; running PR creation in the same step
+      # causes release-please to miss the new tag and replay history into a stale PR.
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
@@ -40,7 +40,7 @@ jobs:
           skip-github-pull-request: true
 
       # Step 2: Maintain the next release PR on non-release pushes once prior tags are published.
-      - uses: googleapis/release-please-action@v5
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: pr
         if: ${{ steps.release.outputs.release_created != 'true' }}
         with:
@@ -50,17 +50,54 @@ jobs:
           skip-github-release: true
           skip-github-pull-request: false
 
+      # Step 3: Keep core/Cargo.lock workspace crate versions synchronized on the Release PR branch
+      # so strict `cargo --locked` and `just verify-version` pass without manual lockfile edits.
+      - name: Check out Release PR branch for Cargo.lock sync
+        if: ${{ steps.release.outputs.release_created != 'true' && (steps.pr.outputs.pr_created == 'true' || steps.pr.outputs.pr != '') }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: release-please--branches--main--components--CtrlShiftEsc
+          persist-credentials: false
+
+      - name: Install just for Cargo.lock sync
+        if: ${{ steps.release.outputs.release_created != 'true' && (steps.pr.outputs.pr_created == 'true' || steps.pr.outputs.pr != '') }}
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with:
+          tool: just
+
+      - name: Sync core/Cargo.lock on Release PR branch
+        if: ${{ steps.release.outputs.release_created != 'true' && (steps.pr.outputs.pr_created == 'true' || steps.pr.outputs.pr != '') }}
+        env:
+          PUSH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          just sync-cargo-lock
+          if git diff --quiet core/Cargo.lock; then
+            echo "core/Cargo.lock already in sync."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add core/Cargo.lock
+          git commit -m "chore(release): sync core/Cargo.lock workspace versions"
+          BASIC_AUTH="$(printf 'x-access-token:%s' "${PUSH_TOKEN}" | base64 | tr -d '\n')"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${BASIC_AUTH}" \
+            push origin HEAD:release-please--branches--main--components--CtrlShiftEsc
+
   build-and-publish:
-    name: Build & Publish Release
+    name: Build, Verify & Publish Release
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created == 'true' }}
     permissions:
       contents: write
       issues: write
+      pull-requests: write
       id-token: write
       attestations: write
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
       ref: ${{ needs.release-please.outputs.sha || github.sha }}
-    secrets: inherit
+    secrets:
+      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}

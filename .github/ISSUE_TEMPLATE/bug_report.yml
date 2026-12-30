@@ -9,6 +9,14 @@ body:
       description: Clearly describe what happened and what you expected.
     validations:
       required: true
+  - type: input
+    id: version
+    attributes:
+      label: CtrlShiftEsc Version
+      description: Found in Settings → About (or Help → About Task Manager).
+      placeholder: "e.g. v0.16.0"
+    validations:
+      required: true
   - type: dropdown
     id: platform
     attributes:
@@ -22,6 +30,19 @@ body:
         - Linux (ARM64)
     validations:
       required: true
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation Method
+      options:
+        - Homebrew Cask (macOS)
+        - GitHub Release DMG (macOS)
+        - GitHub Release standalone .exe (Windows)
+        - GitHub Release .deb (Debian / Ubuntu)
+        - GitHub Release .tar.gz (Linux)
+        - Built from source
+    validations:
+      required: true
   - type: textarea
     id: repro
     attributes:
@@ -31,5 +52,5 @@ body:
   - type: textarea
     id: environment
     attributes:
-      label: Environment & Logs
-      description: Output of `cse-cli capabilities` or `cse-cli info` if applicable.
+      label: OS Version, Hardware & Additional Context
+      description: Exact OS version (e.g. macOS 15.4, Windows 11 24H2, Ubuntu 26.04 LTS), display scaling, or screenshots.

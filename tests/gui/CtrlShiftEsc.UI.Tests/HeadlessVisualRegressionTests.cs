@@ -833,6 +833,22 @@ public sealed class HeadlessVisualRegressionTests : IDisposable
 
             return metrics;
         }
+        catch
+        {
+            try
+            {
+                string failDir = Path.Combine(AppContext.BaseDirectory, "actual");
+                Directory.CreateDirectory(failDir);
+                string tag = docScreenshotName ?? auditName ?? $"failed-{(isDark ? "dark" : "light")}-{expectedWidth}x{expectedHeight}.png";
+                bitmap.Save(Path.Combine(failDir, tag), new PngBitmapEncoderOptions());
+            }
+            catch
+            {
+                // Best-effort failure artifact dump
+            }
+
+            throw;
+        }
         finally
         {
             bitmap.Dispose();

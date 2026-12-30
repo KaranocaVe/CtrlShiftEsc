@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -8,6 +9,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CtrlShiftEsc.Managed;
 using CtrlShiftEsc.Managed.Models;
+using CtrlShiftEsc.UI.Localization;
+using CtrlShiftEsc.UI.Services;
 using CtrlShiftEsc.UI.ViewModels;
 using CtrlShiftEsc.UI.Views;
 using CtrlShiftEsc.UI.Views.Dialogs;
@@ -64,10 +67,21 @@ internal sealed partial class SelfTestJsonContext : JsonSerializerContext;
 /// <summary>
 /// Built-in end-to-end release artifact verifier invoked via <c>--self-test &lt;dir&gt;</c>.
 /// Runs inside the actual shipped binary on native OS runners to validate cold start, FFI telemetry,
-/// multi-page rendering, SQLite App History, memory/sample latency, and pixel integrity.
+/// all 8 pages + Light/CJK theme switching, SQLite App History, memory/latency budgets, and pixel integrity.
 /// </summary>
 public static class ReleaseSelfTestRunner
 {
+    private const int ThumbW = 64;
+    private const int ThumbH = 40;
+
+    private static double ReadBudget(string envName, double defaultValue)
+    {
+        string? raw = Environment.GetEnvironmentVariable(envName);
+        return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) && parsed > 0
+            ? parsed
+            : defaultValue;
+    }
+
     public static void Start(
         IClassicDesktopStyleApplicationLifetime desktop,
         MainWindow window,
@@ -113,6 +127,7 @@ public static class ReleaseSelfTestRunner
         _ = Task.Run(async () =>
         {
             var screenshots = new List<SelfTestScreenshotMetric>();
+            var thumbs = new Dictionary<string, byte[]>(StringComparer.Ordinal);
             double coldStartSnapMs = 0;
             double coldStartFrameMs = 0;
             double sampleP50Ms = 0;
@@ -133,24 +148,24 @@ public static class ReleaseSelfTestRunner
                     RecordError("Timed out after 15s waiting for first live telemetry snapshot.");
                 }
 
-                // Wait briefly for initial 200ms delta baseline + UI settle, then capture first frame
-                await Task.Delay(450).ConfigureAwait(false);
+                // Measure true cold-start-to-first-frame immediately after first snapshot layout/render,
+                // BEFORE synthetic settle delays or PNG encoding.
+                await Dispatcher.UIThread.InvokeAsync(
+                    () => window.UpdateLayout(),
+                    DispatcherPriority.Render);
+                coldStartFrameMs = startupStopwatch.Elapsed.TotalMilliseconds;
 
-                // 1. Processes page + first-frame screenshot (measures true cold start before benchmark loop)
+                // Let initial 200ms delta baseline settle before capturing screenshots
+                await Task.Delay(350).ConfigureAwait(false);
+
+                // 1. Processes page
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     vm.NavigateToPage(NavPage.Processes);
                     processesRows = vm.ProcessesVm.Rows.Count;
                 });
-                await Task.Delay(250).ConfigureAwait(false);
-
-                SelfTestScreenshotMetric procShot = await CaptureAndValidatePageAsync(
-                    window,
-                    "Processes",
-                    Path.Combine(outputDir, "01-processes.png"),
-                    RecordError).ConfigureAwait(false);
-                coldStartFrameMs = startupStopwatch.Elapsed.TotalMilliseconds;
-                screenshots.Add(procShot);
+                await Task.Delay(200).ConfigureAwait(false);
+                await CapturePageAsync("Processes", "01-processes.png", isDark: true).ConfigureAwait(false);
 
                 if (processesRows == 0)
                 {
@@ -195,24 +210,20 @@ public static class ReleaseSelfTestRunner
 
                 // Exercise live search filter round-trip
                 await Dispatcher.UIThread.InvokeAsync(() => vm.SearchQuery = "ctrl");
-                await Task.Delay(180).ConfigureAwait(false);
+                await Task.Delay(150).ConfigureAwait(false);
                 await Dispatcher.UIThread.InvokeAsync(() => vm.SearchQuery = string.Empty);
-                await Task.Delay(180).ConfigureAwait(false);
+                await Task.Delay(150).ConfigureAwait(false);
 
                 // 2. Performance page (let live chart ticks populate curves)
                 await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Performance));
-                await Task.Delay(2200).ConfigureAwait(false);
+                await Task.Delay(2000).ConfigureAwait(false);
                 await Dispatcher.UIThread.InvokeAsync(() => perfTiles = vm.PerformanceVm.Tiles.Count);
                 if (perfTiles < 2)
                 {
                     RecordError($"Performance sidebar rendered only {perfTiles} tiles (expected >= 2).");
                 }
 
-                screenshots.Add(await CaptureAndValidatePageAsync(
-                    window,
-                    "Performance",
-                    Path.Combine(outputDir, "02-performance.png"),
-                    RecordError).ConfigureAwait(false));
+                await CapturePageAsync("Performance", "02-performance.png", isDark: true).ConfigureAwait(false);
 
                 // 3. App History page + SQLite clear verification (isolated temp DB)
                 await Dispatcher.UIThread.InvokeAsync(() =>
@@ -220,39 +231,66 @@ public static class ReleaseSelfTestRunner
                     vm.NavigateToPage(NavPage.AppHistory);
                     vm.AppHistoryVm.Refresh();
                 });
-                await Task.Delay(350).ConfigureAwait(false);
-                screenshots.Add(await CaptureAndValidatePageAsync(
-                    window,
-                    "AppHistory",
-                    Path.Combine(outputDir, "03-apphistory.png"),
-                    RecordError).ConfigureAwait(false));
+                await Task.Delay(250).ConfigureAwait(false);
+                await CapturePageAsync("AppHistory", "03-apphistory.png", isDark: true).ConfigureAwait(false);
 
                 await Dispatcher.UIThread.InvokeAsync(() => vm.ClearAppHistoryAsync());
+                int rowsAfterClear = await Dispatcher.UIThread.InvokeAsync(() => vm.AppHistoryVm.Rows.Count);
+                if (rowsAfterClear != 0)
+                {
+                    RecordError($"AppHistory ClearAppHistoryAsync left {rowsAfterClear} rows (expected 0).");
+                }
 
-                // 4. Details page
+                // 4. Startup apps page
+                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.StartupApps));
+                await Task.Delay(220).ConfigureAwait(false);
+                await CapturePageAsync("StartupApps", "04-startup.png", isDark: true).ConfigureAwait(false);
+
+                // 5. Users page
+                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Users));
+                await Task.Delay(220).ConfigureAwait(false);
+                await CapturePageAsync("Users", "05-users.png", isDark: true).ConfigureAwait(false);
+
+                // 6. Details page
                 await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Details));
                 await vm.RequestImmediateRefreshAsync().ConfigureAwait(false);
-                await Task.Delay(350).ConfigureAwait(false);
+                await Task.Delay(280).ConfigureAwait(false);
                 await Dispatcher.UIThread.InvokeAsync(() => detailsRows = vm.DetailsVm.Rows.Count);
                 if (detailsRows == 0)
                 {
                     RecordError("Details table rendered 0 rows.");
                 }
 
-                screenshots.Add(await CaptureAndValidatePageAsync(
-                    window,
-                    "Details",
-                    Path.Combine(outputDir, "04-details.png"),
-                    RecordError).ConfigureAwait(false));
+                await CapturePageAsync("Details", "06-details.png", isDark: true).ConfigureAwait(false);
 
-                // 5. Settings page
+                // 7. Services page
+                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Services));
+                await Task.Delay(220).ConfigureAwait(false);
+                await CapturePageAsync("Services", "07-services.png", isDark: true).ConfigureAwait(false);
+
+                // 8. Settings page (Dark / en)
                 await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Settings));
-                await Task.Delay(300).ConfigureAwait(false);
-                screenshots.Add(await CaptureAndValidatePageAsync(
-                    window,
-                    "Settings",
-                    Path.Combine(outputDir, "05-settings.png"),
-                    RecordError).ConfigureAwait(false));
+                await Task.Delay(250).ConfigureAwait(false);
+                await CapturePageAsync("Settings", "08-settings.png", isDark: true).ConfigureAwait(false);
+
+                // 9. Settings page (Light / zh-CN) — validates live theme swap + bundled Brotli CJK font pack
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (Application.Current is App app)
+                    {
+                        app.ApplyTheme(AppThemeOption.Light);
+                    }
+
+                    LocalizationService.Instance.SetLanguage(LocalizationService.SimplifiedChineseLanguageCode);
+                });
+                await Task.Delay(350).ConfigureAwait(false);
+                await CapturePageAsync("SettingsLightZh", "09-settings-light-zh.png", isDark: false).ConfigureAwait(false);
+
+                // Cross-page visual distinctness check (guards against stuck navigation/router)
+                VerifyPairwiseDiff(thumbs, "Processes", "Performance", RecordError);
+                VerifyPairwiseDiff(thumbs, "Processes", "Settings", RecordError);
+                VerifyPairwiseDiff(thumbs, "Performance", "Details", RecordError);
+                VerifyPairwiseDiff(thumbs, "Settings", "SettingsLightZh", RecordError);
             }
             catch (Exception ex)
             {
@@ -262,16 +300,6 @@ public static class ReleaseSelfTestRunner
             {
                 AppDomain.CurrentDomain.UnhandledException -= onUnhandled;
                 TaskScheduler.UnobservedTaskException -= onUnobserved;
-
-                List<string> finalErrors;
-                lock (errGate)
-                {
-                    finalErrors = [.. errors];
-                }
-
-                bool passed = finalErrors.Count == 0 &&
-                              screenshots.Count >= 5 &&
-                              screenshots.TrueForAll(static s => s.Valid);
 
                 // Collect steady-state memory after releasing temporary screenshot buffers
                 GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
@@ -293,6 +321,43 @@ public static class ReleaseSelfTestRunner
                 }
 
                 double gcHeapMb = Math.Round(GC.GetTotalMemory(forceFullCollection: false) / (1024.0 * 1024.0), 1);
+
+                // Enforce generous CI-VM-safe regression budgets to block catastrophic leaks or stalls
+                double maxStartMs = ReadBudget("CSE_SELFTEST_MAX_START_MS", 12_000);
+                double maxP50Ms = ReadBudget("CSE_SELFTEST_MAX_P50_MS", 350);
+                double maxWsMb = ReadBudget("CSE_SELFTEST_MAX_WS_MB", 600);
+                double maxGcMb = ReadBudget("CSE_SELFTEST_MAX_GC_MB", 300);
+
+                if (coldStartFrameMs > maxStartMs)
+                {
+                    RecordError($"Cold start to first frame regressed: {coldStartFrameMs:F0} ms > budget {maxStartMs:F0} ms.");
+                }
+
+                if (sampleP50Ms > maxP50Ms)
+                {
+                    RecordError($"FFI Sample p50 latency regressed: {sampleP50Ms:F1} ms > budget {maxP50Ms:F1} ms.");
+                }
+
+                if (workingSetMb > maxWsMb)
+                {
+                    RecordError($"Working Set memory regressed: {workingSetMb:F1} MB > budget {maxWsMb:F1} MB.");
+                }
+
+                if (gcHeapMb > maxGcMb)
+                {
+                    RecordError($"Managed GC Heap regressed: {gcHeapMb:F1} MB > budget {maxGcMb:F1} MB.");
+                }
+
+                List<string> finalErrors;
+                lock (errGate)
+                {
+                    finalErrors = [.. errors];
+                }
+
+                bool passed = finalErrors.Count == 0 &&
+                              screenshots.Count >= 9 &&
+                              screenshots.TrueForAll(static s => s.Valid);
+
                 uint abi = client.AbiVersion;
 
                 var report = new SelfTestReport(
@@ -341,7 +406,8 @@ public static class ReleaseSelfTestRunner
                 Console.WriteLine(
                     $"[CtrlShiftEsc] Self-test {(passed ? "PASSED" : "FAILED")}: " +
                     $"start={report.ColdStartToFirstFrameMs:F0}ms, ws={report.WorkingSetMb:F1}MB, " +
-                    $"sampleP50={report.SampleP50Ms:F1}ms, procs={report.ProcessCount}, errors={finalErrors.Count}");
+                    $"gc={report.GcHeapMb:F1}MB, sampleP50={report.SampleP50Ms:F1}ms, " +
+                    $"procs={report.ProcessCount}, shots={screenshots.Count}, errors={finalErrors.Count}");
 
                 foreach (string err in finalErrors)
                 {
@@ -349,6 +415,21 @@ public static class ReleaseSelfTestRunner
                 }
 
                 await Dispatcher.UIThread.InvokeAsync(() => desktop.Shutdown(passed ? 0 : 1));
+            }
+
+            async Task CapturePageAsync(string pageName, string fileName, bool isDark)
+            {
+                (SelfTestScreenshotMetric metric, byte[]? thumb) = await CaptureAndValidatePageAsync(
+                    window,
+                    pageName,
+                    Path.Combine(outputDir, fileName),
+                    isDark,
+                    RecordError).ConfigureAwait(false);
+                screenshots.Add(metric);
+                if (thumb is not null)
+                {
+                    thumbs[pageName] = thumb;
+                }
             }
         });
     }
@@ -374,10 +455,41 @@ public static class ReleaseSelfTestRunner
         }
     }
 
-    private static async Task<SelfTestScreenshotMetric> CaptureAndValidatePageAsync(
+    private static void VerifyPairwiseDiff(
+        Dictionary<string, byte[]> thumbs,
+        string pageA,
+        string pageB,
+        Action<string> recordError)
+    {
+        if (!thumbs.TryGetValue(pageA, out byte[]? a) ||
+            !thumbs.TryGetValue(pageB, out byte[]? b) ||
+            a.Length != b.Length ||
+            a.Length == 0)
+        {
+            return;
+        }
+
+        int changed = 0;
+        for (int i = 0; i < a.Length; i++)
+        {
+            if (Math.Abs(a[i] - b[i]) >= 10)
+            {
+                changed++;
+            }
+        }
+
+        double diffFraction = (double)changed / a.Length;
+        if (diffFraction < 0.02)
+        {
+            recordError($"Pages '{pageA}' and '{pageB}' rendered nearly identical frames (diff={diffFraction:P1} < 2%).");
+        }
+    }
+
+    private static async Task<(SelfTestScreenshotMetric Metric, byte[]? Thumb)> CaptureAndValidatePageAsync(
         MainWindow window,
         string pageName,
         string outputPath,
+        bool isDark,
         Action<string> recordError)
     {
         string fileName = Path.GetFileName(outputPath);
@@ -402,7 +514,7 @@ public static class ReleaseSelfTestRunner
             if (bmp is null || bmp.Width < 640 || bmp.Height < 480)
             {
                 recordError($"Screenshot '{fileName}' failed to decode or has invalid dimensions ({bmp?.Width ?? 0}x{bmp?.Height ?? 0}).");
-                return new SelfTestScreenshotMetric(pageName, fileName, bmp?.Width ?? 0, bmp?.Height ?? 0, 0, 0, 0, false);
+                return (new SelfTestScreenshotMetric(pageName, fileName, bmp?.Width ?? 0, bmp?.Height ?? 0, 0, 0, 0, false), null);
             }
 
             // Sample pixels across a dense grid to verify rendered UI richness and catch blank/solid screens.
@@ -426,30 +538,51 @@ public static class ReleaseSelfTestRunner
                 }
             }
 
+            // Build compact luminance thumbnail for cross-page distinctness assertions
+            var thumb = new byte[ThumbW * ThumbH];
+            for (int ty = 0; ty < ThumbH; ty++)
+            {
+                int py = Math.Min(bmp.Height - 1, (int)((ty + 0.5) * bmp.Height / ThumbH));
+                for (int tx = 0; tx < ThumbW; tx++)
+                {
+                    int px = Math.Min(bmp.Width - 1, (int)((tx + 0.5) * bmp.Width / ThumbW));
+                    SKColor c = bmp.GetPixel(px, py);
+                    thumb[(ty * ThumbW) + tx] = (byte)Math.Clamp(
+                        Math.Round((0.2126 * c.Red) + (0.7152 * c.Green) + (0.0722 * c.Blue)),
+                        0,
+                        255);
+                }
+            }
+
             double mean = count > 0 ? sum / count : 0;
             double variance = count > 0 ? Math.Max(0, (sumSq / count) - (mean * mean)) : 0;
             double stdDev = Math.Sqrt(variance);
-            bool valid = stdDev >= 4.0 && quantized.Count >= 10;
+            bool themeOk = isDark ? mean <= 95.0 : mean >= 165.0;
+            bool valid = stdDev >= 4.0 && quantized.Count >= 10 && themeOk;
 
             if (!valid)
             {
-                recordError($"Screenshot '{fileName}' appears blank or visually corrupt (stdDev={stdDev:F2}, colors={quantized.Count}).");
+                recordError(
+                    $"Screenshot '{fileName}' failed visual validation " +
+                    $"(mean={mean:F1}, stdDev={stdDev:F2}, colors={quantized.Count}, isDark={isDark}).");
             }
 
-            return new SelfTestScreenshotMetric(
-                pageName,
-                fileName,
-                bmp.Width,
-                bmp.Height,
-                Math.Round(mean, 2),
-                Math.Round(stdDev, 2),
-                quantized.Count,
-                valid);
+            return (
+                new SelfTestScreenshotMetric(
+                    pageName,
+                    fileName,
+                    bmp.Width,
+                    bmp.Height,
+                    Math.Round(mean, 2),
+                    Math.Round(stdDev, 2),
+                    quantized.Count,
+                    valid),
+                thumb);
         }
         catch (Exception ex)
         {
             recordError($"Failed capturing screenshot '{fileName}': {ex.Message}");
-            return new SelfTestScreenshotMetric(pageName, fileName, 0, 0, 0, 0, 0, false);
+            return (new SelfTestScreenshotMetric(pageName, fileName, 0, 0, 0, 0, 0, false), null);
         }
     }
 }

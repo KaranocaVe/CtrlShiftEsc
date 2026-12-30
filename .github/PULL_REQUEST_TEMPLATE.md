@@ -1,6 +1,6 @@
 ## What Changed
 
-<!-- Concise summary of changes made in this PR. -->
+<!-- PR title MUST follow Conventional Commits (e.g., `feat(ui): ...`, `fix(linux): ...`) because squash-merge commits drive Release Please. -->
 
 Closes #
 
@@ -10,11 +10,11 @@ Closes #
 
 ## How It Was Tested
 
-- [ ] Formatting, Clippy, license & vulnerability audit (`just lint`)
+- [ ] PR title follows Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`, `refactor:`, `test:`, `ci:`, `build:`, `chore:`)
+- [ ] MIT license hygiene preserved (zero GPL/LGPL/AGPL/proprietary dependencies; `just deny` passes)
+- [ ] Formatting, Clippy (`--locked`), workflow security (`zizmor`), and vulnerability audit (`just lint`)
 - [ ] Full Rust + FFI + Avalonia Headless build & tests (`just ci`)
-- [ ] macOS ARM64 native runtime verified
-- [ ] Linux Docker / CI verified (`just docker-test`)
-- [ ] Windows native / CI verified
+- [ ] Platform runtime verified (macOS / Windows / Linux)
 
 ## Screenshots (GUI changes)
 
@@ -22,7 +22,7 @@ Closes #
 
 ## Benchmark Results (Performance changes)
 
-<!-- Attach reproducible `just bench` comparison numbers when changing hot paths. -->
+<!-- Attach reproducible `just bench` or `--self-test` comparison numbers when changing hot paths. -->
 
 ## Known Limitations
 

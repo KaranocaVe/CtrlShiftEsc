@@ -5,6 +5,12 @@
 all-features = false
 no-default-features = false
 
+[advisories]
+version = 2
+db-urls = ["https://github.com/rustsec/advisory-db"]
+yanked = "deny"
+ignore = []
+
 [licenses]
 version = 2
 confidence-threshold = 0.8
