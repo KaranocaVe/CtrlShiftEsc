@@ -4,6 +4,14 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.4](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.3...v0.14.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* **linux:** import test helpers in linux::tests module ([334d10c](https://github.com/KaranocaVe/CtrlShiftEsc/commit/334d10cb3a0f4788c19740b4381a8e21abae3340))
+* **telemetry:** keep live thread and process counts available without process enumeration ([668c25f](https://github.com/KaranocaVe/CtrlShiftEsc/commit/668c25fbf4f8556055fd9a781381456947c16861))
+
 ## [0.14.3](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.2...v0.14.3) (2026-12-30)
 
 
