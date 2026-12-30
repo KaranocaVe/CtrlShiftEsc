@@ -31,8 +31,6 @@ use self::ecosystem::{
 use self::hwmon_drm::{
     collect_linux_gpus, has_awake_nvidia_pci_device, has_drm_gpu_card, read_linux_cpu_temperature,
 };
-#[cfg(test)]
-use self::procfs::parse_proc_loadavg_threads;
 use self::procfs::{
     CacheSizes, PrevProcIo, ProcStatSnapshot, count_linux_processes, detect_container_runtime,
     read_cgroup_memory_limit, read_linux_cache_sizes, read_linux_cpu_flags,
@@ -952,10 +950,14 @@ fn map_io_errno(err: std::io::Error, pid: u32) -> CoreError {
 
 #[cfg(test)]
 mod tests {
-    use ctrlshiftesc_core::DiskSnapshot;
+    use ctrlshiftesc_core::{CoreEngine, DiskSnapshot, SamplingMask};
 
+    use super::LinuxProvider;
     use super::ecosystem::{parse_desktop_file, set_desktop_entry_enabled};
-    use super::procfs::read_proc_stat_fields;
+    use super::procfs::{
+        count_linux_processes, parse_proc_loadavg_threads, read_linux_thread_count,
+        read_proc_stat_fields,
+    };
     use super::storage::{
         deduplicate_disk_available_bytes, is_physical_block_device, volume_belongs_to_block_device,
     };
@@ -1044,13 +1046,15 @@ mod tests {
         assert!(read_linux_thread_count().is_some_and(|t| t > 0));
         assert!(count_linux_processes().is_some_and(|p| p > 0));
 
-        let mut provider = LinuxProvider::new().expect("LinuxProvider::new");
-        let snap = provider
-            .sample(
-                SamplingMask::SYSTEM_SUMMARY | SamplingMask::CPU_CORES,
-                &SampleContext::default(),
-            )
-            .expect("summary sample");
+        let provider = match LinuxProvider::new() {
+            Ok(p) => p,
+            Err(e) => panic!("LinuxProvider::new failed: {e}"),
+        };
+        let mut engine = CoreEngine::new(provider);
+        let snap = match engine.sample(SamplingMask::SYSTEM_SUMMARY | SamplingMask::CPU_CORES) {
+            Ok(s) => s,
+            Err(e) => panic!("summary sample failed: {e}"),
+        };
         assert!(snap.cpu.process_count > 0);
         assert!(snap.cpu.thread_count.is_available());
         assert!(snap.cpu.thread_count.value > 0);
