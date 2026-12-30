@@ -300,8 +300,10 @@ public partial class App : Application
 
     internal static (string Ui, string Display, string Small, string Mono) ResolvePlatformFontStacks(
         string? langCode,
-        IReadOnlySet<string>? installedFamilies = null)
+        IReadOnlySet<string>? installedFamilies = null,
+        bool? isWindowsOverride = null)
     {
+        bool isWindows = isWindowsOverride ?? OperatingSystem.IsWindows();
         bool forceBundled = installedFamilies is null &&
             string.Equals(Environment.GetEnvironmentVariable("CSE_FORCE_BUNDLED_FONTS"), "1", StringComparison.Ordinal);
         IReadOnlySet<string> installed = installedFamilies ?? InstalledFontFamilies.Value;
@@ -333,17 +335,37 @@ public partial class App : Application
         string BuildWesternStack(string variableOpticalName)
         {
             var chain = new List<string>(16);
+
+            if (isWindows && !forceBundled)
+            {
+                // On Windows, directly use native Explorer / WinUI 3 system fonts first (zero
+                // bundled-pack decompression on standard Windows), keeping embedded Selawik +
+                // CseUiSC at the very tail strictly as fallback for stripped OS / missing FOD packs.
+                AppendPresent(chain, installed, hasCatalog, variableOpticalName, "Segoe UI Variable", "Segoe UI");
+                AppendPresent(
+                    chain,
+                    installed,
+                    hasCatalog,
+                    "Microsoft YaHei UI",
+                    "Microsoft YaHei",
+                    "Microsoft JhengHei UI",
+                    "Microsoft JhengHei",
+                    "Yu Gothic UI",
+                    "Yu Gothic",
+                    "Malgun Gothic");
+                AppendUnique(chain, BundledSelawikUri);
+                AppendUnique(chain, BundledCjkScUri);
+                return string.Join(", ", chain);
+            }
+
             // 1. Authentic Windows 11 Segoe UI Variable (exact optical size) / Segoe UI when installed.
             if (!forceBundled)
             {
-                AppendPresent(chain, installed, hasCatalog, variableOpticalName, "Segoe UI");
+                AppendPresent(chain, installed, hasCatalog, variableOpticalName, "Segoe UI Variable", "Segoe UI");
             }
 
             // 2. Built-in Brotli-compressed Microsoft Selawik (OFL-1.1 Segoe UI metric twin).
-            if (chain.Count == 0 || !OperatingSystem.IsWindows())
-            {
-                AppendUnique(chain, BundledSelawikUri);
-            }
+            AppendUnique(chain, BundledSelawikUri);
 
             // 3. Authentic Windows CJK fallbacks (if installed), then built-in CseUiSC BEFORE any
             //    systemfont: entry (Avalonia's SystemFontCollection runs platform fallback on the
@@ -365,10 +387,7 @@ public partial class App : Application
                     "Malgun Gothic");
             }
 
-            if (!OperatingSystem.IsWindows() || forceBundled)
-            {
-                AppendUnique(chain, BundledCjkScUri);
-            }
+            AppendUnique(chain, BundledCjkScUri);
 
             // 4. Native Latin-Extended/Cyrillic/Greek/Vietnamese fallback, then OS CJK rare-glyph safety net.
             if (OperatingSystem.IsMacOS())
@@ -376,7 +395,7 @@ public partial class App : Application
                 AppendPresent(chain, installed, hasCatalog, "SF Pro Text", "Helvetica Neue");
                 AppendPresent(chain, installed, hasCatalog, "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo");
             }
-            else if (!OperatingSystem.IsWindows())
+            else if (!isWindows)
             {
                 AppendPresent(chain, installed, hasCatalog, "Noto Sans", "DejaVu Sans");
                 AppendPresent(chain, installed, hasCatalog, "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR");
@@ -393,7 +412,31 @@ public partial class App : Application
             string[] otherPlatformCjk)
         {
             var chain = new List<string>(16);
-            // 1. Authentic Windows 11 locale UI font first whenever installed on Windows, macOS, or Linux.
+
+            if (isWindows && !forceBundled)
+            {
+                // On Windows, prefer native Explorer / WinUI 3 system fonts across the full chain
+                // (locale CJK -> Segoe UI Variable / Segoe UI -> other installed Windows CJK) and
+                // keep embedded fonts strictly at the tail as fallback (never decompressing the CJK
+                // pack unless a font/glyph is missing). If this Windows install lacks the active
+                // locale's optional language font pack (e.g. English Windows switched to ja-JP/ko-KR),
+                // promote the matching embedded regional pack before other-region CJK fonts so glyphs
+                // render in the right regional forms instead of tofu or mismatched Kanji.
+                AppendPresent(chain, installed, hasCatalog, winAuthentic);
+                bool hasAuthenticWinCjk = chain.Count > 0;
+                if (!hasAuthenticWinCjk)
+                {
+                    AppendUnique(chain, bundledRegionUri);
+                }
+
+                AppendPresent(chain, installed, hasCatalog, "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI");
+                AppendPresent(chain, installed, hasCatalog, otherWinCjk);
+                AppendUnique(chain, bundledRegionUri);
+                AppendUnique(chain, BundledSelawikUri);
+                return string.Join(", ", chain);
+            }
+
+            // 1. Authentic Windows 11 locale UI font first whenever installed on macOS or Linux.
             if (!forceBundled)
             {
                 AppendPresent(chain, installed, hasCatalog, winAuthentic);
@@ -405,7 +448,7 @@ public partial class App : Application
             AppendPresent(chain, installed, hasCatalog, rareGlyphPlatformFallbacks);
             if (!forceBundled)
             {
-                AppendPresent(chain, installed, hasCatalog, "Segoe UI Variable Text", "Segoe UI");
+                AppendPresent(chain, installed, hasCatalog, "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI");
                 AppendPresent(chain, installed, hasCatalog, otherWinCjk);
             }
             AppendPresent(chain, installed, hasCatalog, otherPlatformCjk);

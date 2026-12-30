@@ -1059,11 +1059,11 @@ public sealed class PerformanceAndAnimationTests
             "Noto Sans CJK SC",
         };
 
-        var zhCnWin = App.ResolvePlatformFontStacks("zh-CN", win11Catalog);
-        var zhTwWin = App.ResolvePlatformFontStacks("zh-TW", win11Catalog);
-        var jaJpWin = App.ResolvePlatformFontStacks("ja-JP", win11Catalog);
-        var koKrWin = App.ResolvePlatformFontStacks("ko-KR", win11Catalog);
-        var enUsWin = App.ResolvePlatformFontStacks("en", win11Catalog);
+        var zhCnWin = App.ResolvePlatformFontStacks("zh-CN", win11Catalog, isWindowsOverride: true);
+        var zhTwWin = App.ResolvePlatformFontStacks("zh-TW", win11Catalog, isWindowsOverride: true);
+        var jaJpWin = App.ResolvePlatformFontStacks("ja-JP", win11Catalog, isWindowsOverride: true);
+        var koKrWin = App.ResolvePlatformFontStacks("ko-KR", win11Catalog, isWindowsOverride: true);
+        var enUsWin = App.ResolvePlatformFontStacks("en", win11Catalog, isWindowsOverride: true);
 
         Assert.StartsWith("Microsoft YaHei UI", zhCnWin.Ui, StringComparison.Ordinal);
         Assert.StartsWith("Microsoft JhengHei UI", zhTwWin.Ui, StringComparison.Ordinal);
@@ -1073,6 +1073,45 @@ public sealed class PerformanceAndAnimationTests
         Assert.StartsWith("Segoe UI Variable Display", enUsWin.Display, StringComparison.Ordinal);
         Assert.StartsWith("Segoe UI Variable Small", enUsWin.Small, StringComparison.Ordinal);
         Assert.StartsWith("Cascadia Mono", enUsWin.Mono, StringComparison.Ordinal);
+
+        // On Windows, ALL installed Windows system fonts (including Segoe UI + other Windows CJK)
+        // must precede embedded bundled fonts, while bundled fonts remain at the tail as fallback.
+        Assert.True(
+            zhCnWin.Ui.IndexOf("Malgun Gothic", StringComparison.Ordinal) < zhCnWin.Ui.IndexOf("fonts:CtrlShiftEsc#CseUiSC", StringComparison.Ordinal),
+            $"Expected Windows system fonts before bundled fallback on Windows zh-CN: {zhCnWin.Ui}");
+        Assert.True(
+            enUsWin.Ui.IndexOf("Malgun Gothic", StringComparison.Ordinal) < enUsWin.Ui.IndexOf("fonts:CtrlShiftEsc#Selawik", StringComparison.Ordinal),
+            $"Expected Windows system fonts before bundled fallback on Windows en: {enUsWin.Ui}");
+        Assert.Contains("fonts:CtrlShiftEsc#Selawik", enUsWin.Ui, StringComparison.Ordinal);
+        Assert.Contains("fonts:CtrlShiftEsc#CseUiSC", enUsWin.Ui, StringComparison.Ordinal);
+        Assert.Contains("fonts:CtrlShiftEsc#CseUiSC", zhCnWin.Ui, StringComparison.Ordinal);
+        Assert.Contains("fonts:CtrlShiftEsc#CseUiTC", zhTwWin.Ui, StringComparison.Ordinal);
+        Assert.Contains("fonts:CtrlShiftEsc#CseUiJP", jaJpWin.Ui, StringComparison.Ordinal);
+        Assert.Contains("fonts:CtrlShiftEsc#CseUiKR", koKrWin.Ui, StringComparison.Ordinal);
+
+        // 1b. Windows 11 exposing typographic "Segoe UI Variable" without separate optical sub-families,
+        //     and missing optional Japanese/Korean language font packs:
+        //     - Western uses native "Segoe UI Variable" before "Segoe UI" and bundled Selawik;
+        //     - Missing CJK locale falls back to its matching bundled regional pack ahead of other-region CJK.
+        var enOnlyWinCatalog = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Segoe UI Variable",
+            "Segoe UI",
+            "Microsoft YaHei UI",
+        };
+        var enVarWin = App.ResolvePlatformFontStacks("en", enOnlyWinCatalog, isWindowsOverride: true);
+        var jaMissingPackWin = App.ResolvePlatformFontStacks("ja-JP", enOnlyWinCatalog, isWindowsOverride: true);
+        Assert.StartsWith("Segoe UI Variable, Segoe UI", enVarWin.Ui, StringComparison.Ordinal);
+        Assert.StartsWith("Segoe UI Variable, Segoe UI", enVarWin.Display, StringComparison.Ordinal);
+        Assert.StartsWith("fonts:CtrlShiftEsc#CseUiJP", jaMissingPackWin.Ui, StringComparison.Ordinal);
+        Assert.True(
+            jaMissingPackWin.Ui.IndexOf("fonts:CtrlShiftEsc#CseUiJP", StringComparison.Ordinal) <
+            jaMissingPackWin.Ui.IndexOf("Microsoft YaHei UI", StringComparison.Ordinal),
+            $"Expected bundled CseUiJP fallback before mismatched YaHei on Windows without JP font pack: {jaMissingPackWin.Ui}");
+
+        // 1c. Stripped Windows environment missing Segoe UI still falls back cleanly to bundled Selawik.
+        var strippedWin = App.ResolvePlatformFontStacks("en", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Arial" }, isWindowsOverride: true);
+        Assert.StartsWith("fonts:CtrlShiftEsc#Selawik", strippedWin.Ui, StringComparison.Ordinal);
 
         // 2. Stock non-Windows machine WITHOUT proprietary Microsoft fonts installed:
         //    Western locales promote bundled Selawik (Segoe UI twin) + native Latin/Cyrillic fallback before CJK;
@@ -1097,11 +1136,11 @@ public sealed class PerformanceAndAnimationTests
                 "DejaVu Sans",
             };
 
-            var zhCnStock = App.ResolvePlatformFontStacks("zh-CN", stockCatalog);
-            var zhTwStock = App.ResolvePlatformFontStacks("zh-TW", stockCatalog);
-            var jaJpStock = App.ResolvePlatformFontStacks("ja-JP", stockCatalog);
-            var koKrStock = App.ResolvePlatformFontStacks("ko-KR", stockCatalog);
-            var enUsStock = App.ResolvePlatformFontStacks("en", stockCatalog);
+            var zhCnStock = App.ResolvePlatformFontStacks("zh-CN", stockCatalog, isWindowsOverride: false);
+            var zhTwStock = App.ResolvePlatformFontStacks("zh-TW", stockCatalog, isWindowsOverride: false);
+            var jaJpStock = App.ResolvePlatformFontStacks("ja-JP", stockCatalog, isWindowsOverride: false);
+            var koKrStock = App.ResolvePlatformFontStacks("ko-KR", stockCatalog, isWindowsOverride: false);
+            var enUsStock = App.ResolvePlatformFontStacks("en", stockCatalog, isWindowsOverride: false);
 
             Assert.StartsWith("fonts:CtrlShiftEsc#CseUiSC", zhCnStock.Ui, StringComparison.Ordinal);
             Assert.StartsWith("fonts:CtrlShiftEsc#CseUiTC", zhTwStock.Ui, StringComparison.Ordinal);

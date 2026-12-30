@@ -239,9 +239,9 @@ internal static class SkiaChartPrimitives
 
     private static SKTypeface ResolveLatinTypeface()
     {
-        // 1. Prefer authentic Windows 11 Segoe UI Variable Small / Segoe UI whenever installed.
+        // 1. Prefer authentic Windows 11 Segoe UI Variable Small / Text / Variable / Segoe UI whenever installed.
         if (!ForceBundledFonts &&
-            TryMatchExactInstalledFamily("Segoe UI Variable Small", "Segoe UI Variable Text", "Segoe UI") is { } segoe)
+            TryMatchExactInstalledFamily("Segoe UI Variable Small", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI") is { } segoe)
         {
             return segoe;
         }
