@@ -1442,6 +1442,18 @@ public sealed class InteractiveAndBugFixTests : IDisposable
                 Assert.Equal(expected, detailCells[i].BorderThickness);
             }
 
+            // Toggling the rightmost column dynamically moves BorderThickness(0) to the new last visible cell
+            bool origDescVisible = vm.DetailsVm.ShowDescriptionColumn;
+            vm.DetailsVm.ShowDescriptionColumn = !origDescVisible;
+            Settle(window);
+            List<Border> toggledDetailCells = firstDetailItem.GetVisualDescendants().OfType<Border>()
+                .Where(b => b.IsVisible && b.Name is not "PART_Border" and not "PART_SelectionOverlay")
+                .ToList();
+            Assert.NotEmpty(toggledDetailCells);
+            Assert.Equal(new Thickness(0), toggledDetailCells[^1].BorderThickness);
+            vm.DetailsVm.ShowDescriptionColumn = origDescVisible;
+            Settle(window);
+
             vm.DetailsVm.ToggleThreadsColumnCommand.Execute(null);
             Assert.True(vm.DetailsVm.ShowThreadsColumn);
             vm.DetailsVm.ToggleThreadsColumnCommand.Execute(null);

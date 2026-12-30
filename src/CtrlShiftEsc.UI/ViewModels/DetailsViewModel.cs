@@ -200,6 +200,58 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
     private bool _showDescriptionColumn = !OperatingSystem.IsWindows();
 
+    private int LastVisibleColumnIndex =>
+        ShowDescriptionColumn ? 11 :
+        ShowUacColumn ? 10 :
+        ShowArchColumn ? 9 :
+        ShowPriorityColumn ? 8 :
+        ShowHandlesColumn ? 7 :
+        ShowThreadsColumn ? 6 :
+        ShowMemoryColumn ? 5 :
+        ShowCpuColumn ? 4 :
+        ShowUserColumn ? 3 :
+        ShowStatusColumn ? 2 :
+        ShowPidColumn ? 1 : 0;
+
+    public bool IsNameLastColumn => LastVisibleColumnIndex == 0;
+    public bool IsPidLastColumn => LastVisibleColumnIndex == 1;
+    public bool IsStatusLastColumn => LastVisibleColumnIndex == 2;
+    public bool IsUserLastColumn => LastVisibleColumnIndex == 3;
+    public bool IsCpuLastColumn => LastVisibleColumnIndex == 4;
+    public bool IsMemoryLastColumn => LastVisibleColumnIndex == 5;
+    public bool IsThreadsLastColumn => LastVisibleColumnIndex == 6;
+    public bool IsHandlesLastColumn => LastVisibleColumnIndex == 7;
+    public bool IsPriorityLastColumn => LastVisibleColumnIndex == 8;
+    public bool IsArchLastColumn => LastVisibleColumnIndex == 9;
+    public bool IsUacLastColumn => LastVisibleColumnIndex == 10;
+
+    partial void OnShowPidColumnChanged(bool value) => NotifyLastVisibleColumnChanged();
+    partial void OnShowStatusColumnChanged(bool value) => NotifyLastVisibleColumnChanged();
+    partial void OnShowUserColumnChanged(bool value) => NotifyLastVisibleColumnChanged();
+    partial void OnShowCpuColumnChanged(bool value) => NotifyLastVisibleColumnChanged();
+    partial void OnShowMemoryColumnChanged(bool value) => NotifyLastVisibleColumnChanged();
+    partial void OnShowThreadsColumnChanged(bool value) => NotifyLastVisibleColumnChanged();
+    partial void OnShowHandlesColumnChanged(bool value) => NotifyLastVisibleColumnChanged();
+    partial void OnShowPriorityColumnChanged(bool value) => NotifyLastVisibleColumnChanged();
+    partial void OnShowArchColumnChanged(bool value) => NotifyLastVisibleColumnChanged();
+    partial void OnShowUacColumnSettingChanged(bool value) => NotifyLastVisibleColumnChanged();
+    partial void OnShowDescriptionColumnChanged(bool value) => NotifyLastVisibleColumnChanged();
+
+    private void NotifyLastVisibleColumnChanged()
+    {
+        OnPropertyChanged(nameof(IsNameLastColumn));
+        OnPropertyChanged(nameof(IsPidLastColumn));
+        OnPropertyChanged(nameof(IsStatusLastColumn));
+        OnPropertyChanged(nameof(IsUserLastColumn));
+        OnPropertyChanged(nameof(IsCpuLastColumn));
+        OnPropertyChanged(nameof(IsMemoryLastColumn));
+        OnPropertyChanged(nameof(IsThreadsLastColumn));
+        OnPropertyChanged(nameof(IsHandlesLastColumn));
+        OnPropertyChanged(nameof(IsPriorityLastColumn));
+        OnPropertyChanged(nameof(IsArchLastColumn));
+        OnPropertyChanged(nameof(IsUacLastColumn));
+    }
+
     public double FixedColumnsWidth =>
         NameColWidth +
         (ShowPidColumn ? PidColWidth : 0) +

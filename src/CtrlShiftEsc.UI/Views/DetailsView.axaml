@@ -12,6 +12,12 @@
     <Style Selector="ListBox.cse-table.classic-grid /template/ ScrollViewer#PART_ScrollViewer /template/ ScrollContentPresenter#PART_ContentPresenter">
       <Setter Property="Margin" Value="0,21,0,0" />
     </Style>
+    <Style Selector="Border.detail-cell">
+      <Setter Property="BorderThickness" Value="{DynamicResource CseHairlineRightThickness}" />
+    </Style>
+    <Style Selector="Border.detail-cell.last-col">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,*">
@@ -402,9 +408,10 @@
                   Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=17.5}">
               <!-- Name + DPI-matched Native AppIcon (16px physical Win11 / 12 DIP macOS & Linux) -->
               <Border Grid.Column="0"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsNameLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).NameColWidth, FallbackValue=145}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,2,0"
                       ClipToBounds="True">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="3">
@@ -437,20 +444,22 @@
               </Border>
               <!-- PID (left-aligned matching live Win11 Details) -->
               <Border Grid.Column="1"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsPidLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).PidColWidth, FallbackValue=52}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowPidColumn, FallbackValue=True}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,4,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding PidText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Status -->
               <Border Grid.Column="2"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsStatusLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).StatusColWidth, FallbackValue=90}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowStatusColumn, FallbackValue=True}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,4,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding StatusText}"
@@ -464,10 +473,11 @@
               </Border>
               <!-- User name -->
               <Border Grid.Column="3"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsUserLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).UserColWidth, FallbackValue=92}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowUserColumn, FallbackValue=True}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,4,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding UserName}"
@@ -481,40 +491,44 @@
               </Border>
               <!-- CPU -->
               <Border Grid.Column="4"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsCpuLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).CpuColWidth, FallbackValue=42}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowCpuColumn, FallbackValue=True}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,4,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding CpuText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Memory -->
               <Border Grid.Column="5"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsMemoryLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).MemoryColWidth, FallbackValue=124}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowMemoryColumn, FallbackValue=True}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,4,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding MemoryText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Threads -->
               <Border Grid.Column="6"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsThreadsLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ThreadsColWidth, FallbackValue=58}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowThreadsColumn, FallbackValue=False}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,4,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding ThreadsText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Handles / File descriptors -->
               <Border Grid.Column="7"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsHandlesLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).HandlesColWidth, FallbackValue=68}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowHandlesColumn, FallbackValue=False}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,4,0"
                       ClipToBounds="True"
                       ToolTip.Tip="{Binding HandlesTooltip}">
@@ -522,10 +536,11 @@
               </Border>
               <!-- Base priority -->
               <Border Grid.Column="8"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsPriorityLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).PriorityColWidth, FallbackValue=78}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowPriorityColumn, FallbackValue=False}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,4,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding PriorityText}"
@@ -539,10 +554,11 @@
               </Border>
               <!-- Architecture -->
               <Border Grid.Column="9"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsArchLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ArchColWidth, FallbackValue=82}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowArchColumn, FallbackValue=True}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,4,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding ArchText}"
@@ -556,10 +572,11 @@
               </Border>
               <!-- UAC virtualization (Windows-only) -->
               <Border Grid.Column="10"
+                      Classes="detail-cell"
+                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsUacLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).UacColWidth, FallbackValue=88}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowUacColumn, FallbackValue=False}"
                       BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,4,0"
                       ClipToBounds="True">
                 <TextBlock Text="{Binding UacText}"
