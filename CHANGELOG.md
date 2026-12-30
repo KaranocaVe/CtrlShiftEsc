@@ -4,6 +4,18 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.5...v0.15.0) (2026-12-30)
+
+
+### Features
+
+* **gpu:** replicate Windows 11 Task Manager GPU page and fix missing Windows stats ([673ef1e](https://github.com/KaranocaVe/CtrlShiftEsc/commit/673ef1eb87684bb4e4cb05d60d23010a822f5a09)), refs [#35](https://github.com/KaranocaVe/CtrlShiftEsc/issues/35)
+
+
+### Bug Fixes
+
+* **windows:** use bool::then_some in WDDM adapter perf query for rustc 1.101 clippy ([232eeac](https://github.com/KaranocaVe/CtrlShiftEsc/commit/232eeac7b2f85a5843059e52d2ac9fdcab6fddbe))
+
 ## [0.14.5](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.4...v0.14.5) (2026-12-30)
 
 
