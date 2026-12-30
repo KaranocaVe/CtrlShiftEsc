@@ -4,6 +4,14 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.4](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.3...v0.13.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* **ui:** achieve multi-round Win11 25H2 pixel-level and interactive parity ([df1c75d](https://github.com/KaranocaVe/CtrlShiftEsc/commit/df1c75da54090bcdf9489da8f26493864df62bde))
+* **ui:** dynamically omit trailing cell divider on rightmost visible Details column ([4ced5fa](https://github.com/KaranocaVe/CtrlShiftEsc/commit/4ced5fa457d047e0378926ac109deaac8a4b0213))
+
 ## [0.13.3](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.2...v0.13.3) (2026-12-29)
 
 
