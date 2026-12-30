@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
+using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.ViewModels;
 
@@ -10,12 +11,17 @@ namespace CtrlShiftEsc.UI.Views;
 
 public partial class DetailsView : UserControl
 {
+    private readonly TableColumnLayout _columnLayout = new(12, trackLastVisibleBorder: true);
     private DetailsViewModel? _boundVm;
     private ScrollViewer? _listScrollViewer;
+    private double _lastSyncedViewportW = -1.0;
+    private bool _isSyncingColumns;
 
     public DetailsView()
     {
         InitializeComponent();
+        _columnLayout.ConfigureFlexColumn(11, 140.0);
+        DetailsListBox.ColumnLayout = _columnLayout;
         TableRightClickHelper.Attach(DetailsListBox);
         TableScrollAnchorBehavior.Attach(DetailsListBox);
         ColumnResizeHelper.Attach(this, key => DataContext is DetailsViewModel vm ? vm.BeginColumnResize(key) : null);
@@ -78,14 +84,13 @@ public partial class DetailsView : UserControl
             }
         }
         else if (e.Property == ScrollViewer.ViewportProperty ||
-                 e.Property == ScrollViewer.ExtentProperty ||
-                 e.Property == Visual.BoundsProperty)
+                 e.Property == ScrollViewer.ExtentProperty)
         {
             SyncHeaderAndViewport();
         }
     }
 
-    private void SyncHeaderAndViewport()
+    private void SyncHeaderAndViewport(bool forceDescriptionUpdate = false)
     {
         if (_listScrollViewer is null)
         {
@@ -111,7 +116,16 @@ public partial class DetailsView : UserControl
         double viewportW = _listScrollViewer.Viewport.Width > 0
             ? _listScrollViewer.Viewport.Width
             : Math.Max(0, DetailsListBox.Bounds.Width - 16);
-        _boundVm?.UpdateDescriptionColumnForViewport(viewportW);
+        bool viewportChanged = Math.Abs(viewportW - _lastSyncedViewportW) > 0.25;
+        if (forceDescriptionUpdate || viewportChanged)
+        {
+            _lastSyncedViewportW = viewportW;
+            _boundVm?.UpdateDescriptionColumnForViewport(viewportW);
+            if (_columnLayout.SetViewportWidth(viewportW) && !_isSyncingColumns)
+            {
+                _columnLayout.NotifyChanged();
+            }
+        }
     }
 
     private void RebindViewModel()
@@ -122,7 +136,9 @@ public partial class DetailsView : UserControl
             _boundVm = vm;
             vm.ScrollToRowRequested += OnScrollToRowRequested;
             vm.PropertyChanged += OnVmPropertyChanged;
-            SyncHeaderAndViewport();
+            _lastSyncedViewportW = -1.0;
+            SyncHeaderAndViewport(forceDescriptionUpdate: true);
+            SyncColumnLayout(vm);
         }
     }
 
@@ -138,9 +154,53 @@ public partial class DetailsView : UserControl
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (_boundVm is null || _isSyncingColumns)
+        {
+            return;
+        }
+
         if (e.PropertyName == nameof(DetailsViewModel.FixedColumnsWidth))
         {
-            SyncHeaderAndViewport();
+            _isSyncingColumns = true;
+            try
+            {
+                // Update DescriptionColWidth BEFORE notifying _columnLayout so column dragging
+                // triggers a single row-layout pass per frame instead of two.
+                SyncHeaderAndViewport(forceDescriptionUpdate: true);
+                SyncColumnLayout(_boundVm);
+            }
+            finally
+            {
+                _isSyncingColumns = false;
+            }
+        }
+        else if (e.PropertyName is nameof(DetailsViewModel.RowHeight)
+                 or nameof(DetailsViewModel.DescriptionColWidth)
+                 or nameof(DetailsViewModel.ShowDescriptionColumn))
+        {
+            SyncColumnLayout(_boundVm);
+        }
+    }
+
+    private void SyncColumnLayout(DetailsViewModel vm)
+    {
+        bool changed = false;
+        changed |= _columnLayout.SetRowHeight(vm.RowHeight);
+        changed |= _columnLayout.SetColumn(0, vm.NameColWidth, true);
+        changed |= _columnLayout.SetColumn(1, vm.PidColWidth, vm.ShowPidColumn);
+        changed |= _columnLayout.SetColumn(2, vm.StatusColWidth, vm.ShowStatusColumn);
+        changed |= _columnLayout.SetColumn(3, vm.UserColWidth, vm.ShowUserColumn);
+        changed |= _columnLayout.SetColumn(4, vm.CpuColWidth, vm.ShowCpuColumn);
+        changed |= _columnLayout.SetColumn(5, vm.MemoryColWidth, vm.ShowMemoryColumn);
+        changed |= _columnLayout.SetColumn(6, vm.ThreadsColWidth, vm.ShowThreadsColumn);
+        changed |= _columnLayout.SetColumn(7, vm.HandlesColWidth, vm.ShowHandlesColumn);
+        changed |= _columnLayout.SetColumn(8, vm.PriorityColWidth, vm.ShowPriorityColumn);
+        changed |= _columnLayout.SetColumn(9, vm.ArchColWidth, vm.ShowArchColumn);
+        changed |= _columnLayout.SetColumn(10, vm.UacColWidth, vm.ShowUacColumn);
+        changed |= _columnLayout.SetColumn(11, vm.DescriptionColWidth, vm.ShowDescriptionColumn);
+        if (changed)
+        {
+            _columnLayout.NotifyChanged();
         }
     }
 

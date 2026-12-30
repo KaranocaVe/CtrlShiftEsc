@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -41,8 +42,22 @@ public sealed partial class ProcessRowViewModel : ObservableObject
 
     public string? IconExePath { get; set; }
 
+    private static readonly Thickness[] CachedIndentMargins =
+    [
+        default,
+        new(24, 0, 0, 0),
+        new(48, 0, 0, 0),
+        new(72, 0, 0, 0),
+    ];
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IndentMargin))]
     private int _depth;
+
+    public Thickness IndentMargin =>
+        (uint)Depth < (uint)CachedIndentMargins.Length
+            ? CachedIndentMargins[Depth]
+            : new Thickness(Depth * 24.0, 0, 0, 0);
 
     [ObservableProperty]
     private uint _pid;
@@ -56,7 +71,10 @@ public sealed partial class ProcessRowViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TierHeaderDisplayText))]
+    [NotifyPropertyChangedFor(nameof(HasCountBadge))]
     private string _countBadge = string.Empty;
+
+    public bool HasCountBadge => !string.IsNullOrEmpty(CountBadge);
 
     public string TierHeaderDisplayText =>
         string.IsNullOrEmpty(CountBadge) ? Name : $"{Name} {CountBadge}";

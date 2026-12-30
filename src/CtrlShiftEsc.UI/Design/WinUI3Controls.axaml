@@ -48,12 +48,8 @@
     <Setter Property="WindowManagerAddShadowHint" Value="{DynamicResource CsePopupShadowHint}" />
   </Style>
 
-  <!-- Match WinUI 3 / Windows 11 25H2 tooltip hover cadence (~1s instead of Avalonia's 400ms)
-       and allow disabled controls to show explanatory tooltips on hover -->
-  <Style Selector=":is(Control)">
-    <Setter Property="ToolTip.ShowDelay" Value="1000" />
-  </Style>
-
+  <!-- Allow disabled controls to show explanatory tooltips on hover (1000ms ShowDelay default is
+       configured once at metadata level in App's static constructor to avoid :is(Control) selector overhead) -->
   <Style Selector=":is(Button), MenuItem">
     <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
   </Style>

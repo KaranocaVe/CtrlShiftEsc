@@ -115,7 +115,15 @@ public static class CollectionReconciler
                 }
             }
 
-            if (potentialSurvivors == 0 || (!preserveSurvives && preserveItem is null && potentialSurvivors * 4 < desiredCount))
+            int removedCount = target.Count - potentialSurvivors;
+            int addedCount = desiredCount - potentialSurvivors;
+            int churn = removedCount + addedCount;
+            int scale = Math.Max(target.Count, desiredCount);
+
+            if (potentialSurvivors == 0 ||
+                (!preserveSurvives &&
+                 (potentialSurvivors * 4 < desiredCount ||
+                  (removedCount > 32 && churn * 2 > scale))))
             {
                 bulkTarget.ResetRange(desired);
                 return;
@@ -190,7 +198,6 @@ public static class CollectionReconciler
             // If no selection needs pinning and >65% of a large table would be individually moved/inserted
             // (e.g. changing sort column on 800 processes), a single Reset beats 600 Move events.
             if (pinCurrentIdx < 0 &&
-                preserveItem is null &&
                 target is BulkObservableCollection<T> bulkResort &&
                 desiredCount > 64 &&
                 (desiredCount - stationaryCount) * 3 > desiredCount * 2)

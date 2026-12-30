@@ -70,6 +70,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
     private readonly IUiInteractionHost _host;
     private readonly Dictionary<string, AppHistoryRowViewModel> _cache = new(StringComparer.OrdinalIgnoreCase);
     private EventHandler? _themeChangedHandler;
+    private HeatmapPaletteOption _lastAppliedPalette;
     private string _searchQuery = string.Empty;
     private long _lastRenderedMutationVersion = -1;
     private bool _suppressScrollAnchor;
@@ -87,6 +88,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
     {
         _host = host;
         _showAllProcesses = host.Settings.Current.ShowHistoryForAllProcesses;
+        _lastAppliedPalette = host.Settings.Current.HeatmapPalette;
         _host.Settings.SettingsChanged += OnSettingsChanged;
         SubscribeToThemeChanges();
     }
@@ -109,6 +111,9 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
 
     [ObservableProperty]
     private string _provenanceTooltip = string.Empty;
+
+    [ObservableProperty]
+    private double _rowHeight = 28.0;
 
     [ObservableProperty]
     private string _sortColumn = "Name";
@@ -314,7 +319,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
         BeforeRowsReconciled?.Invoke(null);
         try
         {
-            CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+            CollectionReconciler.Reconcile(Rows, desired, _suppressScrollAnchor ? null : SelectedRow);
         }
         finally
         {
@@ -387,7 +392,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
             return;
         }
 
-        _host.AppHistory.ClearHistory();
+        await _host.AppHistory.ClearHistoryAsync();
         _cache.Clear();
         Refresh();
         _host.ShowNotification("info", loc.GetString("Str.Nav.AppHistory", "App history"), "Cleared local application usage history.");
@@ -422,7 +427,11 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
 
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
-        RefreshVisualTheme();
+        if (settings.HeatmapPalette != _lastAppliedPalette)
+        {
+            _lastAppliedPalette = settings.HeatmapPalette;
+            RefreshVisualTheme();
+        }
     }
 
     private static void ApplyHeatmapBrushes(AppHistoryRowViewModel row, HeatmapPaletteOption palette, bool isDark)

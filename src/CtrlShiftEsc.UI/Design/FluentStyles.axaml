@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:helpers="using:CtrlShiftEsc.UI.Helpers">
+        xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
+        xmlns:controls="using:CtrlShiftEsc.UI.Controls">
 
   <!-- ===================== TYPOGRAPHY CLASSES (Win11 25H2) ===================== -->
 
@@ -737,25 +738,54 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Panel>
-          <Border x:Name="PART_Border"
-                  Width="{TemplateBinding helpers:TableLayoutHelper.RowOverlayWidth}"
-                  Background="{TemplateBinding Background}"
-                  BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}">
-            <ContentPresenter x:Name="PART_ContentPresenter"
-                              Background="Transparent"
-                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                              Content="{TemplateBinding Content}"
-                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-          </Border>
-          <!-- Non-interactive hover/selection overlay drawn ABOVE opaque heatmap cells -->
-          <Border x:Name="PART_SelectionOverlay"
-                  Width="{TemplateBinding helpers:TableLayoutHelper.RowOverlayWidth}"
-                  Background="Transparent"
-                  BorderBrush="Transparent"
-                  BorderThickness="0"
-                  IsHitTestVisible="False" />
+          <Panel x:Name="PART_RowClipHost" HorizontalAlignment="Stretch">
+            <Border x:Name="PART_Border"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}">
+              <ContentPresenter x:Name="PART_ContentPresenter"
+                                Background="Transparent"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Content="{TemplateBinding Content}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </Border>
+            <!-- Non-interactive hover/selection overlay drawn ABOVE opaque heatmap cells -->
+            <Border x:Name="PART_SelectionOverlay"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="0"
+                    IsHitTestVisible="False" />
+          </Panel>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Zero-reinflation RecyclingListBox container template: PART_RowContent binds to
+       RowVisual (created once per container and kept alive across scroll recycles) and avoids
+       PART_ContentPresenter so Fluent2Theme ListBoxItem hover/selection overrides never attach -->
+  <Style Selector="ListBox.cse-table.recycling ListBoxItem">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Panel x:Name="PART_RowClipHost" HorizontalAlignment="Stretch">
+            <Border x:Name="PART_Border"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}">
+              <ContentPresenter x:Name="PART_RowContent"
+                                Background="Transparent"
+                                Content="{TemplateBinding controls:RecyclingListBox.RowVisual}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </Border>
+            <Border x:Name="PART_SelectionOverlay"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="0"
+                    IsHitTestVisible="False" />
+          </Panel>
         </Panel>
       </ControlTemplate>
     </Setter>
@@ -826,11 +856,7 @@
     <Setter Property="BorderThickness" Value="0" />
   </Style>
 
-  <Style Selector="ListBox.cse-table.clipped-row-overlay ListBoxItem /template/ Border#PART_Border">
-    <Setter Property="HorizontalAlignment" Value="Left" />
-  </Style>
-
-  <Style Selector="ListBox.cse-table.clipped-row-overlay ListBoxItem /template/ Border#PART_SelectionOverlay">
+  <Style Selector="ListBox.cse-table.clipped-row-overlay ListBoxItem /template/ Panel#PART_RowClipHost">
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
 
@@ -975,14 +1001,15 @@
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-
-  <Style Selector="Button.tree-chevron:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-
-  <Style Selector="Button.tree-chevron:pressed /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
   </Style>
 
   <!-- Single-chevron smooth rotation targets (declared BEFORE :pointerover so Avalonia style cascade lifts Foreground on hover) -->
@@ -1015,10 +1042,6 @@
 
   <Style Selector="Button.tree-chevron:disabled">
     <Setter Property="Opacity" Value="0.45" />
-  </Style>
-
-  <Style Selector="Button.tree-chevron:disabled /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
   </Style>
 
 </Styles>

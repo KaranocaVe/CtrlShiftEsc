@@ -2,6 +2,8 @@ using System.Collections;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
 namespace CtrlShiftEsc.UI.Helpers;
@@ -30,6 +32,8 @@ public static class TableScrollAnchorBehavior
     {
         public ITreeScrollAnchorSource? Source;
         public ScrollViewer? CachedScrollViewer;
+        public long LastUserScrollTickMs;
+        public bool IsRestoring;
         public bool HasAnchor;
         public bool IsExplicitAnchor;
         public object? AnchorItem;
@@ -73,6 +77,12 @@ public static class TableScrollAnchorBehavior
             }
         }
 
+        listBox.AddHandler(
+            InputElement.PointerWheelChangedEvent,
+            (_, _) => state.LastUserScrollTickMs = Environment.TickCount64,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true);
+
         listBox.DataContextChanged += (_, _) => BindSource(listBox.DataContext);
         listBox.AttachedToVisualTree += (_, _) =>
         {
@@ -96,7 +106,7 @@ public static class TableScrollAnchorBehavior
             return cached;
         }
 
-        ScrollViewer? found = listBox.FindDescendantOfType<ScrollViewer>();
+        ScrollViewer? found = listBox.Scroll as ScrollViewer ?? listBox.FindDescendantOfType<ScrollViewer>();
         state.CachedScrollViewer = found;
         return found;
     }
@@ -136,9 +146,11 @@ public static class TableScrollAnchorBehavior
         }
         else
         {
-            // Stay pinned to top when the user hasn't scrolled down, and avoid chasing rows
-            // during volatile metric sorts (CPU / Memory / Disk / Network / GPU / Power).
-            if (sv.Offset.Y <= 0.5 || !source.ShouldAnchorBackgroundTick)
+            // Stay pinned to top when the user hasn't scrolled down, pause background anchor writes
+            // during active user scrolling (<180ms), and avoid chasing rows under volatile sorts.
+            if (sv.Offset.Y <= 0.5 ||
+                !source.ShouldAnchorBackgroundTick ||
+                (state.LastUserScrollTickMs > 0 && Environment.TickCount64 - state.LastUserScrollTickMs < 180))
             {
                 return;
             }
@@ -217,46 +229,59 @@ public static class TableScrollAnchorBehavior
         double newCumulativeY = ComputeCumulativeHeight(items, newIdx, source);
         double heightDelta = newCumulativeY - state.AnchorOldCumulativeY;
 
-        // Fast path for steady background ticks: if the anchor row stayed at the exact same index
-        // and cumulative height above it did not change, skip ALL synchronous UpdateLayout() passes!
-        if (!isExplicit && newIdx == oldIdx && Math.Abs(heightDelta) <= 0.25)
+        // Fast path: if the anchor row stayed at the exact same index and cumulative height above
+        // it did not change, skip ALL synchronous UpdateLayout() passes! (On explicit collapse near
+        // the very bottom edge, allow clamp correction if Extent shrinks below current Offset+Viewport.)
+        if (newIdx == oldIdx && Math.Abs(heightDelta) <= 0.25)
         {
-            return;
-        }
-
-        // Only flush layout when an explicit expand/collapse or genuine above-viewport shift occurred.
-        listBox.UpdateLayout();
-
-        double maxOffset = Math.Max(0.0, sv.Extent.Height - sv.Viewport.Height);
-        if (Math.Abs(heightDelta) > 0.25)
-        {
-            double targetOffset = Math.Clamp(state.AnchorOldOffsetY + heightDelta, 0.0, maxOffset);
-            if (Math.Abs(targetOffset - sv.Offset.Y) > 0.25)
+            if (!isExplicit ||
+                sv.Offset.Y <= 0.5 ||
+                sv.Offset.Y + sv.Viewport.Height < sv.Extent.Height - 2.0)
             {
-                sv.Offset = new Vector(sv.Offset.X, targetOffset);
-                listBox.UpdateLayout();
+                return;
             }
         }
 
-        // Residual pass: cancel any VirtualizingStackPanel height-estimation drift so
-        // the anchored row stays at its exact pre-update screen Y coordinate.
-        if (listBox.ContainerFromIndex(newIdx) is Control realized)
+        state.IsRestoring = true;
+        try
         {
-            Point? actualPt = realized.TranslatePoint(default, listBox);
-            if (actualPt.HasValue)
+            // Apply known height delta directly BEFORE flushing layout, cutting up to 3 full-window
+            // synchronous UpdateLayout() passes down to at most 1.
+            if (Math.Abs(heightDelta) > 0.25)
             {
-                double residual = actualPt.Value.Y - state.AnchorOldY;
-                if (Math.Abs(residual) > 0.25)
+                double preTarget = Math.Max(0.0, state.AnchorOldOffsetY + heightDelta);
+                if (Math.Abs(preTarget - sv.Offset.Y) > 0.25)
                 {
-                    double maxAfter = Math.Max(0.0, sv.Extent.Height - sv.Viewport.Height);
-                    double corrected = Math.Clamp(sv.Offset.Y + residual, 0.0, maxAfter);
-                    if (Math.Abs(corrected - sv.Offset.Y) > 0.25)
+                    sv.Offset = new Vector(sv.Offset.X, preTarget);
+                }
+            }
+
+            listBox.UpdateLayout();
+
+            // Residual pass: cancel any VirtualizingStackPanel height-estimation drift so
+            // the anchored row stays at its exact pre-update screen Y coordinate.
+            if (listBox.ContainerFromIndex(newIdx) is Control realized)
+            {
+                Point? actualPt = realized.TranslatePoint(default, listBox);
+                if (actualPt.HasValue)
+                {
+                    double residual = actualPt.Value.Y - state.AnchorOldY;
+                    if (Math.Abs(residual) > 0.25)
                     {
-                        sv.Offset = new Vector(sv.Offset.X, corrected);
-                        listBox.UpdateLayout();
+                        double maxAfter = Math.Max(0.0, sv.Extent.Height - sv.Viewport.Height);
+                        double corrected = Math.Clamp(sv.Offset.Y + residual, 0.0, maxAfter);
+                        if (Math.Abs(corrected - sv.Offset.Y) > 0.25)
+                        {
+                            sv.Offset = new Vector(sv.Offset.X, corrected);
+                            listBox.UpdateLayout();
+                        }
                     }
                 }
             }
+        }
+        finally
+        {
+            state.IsRestoring = false;
         }
     }
 

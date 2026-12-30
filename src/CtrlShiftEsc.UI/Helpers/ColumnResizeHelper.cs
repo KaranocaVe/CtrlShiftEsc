@@ -25,6 +25,26 @@ public static class ColumnResizeHelper
         Thumb? activeThumb = null;
         Action<double>? applyTotalDelta = null;
         double dragStartX = 0.0;
+        double lastAppliedDeltaX = double.NaN;
+        double pendingDeltaX = double.NaN;
+        bool rafScheduled = false;
+
+        void FlushPendingDelta()
+        {
+            rafScheduled = false;
+            if (applyTotalDelta is null || double.IsNaN(pendingDeltaX))
+            {
+                return;
+            }
+
+            double delta = pendingDeltaX;
+            pendingDeltaX = double.NaN;
+            if (delta != lastAppliedDeltaX)
+            {
+                lastAppliedDeltaX = delta;
+                applyTotalDelta(delta);
+            }
+        }
 
         void EndDrag(IPointer? pointer = null)
         {
@@ -33,6 +53,7 @@ public static class ColumnResizeHelper
                 return;
             }
 
+            FlushPendingDelta();
             if (pointer is not null && ReferenceEquals(pointer.Captured, activeThumb))
             {
                 pointer.Capture(null);
@@ -41,6 +62,9 @@ public static class ColumnResizeHelper
             activeThumb.Classes.Remove("resizing");
             activeThumb = null;
             applyTotalDelta = null;
+            lastAppliedDeltaX = double.NaN;
+            pendingDeltaX = double.NaN;
+            rafScheduled = false;
         }
 
         referenceRoot.AddHandler(
@@ -68,6 +92,9 @@ public static class ColumnResizeHelper
                 activeThumb = thumb;
                 applyTotalDelta = applier;
                 dragStartX = e.GetPosition(referenceRoot).X;
+                lastAppliedDeltaX = 0.0;
+                pendingDeltaX = double.NaN;
+                rafScheduled = false;
                 thumb.Classes.Add("resizing");
                 e.Pointer.Capture(thumb);
                 e.Handled = true;
@@ -90,8 +117,25 @@ public static class ColumnResizeHelper
                 }
 
                 double totalDeltaX = Math.Round(e.GetPosition(referenceRoot).X - dragStartX);
-                applyTotalDelta(totalDeltaX);
                 e.Handled = true;
+                if (totalDeltaX == lastAppliedDeltaX && double.IsNaN(pendingDeltaX))
+                {
+                    return;
+                }
+
+                pendingDeltaX = totalDeltaX;
+                TopLevel? topLevel = TopLevel.GetTopLevel(referenceRoot);
+                if (topLevel is null)
+                {
+                    FlushPendingDelta();
+                    return;
+                }
+
+                if (!rafScheduled)
+                {
+                    rafScheduled = true;
+                    topLevel.RequestAnimationFrame(_ => FlushPendingDelta());
+                }
             },
             RoutingStrategies.Tunnel);
 

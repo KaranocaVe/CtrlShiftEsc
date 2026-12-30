@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
              xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
+             xmlns:controls="using:CtrlShiftEsc.UI.Controls"
              x:Class="CtrlShiftEsc.UI.Views.AppHistoryView"
              x:DataType="vm:AppHistoryViewModel">
 
@@ -71,15 +72,12 @@
       </StackPanel>
     </Border>
 
-    <!-- ===================== HORIZONTALLY SCROLLABLE APP HISTORY TABLE ===================== -->
+    <!-- ===================== HORIZONTALLY SCROLLABLE APP HISTORY TABLE (SINGLE SCROLLVIEWER) ===================== -->
     <Panel Grid.Row="2">
-      <ScrollViewer Classes="cse-table-scroller"
-                    HorizontalScrollBarVisibility="Auto"
-                    VerticalScrollBarVisibility="Disabled">
-        <Grid RowDefinitions="33,*" MinWidth="519">
-          <!-- ===================== COLUMN HEADERS (33 DIP, EXACT WIN11 4-COLUMN FIXED WIDTHS) ===================== -->
-          <Border Grid.Row="0" Classes="table-header-bar">
-      <Grid ColumnDefinitions="198,107,107,107,*">
+      <Grid RowDefinitions="33,*">
+        <!-- ===================== COLUMN HEADERS (33 DIP, EXACT WIN11 4-COLUMN FIXED WIDTHS) ===================== -->
+        <Border Grid.Row="0" Classes="table-header-bar" ClipToBounds="True">
+      <Grid x:Name="AppHistoryHeaderGrid" HorizontalAlignment="Left" ColumnDefinitions="198,107,107,107">
         <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0,0,0,3.5">
           <Panel>
             <Panel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6.5,10,0" IsVisible="{Binding IsSortedByName}">
@@ -120,15 +118,17 @@
     </Border>
 
           <!-- ===================== ROWS (28 DIP DEFAULT, FULL-WIDTH SELECTION MATCHING WIN11) ===================== -->
-          <ListBox x:Name="AppHistoryListBox"
-                   Grid.Row="1"
-                   Classes="cse-table"
-                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                   ItemsSource="{Binding Rows}"
-                   SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
+          <controls:RecyclingListBox x:Name="AppHistoryListBox"
+                                     Grid.Row="1"
+                                     Classes="cse-table"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     ScrollViewer.AllowAutoHide="False"
+                                     ItemsSource="{Binding Rows}"
+                                     SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
-            <VirtualizingStackPanel />
+            <controls:InPlaceVirtualizingStackPanel CacheLength="0.25" />
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
         <ListBox.ContextMenu>
@@ -142,14 +142,11 @@
                       IsEnabled="{Binding HasSelection}" />
           </ContextMenu>
         </ListBox.ContextMenu>
-        <ListBox.ItemTemplate>
+        <controls:RecyclingListBox.RowTemplate>
           <DataTemplate x:DataType="vm:AppHistoryRowViewModel">
-            <Grid ColumnDefinitions="198,107,107,107,*"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=28}"
-                  ToolTip.Tip="{Binding RowTooltip}">
-              <!-- Column 0: 16x16 Native App Icon / Default Exe Fallback + App Name (198 DIP, Win11 36 DIP icon indent) -->
-              <Border Grid.Column="0"
-                      Padding="36,0,8,0"
+            <controls:FixedColumnsRowPanel ToolTip.Tip="{Binding RowTooltip}">
+              <!-- Column 0: 16x16 Native App Icon + App Name (198 DIP) -->
+              <Border Padding="36,0,8,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                       BorderThickness="0,0,1,0"
                       ClipToBounds="True">
@@ -176,9 +173,8 @@
                              TextTrimming="CharacterEllipsis" />
                 </Grid>
               </Border>
-              <!-- Column 1: CPU time (107 DIP, 1px Vertical Heatmap Divider, Zero Horizontal Borders) -->
-              <Border Grid.Column="1"
-                      Background="{Binding CpuTimeHeatBrush}"
+              <!-- Column 1: CPU time (107 DIP) -->
+              <Border Background="{Binding CpuTimeHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0">
@@ -189,9 +185,8 @@
                            HorizontalAlignment="Right"
                            Margin="4,0,5,0" />
               </Border>
-              <!-- Column 2: Network (107 DIP, 1px Vertical Heatmap Divider, Zero Horizontal Borders) -->
-              <Border Grid.Column="2"
-                      Background="{Binding NetworkHeatBrush}"
+              <!-- Column 2: Network (107 DIP) -->
+              <Border Background="{Binding NetworkHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0">
@@ -202,9 +197,8 @@
                            HorizontalAlignment="Right"
                            Margin="4,0,5,0" />
               </Border>
-              <!-- Column 3: Disk I/O (107 DIP, continuous right heatmap divider under header) -->
-              <Border Grid.Column="3"
-                      Background="{Binding DiskIoHeatBrush}"
+              <!-- Column 3: Disk I/O (107 DIP) -->
+              <Border Background="{Binding DiskIoHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0">
@@ -215,12 +209,11 @@
                            HorizontalAlignment="Right"
                            Margin="4,0,5,0" />
               </Border>
-            </Grid>
+            </controls:FixedColumnsRowPanel>
           </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </Grid>
-      </ScrollViewer>
+            </controls:RecyclingListBox.RowTemplate>
+          </controls:RecyclingListBox>
+      </Grid>
 
       <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
                  Classes="caption"

@@ -66,6 +66,7 @@ public partial class App : Application
     private NativeMenuItem? _helpAboutItem;
     private WindowIcon? _cachedAppWindowIcon;
     private WindowIcon? _cachedMacTemplateTrayIcon;
+    private List<RenderTargetBitmap>? _rasterizedStockIcons;
     private AboutDialog? _openAboutDialog;
     private IActivatableLifetime? _activatableLifetime;
     private bool _ownsClient;
@@ -90,6 +91,17 @@ public partial class App : Application
 
     static App()
     {
+        // Match WinUI 3 / Windows 11 25H2 tooltip hover cadence (~1s instead of Avalonia's 400ms)
+        // only on controls that actually receive a ToolTip.Tip (zero :is(Control) style overhead).
+        ToolTip.TipProperty.Changed.AddClassHandler<Control>(
+            static (control, e) =>
+            {
+                if (e.NewValue is not null && !control.IsSet(ToolTip.ShowDelayProperty))
+                {
+                    ToolTip.SetShowDelay(control, 1000);
+                }
+            });
+
         // Enforce grayscale antialiasing and exact 1-physical-pixel hairlines on EVERY TopLevel
         // (Windows, Dialogs, and PopupRoot windows hosting ToolTips, ContextMenus, MenuFlyouts, and ComboBox popups).
         Control.LoadedEvent.AddClassHandler<TopLevel>(
@@ -290,6 +302,7 @@ public partial class App : Application
     {
         if (!OperatingSystem.IsWindows())
         {
+            PreRasterizeNonWindowsStockIcons();
             return;
         }
 
@@ -309,6 +322,77 @@ public partial class App : Application
         {
             Resources["CseAppIconImage"] = stockTm;
         }
+    }
+
+    private void PreRasterizeNonWindowsStockIcons()
+    {
+        if (_rasterizedStockIcons is not null)
+        {
+            return;
+        }
+
+        var rasterized = new List<RenderTargetBitmap>(4);
+        try
+        {
+            RasterizeStockIconsInDictionary(Resources, rasterized);
+        }
+        catch (Exception)
+        {
+            // Keep vector DrawingImage fallback if offscreen render targets are unavailable.
+        }
+
+        _rasterizedStockIcons = rasterized;
+    }
+
+    private static void RasterizeStockIconsInDictionary(IResourceDictionary dict, List<RenderTargetBitmap> owned)
+    {
+        foreach (IThemeVariantProvider provider in dict.ThemeDictionaries.Values)
+        {
+            if (provider is ResourceDictionary themeDict)
+            {
+                RasterizeStockIconKey(themeDict, "CseDefaultExeIcon", owned);
+                RasterizeStockIconKey(themeDict, "CseServiceGearIcon", owned);
+            }
+        }
+
+        foreach (IResourceProvider merged in dict.MergedDictionaries)
+        {
+            if (merged is IResourceDictionary childDict)
+            {
+                RasterizeStockIconsInDictionary(childDict, owned);
+            }
+        }
+    }
+
+    private static void RasterizeStockIconKey(ResourceDictionary themeDict, string key, List<RenderTargetBitmap> owned)
+    {
+        if (!themeDict.TryGetValue(key, out object? raw) || raw is not DrawingImage drawingImage)
+        {
+            return;
+        }
+
+        Size dipSize = drawingImage.Size;
+        if (dipSize.Width <= 0.0 || dipSize.Height <= 0.0)
+        {
+            return;
+        }
+
+        int pxW = Math.Max(1, (int)Math.Ceiling(dipSize.Width * 2.0));
+        int pxH = Math.Max(1, (int)Math.Ceiling(dipSize.Height * 2.0));
+        var img = new Image
+        {
+            Source = drawingImage,
+            Width = dipSize.Width,
+            Height = dipSize.Height,
+            Stretch = Stretch.Uniform,
+        };
+        img.Measure(dipSize);
+        img.Arrange(new Rect(dipSize));
+
+        var rtb = new RenderTargetBitmap(new PixelSize(pxW, pxH), new Vector(192, 192));
+        rtb.Render(img);
+        themeDict[key] = rtb;
+        owned.Add(rtb);
     }
 
     public void InitializeForDesktop(
@@ -333,6 +417,7 @@ public partial class App : Application
     {
         MotionPolicy.ForceDisabled = true;
         InitializeForDesktop(client, settings, history, options, ownsClient: false);
+        ApplyRuntimeWindowsNativeIcons();
         ApplyInitialPreferences();
 
         NavPage? pageOverride = !string.IsNullOrWhiteSpace(_launchOptions.InitialPage)
@@ -368,7 +453,9 @@ public partial class App : Application
             }
 
             _settings ??= new SettingsService();
+            _settings.DeferDiskWrites = true;
             _appHistory ??= new AppHistoryStore();
+            _appHistory.PreloadAsync();
             if (_coreClient is null)
             {
                 _coreClient = !string.IsNullOrWhiteSpace(_launchOptions.FixturePath)
@@ -1146,7 +1233,18 @@ public partial class App : Application
 
         MainViewModel?.Dispose();
         MainViewModel = null;
+        _settings?.Flush();
         _appHistory?.Dispose();
+        if (_rasterizedStockIcons is not null)
+        {
+            foreach (RenderTargetBitmap bmp in _rasterizedStockIcons)
+            {
+                bmp.Dispose();
+            }
+
+            _rasterizedStockIcons = null;
+        }
+
         if (_ownsClient)
         {
             _coreClient?.Dispose();

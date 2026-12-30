@@ -201,7 +201,7 @@ public sealed class MemoryCompositionBar : Control
             change.Property == TotalBytesProperty)
         {
             long nowMs = Environment.TickCount64;
-            if (IsVisible && (nowMs - _lastAutomationUpdateMs >= 5000 || IsFocused || _hoveredSegment >= 0))
+            if (IsVisible && (nowMs - _lastAutomationUpdateMs >= 5000 || IsFocused))
             {
                 _lastAutomationUpdateMs = nowMs;
                 UpdateAutomationName();

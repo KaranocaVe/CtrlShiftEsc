@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
              xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
+             xmlns:controls="using:CtrlShiftEsc.UI.Controls"
              x:Class="CtrlShiftEsc.UI.Views.DetailsView"
              x:DataType="vm:DetailsViewModel">
 
@@ -19,15 +20,20 @@
     <Style Selector="Border.detail-cell.last-col">
       <Setter Property="BorderThickness" Value="0" />
     </Style>
-    <Style Selector="ListBox#DetailsListBox TextBlock.detail-text">
+    <Style Selector="TextBlock.detail-text">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="LineHeight" Value="16" />
       <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="ListBox#DetailsListBox TextBlock.metric">
+    <Style Selector="TextBlock.detail-metric">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="LineHeight" Value="16" />
+      <Setter Property="FontFeatures" Value="+tnum" />
       <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
 
@@ -371,17 +377,17 @@
         </ScrollViewer>
 
     <!-- ===================== FLAT VIRTUALIZED PID ROWS (FULL-HEIGHT SCROLLBAR SPANNING HEADER ROW) ===================== -->
-    <ListBox x:Name="DetailsListBox"
-             Grid.Row="0"
-             Grid.RowSpan="2"
-             Classes="cse-table classic-grid"
-             ScrollViewer.HorizontalScrollBarVisibility="Auto"
-             ScrollViewer.VerticalScrollBarVisibility="Auto"
-             ItemsSource="{Binding Rows}"
-             SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
+    <controls:RecyclingListBox x:Name="DetailsListBox"
+                               Grid.Row="0"
+                               Grid.RowSpan="2"
+                               Classes="cse-table classic-grid"
+                               ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                               ScrollViewer.VerticalScrollBarVisibility="Auto"
+                               ItemsSource="{Binding Rows}"
+                               SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
-            <VirtualizingStackPanel />
+            <controls:InPlaceVirtualizingStackPanel CacheLength="0.25" />
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
 
@@ -413,17 +419,11 @@
           </ContextMenu>
         </ListBox.ContextMenu>
 
-        <ListBox.ItemTemplate>
+        <controls:RecyclingListBox.RowTemplate>
           <DataTemplate x:DataType="vm:DetailRowViewModel">
-            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DetailsRowHeight, FallbackValue=17.5}">
-              <!-- Name + DPI-matched Native AppIcon (16px physical Win11 / 12 DIP macOS & Linux) -->
-              <Border Grid.Column="0"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsNameLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).NameColWidth, FallbackValue=145}"
-                      Padding="4,0,2,0"
-                      ClipToBounds="True">
+            <controls:FixedColumnsRowPanel>
+              <!-- 0: Name + Native AppIcon -->
+              <Border Classes="detail-cell" Padding="4,0,2,0" ClipToBounds="True">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="3">
                   <Panel Grid.Column="0"
                          Width="{DynamicResource CseSmallIconSize}"
@@ -447,122 +447,57 @@
                              ToolTip.Tip="{Binding Name}" />
                 </Grid>
               </Border>
-              <!-- PID (left-aligned matching live Win11 Details) -->
-              <Border Grid.Column="1"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsPidLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).PidColWidth, FallbackValue=52}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowPidColumn, FallbackValue=True}"
-                      Padding="4,0,4,0">
-                <TextBlock Text="{Binding PidText}" Classes="metric" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+              <!-- 1: PID -->
+              <Border Classes="detail-cell" Padding="4,0,4,0">
+                <TextBlock Text="{Binding PidText}" Classes="detail-metric" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Status -->
-              <Border Grid.Column="2"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsStatusLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).StatusColWidth, FallbackValue=90}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowStatusColumn, FallbackValue=True}"
-                      Padding="4,0,4,0">
-                <TextBlock Text="{Binding StatusText}"
-                           Classes="detail-text"
-                           TextTrimming="CharacterEllipsis" />
+              <!-- 2: Status -->
+              <Border Classes="detail-cell" Padding="4,0,4,0">
+                <TextBlock Text="{Binding StatusText}" Classes="detail-text" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- User name -->
-              <Border Grid.Column="3"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsUserLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).UserColWidth, FallbackValue=92}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowUserColumn, FallbackValue=True}"
-                      Padding="4,0,4,0">
-                <TextBlock Text="{Binding UserName}"
-                           Classes="detail-text"
-                           TextTrimming="CharacterEllipsis" />
+              <!-- 3: User name -->
+              <Border Classes="detail-cell" Padding="4,0,4,0">
+                <TextBlock Text="{Binding UserName}" Classes="detail-text" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- CPU -->
-              <Border Grid.Column="4"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsCpuLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).CpuColWidth, FallbackValue=42}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowCpuColumn, FallbackValue=True}"
-                      Padding="4,0,4,0">
-                <TextBlock Text="{Binding CpuText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+              <!-- 4: CPU -->
+              <Border Classes="detail-cell" Padding="4,0,4,0">
+                <TextBlock Text="{Binding CpuText}" Classes="detail-metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Memory -->
-              <Border Grid.Column="5"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsMemoryLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).MemoryColWidth, FallbackValue=124}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowMemoryColumn, FallbackValue=True}"
-                      Padding="4,0,4,0">
-                <TextBlock Text="{Binding MemoryText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+              <!-- 5: Memory -->
+              <Border Classes="detail-cell" Padding="4,0,4,0">
+                <TextBlock Text="{Binding MemoryText}" Classes="detail-metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Threads -->
-              <Border Grid.Column="6"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsThreadsLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ThreadsColWidth, FallbackValue=58}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowThreadsColumn, FallbackValue=False}"
-                      Padding="4,0,4,0">
-                <TextBlock Text="{Binding ThreadsText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+              <!-- 6: Threads -->
+              <Border Classes="detail-cell" Padding="4,0,4,0">
+                <TextBlock Text="{Binding ThreadsText}" Classes="detail-metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Handles / File descriptors -->
-              <Border Grid.Column="7"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsHandlesLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).HandlesColWidth, FallbackValue=68}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowHandlesColumn, FallbackValue=False}"
-                      Padding="4,0,4,0"
-                      ToolTip.Tip="{Binding HandlesTooltip}">
-                <TextBlock Text="{Binding HandlesText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+              <!-- 7: Handles / File descriptors -->
+              <Border Classes="detail-cell" Padding="4,0,4,0" ToolTip.Tip="{Binding HandlesTooltip}">
+                <TextBlock Text="{Binding HandlesText}" Classes="detail-metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Base priority -->
-              <Border Grid.Column="8"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsPriorityLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).PriorityColWidth, FallbackValue=78}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowPriorityColumn, FallbackValue=False}"
-                      Padding="4,0,4,0">
-                <TextBlock Text="{Binding PriorityText}"
-                           Classes="detail-text"
-                           TextTrimming="CharacterEllipsis" />
+              <!-- 8: Base priority -->
+              <Border Classes="detail-cell" Padding="4,0,4,0">
+                <TextBlock Text="{Binding PriorityText}" Classes="detail-text" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Architecture -->
-              <Border Grid.Column="9"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsArchLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ArchColWidth, FallbackValue=82}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowArchColumn, FallbackValue=True}"
-                      Padding="4,0,4,0">
-                <TextBlock Text="{Binding ArchText}"
-                           Classes="detail-text"
-                           TextTrimming="CharacterEllipsis" />
+              <!-- 9: Architecture -->
+              <Border Classes="detail-cell" Padding="4,0,4,0">
+                <TextBlock Text="{Binding ArchText}" Classes="detail-text" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- UAC virtualization (Windows-only) -->
-              <Border Grid.Column="10"
-                      Classes="detail-cell"
-                      Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsUacLastColumn, FallbackValue=False}"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).UacColWidth, FallbackValue=88}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowUacColumn, FallbackValue=False}"
-                      Padding="4,0,4,0">
-                <TextBlock Text="{Binding UacText}"
-                           Classes="detail-text"
-                           TextTrimming="CharacterEllipsis" />
+              <!-- 10: UAC virtualization -->
+              <Border Classes="detail-cell" Padding="4,0,4,0">
+                <TextBlock Text="{Binding UacText}" Classes="detail-text" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Description -->
-              <Border Grid.Column="11"
-                      Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).DescriptionColWidth, FallbackValue=160}"
-                      IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowDescriptionColumn, FallbackValue=True}"
-                      BorderThickness="0"
-                      Padding="4,0,4,0">
+              <!-- 11: Description -->
+              <Border BorderThickness="0" Padding="4,0,4,0">
                 <TextBlock Text="{Binding Description}"
                            Classes="detail-text"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding DescriptionTooltip}" />
               </Border>
-            </Grid>
+            </controls:FixedColumnsRowPanel>
           </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+        </controls:RecyclingListBox.RowTemplate>
+      </controls:RecyclingListBox>
       </Grid>
 
       <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"

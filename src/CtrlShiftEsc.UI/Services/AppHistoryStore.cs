@@ -377,6 +377,65 @@ public sealed class AppHistoryStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// Warms up the SQLite database asynchronously off the UI thread so clicking the App History
+    /// tab never blocks on initial file open or WAL journal recovery.
+    /// </summary>
+    public void PreloadAsync()
+    {
+        if (Volatile.Read(ref _loaded) || _disposed)
+        {
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                EnsureLoaded();
+            }
+            catch (Exception)
+            {
+                // Best-effort preload; synchronous callers still invoke EnsureLoaded().
+            }
+        });
+    }
+
+    public Task ClearHistoryAsync()
+    {
+        DateTimeOffset since;
+        lock (_gate)
+        {
+            _cache.Clear();
+            _dirty = false;
+            _trackingSinceUtc = DateTimeOffset.UtcNow;
+            _mutationVersion++;
+            since = _trackingSinceUtc;
+        }
+
+        return Task.Run(() =>
+        {
+            EnsureLoaded();
+            lock (_dbLock)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                using var conn = OpenConnection();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    DELETE FROM app_history;
+                    INSERT INTO metadata (key, value) VALUES ('tracking_since_utc', $since)
+                    ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                    """;
+                cmd.Parameters.AddWithValue("$since", since.ToString("O"));
+                cmd.ExecuteNonQuery();
+            }
+        });
+    }
+
     public void ClearHistory()
     {
         EnsureLoaded();

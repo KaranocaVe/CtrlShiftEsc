@@ -81,20 +81,8 @@ public partial class MainWindow : Window
     {
         if (e.Property == TextPresenter.PreeditTextProperty)
         {
-            _vm?.SetLivePreeditFilter(_searchTextPresenter?.PreeditText);
+            _vm?.SetLivePreeditFilter(_searchTextPresenter?.PreeditText, GlobalSearchBox.CaretIndex);
         }
-    }
-
-    private void UpdateProportionalSearchBoxWidth(double windowWidth)
-    {
-        if (SearchShellBorder is null || !double.IsFinite(windowWidth) || windowWidth <= 0)
-        {
-            return;
-        }
-
-        // Win11 25H2 FilterControl tracks ~33.95% of window width (clamped 80..366.5 DIP),
-        // matching 366.5 DIP at 1087 DIP wide and 260.5 DIP at 767 DIP narrow.
-        SearchShellBorder.MaxWidth = Math.Clamp(Math.Round(windowWidth * 0.3395 * 2.0) / 2.0, 80.0, 366.5);
     }
 
     private void OnWindowPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -256,7 +244,6 @@ public partial class MainWindow : Window
             RestoreWindowBounds(vm.Settings.Current.WindowBounds);
             double initWidth = Bounds.Width > 0 ? Bounds.Width : Width;
             vm.UpdateResponsiveLayout(initWidth);
-            UpdateProportionalSearchBoxWidth(initWidth);
             SyncActivePageView(vm.SelectedPage);
             vm.StartPolling();
         }
@@ -456,11 +443,11 @@ public partial class MainWindow : Window
         {
             bool wasVisible = OverlayDrawerHost.IsVisible;
             double fromX = wasVisible ? _drawerTranslate.X : -MainWindowViewModel.OpenPaneLength;
-            double fromOpacity = wasVisible ? OverlayDrawerCard.Opacity : 0.92;
 
-            // Commit start values synchronously BEFORE showing OverlayDrawerHost (zero Frame-0 flash).
+            // Keep OverlayDrawerCard opaque (1.0) during slide-open to avoid full-height Skia
+            // offscreen SaveLayer + 24px BoxShadow re-blur every compositor frame.
             _drawerTranslate.X = fromX;
-            OverlayDrawerCard.Opacity = fromOpacity;
+            OverlayDrawerCard.Opacity = 1.0;
             OverlayDrawerHost.IsVisible = true;
             Dispatcher.UIThread.Post(() => OverlayNavRail.SyncSelectionIndicatorImmediate(), DispatcherPriority.Loaded);
 
@@ -471,12 +458,10 @@ public partial class MainWindow : Window
                 eased =>
                 {
                     _drawerTranslate.X = fromX + ((0.0 - fromX) * eased);
-                    OverlayDrawerCard.Opacity = fromOpacity + ((1.0 - fromOpacity) * eased);
                 },
                 onCompleted: () =>
                 {
                     _drawerTranslate.X = 0.0;
-                    OverlayDrawerCard.Opacity = 1.0;
                 });
         }
         else
@@ -631,6 +616,7 @@ public partial class MainWindow : Window
             try
             {
                 _vm.Settings.Save();
+                _vm.Settings.Flush();
             }
             catch (Exception)
             {
@@ -646,8 +632,22 @@ public partial class MainWindow : Window
             _lastNormalSize = e.NewSize;
         }
 
-        _vm?.UpdateResponsiveLayout(e.NewSize.Width);
-        UpdateProportionalSearchBoxWidth(e.NewSize.Width);
+        if (_vm is null)
+        {
+            return;
+        }
+
+        bool prevExpanded = _vm.IsNavPaneExpanded;
+        _vm.UpdateResponsiveLayout(e.NewSize.Width);
+        if (_vm.IsNavPaneExpanded != prevExpanded && !_vm.IsNavMinimalMode)
+        {
+            // Snap persistent nav rail width cleanly when crossing the 641 DIP resize breakpoint
+            // instead of launching a 120ms full-window layout transition mid-drag.
+            PersistentNavRailBorder.Classes.Add("nav-rail-snap");
+            Dispatcher.UIThread.Post(
+                () => PersistentNavRailBorder.Classes.Remove("nav-rail-snap"),
+                DispatcherPriority.Render);
+        }
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)

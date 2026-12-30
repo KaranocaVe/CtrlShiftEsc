@@ -8,6 +8,30 @@ namespace CtrlShiftEsc.UI.ViewModels;
 
 public sealed partial class ProcessesViewModel
 {
+    private static readonly string[] CountBadgeCache = BuildCountBadgeCache();
+
+    private static string[] BuildCountBadgeCache()
+    {
+        var arr = new string[257];
+        for (int i = 0; i < arr.Length; i++)
+        {
+            arr[i] = $"({i})";
+        }
+
+        return arr;
+    }
+
+    private static string FormatCountBadge(int count) =>
+        (uint)count < (uint)CountBadgeCache.Length ? CountBadgeCache[count] : $"({count})";
+
+    private static string GetTierKey(ProcessTier tier) => tier switch
+    {
+        ProcessTier.App => "tier:App",
+        ProcessTier.Background => "tier:Background",
+        ProcessTier.System => "tier:System",
+        _ => $"tier:{tier}",
+    };
+
     private void RebuildRows()
     {
         if (_lastSnapshot is null)
@@ -67,7 +91,7 @@ public sealed partial class ProcessesViewModel
                     continue;
                 }
 
-                string tierKey = $"tier:{tier}";
+                string tierKey = GetTierKey(tier);
                 ProcessRowViewModel tierRow = GetOrCreateRow(tierKey, ProcessRowKind.TierHeader);
                 tierRow.Depth = 0;
                 tierRow.EffectiveRowHeight = 38;
@@ -110,7 +134,7 @@ public sealed partial class ProcessesViewModel
                     childRowHeight);
                 // Windows 11 Task Manager displays the count of top-level rows in each tier
                 // (e.g. "Apps (3)" when 3 app rows are shown, even if one row is a multi-process group).
-                tierRow.CountBadge = $"({groupCount})";
+                tierRow.CountBadge = FormatCountBadge(groupCount);
             }
         }
         else
@@ -336,7 +360,7 @@ public sealed partial class ProcessesViewModel
         }
 
         row.Name = displayTitle;
-        row.CountBadge = $"({members.Count})";
+        row.CountBadge = FormatCountBadge(members.Count);
         row.IsEfficiencyMode = members.All(m => m.EfficiencyMode.IsAvailable && m.EfficiencyMode.Value);
         row.IsSuspended = members.All(m => m.Status is ProcessStatus.Suspended or ProcessStatus.Stopped);
         row.IsCritical = members.Any(PlatformFormatter.IsCriticalProcess);
@@ -701,19 +725,26 @@ public sealed partial class ProcessesViewModel
         row.NetworkHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(row.NetworkHeatTier, palette, isDark, netBytesPerSec.IsAvailable);
         row.NetworkForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(row.NetworkHeatTier, palette, isDark, !netBytesPerSec.IsAvailable);
 
-        // GPU (skip formatting/brush churn when GPU column is hidden)
+        // GPU (skip formatting/brush churn when GPU column is hidden or quantized value unchanged)
         row.SortGpu = gpu.IsAvailable ? gpu.Value : -1;
         if (ShowGpuColumn)
         {
-            if (!gpu.IsAvailable)
+            int gpuTenths = gpu.IsAvailable
+                ? (int)Math.Round(Math.Clamp(gpu.Value, 0, 100) * 10.0)
+                : -(int)gpu.Availability - 1;
+            if (row.CachedGpuTenths != gpuTenths)
             {
-                row.GpuText = MetricFormatter.UnavailableDash;
-                row.GpuTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.Availability);
-            }
-            else
-            {
-                row.GpuText = ProcessMetricsFormatter.FormatZeroAwarePercent(gpu.Value);
-                row.GpuTooltip = null;
+                row.CachedGpuTenths = gpuTenths;
+                if (!gpu.IsAvailable)
+                {
+                    row.GpuText = MetricFormatter.UnavailableDash;
+                    row.GpuTooltip = MetricFormatter.FormatAvailabilityTooltip(gpu.Availability);
+                }
+                else
+                {
+                    row.GpuText = ProcessMetricsFormatter.FormatZeroAwarePercent(gpu.Value);
+                    row.GpuTooltip = null;
+                }
             }
 
             row.GpuHeatTier = gpu.IsAvailable ? HeatmapHelper.ComputeCpuOrGpuTier(gpu.Value) : 0;
@@ -763,7 +794,7 @@ public sealed partial class ProcessesViewModel
             BeforeRowsReconciled?.Invoke(_pendingAnchorRow);
             try
             {
-                CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+                CollectionReconciler.Reconcile(Rows, desired, _suppressScrollAnchor ? null : SelectedRow);
             }
             finally
             {
@@ -802,7 +833,7 @@ public sealed partial class ProcessesViewModel
         });
     }
 
-    private List<ProcessInfo> SortProcessList(List<ProcessInfo> procs)
+    private List<ProcessInfo> SortProcessList(IReadOnlyList<ProcessInfo> procs)
     {
         var copy = new List<ProcessInfo>(procs);
         copy.Sort((a, b) =>

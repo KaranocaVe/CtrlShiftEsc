@@ -32,11 +32,6 @@ public partial class PerformanceView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
-        if (DetailScrollViewer is not null)
-        {
-            DetailScrollViewer.SizeChanged += OnDetailScrollViewerSizeChanged;
-            DetailScrollViewer.PropertyChanged += OnDetailScrollViewerPropertyChanged;
-        }
 
         if (SidebarListBox is not null)
         {
@@ -47,17 +42,10 @@ public partial class PerformanceView : UserControl
         _sidebarSparklinesDirty = true;
         _subscribedVm?.UpdateThemeColors();
         UpdateSummaryViewLayout();
-        UpdateDetailViewportMinHeight();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (DetailScrollViewer is not null)
-        {
-            DetailScrollViewer.SizeChanged -= OnDetailScrollViewerSizeChanged;
-            DetailScrollViewer.PropertyChanged -= OnDetailScrollViewerPropertyChanged;
-        }
-
         if (SidebarListBox is not null)
         {
             SidebarListBox.ContainerPrepared -= OnSidebarContainerChanged;
@@ -129,57 +117,17 @@ public partial class PerformanceView : UserControl
         if (e.PropertyName is nameof(PerformanceViewModel.IsSummaryView) or nameof(PerformanceViewModel.IsGraphSummaryView))
         {
             UpdateSummaryViewLayout();
-            UpdateDetailViewportMinHeight();
         }
         else if (e.PropertyName == nameof(PerformanceViewModel.SelectedTile) && DetailScrollViewer is not null)
         {
             DetailScrollViewer.Offset = default;
-            UpdateDetailViewportMinHeight();
-            RefreshActiveChartControls();
+            // SelectedTile change already raises ChartsUpdated once from PerformanceViewModel;
+            // refresh only the active detail pane without redundantly notifying sidebar sparklines.
+            RefreshDetailChartsOnly();
         }
         else if (e.PropertyName == nameof(PerformanceViewModel.HideSidebarGraphs))
         {
             _sidebarSparklinesDirty = true;
-        }
-    }
-
-    private void OnDetailScrollViewerSizeChanged(object? sender, SizeChangedEventArgs e)
-    {
-        UpdateDetailViewportMinHeight();
-    }
-
-    private void OnDetailScrollViewerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property == ScrollViewer.ViewportProperty ||
-            e.Property == Visual.BoundsProperty ||
-            e.Property == IsVisibleProperty)
-        {
-            UpdateDetailViewportMinHeight();
-        }
-    }
-
-    private void UpdateDetailViewportMinHeight()
-    {
-        if (DetailScrollViewer is null || DetailViewportHost is null)
-        {
-            return;
-        }
-
-        double rawHeight = DetailScrollViewer.Viewport.Height > 0.0
-            ? DetailScrollViewer.Viewport.Height
-            : DetailScrollViewer.Bounds.Height;
-
-        if (!double.IsFinite(rawHeight) || rawHeight <= 0.0)
-        {
-            return;
-        }
-
-        // Floor to whole DIPs so subpixel layout rounding never exceeds Viewport.Height
-        // and triggers a spurious vertical scrollbar while Stretch still fills the full viewport.
-        double targetMinHeight = Math.Floor(rawHeight);
-        if (Math.Abs(DetailViewportHost.MinHeight - targetMinHeight) > 0.25)
-        {
-            DetailViewportHost.MinHeight = targetMinHeight;
         }
     }
 
@@ -287,6 +235,37 @@ public partial class PerformanceView : UserControl
         }
     }
 
+    private void RefreshDetailChartsOnly()
+    {
+        if (!IsVisible || _subscribedVm is not { } vm || vm.IsSummaryView || vm.SelectedTile is not { } tile)
+        {
+            return;
+        }
+
+        switch (tile.Kind)
+        {
+            case PerformanceSubsystemKind.Cpu:
+                CpuDetailPane?.RefreshCharts(vm);
+                break;
+
+            case PerformanceSubsystemKind.Memory:
+                MemoryDetailPane?.RefreshCharts();
+                break;
+
+            case PerformanceSubsystemKind.Disk:
+                DiskDetailPane?.RefreshCharts();
+                break;
+
+            case PerformanceSubsystemKind.Network:
+                NetworkDetailPane?.RefreshCharts();
+                break;
+
+            case PerformanceSubsystemKind.Gpu:
+                GpuDetailPane?.RefreshCharts(vm);
+                break;
+        }
+    }
+
     private void RefreshActiveChartControls()
     {
         if (!IsVisible || _subscribedVm is not { } vm)
@@ -295,31 +274,7 @@ public partial class PerformanceView : UserControl
         }
 
         // Notify ONLY the active detail pane's visible chart(s) instead of all 12 controls.
-        if (!vm.IsSummaryView && vm.SelectedTile is { } tile)
-        {
-            switch (tile.Kind)
-            {
-                case PerformanceSubsystemKind.Cpu:
-                    CpuDetailPane?.RefreshCharts(vm);
-                    break;
-
-                case PerformanceSubsystemKind.Memory:
-                    MemoryDetailPane?.RefreshCharts();
-                    break;
-
-                case PerformanceSubsystemKind.Disk:
-                    DiskDetailPane?.RefreshCharts();
-                    break;
-
-                case PerformanceSubsystemKind.Network:
-                    NetworkDetailPane?.RefreshCharts();
-                    break;
-
-                case PerformanceSubsystemKind.Gpu:
-                    GpuDetailPane?.RefreshCharts(vm);
-                    break;
-            }
-        }
+        RefreshDetailChartsOnly();
 
         // Refresh sidebar sparklines using cached visual list (skip completely when hidden or in Graph Summary View)
         if (!vm.HideSidebarGraphs && !vm.IsGraphSummaryView && SidebarListBox is not null)

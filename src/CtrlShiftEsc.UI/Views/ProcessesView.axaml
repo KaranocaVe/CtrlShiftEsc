@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
              xmlns:helpers="using:CtrlShiftEsc.UI.Helpers"
+             xmlns:controls="using:CtrlShiftEsc.UI.Controls"
              x:Class="CtrlShiftEsc.UI.Views.ProcessesView"
              x:DataType="vm:ProcessesViewModel">
 
@@ -79,17 +80,14 @@
       </Grid>
     </Border>
 
-    <!-- ===================== FIXED-WIDTH WIN11 25H2 TABLE (HORIZONTAL SCROLL WHEN NARROW) ===================== -->
+    <!-- ===================== FIXED-WIDTH WIN11 25H2 TABLE (SINGLE SCROLLVIEWER + GPU HEADER SYNC) ===================== -->
     <Panel Grid.Row="1">
-      <ScrollViewer Classes="cse-table-scroller"
-                    HorizontalScrollBarVisibility="Auto"
-                    VerticalScrollBarVisibility="Disabled"
-                    AllowAutoHide="False"
-                    IsVisible="{Binding !IsEmptySearchResult}">
-        <Grid RowDefinitions="49,*">
+      <Grid x:Name="ProcessesTableGrid"
+            RowDefinitions="49,*"
+            IsVisible="{Binding !IsEmptySearchResult}">
 
         <!-- ===================== TWO-LINE SUMMARY HEADER BAR (49 DIP) ===================== -->
-        <Border Grid.Row="0" Classes="table-header-bar">
+        <Border Grid.Row="0" Classes="table-header-bar" ClipToBounds="True">
           <Border.ContextMenu>
             <ContextMenu>
               <MenuItem Header="{DynamicResource Str.Col.Status}"
@@ -122,7 +120,9 @@
                         Command="{Binding TogglePowerColumnCommand}" />
             </ContextMenu>
           </Border.ContextMenu>
-          <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
+          <Grid x:Name="ProcessesHeaderGrid"
+                HorizontalAlignment="Left"
+                ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
             <!-- Name (360 DIP, x=50..410) -->
             <Button Grid.Column="0"
                     Width="{Binding NameColWidth}"
@@ -484,15 +484,18 @@
 
         <!-- ===================== VIRTUALIZED PROCESS TREE TABLE ===================== -->
         <Grid Grid.Row="1">
-          <ListBox x:Name="ProcessListBox"
-                   Classes="cse-table clipped-row-overlay"
-                   helpers:TableLayoutHelper.RowOverlayWidth="{Binding TotalVisibleColumnsWidth}"
-                   ItemsSource="{Binding Rows}"
-                   SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
-                   DoubleTapped="OnRowDoubleTapped">
+          <controls:RecyclingListBox x:Name="ProcessListBox"
+                                     Classes="cse-table clipped-row-overlay"
+                                     helpers:TableLayoutHelper.RowOverlayWidth="{Binding TotalVisibleColumnsWidth}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     ScrollViewer.AllowAutoHide="False"
+                                     ItemsSource="{Binding Rows}"
+                                     SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                                     DoubleTapped="OnRowDoubleTapped">
             <ListBox.ItemsPanel>
               <ItemsPanelTemplate>
-                <VirtualizingStackPanel />
+                <controls:InPlaceVirtualizingStackPanel CacheLength="0.25" />
               </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
 
@@ -575,257 +578,202 @@
               </ContextMenu>
             </ListBox.ContextMenu>
 
-            <ListBox.ItemTemplate>
+            <!-- Tier Group Header Template (Apps / Background processes / Windows processes):
+                 Isolated recycle pool with zero $parent bindings -->
+            <controls:RecyclingListBox.SecondaryRowTemplate>
               <DataTemplate x:DataType="vm:ProcessRowViewModel">
-                <Panel Height="{Binding EffectiveRowHeight}">
+                <controls:FixedColumnsRowPanel Height="{Binding EffectiveRowHeight}"
+                                               Background="{DynamicResource CseLayerBrush}"
+                                               PointerPressed="OnTierHeaderPointerPressed">
+                  <Border Padding="16,3,12,0"
+                          BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                          BorderThickness="0,0,1,0">
+                    <TextBlock Text="{Binding TierHeaderDisplayText}"
+                               Classes="group-header"
+                               LineHeight="22"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                  </Border>
+                  <Border BorderBrush="{DynamicResource CseSubtleRowDividerBrush}" BorderThickness="0,0,1,0" />
+                  <Border BorderBrush="{DynamicResource CseSubtleRowDividerBrush}" BorderThickness="0,0,1,0" />
+                  <Border BorderBrush="{DynamicResource CseSubtleRowDividerBrush}" BorderThickness="0,0,1,0" />
+                  <Border BorderBrush="{DynamicResource CseSubtleRowDividerBrush}" BorderThickness="0,0,1,0" />
+                  <Border BorderBrush="{DynamicResource CseSubtleRowDividerBrush}" BorderThickness="0,0,1,0" />
+                  <Border BorderBrush="{DynamicResource CseSubtleRowDividerBrush}" BorderThickness="0,0,1,0" />
+                  <Border BorderThickness="0" />
+                </controls:FixedColumnsRowPanel>
+              </DataTemplate>
+            </controls:RecyclingListBox.SecondaryRowTemplate>
 
-                  <!-- Tier Group Header (Apps / Background processes / Windows processes): 38 DIP with subtle Win11 vertical column dividers -->
-                  <Grid IsVisible="{Binding IsTierHeader}"
-                        ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
-                        Background="{DynamicResource CseLayerBrush}"
-                        PointerPressed="OnTierHeaderPointerPressed">
-                    <Border Grid.Column="0"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NameColWidth}"
-                            Padding="16,3,12,0"
-                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                            BorderThickness="0,0,1,0"
-                            ClipToBounds="True">
-                      <TextBlock Text="{Binding TierHeaderDisplayText}"
-                                 Classes="group-header"
-                                 LineHeight="22"
-                                 TextTrimming="CharacterEllipsis"
-                                 VerticalAlignment="Center" />
-                    </Border>
-                    <Border Grid.Column="1"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).StatusColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowStatusColumn}"
-                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                            BorderThickness="0,0,1,0" />
-                    <Border Grid.Column="2"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).CpuColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowCpuColumn}"
-                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                            BorderThickness="0,0,1,0" />
-                    <Border Grid.Column="3"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).MemoryColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowMemoryColumn}"
-                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                            BorderThickness="0,0,1,0" />
-                    <Border Grid.Column="4"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).DiskColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowDiskColumn}"
-                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                            BorderThickness="0,0,1,0" />
-                    <Border Grid.Column="5"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowNetworkColumn}"
-                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                            BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkCellBorderThickness}" />
-                    <Border Grid.Column="6"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowGpuColumn}"
-                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                            BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuCellBorderThickness}" />
-                  </Grid>
-
-                  <!-- Metric Row (AppGroup / Process / Child): uniform 28 DIP (22 DIP compact) matching Win11 Task Manager -->
-                  <Grid IsVisible="{Binding IsMetricRow}"
-                        ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
-
-                    <!-- Column 0: Chevron + Native Icon + Name + Count (360 DIP fixed, resizable) -->
-                    <Border Grid.Column="0"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NameColWidth}"
-                            Padding="10,0,6,0"
-                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                            BorderThickness="0,0,1,0"
-                            ClipToBounds="True">
-                      <Grid ColumnDefinitions="Auto,Auto,*"
-                            Margin="{Binding Depth, Converter={x:Static helpers:UiConverters.IndentToMargin}}">
-                        <!-- Expand/Collapse Chevron Slot (center at 22 DIP, icon left at 36 DIP, child indent +24 DIP = 60 DIP) -->
-                        <Button Grid.Column="0"
-                                Classes="tree-chevron"
-                                IsVisible="{Binding IsExpandable}"
-                                Command="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ToggleRowExpandedCommand}"
-                                CommandParameter="{Binding}"
-                                Margin="0,0,2,0"
-                                VerticalAlignment="Center">
-                          <PathIcon Classes="tree-chevron-icon"
-                                    Classes.expanded="{Binding IsExpanded}"
-                                    Data="{DynamicResource Icon.ChevronRight.Filled}"
-                                    Width="8" Height="8" />
-                        </Button>
-                        <Border Grid.Column="0" Width="26" IsVisible="{Binding !IsExpandable}" />
-
-                        <!-- 16x16 Native App Icon or Win11 Default Executable Icon -->
-                        <Panel Grid.Column="1"
-                               Width="16" Height="16"
-                               Margin="0,0,6,0"
-                               VerticalAlignment="Center">
-                          <Image Source="{Binding AppIcon}"
-                                 Width="16" Height="16"
-                                 Stretch="Uniform"
-                                 IsVisible="{Binding HasAppIcon}" />
-                          <Image Source="{DynamicResource CseDefaultExeIcon}"
-                                 Width="16" Height="16"
-                                 Stretch="Uniform"
-                                 IsVisible="{Binding ShowFallbackIcon}" />
-                        </Panel>
-
-                        <!-- Process / Group Friendly Name + Inline Count Badge (same 12px Regular primary foreground) -->
-                        <Grid Grid.Column="2"
-                              ColumnDefinitions="*,Auto"
-                              HorizontalAlignment="Left"
+            <!-- Metric Row Template (AppGroup / Process / Child):
+                 Zero $parent bindings, zero converter boxing, O(C) FixedColumnsRowPanel -->
+            <controls:RecyclingListBox.RowTemplate>
+              <DataTemplate x:DataType="vm:ProcessRowViewModel">
+                <controls:FixedColumnsRowPanel Height="{Binding EffectiveRowHeight}">
+                  <!-- Column 0: Chevron + Native Icon + Name + Count -->
+                  <Border Padding="10,0,6,0"
+                          BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                          BorderThickness="0,0,1,0"
+                          ClipToBounds="True">
+                    <Grid ColumnDefinitions="Auto,Auto,*"
+                          Margin="{Binding IndentMargin}">
+                      <Button Grid.Column="0"
+                              Classes="tree-chevron"
+                              IsVisible="{Binding IsExpandable}"
+                              Click="OnChevronClick"
+                              Margin="0,0,2,0"
                               VerticalAlignment="Center">
-                          <TextBlock Grid.Column="0"
-                                     Text="{Binding Name}"
-                                     Classes="metric"
-                                     TextTrimming="CharacterEllipsis"
-                                     ToolTip.Tip="{Binding Name}" />
-                          <TextBlock Grid.Column="1"
-                                     Text="{Binding CountBadge}"
-                                     Classes="metric"
-                                     Margin="4,0,0,0"
-                                     IsVisible="{Binding CountBadge, Converter={x:Static helpers:UiConverters.StringNotEmpty}}" />
-                        </Grid>
-                      </Grid>
-                    </Border>
+                        <PathIcon Classes="tree-chevron-icon"
+                                  Classes.expanded="{Binding IsExpanded}"
+                                  Data="{DynamicResource Icon.ChevronRight.Filled}"
+                                  Width="8" Height="8" />
+                      </Button>
+                      <Border Grid.Column="0" Width="26" IsVisible="{Binding !IsExpandable}" />
 
-                    <!-- Column 1: Status text left + Win11 right-aligned Efficiency Leaf / Suspended Pause badge (120 DIP) -->
-                    <Border Grid.Column="1"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).StatusColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowStatusColumn}"
-                            Padding="6,0,8,0"
-                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                            BorderThickness="0,0,1,0"
-                            ClipToBounds="True">
-                      <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                      <Panel Grid.Column="1"
+                             Width="16" Height="16"
+                             Margin="0,0,6,0"
+                             VerticalAlignment="Center">
+                        <Image Source="{Binding AppIcon}"
+                               Width="16" Height="16"
+                               Stretch="Uniform"
+                               IsVisible="{Binding HasAppIcon}" />
+                        <Image Source="{DynamicResource CseDefaultExeIcon}"
+                               Width="16" Height="16"
+                               Stretch="Uniform"
+                               IsVisible="{Binding ShowFallbackIcon}" />
+                      </Panel>
+
+                      <Grid Grid.Column="2"
+                            ColumnDefinitions="*,Auto"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center">
                         <TextBlock Grid.Column="0"
-                                   Text="{Binding StatusText}"
+                                   Text="{Binding Name}"
                                    Classes="metric"
                                    TextTrimming="CharacterEllipsis"
-                                   VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1"
-                                    Orientation="Horizontal"
-                                    Spacing="4"
-                                    VerticalAlignment="Center"
-                                    Margin="4,0,0,0">
-                          <PathIcon Data="{DynamicResource Icon.Suspended.Regular}"
-                                    Width="14" Height="14"
-                                    Foreground="{DynamicResource CseSuspendedBadgeBrush}"
-                                    IsVisible="{Binding IsSuspended}"
-                                    ToolTip.Tip="{DynamicResource Str.Status.Suspended}" />
-                          <PathIcon Data="{DynamicResource Icon.Leaf.Regular}"
-                                    Width="14" Height="14"
-                                    Foreground="{DynamicResource CseSuccessBrush}"
-                                    IsVisible="{Binding IsEfficiencyMode}"
-                                    ToolTip.Tip="{DynamicResource Str.Status.EfficiencyMode}" />
-                        </StackPanel>
+                                   ToolTip.Tip="{Binding Name}" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding CountBadge}"
+                                   Classes="metric"
+                                   Margin="4,0,0,0"
+                                   IsVisible="{Binding HasCountBadge}" />
                       </Grid>
-                    </Border>
+                    </Grid>
+                  </Border>
 
-                    <!-- Column 2: CPU (73 DIP, 1px Vertical Heatmap Divider, Zero Horizontal Borders) -->
-                    <Border Grid.Column="2"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).CpuColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowCpuColumn}"
-                            Background="{Binding CpuHeatBrush}"
-                            BackgroundSizing="OuterBorderEdge"
-                            BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                            BorderThickness="0,0,1,0"
-                            ToolTip.Tip="{Binding CpuTooltip}">
-                      <TextBlock Text="{Binding CpuText}"
+                  <!-- Column 1: Status text left + Efficiency Leaf / Suspended Pause badge -->
+                  <Border Padding="6,0,8,0"
+                          BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                          BorderThickness="0,0,1,0">
+                    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                      <TextBlock Grid.Column="0"
+                                 Text="{Binding StatusText}"
                                  Classes="metric"
-                                 Foreground="{Binding CpuForegroundBrush}"
                                  TextTrimming="CharacterEllipsis"
-                                 HorizontalAlignment="Right"
-                                 Margin="2,0,6,0" />
-                    </Border>
+                                 VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1"
+                                  Orientation="Horizontal"
+                                  Spacing="4"
+                                  VerticalAlignment="Center"
+                                  Margin="4,0,0,0">
+                        <PathIcon Data="{DynamicResource Icon.Suspended.Regular}"
+                                  Width="14" Height="14"
+                                  Foreground="{DynamicResource CseSuspendedBadgeBrush}"
+                                  IsVisible="{Binding IsSuspended}"
+                                  ToolTip.Tip="{DynamicResource Str.Status.Suspended}" />
+                        <PathIcon Data="{DynamicResource Icon.Leaf.Regular}"
+                                  Width="14" Height="14"
+                                  Foreground="{DynamicResource CseSuccessBrush}"
+                                  IsVisible="{Binding IsEfficiencyMode}"
+                                  ToolTip.Tip="{DynamicResource Str.Status.EfficiencyMode}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
 
-                    <!-- Column 3: Memory (73 DIP Win / 80 DIP macOS, 1px Vertical Heatmap Divider) -->
-                    <Border Grid.Column="3"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).MemoryColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowMemoryColumn}"
-                            Background="{Binding MemoryHeatBrush}"
-                            BackgroundSizing="OuterBorderEdge"
-                            BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                            BorderThickness="0,0,1,0"
-                            ToolTip.Tip="{Binding MemoryTooltip}">
-                      <TextBlock Text="{Binding MemoryText}"
-                                 Classes="metric"
-                                 Foreground="{Binding MemoryForegroundBrush}"
-                                 TextTrimming="CharacterEllipsis"
-                                 HorizontalAlignment="Right"
-                                 Margin="2,0,6,0" />
-                    </Border>
+                  <!-- Column 2: CPU -->
+                  <Border Background="{Binding CpuHeatBrush}"
+                          BackgroundSizing="OuterBorderEdge"
+                          BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                          BorderThickness="0,0,1,0"
+                          ToolTip.Tip="{Binding CpuTooltip}">
+                    <TextBlock Text="{Binding CpuText}"
+                               Classes="metric"
+                               Foreground="{Binding CpuForegroundBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Right"
+                               Margin="2,0,6,0" />
+                  </Border>
 
-                    <!-- Column 4: Disk (73 DIP, 1px Vertical Heatmap Divider) -->
-                    <Border Grid.Column="4"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).DiskColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowDiskColumn}"
-                            Background="{Binding DiskHeatBrush}"
-                            BackgroundSizing="OuterBorderEdge"
-                            BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                            BorderThickness="0,0,1,0"
-                            ToolTip.Tip="{Binding DiskTooltip}">
-                      <TextBlock Text="{Binding DiskText}"
-                                 Classes="metric"
-                                 Foreground="{Binding DiskForegroundBrush}"
-                                 TextTrimming="CharacterEllipsis"
-                                 HorizontalAlignment="Right"
-                                 Margin="2,0,6,0" />
-                    </Border>
+                  <!-- Column 3: Memory -->
+                  <Border Background="{Binding MemoryHeatBrush}"
+                          BackgroundSizing="OuterBorderEdge"
+                          BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                          BorderThickness="0,0,1,0"
+                          ToolTip.Tip="{Binding MemoryTooltip}">
+                    <TextBlock Text="{Binding MemoryText}"
+                               Classes="metric"
+                               Foreground="{Binding MemoryForegroundBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Right"
+                               Margin="2,0,6,0" />
+                  </Border>
 
-                    <!-- Column 5: Network (73 DIP; continuous right heatmap divider matching Win11) -->
-                    <Border Grid.Column="5"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowNetworkColumn}"
-                            Background="{Binding NetworkHeatBrush}"
-                            BackgroundSizing="OuterBorderEdge"
-                            BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                            BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkCellBorderThickness}"
-                            ToolTip.Tip="{Binding NetworkTooltip}">
-                      <TextBlock Text="{Binding NetworkText}"
-                                 Classes="metric"
-                                 Foreground="{Binding NetworkForegroundBrush}"
-                                 TextTrimming="CharacterEllipsis"
-                                 HorizontalAlignment="Right"
-                                 Margin="2,0,6,0" />
-                    </Border>
+                  <!-- Column 4: Disk -->
+                  <Border Background="{Binding DiskHeatBrush}"
+                          BackgroundSizing="OuterBorderEdge"
+                          BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                          BorderThickness="0,0,1,0"
+                          ToolTip.Tip="{Binding DiskTooltip}">
+                    <TextBlock Text="{Binding DiskText}"
+                               Classes="metric"
+                               Foreground="{Binding DiskForegroundBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Right"
+                               Margin="2,0,6,0" />
+                  </Border>
 
-                    <!-- Column 6: GPU (73 DIP; right divider ONLY when Power column is also visible) -->
-                    <Border Grid.Column="6"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowGpuColumn}"
-                            Background="{Binding GpuHeatBrush}"
-                            BackgroundSizing="OuterBorderEdge"
-                            BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                            BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuCellBorderThickness}"
-                            ToolTip.Tip="{Binding GpuTooltip}">
-                      <TextBlock Text="{Binding GpuText}"
-                                 Classes="metric"
-                                 Foreground="{Binding GpuForegroundBrush}"
-                                 TextTrimming="CharacterEllipsis"
-                                 HorizontalAlignment="Right"
-                                 Margin="2,0,6,0" />
-                    </Border>
+                  <!-- Column 5: Network -->
+                  <Border Background="{Binding NetworkHeatBrush}"
+                          BackgroundSizing="OuterBorderEdge"
+                          BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                          BorderThickness="0,0,1,0"
+                          ToolTip.Tip="{Binding NetworkTooltip}">
+                    <TextBlock Text="{Binding NetworkText}"
+                               Classes="metric"
+                               Foreground="{Binding NetworkForegroundBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Right"
+                               Margin="2,0,6,0" />
+                  </Border>
 
-                    <!-- Column 7: Power Usage (92 DIP, hidden by default) -->
-                    <Border Grid.Column="7"
-                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).PowerColWidth}"
-                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowPowerColumn}"
-                            Padding="6,0"
-                            BorderThickness="0">
-                      <TextBlock Text="{Binding PowerUsageText}"
-                                 Classes="metric"
-                                 TextTrimming="CharacterEllipsis" />
-                    </Border>
-                  </Grid>
-                </Panel>
+                  <!-- Column 6: GPU -->
+                  <Border Background="{Binding GpuHeatBrush}"
+                          BackgroundSizing="OuterBorderEdge"
+                          BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
+                          BorderThickness="0,0,1,0"
+                          ToolTip.Tip="{Binding GpuTooltip}">
+                    <TextBlock Text="{Binding GpuText}"
+                               Classes="metric"
+                               Foreground="{Binding GpuForegroundBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Right"
+                               Margin="2,0,6,0" />
+                  </Border>
+
+                  <!-- Column 7: Power Usage -->
+                  <Border Padding="6,0"
+                          BorderThickness="0">
+                    <TextBlock Text="{Binding PowerUsageText}"
+                               Classes="metric"
+                               TextTrimming="CharacterEllipsis" />
+                  </Border>
+                </controls:FixedColumnsRowPanel>
               </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+            </controls:RecyclingListBox.RowTemplate>
+          </controls:RecyclingListBox>
         </Grid>
       </Grid>
-      </ScrollViewer>
 
       <!-- Win11 25H2 Authentic Empty Filter State (no icon, table hidden, centered title + hint + Reset filter link) -->
       <StackPanel IsVisible="{Binding IsEmptySearchResult}"

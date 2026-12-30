@@ -211,11 +211,11 @@
                     IsVisible="{Binding ShowMasterDetailSplitter}" />
 
       <!-- RIGHT DETAIL PANE -->
-      <ScrollViewer x:Name="DetailScrollViewer"
-                    Grid.Column="2"
-                    IsVisible="{Binding !IsSummaryView}"
-                    HorizontalScrollBarVisibility="Disabled"
-                    VerticalScrollBarVisibility="Auto">
+      <controls:ViewportFillScrollViewer x:Name="DetailScrollViewer"
+                                         Grid.Column="2"
+                                         IsVisible="{Binding !IsSummaryView}"
+                                         HorizontalScrollBarVisibility="Disabled"
+                                         VerticalScrollBarVisibility="Auto">
         <ScrollViewer.ContextMenu>
           <ContextMenu>
             <MenuItem Header="{DynamicResource Str.Cmd.ChangeGraphTo}"
@@ -290,7 +290,7 @@
             <perf:GpuDetailView x:Name="GpuDetailPane" IsVisible="{Binding IsGpuSelected}" />
           </Panel>
         </Border>
-      </ScrollViewer>
+      </controls:ViewportFillScrollViewer>
     </Grid>
   </Grid>
 </UserControl>

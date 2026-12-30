@@ -99,6 +99,9 @@ internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;
 public sealed class SettingsService
 {
     private readonly string _settingsPath;
+    private readonly Lock _persistGate = new();
+    private string? _pendingJson;
+    private int _flushScheduled;
 
     public SettingsService(string? customDirectory = null)
     {
@@ -111,6 +114,13 @@ public sealed class SettingsService
     public AppSettings Current { get; private set; }
 
     public string SettingsPath => _settingsPath;
+
+    /// <summary>
+    /// When <see langword="true"/>, <see cref="Save"/> coalesces disk writes asynchronously off
+    /// the UI thread (~200ms debounce) so interactive toggles and window drags never stall on
+    /// filesystem metadata or AV hooks. Call <see cref="Flush"/> during clean app shutdown.
+    /// </summary>
+    public bool DeferDiskWrites { get; set; }
 
     public event EventHandler<AppSettings>? SettingsChanged;
 
@@ -220,11 +230,69 @@ public sealed class SettingsService
 
     public void Save()
     {
-        PersistSettings(Current);
+        if (DeferDiskWrites)
+        {
+            string json = JsonSerializer.Serialize(Current, AppSettingsJsonContext.Default.AppSettings);
+            lock (_persistGate)
+            {
+                _pendingJson = json;
+            }
+
+            if (Interlocked.CompareExchange(ref _flushScheduled, 1, 0) == 0)
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(200).ConfigureAwait(false);
+                        Flush();
+                    }
+                    catch (Exception)
+                    {
+                        // Best-effort background persistence
+                    }
+                });
+            }
+        }
+        else
+        {
+            PersistSettings(Current);
+        }
+
         SettingsChanged?.Invoke(this, Current);
     }
 
+    /// <summary>
+    /// Synchronously drains any pending deferred settings write to disk (called on shutdown).
+    /// </summary>
+    public void Flush()
+    {
+        Interlocked.Exchange(ref _flushScheduled, 0);
+        string? json;
+        lock (_persistGate)
+        {
+            json = _pendingJson;
+            _pendingJson = null;
+        }
+
+        if (json is not null)
+        {
+            WriteJsonAtomic(json);
+        }
+    }
+
     private void PersistSettings(AppSettings settings)
+    {
+        string json = JsonSerializer.Serialize(settings, AppSettingsJsonContext.Default.AppSettings);
+        lock (_persistGate)
+        {
+            _pendingJson = null;
+        }
+
+        WriteJsonAtomic(json);
+    }
+
+    private void WriteJsonAtomic(string json)
     {
         string? dir = Path.GetDirectoryName(_settingsPath);
         if (!string.IsNullOrEmpty(dir))
@@ -233,7 +301,6 @@ public sealed class SettingsService
         }
 
         string tempPath = $"{_settingsPath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
-        string json = JsonSerializer.Serialize(settings, AppSettingsJsonContext.Default.AppSettings);
         File.WriteAllText(tempPath, json);
         File.Move(tempPath, _settingsPath, overwrite: true);
     }
@@ -241,6 +308,7 @@ public sealed class SettingsService
     public void RestoreDefaults()
     {
         Current = new AppSettings();
-        Save();
+        PersistSettings(Current);
+        SettingsChanged?.Invoke(this, Current);
     }
 }

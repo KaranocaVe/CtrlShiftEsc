@@ -75,6 +75,9 @@ public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScroll
     private StartupAppRowViewModel? _selectedRow;
 
     [ObservableProperty]
+    private double _rowHeight = 28.0;
+
+    [ObservableProperty]
     private string _sortColumn = "Name";
 
     [ObservableProperty]
@@ -579,7 +582,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScroll
         BeforeRowsReconciled?.Invoke(null);
         try
         {
-            CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+            CollectionReconciler.Reconcile(Rows, desired, _suppressScrollAnchor ? null : SelectedRow);
         }
         finally
         {

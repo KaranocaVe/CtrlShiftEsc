@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.ViewModels;
 
@@ -12,12 +13,30 @@ namespace CtrlShiftEsc.UI.Views;
 
 public partial class UsersView : UserControl
 {
+    private readonly TableColumnLayout _columnLayout = new(6);
+
     public UsersView()
     {
         InitializeComponent();
+        _columnLayout.SetColumn(0, 215, true);
+        _columnLayout.SetColumn(1, 120, true);
+        _columnLayout.SetColumn(2, 73, true);
+        _columnLayout.SetColumn(3, 84, true);
+        _columnLayout.SetColumn(4, 73, true);
+        _columnLayout.SetColumn(5, 73, true);
+        UsersListBox.ColumnLayout = _columnLayout;
+        TableHeaderSyncHelper.Attach(UsersListBox, UsersHeaderGrid);
         TableRightClickHelper.Attach(UsersListBox);
         TableScrollAnchorBehavior.Attach(UsersListBox);
         UsersListBox.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    private void OnChevronClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is UsersViewModel vm && sender is Control { DataContext: UserTreeRowViewModel row })
+        {
+            vm.ToggleExpandCommand.Execute(row);
+        }
     }
 
     private void OnRunNewTaskClick(object? sender, RoutedEventArgs e)

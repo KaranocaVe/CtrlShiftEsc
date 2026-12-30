@@ -455,7 +455,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
 
             Assert.True(vm.ProcessesVm.HasSelectedProcess);
             ProcessesView procView = Assert.IsType<ProcessesView>(window.GetVisualDescendants().OfType<ProcessesView>().First());
-            ListBox procList = Assert.IsType<ListBox>(procView.GetVisualDescendants().OfType<ListBox>().First());
+            ListBox procList = Assert.IsAssignableFrom<ListBox>(procView.GetVisualDescendants().OfType<ListBox>().First());
             // Ensure ListBox stays bounded to finite viewport height inside horizontal ScrollViewer (virtualization intact!)
             Assert.InRange(procList.Bounds.Height, 200, 720);
             Assert.Contains(
@@ -1391,7 +1391,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.True(vm.ProcessesVm.IsEmptySearchResult);
             ScrollViewer procTableScroller = procView.GetVisualDescendants().OfType<ScrollViewer>()
                 .First(sv => sv.HorizontalScrollBarVisibility == Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
-            Assert.False(procTableScroller.IsVisible);
+            Assert.False(procTableScroller.IsEffectivelyVisible);
             Button resetBtn = procView.GetVisualDescendants().OfType<Button>()
                 .First(b => b.Classes.Contains("inline-link"));
             Assert.True(resetBtn.IsVisible);
@@ -1400,7 +1400,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Settle(window);
             Assert.Equal(string.Empty, vm.SearchQuery);
             Assert.False(vm.ProcessesVm.IsEmptySearchResult);
-            Assert.True(procTableScroller.IsVisible);
+            Assert.True(procTableScroller.IsEffectivelyVisible);
 
             // 5e. Performance Memory localizes "Unified Memory" -> "统一内存" in zh-CN
             vm.NavigateToPage(NavPage.Performance);

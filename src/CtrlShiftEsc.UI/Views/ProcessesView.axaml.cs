@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.ViewModels;
 
@@ -12,15 +13,96 @@ namespace CtrlShiftEsc.UI.Views;
 
 public partial class ProcessesView : UserControl
 {
+    private readonly TableColumnLayout _columnLayout = new(8);
+    private ProcessesViewModel? _boundVm;
+
     public ProcessesView()
     {
         InitializeComponent();
+        ProcessListBox.ColumnLayout = _columnLayout;
+        ProcessListBox.UseSecondaryTemplate = static item => item is ProcessRowViewModel { IsTierHeader: true };
+        TableHeaderSyncHelper.Attach(ProcessListBox, ProcessesHeaderGrid);
         TableRightClickHelper.Attach(ProcessListBox, item => item is ProcessRowViewModel { IsMetricRow: true });
         TableScrollAnchorBehavior.Attach(ProcessListBox);
         ColumnResizeHelper.Attach(this, key => DataContext is ProcessesViewModel vm ? vm.BeginColumnResize(key) : null);
         ProcessListBox.ContainerPrepared += OnProcessContainerPrepared;
         ProcessListBox.ContainerClearing += OnProcessContainerClearing;
         ProcessListBox.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
+        DataContextChanged += (_, _) => RebindViewModel();
+        AttachedToVisualTree += (_, _) => RebindViewModel();
+        DetachedFromVisualTree += (_, _) => UnbindViewModel();
+    }
+
+    private void RebindViewModel()
+    {
+        UnbindViewModel();
+        if (DataContext is ProcessesViewModel vm)
+        {
+            _boundVm = vm;
+            vm.PropertyChanged += OnVmPropertyChanged;
+            SyncColumnLayout(vm);
+        }
+    }
+
+    private void UnbindViewModel()
+    {
+        if (_boundVm is not null)
+        {
+            _boundVm.PropertyChanged -= OnVmPropertyChanged;
+            _boundVm = null;
+        }
+    }
+
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_boundVm is null)
+        {
+            return;
+        }
+
+        if (e.PropertyName is nameof(ProcessesViewModel.NameColWidth)
+            or nameof(ProcessesViewModel.StatusColWidth)
+            or nameof(ProcessesViewModel.CpuColWidth)
+            or nameof(ProcessesViewModel.MemoryColWidth)
+            or nameof(ProcessesViewModel.DiskColWidth)
+            or nameof(ProcessesViewModel.NetworkColWidth)
+            or nameof(ProcessesViewModel.GpuColWidth)
+            or nameof(ProcessesViewModel.PowerColWidth)
+            or nameof(ProcessesViewModel.ShowStatusColumn)
+            or nameof(ProcessesViewModel.ShowCpuColumn)
+            or nameof(ProcessesViewModel.ShowMemoryColumn)
+            or nameof(ProcessesViewModel.ShowDiskColumn)
+            or nameof(ProcessesViewModel.ShowNetworkColumn)
+            or nameof(ProcessesViewModel.ShowGpuColumn)
+            or nameof(ProcessesViewModel.ShowPowerColumn))
+        {
+            SyncColumnLayout(_boundVm);
+        }
+    }
+
+    private void SyncColumnLayout(ProcessesViewModel vm)
+    {
+        bool changed = false;
+        changed |= _columnLayout.SetColumn(0, vm.NameColWidth, true);
+        changed |= _columnLayout.SetColumn(1, vm.StatusColWidth, vm.ShowStatusColumn);
+        changed |= _columnLayout.SetColumn(2, vm.CpuColWidth, vm.ShowCpuColumn);
+        changed |= _columnLayout.SetColumn(3, vm.MemoryColWidth, vm.ShowMemoryColumn);
+        changed |= _columnLayout.SetColumn(4, vm.DiskColWidth, vm.ShowDiskColumn);
+        changed |= _columnLayout.SetColumn(5, vm.NetworkColWidth, vm.ShowNetworkColumn);
+        changed |= _columnLayout.SetColumn(6, vm.GpuColWidth, vm.ShowGpuColumn);
+        changed |= _columnLayout.SetColumn(7, vm.PowerColWidth, vm.ShowPowerColumn);
+        if (changed)
+        {
+            _columnLayout.NotifyChanged();
+        }
+    }
+
+    private void OnChevronClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ProcessesViewModel vm && sender is Control { DataContext: ProcessRowViewModel row })
+        {
+            vm.ToggleRowExpandedCommand.Execute(row);
+        }
     }
 
     private static void OnProcessContainerPrepared(object? sender, ContainerPreparedEventArgs e)

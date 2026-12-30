@@ -35,7 +35,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private CancellationTokenSource? _pollingCts;
     private Task? _pollingTask;
     private TaskCompletionSource<bool> _speedSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private CancellationTokenSource? _searchDebounceCts;
+    private DispatcherTimer? _searchDebounceTimer;
+    private string _pendingSearchValue = string.Empty;
     private CancellationTokenSource? _notificationAutoDismissCts;
     private DateTimeOffset _lastHistoryFlushUtc = DateTimeOffset.UtcNow;
     private long _lastPerformanceSampleTickMs;
@@ -96,7 +97,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         AlwaysOnTop = settings.Current.AlwaysOnTop;
         IsNavPaneExpanded = settings.Current.NavPaneExpanded;
         NativeIconProvider.SetThemeVariant(IsDarkTheme);
-        UpdateDensityHeights();
 
         NavItems =
         [
@@ -118,6 +118,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         DetailsVm = new DetailsViewModel(this);
         ServicesVm = new ServicesViewModel(this);
         SettingsVm = new SettingsViewModel(this);
+        UpdateDensityHeights();
 
         NavPage startPage = initialPageOverride ?? ParsePageName(settings.Current.DefaultStartPage);
         SelectedPage = startPage;
@@ -299,64 +300,80 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         // Immediately trigger a refresh when switching to demand-loaded tabs (Startup, Users, Services, Details)
         if (value is NavPage.StartupApps or NavPage.Users or NavPage.Services or NavPage.Details)
         {
-            _ = RequestImmediateRefreshAsync();
+            bool detailsAlreadyFresh = value == NavPage.Details &&
+                                       _coreClient is NativeCoreClient &&
+                                       _latestSnapshot is not null &&
+                                       _latestSnapshot.IncludeMask.HasFlag(SamplingMask.ProcessDetails) &&
+                                       (Environment.TickCount64 - Volatile.Read(ref _lastPerformanceSampleTickMs)) < 500;
+            if (!detailsAlreadyFresh)
+            {
+                _ = RequestImmediateRefreshAsync();
+            }
         }
         else if (value == NavPage.AppHistory)
         {
-            AppHistoryVm.Refresh();
+            AppHistoryVm.RefreshIfChanged();
         }
     }
 
     partial void OnSearchQueryChanged(string value)
     {
         HasSearchTextOrPreedit = !string.IsNullOrEmpty(value);
-        ScheduleSearchPropagation(value);
+        ScheduleSearchPropagation(value, fromPreedit: false);
     }
 
     /// <summary>
     /// Applies live IME composition text (preedit) to the active page filter without mutating
     /// <see cref="SearchQuery"/> or disrupting ongoing IME composition, matching Windows 11 Task Manager.
     /// </summary>
-    public void SetLivePreeditFilter(string? preeditText)
+    public void SetLivePreeditFilter(string? preeditText, int caretIndex = -1)
     {
         HasSearchTextOrPreedit = !string.IsNullOrEmpty(SearchQuery) || !string.IsNullOrEmpty(preeditText);
-        string effective = string.IsNullOrEmpty(preeditText)
-            ? SearchQuery
-            : string.Concat(SearchQuery, preeditText);
-        ScheduleSearchPropagation(effective);
+        string effective;
+        if (string.IsNullOrEmpty(preeditText))
+        {
+            effective = SearchQuery;
+        }
+        else if (caretIndex >= 0 && caretIndex < SearchQuery.Length)
+        {
+            effective = SearchQuery.Insert(caretIndex, preeditText);
+        }
+        else
+        {
+            effective = string.Concat(SearchQuery, preeditText);
+        }
+
+        // Always debounce preedit updates (including transient empty preedit right before IME commit)
+        // so IME commit never flashes/rebuilds the full unfiltered 800-row table for 1 frame.
+        ScheduleSearchPropagation(effective, fromPreedit: true);
     }
 
-    private void ScheduleSearchPropagation(string value)
+    private void ScheduleSearchPropagation(string value, bool fromPreedit)
     {
-        _searchDebounceCts?.Cancel();
-        _searchDebounceCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _searchDebounceCts = cts;
+        _pendingSearchValue = value;
 
-        if (string.IsNullOrEmpty(value))
+        if (!fromPreedit && string.IsNullOrEmpty(value))
         {
+            _searchDebounceTimer?.Stop();
             PropagateSearchToActivePage(string.Empty);
             return;
         }
 
-        _ = Task.Run(async () =>
+        if (_searchDebounceTimer is null)
         {
-            try
+            _searchDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(75) };
+            _searchDebounceTimer.Tick += (_, _) =>
             {
-                await Task.Delay(75, cts.Token).ConfigureAwait(false);
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                _searchDebounceTimer.Stop();
+                if (!_disposed)
                 {
-                    if (!cts.IsCancellationRequested)
-                    {
-                        PropagateSearchToActivePage(value);
-                    }
-                });
-            }
-            catch (OperationCanceledException)
-            {
-                // Debounced
-            }
-        });
+                    PropagateSearchToActivePage(_pendingSearchValue);
+                }
+            };
+        }
+
+        _searchDebounceTimer.Stop();
+        _searchDebounceTimer.Start();
     }
 
     public void UpdateResponsiveLayout(double windowWidth)
@@ -833,6 +850,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         ChildRowHeight = compact ? 20 : 22;
         DetailsRowHeight = compact ? 16 : 17.5;
         ServicesRowHeight = compact ? 18 : 19.5;
+        DetailsVm.RowHeight = DetailsRowHeight;
+        ServicesVm.RowHeight = ServicesRowHeight;
+        AppHistoryVm.RowHeight = RowHeight;
+        StartupAppsVm.RowHeight = RowHeight;
     }
 
     private void PropagateSearchToActivePage(string query)
@@ -894,8 +915,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         PerformanceVm.PropertyChanged -= OnPerformanceVmPropertyChanged;
         AppHistoryVm.Dispose();
         CancelNotificationAutoDismiss();
-        _searchDebounceCts?.Cancel();
-        _searchDebounceCts?.Dispose();
+        _searchDebounceTimer?.Stop();
+        _searchDebounceTimer = null;
         _pollingCts?.Cancel();
         _pollingCts?.Dispose();
         _speedSignal.TrySetCanceled();

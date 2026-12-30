@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
+using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.ViewModels;
 
@@ -10,12 +11,17 @@ namespace CtrlShiftEsc.UI.Views;
 
 public partial class ServicesView : UserControl
 {
+    private readonly TableColumnLayout _columnLayout = new(5);
     private ServicesViewModel? _boundVm;
     private ScrollViewer? _listScrollViewer;
+    private double _lastSyncedViewportW = -1.0;
+    private bool _isSyncingColumns;
 
     public ServicesView()
     {
         InitializeComponent();
+        _columnLayout.ConfigureFlexColumn(2, 180.0);
+        ServicesListBox.ColumnLayout = _columnLayout;
         TableRightClickHelper.Attach(ServicesListBox);
         TableScrollAnchorBehavior.Attach(ServicesListBox);
         ColumnResizeHelper.Attach(this, key => DataContext is ServicesViewModel vm ? vm.BeginColumnResize(key) : null);
@@ -41,7 +47,9 @@ public partial class ServicesView : UserControl
         {
             _boundVm = vm;
             vm.PropertyChanged += OnVmPropertyChanged;
-            SyncHeaderAndViewport();
+            _lastSyncedViewportW = -1.0;
+            SyncHeaderAndViewport(forceDescriptionUpdate: true);
+            SyncColumnLayout(vm);
         }
     }
 
@@ -56,9 +64,45 @@ public partial class ServicesView : UserControl
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (_boundVm is null || _isSyncingColumns)
+        {
+            return;
+        }
+
         if (e.PropertyName == nameof(ServicesViewModel.FixedColumnsWidth))
         {
-            SyncHeaderAndViewport();
+            _isSyncingColumns = true;
+            try
+            {
+                SyncHeaderAndViewport(forceDescriptionUpdate: true);
+                SyncColumnLayout(_boundVm);
+            }
+            finally
+            {
+                _isSyncingColumns = false;
+            }
+        }
+        else if (e.PropertyName is nameof(ServicesViewModel.RowHeight)
+                 or nameof(ServicesViewModel.StatusColWidth)
+                 or nameof(ServicesViewModel.GroupColWidth)
+                 or nameof(ServicesViewModel.DescriptionColWidth))
+        {
+            SyncColumnLayout(_boundVm);
+        }
+    }
+
+    private void SyncColumnLayout(ServicesViewModel vm)
+    {
+        bool changed = false;
+        changed |= _columnLayout.SetRowHeight(vm.RowHeight);
+        changed |= _columnLayout.SetColumn(0, vm.NameColWidth, true);
+        changed |= _columnLayout.SetColumn(1, vm.PidColWidth, true);
+        changed |= _columnLayout.SetColumn(2, vm.DescriptionColWidth, true);
+        changed |= _columnLayout.SetColumn(3, vm.StatusColWidth, true);
+        changed |= _columnLayout.SetColumn(4, vm.GroupColWidth, true);
+        if (changed)
+        {
+            _columnLayout.NotifyChanged();
         }
     }
 
@@ -101,14 +145,13 @@ public partial class ServicesView : UserControl
             }
         }
         else if (e.Property == ScrollViewer.ViewportProperty ||
-                 e.Property == ScrollViewer.ExtentProperty ||
-                 e.Property == Visual.BoundsProperty)
+                 e.Property == ScrollViewer.ExtentProperty)
         {
             SyncHeaderAndViewport();
         }
     }
 
-    private void SyncHeaderAndViewport()
+    private void SyncHeaderAndViewport(bool forceDescriptionUpdate = false)
     {
         if (_listScrollViewer is null)
         {
@@ -134,7 +177,16 @@ public partial class ServicesView : UserControl
         double viewportW = _listScrollViewer.Viewport.Width > 0
             ? _listScrollViewer.Viewport.Width
             : Math.Max(0, ServicesListBox.Bounds.Width - 16);
-        _boundVm?.UpdateDescriptionColumnForViewport(viewportW);
+        bool viewportChanged = Math.Abs(viewportW - _lastSyncedViewportW) > 0.25;
+        if (forceDescriptionUpdate || viewportChanged)
+        {
+            _lastSyncedViewportW = viewportW;
+            _boundVm?.UpdateDescriptionColumnForViewport(viewportW);
+            if (_columnLayout.SetViewportWidth(viewportW) && !_isSyncingColumns)
+            {
+                _columnLayout.NotifyChanged();
+            }
+        }
     }
 
     private void OnContextMenuOpening(object? sender, CancelEventArgs e)

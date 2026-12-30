@@ -165,6 +165,9 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
     private double _uacColWidth = 88;
 
     [ObservableProperty]
+    private double _rowHeight = 17.5;
+
+    [ObservableProperty]
     private double _descriptionColWidth = 160;
 
     [ObservableProperty]
@@ -1074,7 +1077,7 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         BeforeRowsReconciled?.Invoke(null);
         try
         {
-            CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+            CollectionReconciler.Reconcile(Rows, desired, _suppressScrollAnchor ? null : SelectedRow);
         }
         finally
         {

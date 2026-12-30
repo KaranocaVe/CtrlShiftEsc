@@ -490,12 +490,96 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
         _pendingAnchorRow = row;
         try
         {
-            RebuildRows();
+            if (!TrySpliceGroupChildrenInPlace(row))
+            {
+                RebuildRows();
+            }
         }
         finally
         {
             _pendingAnchorRow = null;
         }
+    }
+
+    private bool TrySpliceGroupChildrenInPlace(ProcessRowViewModel groupRow)
+    {
+        if (_lastSnapshot is null ||
+            groupRow.Kind != ProcessRowKind.AppGroup ||
+            groupRow.GroupMembers is not { Count: > 0 } members)
+        {
+            return false;
+        }
+
+        int rowIdx = Rows.IndexOf(groupRow);
+        if (rowIdx < 0)
+        {
+            return false;
+        }
+
+        BeforeRowsReconciled?.Invoke(groupRow);
+        try
+        {
+            if (!groupRow.IsExpanded)
+            {
+                int endIdx = rowIdx + 1;
+                bool selectedWasChild = false;
+                while (endIdx < Rows.Count && Rows[endIdx].Depth > groupRow.Depth)
+                {
+                    if (ReferenceEquals(Rows[endIdx], SelectedRow))
+                    {
+                        selectedWasChild = true;
+                    }
+
+                    endIdx++;
+                }
+
+                if (selectedWasChild)
+                {
+                    SelectedRow = groupRow;
+                }
+
+                for (int i = endIdx - 1; i > rowIdx; i--)
+                {
+                    Rows.RemoveAt(i);
+                }
+            }
+            else
+            {
+                // Avoid duplicate insertion if children are already present.
+                if (rowIdx + 1 < Rows.Count && Rows[rowIdx + 1].Depth > groupRow.Depth)
+                {
+                    return false;
+                }
+
+                SystemSnapshot snap = _lastSnapshot;
+                HeatmapPaletteOption palette = _host.Settings.Current.HeatmapPalette;
+                bool isDark = _host.IsDarkTheme;
+                bool compact = _host.Settings.Current.Density == RowDensityOption.Compact;
+                double rowH = compact ? 22 : 28;
+                ulong totalRam = Math.Max(1UL, snap.Memory.TotalBytes);
+
+                List<ProcessInfo> sortedChildren = SortProcessList(members);
+                for (int i = 0; i < sortedChildren.Count; i++)
+                {
+                    ProcessRowViewModel childRow = PopulateSingleProcessRow(
+                        sortedChildren[i],
+                        groupRow.Depth + 1,
+                        snap,
+                        totalRam,
+                        palette,
+                        isDark,
+                        rowH,
+                        rowH);
+                    Rows.Insert(rowIdx + 1 + i, childRow);
+                }
+            }
+        }
+        finally
+        {
+            AfterRowsReconciled?.Invoke(groupRow);
+        }
+
+        return true;
     }
 
     [RelayCommand(CanExecute = nameof(GroupByType))]

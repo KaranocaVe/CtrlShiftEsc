@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CtrlShiftEsc.UI.ViewModels"
+             xmlns:controls="using:CtrlShiftEsc.UI.Controls"
              x:Class="CtrlShiftEsc.UI.Views.ServicesView"
              x:DataType="vm:ServicesViewModel">
 
@@ -11,21 +12,24 @@
     <Style Selector="ListBox.cse-table.classic-grid /template/ ScrollViewer#PART_ScrollViewer /template/ ScrollContentPresenter#PART_ContentPresenter">
       <Setter Property="Margin" Value="0,22,0,0" />
     </Style>
-    <Style Selector="ListBox#ServicesListBox Border.svc-cell">
+    <Style Selector="Border.svc-cell">
       <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsBodyDividerBrush}" />
       <Setter Property="BorderThickness" Value="{DynamicResource CseHairlineRightThickness}" />
     </Style>
-    <Style Selector="ListBox#ServicesListBox TextBlock.svc-text">
+    <Style Selector="TextBlock.svc-text">
       <Setter Property="FontSize" Value="13" />
       <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="LineHeight" Value="17" />
       <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="ListBox#ServicesListBox TextBlock.metric">
+    <Style Selector="TextBlock.svc-metric">
       <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="LineHeight" Value="17" />
+      <Setter Property="FontFeatures" Value="+tnum" />
       <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
 
@@ -263,17 +267,17 @@
         </ScrollViewer>
 
     <!-- ===================== FLAT SERVICE ROWS (FULL-HEIGHT SCROLLBAR SPANNING HEADER ROW) ===================== -->
-      <ListBox x:Name="ServicesListBox"
-               Grid.Row="0"
-               Grid.RowSpan="2"
-               Classes="cse-table classic-grid"
-               ScrollViewer.HorizontalScrollBarVisibility="Auto"
-               ScrollViewer.VerticalScrollBarVisibility="Auto"
-               ItemsSource="{Binding Rows}"
-               SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
+      <controls:RecyclingListBox x:Name="ServicesListBox"
+                                 Grid.Row="0"
+                                 Grid.RowSpan="2"
+                                 Classes="cse-table classic-grid"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 ItemsSource="{Binding Rows}"
+                                 SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
-            <VirtualizingStackPanel />
+            <controls:InPlaceVirtualizingStackPanel CacheLength="0.25" />
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
 
@@ -289,17 +293,11 @@
           </ContextMenu>
         </ListBox.ContextMenu>
 
-        <ListBox.ItemTemplate>
+        <controls:RecyclingListBox.RowTemplate>
           <DataTemplate x:DataType="vm:ServiceRowViewModel">
-            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto"
-                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ServicesRowHeight, FallbackValue=19.5}"
-                  ToolTip.Tip="{Binding ReadOnlyTooltip}">
-              <!-- Name + DPI-matched Win11 double-gear service icon (16px physical Win11 / 12 DIP macOS & Linux) -->
-              <Border Grid.Column="0"
-                      Classes="svc-cell"
-                      Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).NameColWidth, FallbackValue=180}"
-                      Padding="4,0,2,0"
-                      ClipToBounds="True">
+            <controls:FixedColumnsRowPanel ToolTip.Tip="{Binding ReadOnlyTooltip}">
+              <!-- 0: Name + double-gear icon -->
+              <Border Classes="svc-cell" Padding="4,0,2,0" ClipToBounds="True">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="3">
                   <Image Grid.Column="0"
                          Source="{DynamicResource CseServiceGearIcon}"
@@ -314,46 +312,34 @@
                              ToolTip.Tip="{Binding Name}" />
                 </Grid>
               </Border>
-              <!-- PID (left-aligned matching live Win11 Services) -->
-              <Border Grid.Column="1"
-                      Classes="svc-cell"
-                      Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).PidColWidth, FallbackValue=50}"
-                      Padding="4,0,4,0">
-                <TextBlock Text="{Binding PidText}" Classes="metric" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+              <!-- 1: PID -->
+              <Border Classes="svc-cell" Padding="4,0,4,0">
+                <TextBlock Text="{Binding PidText}" Classes="svc-metric" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Description -->
-              <Border Grid.Column="2"
-                      Classes="svc-cell"
-                      Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).DescriptionColWidth, FallbackValue=260}"
-                      Padding="4,0,4,0">
+              <!-- 2: Description -->
+              <Border Classes="svc-cell" Padding="4,0,4,0">
                 <TextBlock Text="{Binding Description}"
                            Classes="svc-text"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding Description}" />
               </Border>
-              <!-- Status -->
-              <Border Grid.Column="3"
-                      Classes="svc-cell"
-                      Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).StatusColWidth, FallbackValue=100}"
-                      Padding="4,0,4,0">
+              <!-- 3: Status -->
+              <Border Classes="svc-cell" Padding="4,0,4,0">
                 <TextBlock Text="{Binding StatusText}"
                            Classes="svc-text"
                            TextTrimming="CharacterEllipsis" />
               </Border>
-              <!-- Group (Win11 svchost group / macOS Domain / Linux Scope) -->
-              <Border Grid.Column="4"
-                      Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).GroupColWidth, FallbackValue=101}"
-                      BorderThickness="0"
-                      Padding="4,0,4,0">
+              <!-- 4: Group -->
+              <Border BorderThickness="0" Padding="4,0,4,0">
                 <TextBlock Text="{Binding GroupText}"
                            Classes="svc-text"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding GroupText}" />
               </Border>
-            </Grid>
+            </controls:FixedColumnsRowPanel>
           </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+        </controls:RecyclingListBox.RowTemplate>
+      </controls:RecyclingListBox>
       </Grid>
 
       <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"

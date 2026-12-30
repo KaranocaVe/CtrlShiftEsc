@@ -18,7 +18,7 @@ public static class TableLayoutHelper
             "RowOverlayWidth",
             typeof(TableLayoutHelper),
             defaultValue: double.NaN,
-            inherits: true);
+            inherits: false);
 
     public static double GetRowOverlayWidth(AvaloniaObject element) =>
         element.GetValue(RowOverlayWidthProperty);

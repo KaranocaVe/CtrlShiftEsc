@@ -201,6 +201,13 @@ public static partial class NativeIconProvider
         if (!ReferenceEquals(normalized, exePath) && cache.TryGetValue(normalized, out CacheEntry? normHit))
         {
             Volatile.Write(ref normHit.LastAccessMs, nowMs);
+            // Alias raw path (e.g. macOS .app helper binary path) to the shared bundle entry so
+            // subsequent 1Hz ticks hit the zero-allocation direct fast path above.
+            if (cache.Count < MaxCacheEntries)
+            {
+                cache.TryAdd(exePath, normHit);
+            }
+
             return normHit.Bitmap;
         }
 

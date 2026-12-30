@@ -27,7 +27,9 @@ public partial class NavRailView : UserControl
 
     private readonly ScaleTransform _pillScale = new(1.0, 1.0);
     private readonly TranslateTransform _pillTranslate = new(0.0, 0.0);
+    private readonly RectangleGeometry _pillClipGeometry = new();
     private readonly FrameAnimator _pillAnimator = new();
+    private readonly Button?[] _navButtonCache = new Button?[8];
 
     private MainWindowViewModel? _vm;
     private double? _lastPillY;
@@ -85,6 +87,7 @@ public partial class NavRailView : UserControl
     {
         StopLayoutUpdatedSubscription();
         _pillAnimator.Cancel();
+        Array.Clear(_navButtonCache);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -239,7 +242,11 @@ public partial class NavRailView : UserControl
         else
         {
             double width = Math.Max(16.0, PillHostCanvas.Bounds.Width);
-            PillHostCanvas.Clip = new RectangleGeometry(new Rect(0, 0, width, NavScrollViewer.Bounds.Height));
+            _pillClipGeometry.Rect = new Rect(0, 0, width, NavScrollViewer.Bounds.Height);
+            if (!ReferenceEquals(PillHostCanvas.Clip, _pillClipGeometry))
+            {
+                PillHostCanvas.Clip = _pillClipGeometry;
+            }
         }
     }
 
@@ -273,11 +280,28 @@ public partial class NavRailView : UserControl
             return SettingsNavButton;
         }
 
+        int slot = (int)page;
+        if ((uint)slot < (uint)_navButtonCache.Length &&
+            _navButtonCache[slot] is { } cached &&
+            cached.IsAttachedToVisualTree())
+        {
+            return cached;
+        }
+
         foreach (Button btn in NavItemsControl.GetVisualDescendants().OfType<Button>())
         {
-            if (btn.CommandParameter is NavPage p && p == page)
+            if (btn.CommandParameter is NavPage p)
             {
-                return btn;
+                int idx = (int)p;
+                if ((uint)idx < (uint)_navButtonCache.Length)
+                {
+                    _navButtonCache[idx] = btn;
+                }
+
+                if (p == page)
+                {
+                    return btn;
+                }
             }
         }
 

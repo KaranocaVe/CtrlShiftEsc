@@ -901,4 +901,169 @@ public sealed class PerformanceAndAnimationTests
             }
         }
     }
+
+    [Fact]
+    public void CollectionReconciler_BulkShrinkWithoutPinnedSelection_UsesSingleReset()
+    {
+        var items = Enumerable.Range(0, 300).Select(i => new Box(i)).ToList();
+        var target = new BulkObservableCollection<Box>();
+        target.ResetRange(items);
+
+        var actions = new List<NotifyCollectionChangedAction>();
+        target.CollectionChanged += (_, e) => actions.Add(e.Action);
+
+        // Shrinking from 300 rows to 20 matching rows during search (preserveItem == null)
+        // must emit ONE Reset rather than 280 individual RemoveAt notifications.
+        var filtered = items.Where(b => b.Id % 15 == 0).ToList();
+        CollectionReconciler.Reconcile(target, filtered, preserveItem: null);
+
+        Assert.Single(actions);
+        Assert.Equal(NotifyCollectionChangedAction.Reset, actions[0]);
+        Assert.Equal(filtered.Count, target.Count);
+        for (int i = 0; i < filtered.Count; i++)
+        {
+            Assert.Same(filtered[i], target[i]);
+        }
+    }
+
+    [Fact]
+    public void TableColumnLayout_FlexColumnVisibilityAndRowHeightFlag_WorkDeterministically()
+    {
+        var layout = new TableColumnLayout(4, trackLastVisibleBorder: true);
+        layout.ConfigureFlexColumn(3, minWidth: 120.0);
+
+        bool? lastHeightChanged = null;
+        layout.LayoutChanged += heightChanged => lastHeightChanged = heightChanged;
+
+        Assert.True(layout.SetRowHeight(22.0));
+        Assert.True(layout.SetColumn(0, 150.0, true));
+        Assert.True(layout.SetColumn(1, 80.0, true));
+        Assert.True(layout.SetColumn(2, 90.0, false));
+        Assert.True(layout.SetColumn(3, 120.0, true));
+        Assert.True(layout.SetViewportWidth(600.0));
+        layout.NotifyChanged();
+
+        Assert.True(lastHeightChanged);
+        Assert.Equal(3, layout.LastVisibleColumnIndex);
+        // Flex col 3 = max(120, 600 - (150 + 80)) = 370
+        Assert.Equal(370.0, layout.GetColumnWidth(3), precision: 2);
+        Assert.Equal(600.0, layout.GetTotalWidth(), precision: 2);
+
+        // Width-only drag must signal rowHeightChanged == false
+        Assert.True(layout.SetWidth(0, 200.0));
+        layout.NotifyChanged();
+        Assert.False(lastHeightChanged);
+        Assert.Equal(320.0, layout.GetColumnWidth(3), precision: 2);
+
+        // Hiding trailing col 3 shifts LastVisibleColumnIndex to col 1
+        Assert.True(layout.SetVisible(3, false));
+        layout.NotifyChanged();
+        Assert.Equal(1, layout.LastVisibleColumnIndex);
+    }
+
+    [Fact]
+    public void SettingsService_DeferDiskWrites_FlushesAtomicallyOnDemand()
+    {
+        using var tmp = new TempTestDirectory("settings-defer");
+        SettingsService svc = tmp.CreateSettingsService();
+        svc.DeferDiskWrites = true;
+
+        svc.Current.AlwaysOnTop = true;
+        svc.Save();
+        // Deferred write coalesces off the UI thread; Flush persists atomically right away.
+        svc.Flush();
+
+        SettingsService reloaded = tmp.CreateSettingsService();
+        Assert.True(reloaded.Current.AlwaysOnTop);
+    }
+
+    [AvaloniaFact]
+    public async Task InPlaceVirtualizingStackPanel_AndRecyclingListBox_RecycleInPlaceWithoutReinflatingRowVisuals()
+    {
+        var app = Assert.IsType<App>(Application.Current);
+        using var tmp = new TempTestDirectory("inplace-recycle");
+        using var history = tmp.CreateAppHistoryStore();
+        SettingsService settings = tmp.CreateSettingsService();
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+        SystemSnapshot baseSnap = await fixture.SampleAsync(SamplingMask.All, TestContext.Current.CancellationToken);
+
+        ProcessInfo proto = baseSnap.Processes[0];
+        var many = Enumerable.Range(1, 240)
+            .Select(i => proto with
+            {
+                Pid = (uint)(5000 + i),
+                StartTimeNs = (ulong)i * 1000UL,
+                Name = $"proc_{i:D3}.exe",
+                DisplayName = $"Proc {i:D3}",
+                GroupKey = $"proc_{i:D3}",
+            })
+            .ToArray();
+        using var client = new SteppingSnapshotClient(baseSnap.Capabilities, (_, _) => baseSnap with { Processes = many });
+
+        MainWindow window = app.InitializeForHeadless(
+            client,
+            settings,
+            history,
+            new AppLaunchOptions(InitialPage: "details", ThemeOverride: "dark", LanguageOverride: "en", WindowWidth: 1080, WindowHeight: 640));
+        MainWindowViewModel vm = Assert.IsType<MainWindowViewModel>(app.MainViewModel);
+
+        try
+        {
+            window.Show();
+            await vm.RequestImmediateRefreshAsync();
+            DispatcherPump.Flush();
+            window.UpdateLayout();
+
+            DetailsView detailsView = window.GetVisualDescendants().OfType<DetailsView>().First();
+            RecyclingListBox listBox = Assert.IsType<RecyclingListBox>(detailsView.FindControl<ListBox>("DetailsListBox"));
+            InPlaceVirtualizingStackPanel panel = Assert.IsType<InPlaceVirtualizingStackPanel>(listBox.ItemsPanelRoot);
+            ScrollViewer sv = listBox.Scroll as ScrollViewer ?? listBox.FindDescendantOfType<ScrollViewer>()!;
+
+            // Record the exact RowVisual instances attached on initial viewport
+            var initialRowVisuals = new HashSet<Control>(ReferenceEqualityComparer.Instance);
+            foreach (Control container in listBox.GetRealizedContainers())
+            {
+                if (container is ListBoxItem lbi && RecyclingListBox.GetRowVisual(lbi) is { } rv)
+                {
+                    initialRowVisuals.Add(rv);
+                }
+            }
+
+            Assert.NotEmpty(initialRowVisuals);
+            int initialChildCount = panel.Children.Count;
+
+            // Scroll far down through 240 rows and back up
+            sv.Offset = new Vector(0, 2600);
+            window.UpdateLayout();
+            DispatcherPump.Flush();
+
+            // Recycled containers must reuse the exact same RowVisual references (zero template re-inflation)
+            // and never grow Children unboundedly across 240 items.
+            int reusedCount = 0;
+            foreach (Control container in listBox.GetRealizedContainers())
+            {
+                if (container is ListBoxItem lbi && RecyclingListBox.GetRowVisual(lbi) is { } rv && initialRowVisuals.Contains(rv))
+                {
+                    reusedCount++;
+                }
+            }
+
+            Assert.True(reusedCount > 0, "Expected scrolled containers to reuse existing RowVisual trees.");
+            Assert.True(panel.Children.Count <= initialChildCount + 24, $"Expected bounded in-place pool, got {panel.Children.Count} children (initial {initialChildCount}).");
+
+            // ScrollIntoView must realize an offscreen item deterministically
+            DetailRowViewModel targetRow = vm.DetailsVm.Rows[10];
+            listBox.ScrollIntoView(targetRow);
+            window.UpdateLayout();
+            Control? targetContainer = listBox.ContainerFromIndex(10);
+            Assert.NotNull(targetContainer);
+            Assert.Same(targetRow, targetContainer!.DataContext);
+        }
+        finally
+        {
+            window.Close();
+            vm.Dispose();
+            DispatcherPump.Flush();
+        }
+    }
 }

@@ -34,7 +34,11 @@ public sealed partial class UserTreeRowViewModel : ObservableObject
     [ObservableProperty] private double _effectiveRowHeight = 28;
     [ObservableProperty] private int _depth;
     [ObservableProperty] private string _name = string.Empty;
-    [ObservableProperty] private string _countBadge = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCountBadge))]
+    private string _countBadge = string.Empty;
+
+    public bool HasCountBadge => !string.IsNullOrEmpty(CountBadge);
     [ObservableProperty] private string _sessionIdText = string.Empty;
     [ObservableProperty] private string _statusText = string.Empty;
     [ObservableProperty] private string _clientText = string.Empty;
@@ -569,7 +573,7 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
             BeforeRowsReconciled?.Invoke(_pendingAnchorRow);
             try
             {
-                CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+                CollectionReconciler.Reconcile(Rows, desired, _suppressScrollAnchor ? null : SelectedRow);
             }
             finally
             {

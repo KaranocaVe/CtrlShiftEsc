@@ -98,6 +98,9 @@ public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnc
     public bool IsEmptyNoData => IsEmptyState && string.IsNullOrWhiteSpace(_searchQuery) && !HasPidFilter;
 
     [ObservableProperty]
+    private double _rowHeight = 19.5;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
     private double _nameColWidth = OperatingSystem.IsWindows() ? 180 : 260;
 
@@ -108,13 +111,33 @@ public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnc
     [ObservableProperty]
     private double _descriptionColWidth = 260;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
     private double _statusColWidth = OperatingSystem.IsWindows() ? 100 : 124;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
     private double _groupColWidth = OperatingSystem.IsWindows() ? 101 : 128;
+
+    public double StatusColWidth
+    {
+        get => _statusColWidth;
+        set
+        {
+            if (SetProperty(ref _statusColWidth, value))
+            {
+                OnPropertyChanged(nameof(FixedColumnsWidth));
+            }
+        }
+    }
+
+    public double GroupColWidth
+    {
+        get => _groupColWidth;
+        set
+        {
+            if (SetProperty(ref _groupColWidth, value))
+            {
+                OnPropertyChanged(nameof(FixedColumnsWidth));
+            }
+        }
+    }
 
     public double FixedColumnsWidth => NameColWidth + PidColWidth + StatusColWidth + GroupColWidth;
 
@@ -283,8 +306,17 @@ public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnc
                             d,
                             Math.Max(minStatus - startStatus, startGroup - maxGroup),
                             Math.Min(maxStatus - startStatus, startGroup - minGroup));
-                        StatusColWidth = startStatus + actualDelta;
-                        GroupColWidth = startGroup - actualDelta;
+                        double nextStatus = startStatus + actualDelta;
+                        double nextGroup = startGroup - actualDelta;
+                        // Status + Group sum is invariant during a split drag: update backing fields
+                        // together so FixedColumnsWidth is NOT thrashed twice per drag frame.
+                        if (Math.Abs(_statusColWidth - nextStatus) > 0.01 || Math.Abs(_groupColWidth - nextGroup) > 0.01)
+                        {
+                            _statusColWidth = nextStatus;
+                            _groupColWidth = nextGroup;
+                            OnPropertyChanged(nameof(StatusColWidth));
+                            OnPropertyChanged(nameof(GroupColWidth));
+                        }
                     };
                 }
             default:
@@ -610,7 +642,7 @@ public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnc
         BeforeRowsReconciled?.Invoke(null);
         try
         {
-            CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+            CollectionReconciler.Reconcile(Rows, desired, _suppressScrollAnchor ? null : SelectedRow);
         }
         finally
         {
