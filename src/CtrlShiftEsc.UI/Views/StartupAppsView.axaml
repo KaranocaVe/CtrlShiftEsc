@@ -65,7 +65,7 @@
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
             <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
             <Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedRight" VerticalOffset="-1">
+              <MenuFlyout Placement="BottomEdgeAlignedRight" HorizontalOffset="3" VerticalOffset="1">
                 <MenuItem Header="{DynamicResource Str.Cmd.OpenFileLocation}"
                           Command="{Binding OpenFileLocationCommand}"
                           IsEnabled="{Binding HasSelection}" />
@@ -166,7 +166,7 @@
               </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.ContextMenu>
-              <ContextMenu Opening="OnContextMenuOpening">
+              <ContextMenu Opening="OnContextMenuOpening" Closed="OnContextMenuClosed">
             <MenuItem Header="{DynamicResource Str.Cmd.Enable}" Command="{Binding EnableSelectedCommand}" IsEnabled="{Binding CanEnableSelected}" />
             <MenuItem Header="{DynamicResource Str.Cmd.Disable}" Command="{Binding DisableSelectedCommand}" IsEnabled="{Binding CanDisableSelected}" />
             <Separator />
@@ -281,7 +281,37 @@
                  Margin="0,34,0,0"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
-                 IsVisible="{Binding IsEmptyState}" />
+                 IsVisible="{Binding IsEmptyNoData}" />
+
+      <StackPanel IsVisible="{Binding IsEmptySearchResult}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Margin="0,34,0,0"
+                  Spacing="0">
+        <TextBlock Text="{DynamicResource Str.App.NoFilterResults}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="14"
+                   LineHeight="18"
+                   Foreground="{DynamicResource CseTextPrimaryBrush}"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="{DynamicResource Str.App.NoFilterResultsHint}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="14"
+                   LineHeight="18"
+                   Foreground="{DynamicResource CseTextSecondaryBrush}"
+                   HorizontalAlignment="Center"
+                   Margin="0,1,0,22" />
+        <Button Classes="inline-link"
+                HorizontalAlignment="Center"
+                Click="OnClearSearchClick">
+          <Border Classes="inline-link-underline">
+            <TextBlock Text="{DynamicResource Str.App.ResetFilter}"
+                       Classes="link-text"
+                       FontSize="14"
+                       LineHeight="20" />
+          </Border>
+        </Button>
+      </StackPanel>
     </Panel>
   </Grid>
 </UserControl>

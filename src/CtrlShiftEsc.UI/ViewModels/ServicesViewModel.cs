@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
+using CtrlShiftEsc.UI.Services;
 
 namespace CtrlShiftEsc.UI.ViewModels;
 
@@ -38,13 +39,22 @@ public sealed partial class ServiceRowViewModel : ObservableObject
     public int SortStatusRank { get; set; }
 }
 
-public sealed partial class ServicesViewModel : ObservableObject
+public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnchorSource
 {
     private readonly IUiInteractionHost _host;
     private readonly Dictionary<string, ServiceRowViewModel> _cache = new(StringComparer.Ordinal);
     private SystemSnapshot? _lastSnapshot;
     private string _searchQuery = string.Empty;
     private uint? _filterPid;
+    private bool _suppressScrollAnchor;
+
+    public event Action<object?>? BeforeRowsReconciled;
+    public event Action<object?>? AfterRowsReconciled;
+
+    public bool ShouldAnchorBackgroundTick => !_suppressScrollAnchor;
+
+    public double GetRowHeight(object row) =>
+        _host.Settings.Current.Density == RowDensityOption.Compact ? 18.0 : 19.5;
 
     public ServicesViewModel(IUiInteractionHost host)
     {
@@ -74,14 +84,53 @@ public sealed partial class ServicesViewModel : ObservableObject
     [ObservableProperty] private string _sortColumn = "Name";
     [ObservableProperty] private bool _sortDescending;
     [ObservableProperty] private string _countText = string.Empty;
-    [ObservableProperty] private bool _isEmptyState;
-    [ObservableProperty] private bool _hasPidFilter;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmptySearchResult))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyNoData))]
+    private bool _isEmptyState;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmptySearchResult))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyNoData))]
+    private bool _hasPidFilter;
     [ObservableProperty] private string _activePidFilterText = string.Empty;
 
-    [ObservableProperty] private double _nameColWidth = 180;
-    [ObservableProperty] private double _pidColWidth = 50;
-    [ObservableProperty] private double _statusColWidth = 100;
-    [ObservableProperty] private double _groupColWidth = 100;
+    public bool IsEmptySearchResult => IsEmptyState && (!string.IsNullOrWhiteSpace(_searchQuery) || HasPidFilter);
+    public bool IsEmptyNoData => IsEmptyState && string.IsNullOrWhiteSpace(_searchQuery) && !HasPidFilter;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _nameColWidth = OperatingSystem.IsWindows() ? 180 : 260;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _pidColWidth = 50;
+
+    [ObservableProperty]
+    private double _descriptionColWidth = 260;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _statusColWidth = OperatingSystem.IsWindows() ? 100 : 124;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private double _groupColWidth = OperatingSystem.IsWindows() ? 101 : 128;
+
+    public double FixedColumnsWidth => NameColWidth + PidColWidth + StatusColWidth + GroupColWidth;
+
+    public void UpdateDescriptionColumnForViewport(double viewportWidth)
+    {
+        if (!double.IsFinite(viewportWidth) || viewportWidth <= 0)
+        {
+            return;
+        }
+
+        double target = Math.Max(180.0, Math.Floor(viewportWidth) - FixedColumnsWidth);
+        if (Math.Abs(DescriptionColWidth - target) > 0.25)
+        {
+            DescriptionColWidth = target;
+        }
+    }
 
     public bool IsSortedByName => SortColumn == "Name";
     public bool IsSortedByPid => SortColumn == "Pid";
@@ -137,7 +186,9 @@ public sealed partial class ServicesViewModel : ObservableObject
         }
 
         _searchQuery = normalized;
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
+        OnPropertyChanged(nameof(IsEmptySearchResult));
+        OnPropertyChanged(nameof(IsEmptyNoData));
     }
 
     public void FilterByPid(uint pid)
@@ -145,7 +196,7 @@ public sealed partial class ServicesViewModel : ObservableObject
         _filterPid = pid;
         SelectedScope = "all";
         UpdatePidFilterState();
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
     }
 
     [RelayCommand]
@@ -155,16 +206,16 @@ public sealed partial class ServicesViewModel : ObservableObject
         {
             _filterPid = null;
             UpdatePidFilterState();
-            RebuildRows();
+            RebuildRowsWithoutScrollAnchor();
         }
     }
 
     public void ResetViewState()
     {
-        NameColWidth = 180;
+        NameColWidth = OperatingSystem.IsWindows() ? 180 : 260;
         PidColWidth = 50;
-        StatusColWidth = 100;
-        GroupColWidth = 100;
+        StatusColWidth = OperatingSystem.IsWindows() ? 100 : 124;
+        GroupColWidth = OperatingSystem.IsWindows() ? 101 : 128;
         _filterPid = null;
         UpdatePidFilterState();
         RebuildRows();
@@ -196,7 +247,7 @@ public sealed partial class ServicesViewModel : ObservableObject
             case "Name":
                 {
                     double start = NameColWidth;
-                    return d => { if (double.IsFinite(d)) NameColWidth = Math.Clamp(start + d, 80, 360); };
+                    return d => { if (double.IsFinite(d)) NameColWidth = Math.Clamp(start + d, 100, 540); };
                 }
             case "Pid":
                 {
@@ -288,7 +339,7 @@ public sealed partial class ServicesViewModel : ObservableObject
         _filterPid = null;
         UpdatePidFilterState();
         SelectedScope = scope;
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
     }
 
     [RelayCommand]
@@ -305,7 +356,20 @@ public sealed partial class ServicesViewModel : ObservableObject
         }
 
         NotifySortProperties();
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
+    }
+
+    private void RebuildRowsWithoutScrollAnchor()
+    {
+        _suppressScrollAnchor = true;
+        try
+        {
+            RebuildRows();
+        }
+        finally
+        {
+            _suppressScrollAnchor = false;
+        }
     }
 
     [RelayCommand]
@@ -514,6 +578,8 @@ public sealed partial class ServicesViewModel : ObservableObject
             ? loc.FormatString("Str.App.ShowingCount", desired.Count, services.Count)
             : string.Empty;
         IsEmptyState = Rows.Count == 0;
+        OnPropertyChanged(nameof(IsEmptySearchResult));
+        OnPropertyChanged(nameof(IsEmptyNoData));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(CanStartSelected));
         OnPropertyChanged(nameof(CanStopSelected));
@@ -521,8 +587,36 @@ public sealed partial class ServicesViewModel : ObservableObject
         OnPropertyChanged(nameof(CanGoToDetails));
     }
 
-    private void ReconcileCollection(List<ServiceRowViewModel> desired) =>
-        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+    private void ReconcileCollection(List<ServiceRowViewModel> desired)
+    {
+        bool alreadyIdentical = Rows.Count == desired.Count;
+        if (alreadyIdentical)
+        {
+            for (int i = 0; i < desired.Count; i++)
+            {
+                if (!ReferenceEquals(Rows[i], desired[i]))
+                {
+                    alreadyIdentical = false;
+                    break;
+                }
+            }
+        }
+
+        if (alreadyIdentical)
+        {
+            return;
+        }
+
+        BeforeRowsReconciled?.Invoke(null);
+        try
+        {
+            CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+        }
+        finally
+        {
+            AfterRowsReconciled?.Invoke(null);
+        }
+    }
 
     private static bool MatchesScope(ServiceInfo svc, string scope)
     {

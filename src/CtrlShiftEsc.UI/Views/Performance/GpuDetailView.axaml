@@ -27,8 +27,8 @@
     </Grid>
 
     <Panel Grid.Row="1" Margin="2,0,0,0" MinHeight="190">
-      <!-- Single Overall GPU Chart (when per-engine counters are unavailable) -->
-      <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding !GpuHasEngines}">
+      <!-- Single Overall GPU Chart (when per-engine counters are unavailable or Single Engine selected) -->
+      <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding !ShowGpuMultiEngineGrid}">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,7,0,4">
           <TextBlock Grid.Column="0" Text="{DynamicResource Str.Perf.PercentUtilization}" Classes="chart-axis" />
           <TextBlock Grid.Column="1" Text="100%" Classes="chart-axis" FontFeatures="+tnum" />
@@ -54,7 +54,7 @@
       </Grid>
 
       <!-- 2x2 Multi-Engine GPU Grid (3D, Copy, Video Decode, Video Encode) -->
-      <Grid RowDefinitions="*,Auto" IsVisible="{Binding GpuHasEngines}">
+      <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowGpuMultiEngineGrid}">
         <Grid Grid.Row="0"
               ColumnDefinitions="*,*"
               RowDefinitions="*,*"
@@ -115,15 +115,15 @@
           </Grid>
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,-2,0,10" IsVisible="{Binding !ShowGpuMemoryChart}">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,-2,0,8">
           <TextBlock Grid.Column="0" Text="{Binding TimeWindowLabel}" Classes="chart-axis" />
           <TextBlock Grid.Column="1" Text="0" Classes="chart-axis" FontFeatures="+tnum" />
         </Grid>
       </Grid>
     </Panel>
 
-    <!-- Secondary GPU Memory Chart (72 DIP secondaryChart, when usage + total available) -->
-    <StackPanel Grid.Row="2" IsVisible="{Binding ShowGpuMemoryChart}" Margin="2,2,0,10">
+    <!-- Secondary GPU Memory Chart (72 DIP secondaryChart, hidden in Graph Summary View) -->
+    <StackPanel Grid.Row="2" IsVisible="{Binding ShowGpuMemoryChartSection}" Margin="2,2,0,10">
       <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3">
         <TextBlock Grid.Column="0" Text="{Binding GpuMemoryChartTitle}" Classes="chart-axis" />
         <TextBlock Grid.Column="1" Text="{Binding GpuMemoryChartMaxLabel}" Classes="chart-axis" FontFeatures="+tnum" />
@@ -145,7 +145,7 @@
       </Grid>
     </StackPanel>
 
-    <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="2,2,0,3" VerticalAlignment="Bottom">
+    <Grid Grid.Row="3" IsVisible="{Binding !IsGraphSummaryView}" ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="2,2,0,3" VerticalAlignment="Bottom">
       <Grid Grid.Column="0"
             ColumnSpacing="20"
             RowSpacing="7"
@@ -190,7 +190,7 @@
       <Grid Grid.Column="1"
             ColumnDefinitions="Auto,*"
             RowDefinitions="Auto,Auto,Auto"
-            RowSpacing="3"
+            RowSpacing="1.5"
             ColumnSpacing="14"
             VerticalAlignment="Top">
         <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">

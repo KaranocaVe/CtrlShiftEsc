@@ -35,6 +35,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private Task? _pollingTask;
     private TaskCompletionSource<bool> _speedSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CancellationTokenSource? _searchDebounceCts;
+    private CancellationTokenSource? _notificationAutoDismissCts;
     private DateTimeOffset _lastHistoryFlushUtc = DateTimeOffset.UtcNow;
     private SystemSnapshot? _latestSnapshot;
     private SystemSnapshot? _pendingProcessesSnapshot;
@@ -116,6 +117,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
         LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
         NativeIconProvider.IconsBatchUpdated += OnNativeIconsBatchUpdated;
+        PerformanceVm.PropertyChanged += OnPerformanceVmPropertyChanged;
+    }
+
+    private void OnPerformanceVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PerformanceViewModel.IsGraphSummaryView))
+        {
+            OnPropertyChanged(nameof(IsGraphSummaryView));
+        }
     }
 
     public ICoreClient CoreClient => _coreClient;
@@ -146,6 +156,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public bool ShowWin11CaptionButtons => UseCustomWin11Chrome || OperatingSystem.IsWindows();
     public bool ShowMacTrafficLightSpacer => OperatingSystem.IsMacOS() && !UseCustomWin11Chrome;
     public bool ShowWindowsNativeCaptionSpacer => false;
+    public Thickness AppIconMargin => OperatingSystem.IsWindows() ? new Thickness(15, -6, 25, 0) : new Thickness(15, 0, 25, 0);
     public bool IsElevated { get; }
 
     public ObservableCollection<NavItemViewModel> NavItems { get; }
@@ -165,6 +176,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public event Action<ProcessInfo>? RequestOpenProcessPropertiesDialog;
     public event Func<ConfirmDialogRequest, Task<ConfirmDialogResult>>? ConfirmDialogHandler;
     public event Func<ProcessInfo, uint, Task<ulong?>>? AffinityDialogHandler;
+    public event Func<IReadOnlyList<SelectColumnEntry>, Task<Dictionary<string, bool>?>>? SelectColumnsDialogHandler;
     public event Func<string, Task>? ClipboardCopyHandler;
     public event Action<AppThemeOption>? ThemeChangeRequested;
     public event Action? WindowChromeChanged;
@@ -180,6 +192,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     [NotifyPropertyChangedFor(nameof(IsDetailsSelected))]
     [NotifyPropertyChangedFor(nameof(IsServicesSelected))]
     [NotifyPropertyChangedFor(nameof(IsSettingsSelected))]
+    [NotifyPropertyChangedFor(nameof(IsGraphSummaryView))]
     [NotifyPropertyChangedFor(nameof(ActivePageTitle))]
     private NavPage _selectedPage = NavPage.Processes;
 
@@ -191,6 +204,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public bool IsDetailsSelected => SelectedPage == NavPage.Details;
     public bool IsServicesSelected => SelectedPage == NavPage.Services;
     public bool IsSettingsSelected => SelectedPage == NavPage.Settings;
+    public bool IsGraphSummaryView => IsPerformanceSelected && PerformanceVm.IsGraphSummaryView;
 
     public string ActivePageTitle => SelectedPage switch
     {
@@ -222,7 +236,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     [NotifyPropertyChangedFor(nameof(TitleTextOpacity))]
     private bool _isWindowActive = true;
 
-    public double TitleTextOpacity => IsWindowActive ? 1.0 : 0.55;
+    public double TitleTextOpacity => IsWindowActive ? 1.0 : 0.65;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MaximizeRestoreTooltip))]
@@ -233,6 +247,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         : LocalizationService.Instance.GetString("Str.Window.Maximize", "Maximize");
 
     [ObservableProperty] private string _searchQuery = string.Empty;
+    [ObservableProperty] private bool _hasSearchTextOrPreedit;
     [ObservableProperty] private bool _isSearchEnabled = true;
     [ObservableProperty] private string _searchPlaceholder = string.Empty;
     [ObservableProperty] private bool _isCtrlFreezeActive;
@@ -278,6 +293,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     partial void OnSearchQueryChanged(string value)
     {
+        HasSearchTextOrPreedit = !string.IsNullOrEmpty(value);
         ScheduleSearchPropagation(value);
     }
 
@@ -287,6 +303,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     /// </summary>
     public void SetLivePreeditFilter(string? preeditText)
     {
+        HasSearchTextOrPreedit = !string.IsNullOrEmpty(SearchQuery) || !string.IsNullOrEmpty(preeditText);
         string effective = string.IsNullOrEmpty(preeditText)
             ? SearchQuery
             : string.Concat(SearchQuery, preeditText);
@@ -402,7 +419,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     [RelayCommand] private void SelectNavPage(NavPage page) => NavigateToPage(page);
     [RelayCommand] private void ClearSearch() => SearchQuery = string.Empty;
-    [RelayCommand] private void DismissNotification() => BannerVisible = false;
+    [RelayCommand]
+    private void DismissNotification()
+    {
+        CancelNotificationAutoDismiss();
+        BannerVisible = false;
+    }
     [RelayCommand] private void OpenRunNewTask() => OpenRunNewTaskDialog();
     [RelayCommand] private async Task RefreshNowAsync() => await RequestImmediateRefreshAsync();
 
@@ -498,6 +520,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         return Task.FromResult<ulong?>(null);
     }
 
+    public Task<Dictionary<string, bool>?> ShowSelectColumnsDialogAsync(IReadOnlyList<SelectColumnEntry> columns)
+    {
+        if (SelectColumnsDialogHandler is not null)
+        {
+            return SelectColumnsDialogHandler.Invoke(columns);
+        }
+
+        return Task.FromResult<Dictionary<string, bool>?>(null);
+    }
+
     public async Task CopyToClipboardAsync(string text, string? feedbackMessage = null)
     {
         if (ClipboardCopyHandler is not null)
@@ -515,11 +547,44 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     {
         Dispatcher.UIThread.Post(() =>
         {
+            CancelNotificationAutoDismiss();
             BannerSeverity = severity;
             BannerTitle = title;
             BannerMessage = message;
             BannerVisible = true;
+
+            if (string.Equals(severity, "success", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(severity, "info", StringComparison.OrdinalIgnoreCase))
+            {
+                var cts = new CancellationTokenSource();
+                _notificationAutoDismissCts = cts;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(4000, cts.Token).ConfigureAwait(false);
+                        await Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            if (!cts.IsCancellationRequested && ReferenceEquals(_notificationAutoDismissCts, cts))
+                            {
+                                BannerVisible = false;
+                            }
+                        });
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // Replaced or manually dismissed
+                    }
+                });
+            }
         });
+    }
+
+    private void CancelNotificationAutoDismiss()
+    {
+        _notificationAutoDismissCts?.Cancel();
+        _notificationAutoDismissCts?.Dispose();
+        _notificationAutoDismissCts = null;
     }
 
     public void ClearThemeOverride() => ActiveThemeOverride = null;
@@ -780,7 +845,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         _disposed = true;
         LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
         NativeIconProvider.IconsBatchUpdated -= OnNativeIconsBatchUpdated;
+        PerformanceVm.PropertyChanged -= OnPerformanceVmPropertyChanged;
         AppHistoryVm.Dispose();
+        CancelNotificationAutoDismiss();
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
         _pollingCts?.Cancel();

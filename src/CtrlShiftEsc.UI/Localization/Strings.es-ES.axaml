@@ -41,6 +41,7 @@
   <sys:String x:Key="Str.Cmd.EfficiencyMode">Modo de eficiencia</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">Ver más</sys:String>
   <sys:String x:Key="Str.Cmd.View">Ver</sys:String>
+  <sys:String x:Key="Str.Cmd.PerfView">Ver</sys:String>
   <sys:String x:Key="Str.Cmd.GroupByType">Agrupar por tipo</sys:String>
   <sys:String x:Key="Str.Cmd.Expand">Expandir</sys:String>
   <sys:String x:Key="Str.Cmd.Collapse">Contraer</sys:String>
@@ -70,14 +71,17 @@
   <sys:String x:Key="Str.Cmd.SignOff">Cerrar sesión</sys:String>
   <sys:String x:Key="Str.Cmd.SelectColumns">Seleccionar columnas…</sys:String>
   <sys:String x:Key="Str.Cmd.Start">Iniciar</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceStart">Iniciar</sys:String>
   <sys:String x:Key="Str.Cmd.Stop">Detener</sys:String>
   <sys:String x:Key="Str.Cmd.Restart">Reiniciar</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceRestart">Reiniciar</sys:String>
   <sys:String x:Key="Str.Cmd.Reload">Recargar</sys:String>
   <sys:String x:Key="Str.Cmd.OpenServices">Abrir Servicios</sys:String>
   <sys:String x:Key="Str.Cmd.SwitchTo">Cambiar a</sys:String>
   <sys:String x:Key="Str.Cmd.BringToFront">Traer al frente</sys:String>
   <sys:String x:Key="Str.Cmd.OpenFileLocation">Abrir ubicación del archivo</sys:String>
   <sys:String x:Key="Str.Cmd.Properties">Propiedades</sys:String>
+  <sys:String x:Key="Str.Cmd.FileProperties">Propiedades del archivo</sys:String>
   <sys:String x:Key="Str.Cmd.SearchOnline">Buscar en línea</sys:String>
   <sys:String x:Key="Str.Cmd.GoToDetails">Ir a detalles</sys:String>
   <sys:String x:Key="Str.Cmd.GoToServices">Ir a servicio(s)</sys:String>
@@ -412,7 +416,7 @@
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">No volver a preguntar</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">Crear nueva tarea</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.Body">Escriba el nombre del programa, carpeta, documento o recurso de Internet que desea que CtrlShiftEsc abra.</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">Escriba el nombre del programa, carpeta, documento o recurso de Internet que desea que Windows abra.</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">Abrir:</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.RunElevated">Crear esta tarea con privilegios administrativos.</sys:String>
 
@@ -433,9 +437,11 @@
   <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">Todas las preferencias, columnas visibles y dimensiones de la ventana se restablecerán a los valores predeterminados de fábrica. No se modificarán los elementos de inicio del sistema operativo.</sys:String>
 
   <sys:String x:Key="Str.Dialog.SelectColumns.Title">Seleccionar columnas</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Desc">Seleccione las columnas que aparecerán en la pestaña Detalles del Administrador de tareas.</sys:String>
   <sys:String x:Key="Str.Dialog.SelectColumns.Reset">Restablecer columnas predeterminadas</sys:String>
 
   <sys:String x:Key="Str.Dialog.Affinity.Title">Afinidad del procesador</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.Prompt">¿Qué procesadores pueden ejecutar {0}?</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;Todos los procesadores&gt;</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">El kernel XNU de macOS no expone un anclaje determinista de afinidad de CPU por núcleo a los procesos del espacio de usuario.</sys:String>
 

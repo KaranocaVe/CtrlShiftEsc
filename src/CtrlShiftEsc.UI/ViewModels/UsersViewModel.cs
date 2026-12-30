@@ -96,8 +96,11 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
     public ObservableCollection<UserTreeRowViewModel> Rows { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
     [NotifyPropertyChangedFor(nameof(CanDisconnect))]
     [NotifyPropertyChangedFor(nameof(DisconnectTooltip))]
+    [NotifyPropertyChangedFor(nameof(CanExpandSelected))]
+    [NotifyPropertyChangedFor(nameof(CanCollapseSelected))]
     [NotifyPropertyChangedFor(nameof(CanEndSelectedProcess))]
     [NotifyPropertyChangedFor(nameof(CanOpenFileLocation))]
     [NotifyPropertyChangedFor(nameof(CanSearchOnline))]
@@ -107,7 +110,13 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
     [ObservableProperty] private string _totalMemorySummary = "0%";
     [ObservableProperty] private string _totalDiskSummary = "0%";
     [ObservableProperty] private string _totalNetworkSummary = "0%";
-    [ObservableProperty] private bool _isEmptyState;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmptySearchResult))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyNoData))]
+    private bool _isEmptyState;
+
+    public bool IsEmptySearchResult => IsEmptyState && !string.IsNullOrWhiteSpace(_searchQuery);
+    public bool IsEmptyNoData => IsEmptyState && string.IsNullOrWhiteSpace(_searchQuery);
 
     [ObservableProperty] private string _sortColumn = "User";
     [ObservableProperty] private bool _sortDescending;
@@ -127,6 +136,9 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
             "Str.Availability.Unsupported.Tooltip",
             "Session disconnect is not supported in this build.");
 
+    public bool HasSelection => SelectedRow is not null;
+    public bool CanExpandSelected => SelectedRow is { IsExpandable: true, IsExpanded: false };
+    public bool CanCollapseSelected => SelectedRow is { IsExpandable: true, IsExpanded: true };
     public bool CanEndSelectedProcess => SelectedRow is { IsProcessRow: true, RawProcess: not null };
     public bool CanOpenFileLocation => SelectedRow is { IsProcessRow: true, RawProcess.ExePath.Length: > 0 };
     public bool CanSearchOnline => SelectedRow is { IsProcessRow: true, RawProcess: not null };
@@ -143,6 +155,8 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
 
         _searchQuery = normalized;
         RebuildRowsWithoutScrollAnchor();
+        OnPropertyChanged(nameof(IsEmptySearchResult));
+        OnPropertyChanged(nameof(IsEmptyNoData));
     }
 
     public void UpdateSnapshot(SystemSnapshot snapshot)
@@ -240,6 +254,36 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
         finally
         {
             _pendingAnchorRow = null;
+        }
+
+        OnPropertyChanged(nameof(CanExpandSelected));
+        OnPropertyChanged(nameof(CanCollapseSelected));
+    }
+
+    [RelayCommand]
+    private void ExpandSelected()
+    {
+        if (CanExpandSelected && SelectedRow is not null)
+        {
+            ToggleExpand(SelectedRow);
+        }
+    }
+
+    [RelayCommand]
+    private void CollapseSelected()
+    {
+        if (CanCollapseSelected && SelectedRow is not null)
+        {
+            ToggleExpand(SelectedRow);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopySelectedNameAsync()
+    {
+        if (SelectedRow is { } row && !string.IsNullOrWhiteSpace(row.Name))
+        {
+            await _host.CopyToClipboardAsync(row.Name, $"Copied \"{row.Name}\" to clipboard.");
         }
     }
 
@@ -461,6 +505,10 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
         }
 
         IsEmptyState = Rows.Count == 0;
+        OnPropertyChanged(nameof(IsEmptySearchResult));
+        OnPropertyChanged(nameof(IsEmptyNoData));
+        OnPropertyChanged(nameof(CanExpandSelected));
+        OnPropertyChanged(nameof(CanCollapseSelected));
     }
 
     private void ReconcileCollection(List<UserTreeRowViewModel> desired)

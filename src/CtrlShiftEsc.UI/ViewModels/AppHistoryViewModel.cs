@@ -65,13 +65,22 @@ public sealed partial class AppHistoryRowViewModel : ObservableObject
     public long SortDiskBytes { get; set; }
 }
 
-public sealed partial class AppHistoryViewModel : ObservableObject, IDisposable
+public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollAnchorSource, IDisposable
 {
     private readonly IUiInteractionHost _host;
     private readonly Dictionary<string, AppHistoryRowViewModel> _cache = new(StringComparer.OrdinalIgnoreCase);
     private EventHandler? _themeChangedHandler;
     private string _searchQuery = string.Empty;
+    private bool _suppressScrollAnchor;
     private bool _disposed;
+
+    public event Action<object?>? BeforeRowsReconciled;
+    public event Action<object?>? AfterRowsReconciled;
+
+    public bool ShouldAnchorBackgroundTick => !_suppressScrollAnchor && SortColumn is "Name" or "Publisher";
+
+    public double GetRowHeight(object row) =>
+        _host.Settings.Current.Density == RowDensityOption.Compact ? 22.0 : 28.0;
 
     public AppHistoryViewModel(IUiInteractionHost host)
     {
@@ -85,7 +94,12 @@ public sealed partial class AppHistoryViewModel : ObservableObject, IDisposable
     public ObservableCollection<AppHistoryRowViewModel> Rows { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(CanOpenApp))]
     private AppHistoryRowViewModel? _selectedRow;
+
+    public bool HasSelection => SelectedRow is not null;
+    public bool CanOpenApp => !string.IsNullOrWhiteSpace(SelectedRow?.IconExePath);
 
     [ObservableProperty]
     private bool _showAllProcesses;
@@ -103,7 +117,12 @@ public sealed partial class AppHistoryViewModel : ObservableObject, IDisposable
     private bool _sortDescending;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmptySearchResult))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyNoData))]
     private bool _isEmptyState;
+
+    public bool IsEmptySearchResult => IsEmptyState && !string.IsNullOrWhiteSpace(_searchQuery);
+    public bool IsEmptyNoData => IsEmptyState && string.IsNullOrWhiteSpace(_searchQuery);
 
     public bool IsSortedByName => SortColumn == "Name";
     public bool IsSortedByPublisher => SortColumn == "Publisher";
@@ -127,7 +146,9 @@ public sealed partial class AppHistoryViewModel : ObservableObject, IDisposable
         }
 
         _searchQuery = normalized;
-        Refresh();
+        RefreshWithoutScrollAnchor();
+        OnPropertyChanged(nameof(IsEmptySearchResult));
+        OnPropertyChanged(nameof(IsEmptyNoData));
     }
 
     public void RefreshVisualTheme()
@@ -235,19 +256,90 @@ public sealed partial class AppHistoryViewModel : ObservableObject, IDisposable
         }
 
         IsEmptyState = Rows.Count == 0;
+        OnPropertyChanged(nameof(IsEmptySearchResult));
+        OnPropertyChanged(nameof(IsEmptyNoData));
     }
 
     public void ClearAndRefresh()
     {
         _cache.Clear();
-        Refresh();
+        RefreshWithoutScrollAnchor();
     }
 
-    private void ReconcileCollection(List<AppHistoryRowViewModel> desired) =>
-        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+    private void RefreshWithoutScrollAnchor()
+    {
+        _suppressScrollAnchor = true;
+        try
+        {
+            Refresh();
+        }
+        finally
+        {
+            _suppressScrollAnchor = false;
+        }
+    }
+
+    private void ReconcileCollection(List<AppHistoryRowViewModel> desired)
+    {
+        bool alreadyIdentical = Rows.Count == desired.Count;
+        if (alreadyIdentical)
+        {
+            for (int i = 0; i < desired.Count; i++)
+            {
+                if (!ReferenceEquals(Rows[i], desired[i]))
+                {
+                    alreadyIdentical = false;
+                    break;
+                }
+            }
+        }
+
+        if (alreadyIdentical)
+        {
+            return;
+        }
+
+        BeforeRowsReconciled?.Invoke(null);
+        try
+        {
+            CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+        }
+        finally
+        {
+            AfterRowsReconciled?.Invoke(null);
+        }
+    }
 
     [RelayCommand]
     private void RunNewTask() => _host.OpenRunNewTaskDialog();
+
+    [RelayCommand]
+    private void OpenApp()
+    {
+        if (SelectedRow is not { IconExePath: { Length: > 0 } exePath })
+        {
+            return;
+        }
+
+        (bool ok, string msg) = ShellLauncher.RunNewTask(exePath, runElevated: false);
+        if (!ok)
+        {
+            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenApp", "Open app"), msg);
+        }
+        else
+        {
+            _host.NotifyMinimizeOnUse();
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopySelectedNameAsync()
+    {
+        if (SelectedRow is { } row && !string.IsNullOrWhiteSpace(row.Name))
+        {
+            await _host.CopyToClipboardAsync(row.Name, $"Copied \"{row.Name}\" to clipboard.");
+        }
+    }
 
     [RelayCommand]
     private void SortBy(string column)
@@ -263,7 +355,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, IDisposable
         }
 
         NotifySortProperties();
-        Refresh();
+        RefreshWithoutScrollAnchor();
     }
 
     [RelayCommand]

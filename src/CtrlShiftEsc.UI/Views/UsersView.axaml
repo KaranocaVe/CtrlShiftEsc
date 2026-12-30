@@ -52,7 +52,7 @@
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
             <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
             <Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedRight" VerticalOffset="-1">
+              <MenuFlyout Placement="BottomEdgeAlignedRight" HorizontalOffset="3" VerticalOffset="1">
                 <MenuItem Header="{DynamicResource Str.Cmd.EndTask}"
                           Command="{Binding EndSelectedProcessCommand}"
                           IsEnabled="{Binding CanEndSelectedProcess}" />
@@ -75,10 +75,10 @@
       <ScrollViewer Classes="cse-table-scroller"
                     HorizontalScrollBarVisibility="Auto"
                     VerticalScrollBarVisibility="Disabled">
-        <Grid RowDefinitions="49,*" MinWidth="627">
+        <Grid RowDefinitions="49,*" MinWidth="638">
           <!-- ===================== TWO-LINE SUMMARY HEADER BAR (49 DIP) ===================== -->
           <Border Grid.Row="0" Classes="table-header-bar">
-      <Grid ColumnDefinitions="215,120,73,73,73,73,*">
+      <Grid ColumnDefinitions="215,120,73,84,73,73,*">
         <!-- User (215 DIP) -->
         <Button Grid.Column="0"
                 Classes="col-header"
@@ -300,12 +300,11 @@
           <ListBox x:Name="UsersListBox"
                    Grid.Row="1"
                    Classes="cse-table clipped-row-overlay"
-                   helpers:TableLayoutHelper.RowOverlayWidth="627"
+                   helpers:TableLayoutHelper.RowOverlayWidth="638"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    ItemsSource="{Binding Rows}"
                    SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
-                   DoubleTapped="OnRowDoubleTapped"
-                   KeyDown="OnListKeyDown">
+                   DoubleTapped="OnRowDoubleTapped">
             <ListBox.ItemsPanel>
               <ItemsPanelTemplate>
                 <VirtualizingStackPanel />
@@ -313,23 +312,34 @@
             </ListBox.ItemsPanel>
 
             <ListBox.ContextMenu>
-              <ContextMenu Opening="OnContextMenuOpening">
+              <ContextMenu Opening="OnContextMenuOpening" Closed="OnContextMenuClosed">
+            <MenuItem Header="{DynamicResource Str.Cmd.Expand}"
+                      Command="{Binding ExpandSelectedCommand}"
+                      IsVisible="{Binding CanExpandSelected}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.Collapse}"
+                      Command="{Binding CollapseSelectedCommand}"
+                      IsVisible="{Binding CanCollapseSelected}" />
             <MenuItem Header="{DynamicResource Str.Cmd.EndTask}"
                       Command="{Binding EndSelectedProcessCommand}"
-                      IsEnabled="{Binding CanEndSelectedProcess}" />
-            <Separator />
+                      IsVisible="{Binding CanEndSelectedProcess}" />
+            <Separator IsVisible="{Binding CanEndSelectedProcess}" />
             <MenuItem Header="{DynamicResource Str.Cmd.OpenFileLocation}"
                       Command="{Binding OpenFileLocationCommand}"
+                      IsVisible="{Binding CanEndSelectedProcess}"
                       IsEnabled="{Binding CanOpenFileLocation}" />
             <MenuItem Header="{DynamicResource Str.Cmd.SearchOnline}"
                       Command="{Binding SearchOnlineCommand}"
-                      IsEnabled="{Binding CanSearchOnline}" />
+                      IsVisible="{Binding CanSearchOnline}" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str.Cmd.Copy}"
+                      Command="{Binding CopySelectedNameCommand}"
+                      IsEnabled="{Binding HasSelection}" />
           </ContextMenu>
         </ListBox.ContextMenu>
 
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:UserTreeRowViewModel">
-            <Grid ColumnDefinitions="215,120,73,73,73,73,*"
+            <Grid ColumnDefinitions="215,120,73,84,73,73,*"
                   Height="{Binding EffectiveRowHeight}">
 
               <!-- Column 0: User / Child Process Name + Avatar/Icon + Chevron (Win11: child icons align directly under 36 DIP user avatar) -->
@@ -480,7 +490,37 @@
                  Margin="0,48,0,0"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
-                 IsVisible="{Binding IsEmptyState}" />
+                 IsVisible="{Binding IsEmptyNoData}" />
+
+      <StackPanel IsVisible="{Binding IsEmptySearchResult}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Margin="0,48,0,0"
+                  Spacing="0">
+        <TextBlock Text="{DynamicResource Str.App.NoFilterResults}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="14"
+                   LineHeight="18"
+                   Foreground="{DynamicResource CseTextPrimaryBrush}"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="{DynamicResource Str.App.NoFilterResultsHint}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="14"
+                   LineHeight="18"
+                   Foreground="{DynamicResource CseTextSecondaryBrush}"
+                   HorizontalAlignment="Center"
+                   Margin="0,1,0,22" />
+        <Button Classes="inline-link"
+                HorizontalAlignment="Center"
+                Click="OnClearSearchClick">
+          <Border Classes="inline-link-underline">
+            <TextBlock Text="{DynamicResource Str.App.ResetFilter}"
+                       Classes="link-text"
+                       FontSize="14"
+                       LineHeight="20" />
+          </Border>
+        </Button>
+      </StackPanel>
     </Panel>
   </Grid>
 </UserControl>

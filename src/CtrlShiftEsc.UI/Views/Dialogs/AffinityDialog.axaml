@@ -2,66 +2,72 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="CtrlShiftEsc.UI.Views.Dialogs.AffinityDialog"
         Title="{DynamicResource Str.Dialog.Affinity.Title}"
-        Width="400"
-        Height="440"
+        Width="340"
+        MinHeight="220"
+        MaxHeight="380"
+        SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource CseDialogSurfaceBackgroundBrush}">
 
   <Border Classes="winui-dialog-shell">
     <Grid RowDefinitions="*,Auto">
-      <!-- Top Surface: WinUI 3 ContentDialog Body -->
-      <Border Grid.Row="0" Classes="winui-dialog-body">
-        <Grid RowDefinitions="Auto,Auto,Auto,*">
+      <!-- Top Surface: Win11 Compact Processor Affinity Checklist -->
+      <Border Grid.Row="0" Classes="winui-dialog-body" Padding="14,14,14,12">
+        <Grid RowDefinitions="Auto,*">
           <TextBlock Grid.Row="0"
-                     Text="{DynamicResource Str.Dialog.Affinity.Title}"
-                     FontFamily="{DynamicResource CseUiFontFamily}"
-                     FontSize="20"
-                     FontWeight="SemiBold"
-                     LineHeight="28"
-                     Foreground="{DynamicResource CseTextPrimaryBrush}" />
-
-          <TextBlock Grid.Row="1"
                      x:Name="HeaderText"
                      FontFamily="{DynamicResource CseUiFontFamily}"
-                     FontSize="13"
-                     LineHeight="18"
-                     Foreground="{DynamicResource CseTextSecondaryBrush}"
-                     TextTrimming="CharacterEllipsis"
-                     Margin="0,2,0,12" />
+                     FontSize="12"
+                     LineHeight="17"
+                     Foreground="{DynamicResource CseTitleTextForegroundBrush}"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,10" />
 
-          <CheckBox Grid.Row="2"
-                    x:Name="AllProcessorsCheck"
-                    Content="{DynamicResource Str.Dialog.Affinity.AllProcessors}"
-                    IsThreeState="True"
-                    IsChecked="True"
-                    IsCheckedChanged="OnAllCheckChanged"
-                    Margin="0,0,0,8" />
-
-          <Border Grid.Row="3" Classes="subtle-card" Padding="12,8">
-            <ScrollViewer>
-              <StackPanel x:Name="CpuCheckList" Spacing="2" />
+          <Border Grid.Row="1"
+                  Background="{DynamicResource CseLayerBrush}"
+                  BorderBrush="{DynamicResource CseDialogListBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="0"
+                  Padding="8,6">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="240">
+              <StackPanel x:Name="CpuCheckList" Spacing="3">
+                <CheckBox x:Name="AllProcessorsCheck"
+                          Classes="dialog-compact"
+                          Content="{DynamicResource Str.Dialog.Affinity.AllProcessors}"
+                          FontSize="12"
+                          IsThreeState="True"
+                          IsChecked="True"
+                          IsCheckedChanged="OnAllCheckChanged" />
+              </StackPanel>
             </ScrollViewer>
           </Border>
         </Grid>
       </Border>
 
-      <!-- Bottom Surface: WinUI 3 Two-Tone ContentDialog Footer -->
-      <Border Grid.Row="1" Classes="winui-dialog-footer">
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-          <Button Grid.Column="0"
-                  x:Name="OkButton"
+      <!-- Bottom Surface: Win11 Win32 Footer -->
+      <Border Grid.Row="1" Classes="winui-dialog-footer" Padding="14,12">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button x:Name="OkButton"
+                  Classes="dialog-win32-btn"
                   Content="{DynamicResource Str.Dialog.Ok}"
-                  HorizontalAlignment="Stretch"
-                  Classes="accent"
+                  FontSize="12"
+                  MinWidth="82"
+                  MinHeight="26"
+                  Height="26"
+                  CornerRadius="2"
                   IsDefault="True"
                   Click="OnOkClick" />
-          <Button Grid.Column="1"
+          <Button Classes="dialog-win32-btn"
                   Content="{DynamicResource Str.Dialog.Cancel}"
-                  HorizontalAlignment="Stretch"
+                  FontSize="12"
+                  MinWidth="82"
+                  MinHeight="26"
+                  Height="26"
+                  CornerRadius="2"
                   IsCancel="True"
                   Click="OnCancelClick" />
-        </Grid>
+        </StackPanel>
       </Border>
     </Grid>
   </Border>

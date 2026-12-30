@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private Action? _refreshResizeHandles;
     private PixelPoint _lastNormalPosition;
     private Size _lastNormalSize = new(1180, 740);
+    private Size? _preGraphSummarySize;
     private bool _hasNormalBounds;
     private TextPresenter? _searchTextPresenter;
 
@@ -59,7 +60,6 @@ public partial class MainWindow : Window
         AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnWindowPreviewPointerPressed, RoutingStrategies.Tunnel);
         GlobalSearchBox.TemplateApplied += OnSearchBoxTemplateApplied;
-        GlobalSearchBox.TextChanged += (_, _) => UpdateClearSearchButtonVisibility();
     }
 
     private void OnSearchBoxTemplateApplied(object? sender, TemplateAppliedEventArgs e)
@@ -74,30 +74,14 @@ public partial class MainWindow : Window
         {
             _searchTextPresenter.PropertyChanged += OnSearchPresenterPropertyChanged;
         }
-
-        UpdateClearSearchButtonVisibility();
     }
 
     private void OnSearchPresenterPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == TextPresenter.PreeditTextProperty)
         {
-            string? preedit = _searchTextPresenter?.PreeditText;
-            UpdateClearSearchButtonVisibility();
-            _vm?.SetLivePreeditFilter(preedit);
+            _vm?.SetLivePreeditFilter(_searchTextPresenter?.PreeditText);
         }
-    }
-
-    private void UpdateClearSearchButtonVisibility()
-    {
-        if (ClearSearchButton is null)
-        {
-            return;
-        }
-
-        bool hasText = !string.IsNullOrEmpty(GlobalSearchBox.Text) ||
-                       !string.IsNullOrEmpty(_searchTextPresenter?.PreeditText);
-        ClearSearchButton.IsVisible = hasText;
     }
 
     private void UpdateProportionalSearchBoxWidth(double windowWidth)
@@ -126,10 +110,13 @@ public partial class MainWindow : Window
         }
 
         // Clear search focus when clicking non-input areas (page command bar, empty space, headers),
-        // matching Windows 11 Task Manager's FilterControl focus dismissal behavior.
+        // while preserving focus when interacting with TextBox context menu Cut/Copy/Paste items.
         if (e.Source is Visual target &&
             target.FindAncestorOfType<TextBox>(includeSelf: true) is null &&
-            target.FindAncestorOfType<ComboBox>(includeSelf: true) is null)
+            target.FindAncestorOfType<ComboBox>(includeSelf: true) is null &&
+            target.FindAncestorOfType<MenuFlyoutPresenter>(includeSelf: true) is null &&
+            target.FindAncestorOfType<ContextMenu>(includeSelf: true) is null &&
+            target.FindAncestorOfType<MenuItem>(includeSelf: true) is null)
         {
             FocusManager?.Focus(null);
         }
@@ -191,8 +178,8 @@ public partial class MainWindow : Window
             }
         }
         else if (!OperatingSystem.IsWindows() &&
-                 (_vm?.UseCustomWin11Chrome ?? true) &&
-                 ActualTransparencyLevel == WindowTransparencyLevel.Transparent)
+                 ((_vm?.UseCustomWin11Chrome ?? true) && ActualTransparencyLevel == WindowTransparencyLevel.Transparent ||
+                  !(_vm?.UseCustomWin11Chrome ?? true) && ActualTransparencyLevel == WindowTransparencyLevel.AcrylicBlur))
         {
             Background = Brushes.Transparent;
         }
@@ -225,6 +212,7 @@ public partial class MainWindow : Window
             vm.RequestOpenProcessPropertiesDialog += OnRequestOpenProcessPropertiesDialog;
             vm.ConfirmDialogHandler += OnConfirmDialogAsync;
             vm.AffinityDialogHandler += OnAffinityDialogAsync;
+            vm.SelectColumnsDialogHandler += OnSelectColumnsDialogAsync;
             vm.ClipboardCopyHandler += OnClipboardCopyAsync;
             vm.ThemeChangeRequested += OnThemeChangeRequested;
             vm.WindowChromeChanged += ApplyWindowChrome;
@@ -256,6 +244,7 @@ public partial class MainWindow : Window
         _vm.RequestOpenProcessPropertiesDialog -= OnRequestOpenProcessPropertiesDialog;
         _vm.ConfirmDialogHandler -= OnConfirmDialogAsync;
         _vm.AffinityDialogHandler -= OnAffinityDialogAsync;
+        _vm.SelectColumnsDialogHandler -= OnSelectColumnsDialogAsync;
         _vm.ClipboardCopyHandler -= OnClipboardCopyAsync;
         _vm.ThemeChangeRequested -= OnThemeChangeRequested;
         _vm.WindowChromeChanged -= ApplyWindowChrome;
@@ -327,6 +316,31 @@ public partial class MainWindow : Window
         else if (e.PropertyName == nameof(MainWindowViewModel.IsOverlayDrawerOpen))
         {
             SyncOverlayDrawer(_vm.IsOverlayDrawerOpen, animate: MotionPolicy.IsEnabled);
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.IsGraphSummaryView))
+        {
+            ApplyGraphSummaryWindowBounds(_vm.IsGraphSummaryView);
+        }
+    }
+
+    private void ApplyGraphSummaryWindowBounds(bool entering)
+    {
+        if (WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
+        if (entering)
+        {
+            _preGraphSummarySize ??= new Size(Width, Height);
+            Width = Math.Min(Width, 870);
+            Height = Math.Min(Height, 530);
+        }
+        else if (_preGraphSummarySize is { } saved)
+        {
+            _preGraphSummarySize = null;
+            Width = saved.Width;
+            Height = saved.Height;
         }
     }
 
@@ -479,6 +493,7 @@ public partial class MainWindow : Window
         Width = 1180;
         Height = 740;
         _lastNormalSize = new Size(1180, 740);
+        _preGraphSummarySize = null;
         _hasNormalBounds = false;
     }
 
@@ -502,6 +517,9 @@ public partial class MainWindow : Window
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
+        _drawerAnimator.Dispose();
+        PersistentNavRail?.DisposeAnimator();
+        OverlayNavRail?.DisposeAnimator();
         if (_vm is not null && (Application.Current is not App app || !app.IsAutomationRun))
         {
             WindowBoundsSettings b = _vm.Settings.Current.WindowBounds;
@@ -552,6 +570,7 @@ public partial class MainWindow : Window
 
     private void OnWindowActivated(object? sender, EventArgs e)
     {
+        Classes.Remove("inactive");
         if (_vm is not null)
         {
             _vm.IsWindowActive = true;
@@ -570,6 +589,7 @@ public partial class MainWindow : Window
             _vm.SetCtrlFreeze(false);
             if (Application.Current is not App app || !app.IsAutomationRun)
             {
+                Classes.Add("inactive");
                 _vm.IsWindowActive = false;
             }
         }
@@ -667,12 +687,24 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Escape: clear search / exit summary view / close overlay drawer
+        // Escape: clear search / exit summary view / exit graph summary view / close overlay drawer
         if (e.Key == Key.Escape)
         {
             if (!string.IsNullOrEmpty(_vm.SearchQuery))
             {
                 _vm.SearchQuery = string.Empty;
+                if (GlobalSearchBox.IsFocused)
+                {
+                    FocusManager?.Focus(null);
+                }
+
+                e.Handled = true;
+                return;
+            }
+
+            if (GlobalSearchBox.IsFocused)
+            {
+                FocusManager?.Focus(null);
                 e.Handled = true;
                 return;
             }
@@ -680,6 +712,13 @@ public partial class MainWindow : Window
             if (_vm.IsOverlayDrawerOpen)
             {
                 _vm.IsOverlayDrawerOpen = false;
+                e.Handled = true;
+                return;
+            }
+
+            if (_vm.IsPerformanceSelected && _vm.PerformanceVm.IsGraphSummaryView)
+            {
+                _vm.PerformanceVm.IsGraphSummaryView = false;
                 e.Handled = true;
                 return;
             }
@@ -801,32 +840,50 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dlg = new RunNewTaskDialog(_vm.Settings.Current.RunMruHistory);
-        WindowPlatformHelper.ApplyDialogChrome(dlg, _vm.UseCustomWin11Chrome);
-        RunNewTaskResult? result = await dlg.ShowDialog<RunNewTaskResult?>(this);
-        if (result is null || string.IsNullOrWhiteSpace(result.Command))
-        {
-            return;
-        }
+        string? initialText = null;
+        bool initialElevated = false;
 
-        List<string> mru = _vm.Settings.Current.RunMruHistory;
-        mru.RemoveAll(s => string.Equals(s, result.Command, StringComparison.OrdinalIgnoreCase));
-        mru.Insert(0, result.Command);
-        if (mru.Count > 20)
+        while (true)
         {
-            mru.RemoveRange(20, mru.Count - 20);
-        }
+            var dlg = new RunNewTaskDialog(_vm.Settings.Current.RunMruHistory, initialText, initialElevated);
+            WindowPlatformHelper.ApplyDialogChrome(dlg, _vm.UseCustomWin11Chrome, showTitleIcon: true, customTitleIcon: RunNewTaskDialog.TitleBarIconBitmap);
+            RunNewTaskResult? result = await dlg.ShowDialog<RunNewTaskResult?>(this);
+            if (result is null || string.IsNullOrWhiteSpace(result.Command))
+            {
+                return;
+            }
 
-        _vm.Settings.Save();
+            (bool ok, string msg) = ShellLauncher.RunNewTask(result.Command, result.RunElevated);
+            if (ok)
+            {
+                List<string> mru = _vm.Settings.Current.RunMruHistory;
+                mru.RemoveAll(s => string.Equals(s, result.Command, StringComparison.OrdinalIgnoreCase));
+                mru.Insert(0, result.Command);
+                if (mru.Count > 20)
+                {
+                    mru.RemoveRange(20, mru.Count - 20);
+                }
 
-        (bool ok, string msg) = ShellLauncher.RunNewTask(result.Command, result.RunElevated);
-        _vm.ShowNotification(
-            ok ? "success" : "error",
-            LocalizationService.Instance.GetString("Str.Cmd.RunNewTask", "Run new task"),
-            msg);
-        if (ok)
-        {
-            OnMinimizeOnUseRequested();
+                _vm.Settings.Save();
+                _vm.ShowNotification(
+                    "success",
+                    LocalizationService.Instance.GetString("Str.Cmd.RunNewTask", "Run new task"),
+                    msg);
+                OnMinimizeOnUseRequested();
+                return;
+            }
+
+            var errDlg = new ConfirmActionDialog(new ConfirmDialogRequest(
+                Title: result.Command,
+                Body: msg,
+                ConfirmButtonText: LocalizationService.Instance.GetString("Str.Dialog.Ok", "OK"),
+                IsDestructive: true,
+                ShowCancelButton: false));
+            WindowPlatformHelper.ApplyDialogChrome(errDlg, _vm.UseCustomWin11Chrome);
+            await errDlg.ShowDialog<ConfirmDialogResult?>(this);
+
+            initialText = result.Command;
+            initialElevated = result.RunElevated;
         }
     }
 
@@ -853,8 +910,15 @@ public partial class MainWindow : Window
     private async Task<ulong?> OnAffinityDialogAsync(ProcessInfo process, uint logicalCores)
     {
         var dlg = new AffinityDialog(process, logicalCores);
-        WindowPlatformHelper.ApplyDialogChrome(dlg, _vm?.UseCustomWin11Chrome ?? false);
+        WindowPlatformHelper.ApplyDialogChrome(dlg, _vm?.UseCustomWin11Chrome ?? false, showTitleIcon: false);
         return await dlg.ShowDialog<ulong?>(this);
+    }
+
+    private async Task<Dictionary<string, bool>?> OnSelectColumnsDialogAsync(IReadOnlyList<SelectColumnEntry> columns)
+    {
+        var dlg = new SelectColumnsDialog(columns);
+        WindowPlatformHelper.ApplyDialogChrome(dlg, _vm?.UseCustomWin11Chrome ?? false, showTitleIcon: false);
+        return await dlg.ShowDialog<Dictionary<string, bool>?>(this);
     }
 
     private async Task OnClipboardCopyAsync(string text)

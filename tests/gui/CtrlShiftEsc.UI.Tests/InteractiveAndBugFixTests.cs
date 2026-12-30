@@ -358,7 +358,10 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Equal(true, allCheck.IsChecked);
             Assert.True(okBtn.IsEnabled);
 
-            List<CheckBox> cpuChecks = cpuList.Children.OfType<CheckBox>().ToList();
+            List<CheckBox> allListChecks = cpuList.Children.OfType<CheckBox>().ToList();
+            Assert.Equal(9, allListChecks.Count);
+            Assert.Same(allCheck, allListChecks[0]);
+            List<CheckBox> cpuChecks = allListChecks.Skip(1).ToList();
             Assert.Equal(8, cpuChecks.Count);
 
             // Unchecking CPU 0 + CPU 1 puts <All Processors> in indeterminate (null) state
@@ -619,7 +622,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Equal(360.0, vm.ProcessesVm.NameColWidth);
             Assert.Equal(40.0, vm.DetailsVm.CpuColWidth);
             Assert.False(vm.DetailsVm.ShowThreadsColumn);
-            Assert.Equal(180.0, vm.ServicesVm.NameColWidth);
+            Assert.Equal(OperatingSystem.IsWindows() ? 180.0 : 260.0, vm.ServicesVm.NameColWidth);
             Assert.False(vm.PerformanceVm.ShowLogicalProcessors);
             Assert.Equal(RowDensityOption.Default, vm.Settings.Current.Density);
             Assert.Equal(28.0, vm.RowHeight);
@@ -659,11 +662,11 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             app.ApplyTheme(AppThemeOption.Light);
         }
 
-        // 7a. HeatmapHelper must NEVER tint unavailable ("—") cells blue
+        // 7a. HeatmapHelper keeps cohesive Tier-1 column tint even on unavailable ("—") metric cells
         IBrush unavailBrush = HeatmapHelper.GetDataCellBackgroundBrush(0, HeatmapPaletteOption.SystemAccent, isDark: false, isAvailable: false);
-        Assert.Equal(Brushes.Transparent, unavailBrush);
         IBrush zeroAvailBrush = HeatmapHelper.GetDataCellBackgroundBrush(0, HeatmapPaletteOption.SystemAccent, isDark: false, isAvailable: true);
-        Assert.NotEqual(Brushes.Transparent, zeroAvailBrush);
+        Assert.NotEqual(Brushes.Transparent, unavailBrush);
+        Assert.Equal(zeroAvailBrush, unavailBrush);
 
         using var baseClient = FixtureLocator.CreateSyntheticFixtureClient();
         SystemSnapshot baseSnap = await baseClient.SampleAsync(SamplingMask.All);
@@ -1072,7 +1075,9 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             vm.DismissNotificationCommand.Execute(null);
             Settle(window);
 
-            // 8d. Details & Services: classic-grid selection, split row heights, vertical column dividers + left-aligned PID
+            // 8d. Details & Services: classic-grid selection, native Win11 17.5 / 19.5 DIP row heights,
+            //     DPI-aware 1px dividers + left-aligned PID + scoped header offset (never leaking into ContextMenu)
+            double expectedPx = 1.0 / Math.Max(1.0, window.RenderScaling);
             Assert.Equal(17.5, vm.DetailsRowHeight);
             Assert.Equal(19.5, vm.ServicesRowHeight);
             vm.NavigateToPage(NavPage.Details);
@@ -1081,9 +1086,12 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             DetailsView detailsView = window.GetVisualDescendants().OfType<DetailsView>().First();
             ListBox detailsList = detailsView.FindControl<ListBox>("DetailsListBox")!;
             Assert.Contains("classic-grid", detailsList.Classes);
+            ScrollViewer detailsSv = detailsList.GetTemplateDescendants().OfType<ScrollViewer>().First();
+            ScrollContentPresenter detailsScp = detailsSv.GetTemplateDescendants().OfType<ScrollContentPresenter>().First();
+            Assert.Equal(new Thickness(0, 21, 0, 0), detailsScp.Margin);
             Button detailsPidBtn = detailsView.GetVisualDescendants().OfType<Button>()
                 .First(b => b.Classes.Contains("col-header") && Equals(b.CommandParameter, "Pid"));
-            Assert.Equal(new Thickness(0, 0, 0.5, 0), detailsPidBtn.BorderThickness);
+            Assert.Equal(new Thickness(0, 0, expectedPx, 0), detailsPidBtn.BorderThickness);
             TextBlock detailsPidLabel = detailsPidBtn.GetVisualDescendants().OfType<TextBlock>().First();
             Assert.Equal(HorizontalAlignment.Left, detailsPidLabel.HorizontalAlignment);
 
@@ -1095,7 +1103,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Contains("classic-grid", servicesList.Classes);
             Button servicesPidBtn = servicesView.GetVisualDescendants().OfType<Button>()
                 .First(b => b.Classes.Contains("col-header") && Equals(b.CommandParameter, "Pid"));
-            Assert.Equal(new Thickness(0, 0, 0.5, 0), servicesPidBtn.BorderThickness);
+            Assert.Equal(new Thickness(0, 0, expectedPx, 0), servicesPidBtn.BorderThickness);
             TextBlock servicesPidLabel = servicesPidBtn.GetVisualDescendants().OfType<TextBlock>().First();
             Assert.Equal(HorizontalAlignment.Left, servicesPidLabel.HorizontalAlignment);
 
@@ -1189,7 +1197,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             // 8g. Interactive hover & popup parity regressions (verified against Win11 25H2 H01-H30)
             Button captionClose = window.GetVisualDescendants().OfType<Button>()
                 .First(b => b.Classes.Contains("caption-close"));
-            Assert.Equal(28.0, captionClose.Height);
+            Assert.Equal(32.0, captionClose.Height);
             Assert.Equal(1000, ToolTip.GetShowDelay(captionClose));
 
             // Expanded NavRail suppresses item tooltips; collapsed NavRail enables them
@@ -1357,7 +1365,8 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Equal(0.0, upBtn.Opacity);
             Assert.Equal(0.0, dnBtn.Opacity);
 
-            // 5c. Selected row shows 0.5 DIP border ONLY when focused, drops border when focus leaves to SearchBox
+            // 5c. Selected row shows 1-physical-pixel border ONLY when focused, drops border when focus leaves to SearchBox
+            double expectedPx = 1.0 / Math.Max(1.0, window.RenderScaling);
             ProcessRowViewModel? targetRow = vm.ProcessesVm.Rows.FirstOrDefault(r => r.IsMetricRow);
             Assert.NotNull(targetRow);
             vm.ProcessesVm.SelectedRow = targetRow;
@@ -1368,7 +1377,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
                 .First(b => b.Name == "PART_SelectionOverlay");
             rowItem.Focus();
             Settle(window);
-            Assert.Equal(new Thickness(0.5), overlay.BorderThickness);
+            Assert.Equal(new Thickness(expectedPx), overlay.BorderThickness);
 
             TextBox searchBox = window.FindControl<TextBox>("GlobalSearchBox")!;
             searchBox.Focus();
@@ -1425,9 +1434,12 @@ public sealed class InteractiveAndBugFixTests : IDisposable
                 .Where(b => b.IsVisible && b.Name is not "PART_Border" and not "PART_SelectionOverlay")
                 .ToList();
             Assert.NotEmpty(detailCells);
-            foreach (Border cell in detailCells)
+            for (int i = 0; i < detailCells.Count; i++)
             {
-                Assert.Equal(new Thickness(0, 0, 0.5, 0), cell.BorderThickness);
+                Thickness expected = i == detailCells.Count - 1
+                    ? new Thickness(0)
+                    : new Thickness(0, 0, expectedPx, 0);
+                Assert.Equal(expected, detailCells[i].BorderThickness);
             }
 
             vm.DetailsVm.ToggleThreadsColumnCommand.Execute(null);
@@ -1447,9 +1459,12 @@ public sealed class InteractiveAndBugFixTests : IDisposable
                 .Where(b => b.IsVisible && b.Name is not "PART_Border" and not "PART_SelectionOverlay")
                 .ToList();
             Assert.NotEmpty(serviceCells);
-            foreach (Border cell in serviceCells)
+            for (int i = 0; i < serviceCells.Count; i++)
             {
-                Assert.Equal(new Thickness(0, 0, 0.5, 0), cell.BorderThickness);
+                Thickness expected = i == serviceCells.Count - 1
+                    ? new Thickness(0)
+                    : new Thickness(0, 0, expectedPx, 0);
+                Assert.Equal(expected, serviceCells[i].BorderThickness);
             }
 
             // 5h. Settings PlatformSummaryText is clean human-readable (never raw C# enum names)
@@ -1458,6 +1473,136 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Equal("macOS (ARM64) · launchd", vm.SettingsVm.PlatformSummaryText);
             Assert.DoesNotContain("MacOs", vm.SettingsVm.PlatformSummaryText, StringComparison.Ordinal);
             Assert.DoesNotContain("Aarch64", vm.SettingsVm.PlatformSummaryText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+            LocalizationService.Instance.SetLanguage("en");
+            DispatcherPump.Flush();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task DeepV2_GraphSummary_SelectColumns_InactiveWindow_FontEllipsis_AndExpanders()
+    {
+        LocalizationService.Instance.SetLanguage("zh-CN");
+        if (Application.Current is App app)
+        {
+            app.ApplyTheme(AppThemeOption.Light);
+        }
+
+        using var core = FixtureLocator.CreateSyntheticFixtureClient();
+        var settings = new SettingsService(Path.Combine(_temp.DirectoryPath, "deepv2-settings.json"));
+        using var history = new AppHistoryStore(Path.Combine(_temp.DirectoryPath, "deepv2-history.db"));
+        using var vm = new MainWindowViewModel(core, settings, history, NavPage.Performance, AppThemeOption.Light, "zh-CN");
+        await vm.RequestImmediateRefreshAsync();
+
+        var window = new MainWindow { DataContext = vm, Width = 1100, Height = 760 };
+        window.Show();
+        try
+        {
+            Settle(window);
+
+            // 1. Performance Graph Summary View hides TitleBar & PersistentNavRail and is mutually exclusive with IsSummaryView
+            Panel titleBar = window.FindControl<Panel>("TitleBarGrid")!;
+            Border navRailBorder = window.FindControl<Border>("PersistentNavRailBorder")!;
+            Assert.True(titleBar.IsVisible);
+            Assert.True(navRailBorder.IsVisible);
+
+            vm.PerformanceVm.ToggleGraphSummaryViewCommand.Execute(null);
+            Settle(window);
+            Assert.True(vm.PerformanceVm.IsGraphSummaryView);
+            Assert.True(vm.IsGraphSummaryView);
+            Assert.False(vm.PerformanceVm.IsSummaryView);
+            Assert.False(titleBar.IsVisible);
+            Assert.False(navRailBorder.IsVisible);
+
+            vm.PerformanceVm.ToggleSummaryViewCommand.Execute(null);
+            Settle(window);
+            Assert.True(vm.PerformanceVm.IsSummaryView);
+            Assert.False(vm.PerformanceVm.IsGraphSummaryView);
+            Assert.True(titleBar.IsVisible);
+
+            vm.PerformanceVm.ExitSummaryViewCommand.Execute(null);
+            Settle(window);
+
+            // 2. SelectColumnsDialog opens, tracks mandatory Name column, toggles optional columns, and resets defaults
+            var colDlg = new SelectColumnsDialog(
+            [
+                new SelectColumnEntry("Name", "名称", true, IsMandatory: true, DefaultChecked: true),
+                new SelectColumnEntry("Threads", "线程", false, IsMandatory: false, DefaultChecked: false),
+                new SelectColumnEntry("Pid", "PID", true, IsMandatory: false, DefaultChecked: true),
+            ]);
+            try
+            {
+                colDlg.Show();
+                Settle(colDlg);
+                StackPanel list = colDlg.FindControl<StackPanel>("ColumnsCheckList")!;
+                List<CheckBox> boxes = list.Children.OfType<CheckBox>().ToList();
+                Assert.Equal(3, boxes.Count);
+                Assert.False(boxes[0].IsEnabled);
+                Assert.Equal(true, boxes[0].IsChecked);
+                Assert.Equal(false, boxes[1].IsChecked);
+                Assert.Equal(true, boxes[2].IsChecked);
+            }
+            finally
+            {
+                colDlg.Close();
+                DispatcherPump.Flush();
+            }
+
+            // 3. Inactive window dims titlebar opacity (0.65 matching Win11) and removes focus rect border when .inactive is active
+            vm.IsWindowActive = false;
+            window.Classes.Add("inactive");
+            Settle(window);
+            Assert.Equal(0.65, vm.TitleTextOpacity, 2);
+            window.Classes.Remove("inactive");
+            vm.IsWindowActive = true;
+
+            // 4. Processes ExpandAll/CollapseAll disable cleanly when GroupByType=false, and column toggles update TotalVisibleColumnsWidth
+            vm.NavigateToPage(NavPage.Processes);
+            Settle(window);
+            Assert.True(vm.ProcessesVm.ExpandAllCommand.CanExecute(null));
+            Assert.True(vm.ProcessesVm.CollapseAllCommand.CanExecute(null));
+            vm.ProcessesVm.GroupByType = false;
+            Settle(window);
+            Assert.False(vm.ProcessesVm.ExpandAllCommand.CanExecute(null));
+            Assert.False(vm.ProcessesVm.CollapseAllCommand.CanExecute(null));
+            vm.ProcessesVm.GroupByType = true;
+            double widthBefore = vm.ProcessesVm.TotalVisibleColumnsWidth;
+            vm.ProcessesVm.ToggleStatusColumnCommand.Execute(null);
+            Assert.False(vm.ProcessesVm.ShowStatusColumn);
+            Assert.True(vm.ProcessesVm.TotalVisibleColumnsWidth < widthBefore);
+            vm.ProcessesVm.ToggleStatusColumnCommand.Execute(null);
+            Assert.True(vm.ProcessesVm.ShowStatusColumn);
+            Assert.Equal(widthBefore, vm.ProcessesVm.TotalVisibleColumnsWidth);
+            Settle(window);
+
+            // 5. SettingsView expanders collapse/expand synchronously in headless mode
+            vm.NavigateToPage(NavPage.Settings);
+            Settle(window);
+            SettingsView settingsView = window.FindControl<SettingsView>("SettingsPageView")!;
+            Border winMgmtBody = settingsView.FindControl<Border>("WindowManagementBody")!;
+            Assert.True(winMgmtBody.IsVisible);
+            vm.SettingsVm.ToggleWindowManagementCommand.Execute(null);
+            Settle(window);
+            Assert.False(winMgmtBody.IsVisible);
+            vm.SettingsVm.ToggleWindowManagementCommand.Execute(null);
+            Settle(window);
+            Assert.True(winMgmtBody.IsVisible);
+
+            // 6. Bundled selawk.ttf composite U+2026 ellipsis glyph has valid non-truncated horizontal bbox
+            var fontUri = new Uri("avares://CtrlShiftEsc.UI/Assets/Fonts/selawk.ttf");
+            Assert.True(Avalonia.Platform.AssetLoader.Exists(fontUri));
+            using Stream fontStream = Avalonia.Platform.AssetLoader.Open(fontUri);
+            using var ms = new MemoryStream();
+            fontStream.CopyTo(ms);
+            using var skData = SkiaSharp.SKData.CreateCopy(ms.ToArray());
+            using SkiaSharp.SKTypeface? typeface = SkiaSharp.SKTypeface.FromData(skData);
+            Assert.NotNull(typeface);
+            using var skFont = new SkiaSharp.SKFont(typeface, 12f);
+            skFont.MeasureText("…", out SkiaSharp.SKRect ellipsisBounds);
+            Assert.True(ellipsisBounds.Width > 5.0f, $"Expected full 3-dot ellipsis width > 5px, got {ellipsisBounds.Width:F2}px");
         }
         finally
         {

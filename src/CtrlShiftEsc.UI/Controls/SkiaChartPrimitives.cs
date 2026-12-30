@@ -1,4 +1,5 @@
 using Avalonia.Media;
+using Avalonia.Platform;
 using SkiaSharp;
 
 namespace CtrlShiftEsc.UI.Controls;
@@ -187,6 +188,29 @@ internal static class SkiaChartPrimitives
             return SKTypeface.FromFamilyName("Segoe UI")
                 ?? SKTypeface.FromFamilyName("Microsoft YaHei UI")
                 ?? SKTypeface.Default;
+        }
+
+        // Load bundled Selawik (metric-compatible with Segoe UI) so Skia chart annotations
+        // match the adjacent XAML axis labels on macOS and Linux.
+        try
+        {
+            var uri = new Uri("avares://CtrlShiftEsc.UI/Assets/Fonts/selawk.ttf");
+            if (AssetLoader.Exists(uri))
+            {
+                using Stream stream = AssetLoader.Open(uri);
+                using var ms = new MemoryStream();
+                stream.CopyTo(ms);
+                using var data = SKData.CreateCopy(ms.ToArray());
+                SKTypeface? bundled = SKTypeface.FromData(data);
+                if (bundled is not null)
+                {
+                    return bundled;
+                }
+            }
+        }
+        catch
+        {
+            // Fall back to system font when running without Avalonia asset loader initialized.
         }
 
         if (OperatingSystem.IsMacOS())

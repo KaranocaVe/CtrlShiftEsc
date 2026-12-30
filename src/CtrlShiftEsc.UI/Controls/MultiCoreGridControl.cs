@@ -720,7 +720,7 @@ public sealed class MultiCoreGridControl : Control
                         var capacity = series.Capacity;
                         var tickIndex = series.TickIndex;
                         const int hDivs = 10;
-                        const int vDivs = 6;
+                        int vDivs = Math.Clamp((int)MathF.Round(tileW / 42f), 4, 24);
                         for (var r = 1; r < hDivs; r++)
                         {
                             var y = SkiaChartPrimitives.SnapCenter(top + (tileH * r / hDivs), scaleY, invScaleY, transY);
@@ -729,16 +729,16 @@ public sealed class MultiCoreGridControl : Control
                         }
 
                         var intervals = Math.Max(1, capacity - 1);
-                        var stepSamples = Math.Max(1, intervals / vDivs);
-                        var phase = (int)(tickIndex % (ulong)stepSamples);
-                        for (var s = phase; s < intervals; s += stepSamples)
+                        float stepSamples = intervals / (float)vDivs;
+                        float phase = (float)(tickIndex % Math.Max(1UL, (ulong)MathF.Max(1f, MathF.Round(stepSamples))));
+                        for (float s = phase; s < intervals; s += stepSamples)
                         {
-                            if (s == 0)
+                            if (s <= 0.01f)
                             {
                                 continue;
                             }
 
-                            var x = SkiaChartPrimitives.SnapCenter(left + (tileW * (1f - ((float)s / intervals))), scaleX, invScaleX, transX);
+                            var x = SkiaChartPrimitives.SnapCenter(left + (tileW * (1f - (s / intervals))), scaleX, invScaleX, transX);
                             if (x > left + invScaleX && x < right - invScaleX)
                             {
                                 resources.GridPath.MoveTo(x, top);
@@ -835,10 +835,9 @@ public sealed class MultiCoreGridControl : Control
                         }
                     }
 
-                    // Crisp 1px physical-pixel-snapped neutral gray border (#757575; thickened on hover)
-                    var isHovered = i == renderParams.HoveredCoreIndex;
+                    // Crisp 1px physical-pixel-snapped neutral gray border (#757575, uniform 1px matching Win11)
                     resources.BorderPaint.Color = borderSk;
-                    resources.BorderPaint.StrokeWidth = isHovered ? onePx * 2f : onePx;
+                    resources.BorderPaint.StrokeWidth = onePx;
                     canvas.DrawRect(left, top, tileW, tileH, resources.BorderPaint);
                 }
             }
@@ -904,11 +903,11 @@ public sealed class MultiCoreGridControl : Control
                     // 0. Opaque Win11 25H2 ChartView cell canvas background
                     context.FillRectangle(canvasBrush, new Rect(cellLeft, cellTop, cellW, cellH));
 
-                    // 1. Neutral gray interior gridlines (4x10 divisions per core cell)
+                    // 1. Neutral gray interior gridlines (adaptive square ~42 DIP columns x 10 rows)
                     if (drawInteriorGrid)
                     {
                         const int hDivs = 10;
-                        const int vDivs = 6;
+                        int vDivs = Math.Clamp((int)Math.Round(tileW / 42.0), 4, 24);
                         for (var r = 1; r < hDivs; r++)
                         {
                             var y = Math.Floor(plotTop + (tileH * r / hDivs)) + 0.5;
@@ -916,16 +915,16 @@ public sealed class MultiCoreGridControl : Control
                         }
 
                         var intervals = Math.Max(1, cap - 1);
-                        var stepSamples = Math.Max(1, intervals / vDivs);
-                        var phase = (int)(tickIndex % (ulong)stepSamples);
-                        for (var s = phase; s < intervals; s += stepSamples)
+                        double stepSamples = intervals / (double)vDivs;
+                        double phase = tickIndex % Math.Max(1UL, (ulong)Math.Max(1.0, Math.Round(stepSamples)));
+                        for (double s = phase; s < intervals; s += stepSamples)
                         {
-                            if (s == 0)
+                            if (s <= 0.01)
                             {
                                 continue;
                             }
 
-                            var x = Math.Floor(plotLeft + (tileW * (1.0 - ((double)s / intervals)))) + 0.5;
+                            var x = Math.Floor(plotLeft + (tileW * (1.0 - (s / intervals)))) + 0.5;
                             if (x > plotLeft + 1.0 && x < plotRight - 1.0)
                             {
                                 context.DrawLine(gridPen, new Point(x, plotTop), new Point(x, plotBottom));
@@ -957,8 +956,7 @@ public sealed class MultiCoreGridControl : Control
                     }
 
                     // 4. Crisp 100% opaque 1px cell border
-                    var pen = i == renderParams.HoveredCoreIndex ? hoverBorderPen : borderPen;
-                    context.DrawRectangle(null, pen, new Rect(plotLeft, plotTop, tileW, tileH));
+                    context.DrawRectangle(null, borderPen, new Rect(plotLeft, plotTop, tileW, tileH));
                 }
             }
         }

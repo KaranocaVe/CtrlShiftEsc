@@ -245,15 +245,15 @@ public static class HeatmapHelper
     }
 
     /// <summary>
-    /// Returns the Win11 25H2 data-cell heatmap background brush. In Windows 11 Task Manager,
-    /// available metric data rows (Processes, Users, App History) start at Tier 1 (#D6F1FF Light / #11243E Dark)
-    /// even when the value is 0% or 0 MB/s, while unavailable ("—") metrics and group headers remain unshaded.
+    /// Returns the Win11 25H2 data-cell heatmap background brush. All metric data rows in Processes/Users
+    /// start at Tier 1 (#D6F1FF Light / #11243E Dark) so the heatmap block stays visually cohesive across
+    /// Windows, macOS, and Linux even when a platform reports an unavailable ("—") metric with muted text.
     /// </summary>
     public static IBrush GetDataCellBackgroundBrush(int tier, HeatmapPaletteOption palette, bool isDark, bool isAvailable = true)
     {
         if (!isAvailable)
         {
-            return TransparentBrush;
+            return GetBackgroundBrush(1, palette, isDark);
         }
 
         int effectiveStop = Math.Min(MaxTier, Math.Max(0, tier) + 1);

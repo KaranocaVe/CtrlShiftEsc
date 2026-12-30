@@ -14,6 +14,12 @@
   <!-- On Windows 11, App.Initialize() overrides this to False so Win32 never spawns square CS_DROPSHADOW
        HWNDs before DWM rounded corners & shadows take over; macOS/Linux keep True. -->
   <sys:Boolean x:Key="CsePopupShadowHint">True</sys:Boolean>
+  <!-- DPI-aware 1-physical-pixel hairline thickness defaults (100% DPI = 1 DIP; App static ctor updates per TopLevel to 1 / RenderScaling). -->
+  <Thickness x:Key="CseHairlineThickness">1</Thickness>
+  <Thickness x:Key="CseHairlineRightThickness">0,0,1,0</Thickness>
+  <Thickness x:Key="CseHairlineBottomThickness">0,0,0,1</Thickness>
+  <sys:Double x:Key="CseHairlineHeight">1</sys:Double>
+  <sys:Double x:Key="CseSmallIconSize">12</sys:Double>
 
   <!-- Shared Clean-Room MIT 3-Band Layered Blue Waveform App Icon (overridden at runtime on Windows by native Taskmgr.exe icon) -->
   <DrawingImage x:Key="CseAppIconImage">
@@ -122,27 +128,27 @@
       <DrawingImage x:Key="CseServiceGearIcon">
         <DrawingImage.Drawing>
           <DrawingGroup>
-            <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 14 V 14 H 0 Z" />
-            <GeometryDrawing Geometry="M 8.21,5.68 L 9.14,6.3 L 8.76,7.23 L 7.65,7.01 L 6.91,7.75 L 7.13,8.86 L 6.2,9.24 L 5.58,8.31 L 4.52,8.31 L 3.9,9.24 L 2.97,8.86 L 3.19,7.75 L 2.45,7.01 L 1.34,7.23 L 0.96,6.3 L 1.89,5.68 L 1.89,4.62 L 0.96,4 L 1.34,3.07 L 2.45,3.29 L 3.19,2.55 L 2.97,1.44 L 3.9,1.06 L 4.52,1.99 L 5.58,1.99 L 6.2,1.06 L 7.13,1.44 L 6.91,2.55 L 7.65,3.29 L 8.76,3.07 L 9.14,4 L 8.21,4.62 Z M 5.05,3.65 A 1.5,1.5 0 1 0 5.05,6.65 A 1.5,1.5 0 1 0 5.05,3.65 Z">
+            <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 16 V 16 H 0 Z" />
+            <GeometryDrawing Geometry="M 9.3,6.4 L 10.35,7.1 L 9.9,8.15 L 8.65,7.9 L 7.8,8.75 L 8.05,10.0 L 7.0,10.45 L 6.3,9.4 L 5.1,9.4 L 4.4,10.45 L 3.35,10.0 L 3.6,8.75 L 2.75,7.9 L 1.5,8.15 L 1.05,7.1 L 2.1,6.4 L 2.1,5.2 L 1.05,4.5 L 1.5,3.45 L 2.75,3.7 L 3.6,2.85 L 3.35,1.6 L 4.4,1.15 L 5.1,2.2 L 6.3,2.2 L 7.0,1.15 L 8.05,1.6 L 7.8,2.85 L 8.65,3.7 L 9.9,3.45 L 10.35,4.5 L 9.3,5.2 Z M 5.7,4.1 A 1.7,1.7 0 1 0 5.7,7.5 A 1.7,1.7 0 1 0 5.7,4.1 Z">
               <GeometryDrawing.Brush>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                  <GradientStop Color="#FFB8B8B8" Offset="0.0" />
-                  <GradientStop Color="#FF8A8A8A" Offset="1.0" />
+                  <GradientStop Color="#FF7EB5E2" Offset="0.0" />
+                  <GradientStop Color="#FF3E78AD" Offset="1.0" />
                 </LinearGradientBrush>
               </GeometryDrawing.Brush>
               <GeometryDrawing.Pen>
-                <Pen Brush="#FF686868" Thickness="0.65" LineJoin="Round" />
+                <Pen Brush="#FF2B5A87" Thickness="0.7" LineJoin="Round" />
               </GeometryDrawing.Pen>
             </GeometryDrawing>
-            <GeometryDrawing Geometry="M 12.3,11.47 L 12.82,12.24 L 12.14,12.92 L 11.37,12.4 L 10.44,12.65 L 10.03,13.48 L 9.11,13.24 L 9.17,12.31 L 8.49,11.63 L 7.56,11.69 L 7.32,10.77 L 8.15,10.36 L 8.4,9.43 L 7.88,8.66 L 8.56,7.98 L 9.33,8.5 L 10.26,8.25 L 10.67,7.42 L 11.59,7.66 L 11.53,8.59 L 12.21,9.27 L 13.14,9.21 L 13.38,10.13 L 12.55,10.54 Z M 10.35,9.47 A 0.98,0.98 0 1 0 10.35,11.43 A 0.98,0.98 0 1 0 10.35,9.47 Z">
+            <GeometryDrawing Geometry="M 13.85,12.9 L 14.45,13.75 L 13.7,14.5 L 12.85,13.9 L 11.8,14.2 L 11.35,15.15 L 10.3,14.88 L 10.38,13.83 L 9.6,13.05 L 8.55,13.12 L 8.28,12.08 L 9.22,11.62 L 9.5,10.58 L 8.92,9.72 L 9.68,8.95 L 10.55,9.52 L 11.6,9.25 L 12.05,8.3 L 13.1,8.58 L 13.02,9.62 L 13.8,10.4 L 14.85,10.32 L 15.12,11.38 L 14.18,11.82 Z M 11.7,10.62 A 1.15,1.15 0 1 0 11.7,12.92 A 1.15,1.15 0 1 0 11.7,10.62 Z">
               <GeometryDrawing.Brush>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                  <GradientStop Color="#FFB8B8B8" Offset="0.0" />
-                  <GradientStop Color="#FF8A8A8A" Offset="1.0" />
+                  <GradientStop Color="#FFD2DAE2" Offset="0.0" />
+                  <GradientStop Color="#FF8F9CA8" Offset="1.0" />
                 </LinearGradientBrush>
               </GeometryDrawing.Brush>
               <GeometryDrawing.Pen>
-                <Pen Brush="#FF686868" Thickness="0.65" LineJoin="Round" />
+                <Pen Brush="#FF5B6773" Thickness="0.7" LineJoin="Round" />
               </GeometryDrawing.Pen>
             </GeometryDrawing>
           </DrawingGroup>
@@ -169,6 +175,7 @@
       <SolidColorBrush x:Key="CseBackdropBrush" Color="{StaticResource CseBackdropColor}" />
       <!-- Neutral scrim over Windows DWM DWMSBT_MAINWINDOW Mica to match WinUI 3 MicaController chroma clamping -->
       <SolidColorBrush x:Key="CseWindowsMicaScrimBrush" Color="#66F5F5F5" />
+      <SolidColorBrush x:Key="CseWindowsInactiveMicaBrush" Color="#FFF3F3F3" />
       <!-- Neutral warm-clean Win11 25H2 Light Mica backdrop for macOS/Linux & non-DWM surfaces -->
       <LinearGradientBrush x:Key="CseMicaBackdropBrush" StartPoint="0%,0%" EndPoint="100%,100%">
         <GradientStop Color="#FFF3F3F3" Offset="0.0" />
@@ -194,7 +201,7 @@
       <SolidColorBrush x:Key="CseFlyoutSurfaceBrush" Color="#FFF9F9F9" />
       <SolidColorBrush x:Key="CseFlyoutBorderBrush" Color="#FFE5E5E5" />
       <SolidColorBrush x:Key="CseMenuFlyoutSurfaceBrush" Color="#FFF9F9F9" />
-      <SolidColorBrush x:Key="CseMenuFlyoutBorderBrush" Color="#16000000" />
+      <SolidColorBrush x:Key="CseMenuFlyoutBorderBrush" Color="#26000000" />
       <SolidColorBrush x:Key="CseMenuItemHoverBrush" Color="#FFF0F0F0" />
       <SolidColorBrush x:Key="CseMenuSeparatorBrush" Color="#FFE5E5E5" />
       <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FFF9F9F9" />
@@ -210,26 +217,31 @@
       <SolidColorBrush x:Key="CseRowSelectedHoverOverlayBrush" Color="#09000000" />
       <SolidColorBrush x:Key="CseDetailsRowHoverBgBrush" Color="#FFE5F3FF" />
       <SolidColorBrush x:Key="CseDetailsRowSelectedBgBrush" Color="#FFCCE8FF" />
-      <SolidColorBrush x:Key="CseDetailsRowSelectedBorderBrush" Color="#FF0078D4" />
+      <SolidColorBrush x:Key="CseDetailsRowSelectedBorderBrush" Color="#FF000000" />
       <SolidColorBrush x:Key="CseDetailsRowSelectedHoverBorderBrush" Color="#FF000000" />
       <SolidColorBrush x:Key="CseDetailsHeaderDividerBrush" Color="#FFE5E5E5" />
       <SolidColorBrush x:Key="CseDetailsHeaderHoverBgBrush" Color="#FFD9EBF9" />
+      <SolidColorBrush x:Key="CseDetailsHeaderPressedBgBrush" Color="#FFC8E2F7" />
       <SolidColorBrush x:Key="CseDetailsBodyDividerBrush" Color="#140067C0" />
+      <SolidColorBrush x:Key="CseRowFocusBorderBrush" Color="#FF000000" />
+      <SolidColorBrush x:Key="CseSuspendedBadgeBrush" Color="#FF9D5D00" />
       <SolidColorBrush x:Key="CseDialogSurfaceBackgroundBrush" Color="#FFFFFFFF" />
       <SolidColorBrush x:Key="CseDialogFooterBackgroundBrush" Color="#FFF0F0F0" />
+      <SolidColorBrush x:Key="CseDialogListBorderBrush" Color="#FF828790" />
       <SolidColorBrush x:Key="CseWin32BtnBgBrush" Color="#FFFDFDFD" />
-      <SolidColorBrush x:Key="CseWin32BtnHoverBgBrush" Color="#FFF4F4F4" />
-      <SolidColorBrush x:Key="CseWin32BtnPressedBgBrush" Color="#FFEBEBEB" />
+      <SolidColorBrush x:Key="CseWin32BtnHoverBgBrush" Color="#FFE5F1FB" />
+      <SolidColorBrush x:Key="CseWin32BtnPressedBgBrush" Color="#FFCCE4F7" />
       <LinearGradientBrush x:Key="CseWin32BtnBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
         <GradientStop Color="#FFD0D0D0" Offset="0.0" />
         <GradientStop Color="#FFD0D0D0" Offset="0.92" />
         <GradientStop Color="#FFBABABA" Offset="1.0" />
       </LinearGradientBrush>
-      <SolidColorBrush x:Key="CseWin32BtnDisabledBgBrush" Color="#FFF9F9F9" />
-      <SolidColorBrush x:Key="CseWin32BtnDisabledBorderBrush" Color="#FFE9E9E9" />
+      <SolidColorBrush x:Key="CseWin32BtnDefaultBorderBrush" Color="#FF0078D7" />
+      <SolidColorBrush x:Key="CseWin32BtnDisabledBgBrush" Color="#FFEBEBEB" />
+      <SolidColorBrush x:Key="CseWin32BtnDisabledBorderBrush" Color="#FFD6D6D6" />
       <SolidColorBrush x:Key="CseWin32BtnDisabledFgBrush" Color="#FF838383" />
-      <SolidColorBrush x:Key="CseWin32CheckBgBrush" Color="#FFF3F3F3" />
-      <SolidColorBrush x:Key="CseWin32CheckBorderBrush" Color="#FF626262" />
+      <SolidColorBrush x:Key="CseWin32CheckBgBrush" Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="CseWin32CheckBorderBrush" Color="#FF4D4D4D" />
       <SolidColorBrush x:Key="CseDialogCompactFocusBrush" Color="#FF0078D4" />
       <SolidColorBrush x:Key="CseSearchBoxFillBrush" Color="#B3FFFFFF" />
       <SolidColorBrush x:Key="CseSearchBoxHoverFillBrush" Color="#80F9F9F9" />
@@ -238,6 +250,7 @@
       <SolidColorBrush x:Key="CseSearchPlaceholderBrush" Color="#FF606060" />
       <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FFF6F6F6" />
       <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FFF6F6F6" />
+      <SolidColorBrush x:Key="CsePerfPressedTileBrush" Color="#FFEBEBEB" />
       <Color x:Key="CseChartBorderColor">#FF757575</Color>
       <SolidColorBrush x:Key="CseChartBorderBrush" Color="{StaticResource CseChartBorderColor}" />
       <SolidColorBrush x:Key="CseHeatmapColDividerBrush" Color="#5CD0D0D0" />
@@ -450,27 +463,27 @@
       <DrawingImage x:Key="CseServiceGearIcon">
         <DrawingImage.Drawing>
           <DrawingGroup>
-            <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 14 V 14 H 0 Z" />
-            <GeometryDrawing Geometry="M 8.21,5.68 L 9.14,6.3 L 8.76,7.23 L 7.65,7.01 L 6.91,7.75 L 7.13,8.86 L 6.2,9.24 L 5.58,8.31 L 4.52,8.31 L 3.9,9.24 L 2.97,8.86 L 3.19,7.75 L 2.45,7.01 L 1.34,7.23 L 0.96,6.3 L 1.89,5.68 L 1.89,4.62 L 0.96,4 L 1.34,3.07 L 2.45,3.29 L 3.19,2.55 L 2.97,1.44 L 3.9,1.06 L 4.52,1.99 L 5.58,1.99 L 6.2,1.06 L 7.13,1.44 L 6.91,2.55 L 7.65,3.29 L 8.76,3.07 L 9.14,4 L 8.21,4.62 Z M 5.05,3.65 A 1.5,1.5 0 1 0 5.05,6.65 A 1.5,1.5 0 1 0 5.05,3.65 Z">
+            <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 16 V 16 H 0 Z" />
+            <GeometryDrawing Geometry="M 9.3,6.4 L 10.35,7.1 L 9.9,8.15 L 8.65,7.9 L 7.8,8.75 L 8.05,10.0 L 7.0,10.45 L 6.3,9.4 L 5.1,9.4 L 4.4,10.45 L 3.35,10.0 L 3.6,8.75 L 2.75,7.9 L 1.5,8.15 L 1.05,7.1 L 2.1,6.4 L 2.1,5.2 L 1.05,4.5 L 1.5,3.45 L 2.75,3.7 L 3.6,2.85 L 3.35,1.6 L 4.4,1.15 L 5.1,2.2 L 6.3,2.2 L 7.0,1.15 L 8.05,1.6 L 7.8,2.85 L 8.65,3.7 L 9.9,3.45 L 10.35,4.5 L 9.3,5.2 Z M 5.7,4.1 A 1.7,1.7 0 1 0 5.7,7.5 A 1.7,1.7 0 1 0 5.7,4.1 Z">
               <GeometryDrawing.Brush>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                  <GradientStop Color="#FFB8B8B8" Offset="0.0" />
-                  <GradientStop Color="#FF8F8F8F" Offset="1.0" />
+                  <GradientStop Color="#FF8AC2F0" Offset="0.0" />
+                  <GradientStop Color="#FF4A8AC2" Offset="1.0" />
                 </LinearGradientBrush>
               </GeometryDrawing.Brush>
               <GeometryDrawing.Pen>
-                <Pen Brush="#FF7A7A7A" Thickness="0.65" LineJoin="Round" />
+                <Pen Brush="#FF346796" Thickness="0.7" LineJoin="Round" />
               </GeometryDrawing.Pen>
             </GeometryDrawing>
-            <GeometryDrawing Geometry="M 12.3,11.47 L 12.82,12.24 L 12.14,12.92 L 11.37,12.4 L 10.44,12.65 L 10.03,13.48 L 9.11,13.24 L 9.17,12.31 L 8.49,11.63 L 7.56,11.69 L 7.32,10.77 L 8.15,10.36 L 8.4,9.43 L 7.88,8.66 L 8.56,7.98 L 9.33,8.5 L 10.26,8.25 L 10.67,7.42 L 11.59,7.66 L 11.53,8.59 L 12.21,9.27 L 13.14,9.21 L 13.38,10.13 L 12.55,10.54 Z M 10.35,9.47 A 0.98,0.98 0 1 0 10.35,11.43 A 0.98,0.98 0 1 0 10.35,9.47 Z">
+            <GeometryDrawing Geometry="M 13.85,12.9 L 14.45,13.75 L 13.7,14.5 L 12.85,13.9 L 11.8,14.2 L 11.35,15.15 L 10.3,14.88 L 10.38,13.83 L 9.6,13.05 L 8.55,13.12 L 8.28,12.08 L 9.22,11.62 L 9.5,10.58 L 8.92,9.72 L 9.68,8.95 L 10.55,9.52 L 11.6,9.25 L 12.05,8.3 L 13.1,8.58 L 13.02,9.62 L 13.8,10.4 L 14.85,10.32 L 15.12,11.38 L 14.18,11.82 Z M 11.7,10.62 A 1.15,1.15 0 1 0 11.7,12.92 A 1.15,1.15 0 1 0 11.7,10.62 Z">
               <GeometryDrawing.Brush>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                  <GradientStop Color="#FFB8B8B8" Offset="0.0" />
-                  <GradientStop Color="#FF8F8F8F" Offset="1.0" />
+                  <GradientStop Color="#FFDCE3EA" Offset="0.0" />
+                  <GradientStop Color="#FF9BA7B4" Offset="1.0" />
                 </LinearGradientBrush>
               </GeometryDrawing.Brush>
               <GeometryDrawing.Pen>
-                <Pen Brush="#FF7A7A7A" Thickness="0.65" LineJoin="Round" />
+                <Pen Brush="#FF6C7986" Thickness="0.7" LineJoin="Round" />
               </GeometryDrawing.Pen>
             </GeometryDrawing>
           </DrawingGroup>
@@ -497,6 +510,7 @@
       <SolidColorBrush x:Key="CseBackdropBrush" Color="{StaticResource CseBackdropColor}" />
       <!-- Neutral scrim over Windows DWM DWMSBT_MAINWINDOW Mica to match WinUI 3 MicaController chroma clamping -->
       <SolidColorBrush x:Key="CseWindowsMicaScrimBrush" Color="#66212121" />
+      <SolidColorBrush x:Key="CseWindowsInactiveMicaBrush" Color="#FF202020" />
       <!-- Neutral charcoal Win11 25H2 Dark Mica backdrop for macOS/Linux & non-DWM surfaces -->
       <LinearGradientBrush x:Key="CseMicaBackdropBrush" StartPoint="0%,0%" EndPoint="100%,100%">
         <GradientStop Color="#FF202020" Offset="0.0" />
@@ -534,28 +548,29 @@
       <SolidColorBrush x:Key="CseRowHoverBackBrush" Color="#0BFFFFFF" />
       <SolidColorBrush x:Key="CseRowSelectedBackBrush" Color="#0BFFFFFF" />
       <SolidColorBrush x:Key="CseRowHoverOverlayBrush" Color="#04FFFFFF" />
-      <SolidColorBrush x:Key="CseRowSelectedOverlayBrush" Color="#04FFFFFF" />
-      <SolidColorBrush x:Key="CseRowSelectedHoverOverlayBrush" Color="#04FFFFFF" />
-      <SolidColorBrush x:Key="CseDetailsRowHoverBgBrush" Color="#FF162430" />
+      <SolidColorBrush x:Key="CseRowSelectedOverlayBrush" Color="#0CFFFFFF" />
+      <SolidColorBrush x:Key="CseRowSelectedHoverOverlayBrush" Color="#0CFFFFFF" />
+      <SolidColorBrush x:Key="CseDetailsRowHoverBgBrush" Color="#FF1D2E3B" />
       <SolidColorBrush x:Key="CseDetailsRowSelectedBgBrush" Color="#FF143047" />
-      <SolidColorBrush x:Key="CseDetailsRowSelectedBorderBrush" Color="#FF0078D4" />
+      <SolidColorBrush x:Key="CseDetailsRowSelectedBorderBrush" Color="#FF000000" />
       <SolidColorBrush x:Key="CseDetailsRowSelectedHoverBorderBrush" Color="#FF000000" />
       <SolidColorBrush x:Key="CseDetailsHeaderDividerBrush" Color="#FF636363" />
-      <SolidColorBrush x:Key="CseDetailsHeaderHoverBgBrush" Color="#FF434343" />
+      <SolidColorBrush x:Key="CseDetailsHeaderHoverBgBrush" Color="#FF3A3A3A" />
+      <SolidColorBrush x:Key="CseDetailsHeaderPressedBgBrush" Color="#FF4A4A4A" />
       <SolidColorBrush x:Key="CseDetailsBodyDividerBrush" Color="#26FFFFFF" />
+      <SolidColorBrush x:Key="CseRowFocusBorderBrush" Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="CseSuspendedBadgeBrush" Color="#FFFCE100" />
       <SolidColorBrush x:Key="CseDialogSurfaceBackgroundBrush" Color="#FF2B2B2B" />
       <SolidColorBrush x:Key="CseDialogFooterBackgroundBrush" Color="#FF202020" />
-      <SolidColorBrush x:Key="CseWin32BtnBgBrush" Color="#0FFFFFFF" />
-      <SolidColorBrush x:Key="CseWin32BtnHoverBgBrush" Color="#15FFFFFF" />
-      <SolidColorBrush x:Key="CseWin32BtnPressedBgBrush" Color="#08FFFFFF" />
-      <LinearGradientBrush x:Key="CseWin32BtnBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
-        <GradientStop Color="#18FFFFFF" Offset="0.0" />
-        <GradientStop Color="#12FFFFFF" Offset="0.08" />
-        <GradientStop Color="#12FFFFFF" Offset="1.0" />
-      </LinearGradientBrush>
-      <SolidColorBrush x:Key="CseWin32BtnDisabledBgBrush" Color="#0BFFFFFF" />
-      <SolidColorBrush x:Key="CseWin32BtnDisabledBorderBrush" Color="#12FFFFFF" />
-      <SolidColorBrush x:Key="CseWin32BtnDisabledFgBrush" Color="#FF6D6D6D" />
+      <SolidColorBrush x:Key="CseDialogListBorderBrush" Color="#FF565656" />
+      <SolidColorBrush x:Key="CseWin32BtnBgBrush" Color="#FF2D2D2D" />
+      <SolidColorBrush x:Key="CseWin32BtnHoverBgBrush" Color="#FF383838" />
+      <SolidColorBrush x:Key="CseWin32BtnPressedBgBrush" Color="#FF252525" />
+      <SolidColorBrush x:Key="CseWin32BtnBorderBrush" Color="#FF565656" />
+      <SolidColorBrush x:Key="CseWin32BtnDefaultBorderBrush" Color="#FF4CC2FF" />
+      <SolidColorBrush x:Key="CseWin32BtnDisabledBgBrush" Color="#FF262626" />
+      <SolidColorBrush x:Key="CseWin32BtnDisabledBorderBrush" Color="#FF3D3D3D" />
+      <SolidColorBrush x:Key="CseWin32BtnDisabledFgBrush" Color="#FF787878" />
       <SolidColorBrush x:Key="CseWin32CheckBgBrush" Color="#19000000" />
       <SolidColorBrush x:Key="CseWin32CheckBorderBrush" Color="#8BFFFFFF" />
       <SolidColorBrush x:Key="CseDialogCompactFocusBrush" Color="#FF4CC2FF" />
@@ -566,10 +581,11 @@
         <GradientStop Color="#12FFFFFF" Offset="0.1" />
         <GradientStop Color="#12FFFFFF" Offset="1.0" />
       </LinearGradientBrush>
-      <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#00000000" />
+      <SolidColorBrush x:Key="CseSearchBoxBottomBorderBrush" Color="#0EFFFFFF" />
       <SolidColorBrush x:Key="CseSearchPlaceholderBrush" Color="#C5FFFFFF" />
-      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FF272727" />
-      <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FF272727" />
+      <SolidColorBrush x:Key="CsePerfSelectedTileBrush" Color="#FF2E2E2E" />
+      <SolidColorBrush x:Key="CsePerfHoverTileBrush" Color="#FF242424" />
+      <SolidColorBrush x:Key="CsePerfPressedTileBrush" Color="#FF212121" />
       <Color x:Key="CseChartBorderColor">#FF757575</Color>
       <SolidColorBrush x:Key="CseChartBorderBrush" Color="{StaticResource CseChartBorderColor}" />
       <SolidColorBrush x:Key="CseHeatmapColDividerBrush" Color="#724A4A4A" />

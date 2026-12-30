@@ -11,7 +11,7 @@
   <Border Classes="winui-dialog-shell">
     <Grid RowDefinitions="*,Auto">
       <!-- Top Surface: Native Win11 Run New Task Dialog Body (32x24 waveform icon, 12px Win32 RunFileDlg proportions) -->
-      <Border Grid.Row="0" Classes="winui-dialog-body" Padding="12,23,26,26">
+      <Border Grid.Row="0" Classes="winui-dialog-body" Padding="12,23,26,25">
         <StackPanel Spacing="17.5">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18.5">
             <Image Grid.Column="0"
@@ -32,15 +32,16 @@
           <Grid ColumnDefinitions="Auto,*"
                 RowDefinitions="Auto,Auto"
                 ColumnSpacing="6"
-                RowSpacing="8">
-            <TextBlock Grid.Row="0"
-                       Grid.Column="0"
-                       Text="{DynamicResource Str.Dialog.RunTask.OpenLabel}"
-                       VerticalAlignment="Bottom"
-                       Margin="0,0,0,1"
-                       FontFamily="{DynamicResource CseUiFontFamily}"
-                       FontSize="12"
-                       Foreground="{DynamicResource CseTitleTextForegroundBrush}" />
+                RowSpacing="6">
+            <Label Grid.Row="0"
+                   Grid.Column="0"
+                   Target="{Binding #CommandInput}"
+                   Content="{DynamicResource Str.Dialog.RunTask.OpenLabel}"
+                   VerticalAlignment="Center"
+                   Padding="0"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="12"
+                   Foreground="{DynamicResource CseTitleTextForegroundBrush}" />
             <ComboBox Grid.Row="0"
                       Grid.Column="1"
                       x:Name="CommandInput"
@@ -49,7 +50,7 @@
                       FontSize="12"
                       MinHeight="20"
                       Height="20"
-                      Padding="5,0,0,1"
+                      Padding="5,0,0,0"
                       CornerRadius="1"
                       HorizontalAlignment="Stretch"
                       PropertyChanged="OnCommandInputPropertyChanged" />
@@ -59,8 +60,8 @@
                       x:Name="RunElevatedCheckBox"
                       Classes="dialog-compact"
                       FontSize="12"
-                      MinHeight="16"
-                      Margin="7,0,0,0">
+                      MinHeight="18"
+                      Margin="6,0,0,0">
               <TextBlock Text="{DynamicResource Str.Dialog.RunTask.RunElevated}"
                          FontSize="12"
                          Foreground="{DynamicResource CseTitleTextForegroundBrush}"

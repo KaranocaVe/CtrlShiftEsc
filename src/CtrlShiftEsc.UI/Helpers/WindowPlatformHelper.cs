@@ -37,10 +37,13 @@ public static class WindowPlatformHelper
     }
 
     private const int GwlStyle = -16;
+    private const int GwlExStyle = -20;
     private const int GclStyle = -26;
     private const nint CsDropShadow = 0x00020000;
     private const nint WsMaximizeBox = 0x00010000;
     private const nint WsMinimizeBox = 0x00020000;
+    private const nint WsExDlgModalFrame = 0x00000001;
+    private const uint WmSetIcon = 0x0080;
     private const uint SwpNoMove = 0x0002;
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoZOrder = 0x0004;
@@ -71,6 +74,9 @@ public static class WindowPlatformHelper
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern nint SendMessageW(nint hWnd, uint msg, nint wParam, nint lParam);
 
     /// <summary>
     /// On Windows 11, opts Avalonia popup windows (ContextMenu, MenuFlyout, ComboBox, ToolTip) into
@@ -119,31 +125,51 @@ public static class WindowPlatformHelper
     /// Also aligns Dark-mode dialog title bars to the #2B2B2B dialog surface on Windows 11.
     /// Safe to invoke either during construction or from <see cref="Window.OnOpened"/>.
     /// </summary>
-    public static void DisableMinimizeMaximizeButtons(Window window)
+    public static void DisableMinimizeMaximizeButtons(Window window, bool showTitleIcon = true)
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
 
-        static bool TryStrip(Window w)
+        bool TryStrip(Window w)
         {
             if (w.TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != nint.Zero)
             {
+                bool frameChanged = false;
                 nint style = GetWindowLongPtr64(hwnd, GwlStyle);
                 nint updated = style & ~(WsMinimizeBox | WsMaximizeBox);
                 if (updated != style)
                 {
                     _ = SetWindowLongPtr64(hwnd, GwlStyle, updated);
+                    frameChanged = true;
+                }
+
+                if (!showTitleIcon)
+                {
+                    nint exStyle = GetWindowLongPtr64(hwnd, GwlExStyle);
+                    if ((exStyle & WsExDlgModalFrame) == 0)
+                    {
+                        _ = SetWindowLongPtr64(hwnd, GwlExStyle, exStyle | WsExDlgModalFrame);
+                        frameChanged = true;
+                    }
+
+                    _ = SendMessageW(hwnd, WmSetIcon, 0, nint.Zero);
+                    _ = SendMessageW(hwnd, WmSetIcon, 1, nint.Zero);
+                }
+
+                if (frameChanged)
+                {
                     _ = SetWindowPos(hwnd, nint.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpFrameChanged);
                 }
 
-                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && w.ActualThemeVariant == ThemeVariant.Dark)
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
                 {
-                    int dark = 1;
+                    bool isDark = w.ActualThemeVariant == ThemeVariant.Dark;
+                    int dark = isDark ? 1 : 0;
                     _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
-                    // COLORREF 0x00BBGGRR for #2B2B2B dialog surface
-                    int captionColor = 0x002B2B2B;
+                    // COLORREF 0x00BBGGRR: #2B2B2B Dark dialog surface vs #FFFFFF Light dialog surface
+                    int captionColor = isDark ? 0x002B2B2B : 0x00FFFFFF;
                     _ = DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref captionColor, sizeof(int));
                 }
 
@@ -162,14 +188,14 @@ public static class WindowPlatformHelper
     /// <summary>
     /// Applies authentic Windows 11 dialog chrome when running on macOS/Linux in Windows 11 chrome mode:
     /// strips native macOS traffic-light bars and renders a crisp 32 DIP Win11 dialog title bar
-    /// (16x16 app icon, 12px title, single 46x28 Close button, and drag-to-move). On Windows or
+    /// (optional 16x16 app icon, 12px title, single 46x28 Close button, and drag-to-move). On Windows or
     /// Native chrome mode, preserves the OS dialog title bar (with Min/Max stripped on Windows).
     /// </summary>
-    public static void ApplyDialogChrome(Window dialog, bool useCustomWin11Chrome)
+    public static void ApplyDialogChrome(Window dialog, bool useCustomWin11Chrome, bool showTitleIcon = true, IImage? customTitleIcon = null)
     {
         if (OperatingSystem.IsWindows() || !useCustomWin11Chrome)
         {
-            DisableMinimizeMaximizeButtons(dialog);
+            DisableMinimizeMaximizeButtons(dialog, showTitleIcon);
             return;
         }
 
@@ -202,14 +228,26 @@ public static class WindowPlatformHelper
             IsHitTestVisible = false,
         };
 
-        var icon = new Image
+        if (showTitleIcon)
         {
-            Width = 16,
-            Height = 12,
-            Stretch = Stretch.Uniform,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        icon.Bind(Image.SourceProperty, dialog.GetResourceObservable("CseAppIconImage"));
+            var icon = new Image
+            {
+                Width = 16,
+                Height = customTitleIcon is not null ? 16 : 12,
+                Stretch = Stretch.Uniform,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            if (customTitleIcon is not null)
+            {
+                icon.Source = customTitleIcon;
+            }
+            else
+            {
+                icon.Bind(Image.SourceProperty, dialog.GetResourceObservable("CseAppIconImage"));
+            }
+
+            leftStack.Children.Add(icon);
+        }
 
         var titleText = new TextBlock
         {
@@ -222,7 +260,6 @@ public static class WindowPlatformHelper
         titleText.Bind(TextBlock.ForegroundProperty, dialog.GetResourceObservable("CseTitleTextForegroundBrush"));
         titleText.Bind(TextBlock.TextProperty, dialog.GetObservable(Window.TitleProperty));
 
-        leftStack.Children.Add(icon);
         leftStack.Children.Add(titleText);
 
         var closeCross = new Avalonia.Controls.Shapes.Path
@@ -249,6 +286,17 @@ public static class WindowPlatformHelper
         closeBtn.Classes.Add("caption-close");
         closeCross.Bind(Shape.StrokeProperty, closeBtn.GetObservable(Button.ForegroundProperty));
         closeBtn.Click += (_, _) => dialog.Close();
+
+        dialog.Activated += (_, _) =>
+        {
+            dialog.Classes.Remove("inactive");
+            leftStack.Opacity = 1.0;
+        };
+        dialog.Deactivated += (_, _) =>
+        {
+            dialog.Classes.Add("inactive");
+            leftStack.Opacity = 0.45;
+        };
 
         Grid.SetColumn(leftStack, 0);
         Grid.SetColumn(closeBtn, 1);
@@ -280,6 +328,18 @@ public static class WindowPlatformHelper
         }
 
         shellBorder.Child = rootGrid;
+
+        if (dialog.CanResize)
+        {
+            dialog.Content = null;
+            var resizeHost = new Panel();
+            resizeHost.Children.Add(shellBorder);
+            dialog.Content = resizeHost;
+            _ = AttachBorderOnlyResizeHandles(
+                dialog,
+                resizeHost,
+                () => dialog.CanResize && dialog.WindowState == WindowState.Normal);
+        }
     }
 
     /// <summary>

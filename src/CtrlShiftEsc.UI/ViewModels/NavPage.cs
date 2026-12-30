@@ -26,9 +26,17 @@ public sealed record ConfirmDialogRequest(
     string ConfirmButtonText,
     bool IsDestructive = false,
     string? CheckBoxText = null,
-    bool RequireCheckBoxToConfirm = false);
+    bool RequireCheckBoxToConfirm = false,
+    bool ShowCancelButton = true);
 
 public sealed record ConfirmDialogResult(bool Confirmed, bool CheckBoxChecked);
+
+public sealed record SelectColumnEntry(
+    string Key,
+    string Label,
+    bool IsChecked,
+    bool IsMandatory = false,
+    bool DefaultChecked = true);
 
 public interface IUiInteractionHost
 {
@@ -49,6 +57,8 @@ public interface IUiInteractionHost
     void OpenProcessPropertiesDialog(ProcessInfo process);
     Task<ConfirmDialogResult> ShowConfirmDialogAsync(ConfirmDialogRequest request);
     Task<ulong?> ShowAffinityDialogAsync(ProcessInfo process, uint logicalCores);
+    Task<Dictionary<string, bool>?> ShowSelectColumnsDialogAsync(IReadOnlyList<SelectColumnEntry> columns) =>
+        Task.FromResult<Dictionary<string, bool>?>(null);
     Task CopyToClipboardAsync(string text, string? feedbackMessage = null);
     void NotifySettingsApplied();
     void ClearThemeOverride() { }

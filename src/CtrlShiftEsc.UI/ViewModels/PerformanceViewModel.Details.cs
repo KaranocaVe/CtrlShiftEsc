@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
+using Avalonia.Threading;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Helpers;
@@ -14,9 +16,11 @@ namespace CtrlShiftEsc.UI.ViewModels;
 public sealed partial class PerformanceViewModel
 {
     private static readonly Lazy<ulong?> WindowsPhysicalInstalledMemoryBytes = new(QueryWindowsPhysicalInstalledMemoryBytes);
-    private readonly Dictionary<int, ulong?> _windowsPhysicalDiskBytesCache = [];
-    private Dictionary<string, (string DnsSuffix, long? LinkLocalScopeId)>? _windowsNetMetaCache;
+    private readonly ConcurrentDictionary<int, ulong?> _windowsPhysicalDiskBytesCache = new();
+    private readonly ConcurrentDictionary<int, byte> _windowsPhysicalDiskPending = new();
+    private volatile Dictionary<string, (string DnsSuffix, long? LinkLocalScopeId)>? _windowsNetMetaCache;
     private long _windowsNetMetaUpdatedMs;
+    private int _windowsNetMetaRefreshing;
 
     private const uint FileShareReadWrite = 0x00000001 | 0x00000002;
     private const uint OpenExistingDisposition = 3;
@@ -82,46 +86,64 @@ public sealed partial class PerformanceViewModel
             return cached;
         }
 
-        ulong? result = null;
-        try
+        if (_windowsPhysicalDiskPending.TryAdd(diskIndex, 1))
         {
-            // IOCTL_DISK_GET_DRIVE_GEOMETRY_EX uses FILE_ANY_ACCESS so dwDesiredAccess=0 succeeds even unprivileged.
-            nint handle = CreateFileW(
-                $@"\\.\PhysicalDrive{diskIndex}",
-                0,
-                FileShareReadWrite,
-                0,
-                OpenExistingDisposition,
-                0,
-                0);
-            if (handle != 0 && handle != -1)
+            _ = Task.Run(() =>
             {
+                ulong? result = null;
                 try
                 {
-                    var buffer = new byte[64];
-                    if (DeviceIoControl(handle, IoctlDiskGetDriveGeometryEx, 0, 0, buffer, (uint)buffer.Length, out uint returned, 0) &&
-                        returned >= 32)
+                    // IOCTL_DISK_GET_DRIVE_GEOMETRY_EX uses FILE_ANY_ACCESS so dwDesiredAccess=0 succeeds even unprivileged.
+                    nint handle = CreateFileW(
+                        $@"\\.\PhysicalDrive{diskIndex}",
+                        0,
+                        FileShareReadWrite,
+                        0,
+                        OpenExistingDisposition,
+                        0,
+                        0);
+                    if (handle != 0 && handle != -1)
                     {
-                        long diskSize = BitConverter.ToInt64(buffer, 24);
-                        if (diskSize > 0)
+                        try
                         {
-                            result = (ulong)diskSize;
+                            var buffer = new byte[64];
+                            if (DeviceIoControl(handle, IoctlDiskGetDriveGeometryEx, 0, 0, buffer, (uint)buffer.Length, out uint returned, 0) &&
+                                returned >= 32)
+                            {
+                                long diskSize = BitConverter.ToInt64(buffer, 24);
+                                if (diskSize > 0)
+                                {
+                                    result = (ulong)diskSize;
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            _ = CloseHandle(handle);
                         }
                     }
                 }
-                finally
+                catch
                 {
-                    _ = CloseHandle(handle);
+                    result = null;
                 }
-            }
-        }
-        catch
-        {
-            result = null;
+
+                _windowsPhysicalDiskBytesCache[diskIndex] = result;
+                _windowsPhysicalDiskPending.TryRemove(diskIndex, out _);
+                if (result.HasValue)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (_isPageActive && IsDiskSelected)
+                        {
+                            RefreshDetailPane();
+                        }
+                    });
+                }
+            });
         }
 
-        _windowsPhysicalDiskBytesCache[diskIndex] = result;
-        return result;
+        return null;
     }
 
     private static ulong? QueryWindowsPhysicalInstalledMemoryBytes()
@@ -151,53 +173,72 @@ public sealed partial class PerformanceViewModel
         }
 
         long nowMs = Environment.TickCount64;
-        if (_windowsNetMetaCache is null || nowMs - _windowsNetMetaUpdatedMs > 30_000)
+        Dictionary<string, (string DnsSuffix, long? LinkLocalScopeId)>? cache = _windowsNetMetaCache;
+        if ((cache is null || nowMs - Volatile.Read(ref _windowsNetMetaUpdatedMs) > 30_000) &&
+            Interlocked.CompareExchange(ref _windowsNetMetaRefreshing, 1, 0) == 0)
         {
-            var fresh = new Dictionary<string, (string DnsSuffix, long? LinkLocalScopeId)>(StringComparer.OrdinalIgnoreCase);
-            try
+            _ = Task.Run(() =>
             {
-                foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+                try
                 {
-                    IPInterfaceProperties props = ni.GetIPProperties();
-                    string dns = props.DnsSuffix?.Trim() ?? string.Empty;
-                    long? scopeId = null;
-                    foreach (UnicastIPAddressInformation ua in props.UnicastAddresses)
+                    var fresh = new Dictionary<string, (string DnsSuffix, long? LinkLocalScopeId)>(StringComparer.OrdinalIgnoreCase);
+                    foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
                     {
-                        if (ua.Address.AddressFamily == AddressFamily.InterNetworkV6 && ua.Address.IsIPv6LinkLocal && ua.Address.ScopeId > 0)
+                        IPInterfaceProperties props = ni.GetIPProperties();
+                        string dns = props.DnsSuffix?.Trim() ?? string.Empty;
+                        long? scopeId = null;
+                        foreach (UnicastIPAddressInformation ua in props.UnicastAddresses)
                         {
-                            scopeId = ua.Address.ScopeId;
-                            break;
+                            if (ua.Address.AddressFamily == AddressFamily.InterNetworkV6 && ua.Address.IsIPv6LinkLocal && ua.Address.ScopeId > 0)
+                            {
+                                scopeId = ua.Address.ScopeId;
+                                break;
+                            }
+                        }
+
+                        if (!string.IsNullOrEmpty(ni.Name))
+                        {
+                            fresh[ni.Name] = (dns, scopeId);
+                        }
+
+                        if (!string.IsNullOrEmpty(ni.Description))
+                        {
+                            fresh[ni.Description] = (dns, scopeId);
                         }
                     }
 
-                    if (!string.IsNullOrEmpty(ni.Name))
+                    _windowsNetMetaCache = fresh;
+                    Volatile.Write(ref _windowsNetMetaUpdatedMs, Environment.TickCount64);
+                    Dispatcher.UIThread.Post(() =>
                     {
-                        fresh[ni.Name] = (dns, scopeId);
-                    }
-
-                    if (!string.IsNullOrEmpty(ni.Description))
-                    {
-                        fresh[ni.Description] = (dns, scopeId);
-                    }
+                        if (_isPageActive && IsNetworkSelected)
+                        {
+                            RefreshDetailPane();
+                        }
+                    });
                 }
-            }
-            catch
+                catch
+                {
+                    // Ignore transient NIC enumeration errors.
+                }
+                finally
+                {
+                    Volatile.Write(ref _windowsNetMetaRefreshing, 0);
+                }
+            });
+        }
+
+        if (cache is not null)
+        {
+            if (!string.IsNullOrEmpty(name) && cache.TryGetValue(name, out var byName))
             {
-                // Ignore transient NIC enumeration errors.
+                return byName;
             }
 
-            _windowsNetMetaCache = fresh;
-            _windowsNetMetaUpdatedMs = nowMs;
-        }
-
-        if (!string.IsNullOrEmpty(name) && _windowsNetMetaCache.TryGetValue(name, out var byName))
-        {
-            return byName;
-        }
-
-        if (!string.IsNullOrEmpty(description) && _windowsNetMetaCache.TryGetValue(description, out var byDesc))
-        {
-            return byDesc;
+            if (!string.IsNullOrEmpty(description) && cache.TryGetValue(description, out var byDesc))
+            {
+                return byDesc;
+            }
         }
 
         return (string.Empty, null);

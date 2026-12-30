@@ -41,6 +41,7 @@
   <sys:String x:Key="Str.Cmd.EfficiencyMode">Mode Efficacité</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">Voir plus</sys:String>
   <sys:String x:Key="Str.Cmd.View">Affichage</sys:String>
+  <sys:String x:Key="Str.Cmd.PerfView">Affichage</sys:String>
   <sys:String x:Key="Str.Cmd.GroupByType">Regrouper par type</sys:String>
   <sys:String x:Key="Str.Cmd.Expand">Développer</sys:String>
   <sys:String x:Key="Str.Cmd.Collapse">Réduire</sys:String>
@@ -70,14 +71,17 @@
   <sys:String x:Key="Str.Cmd.SignOff">Fermer la session</sys:String>
   <sys:String x:Key="Str.Cmd.SelectColumns">Sélectionner des colonnes…</sys:String>
   <sys:String x:Key="Str.Cmd.Start">Démarrer</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceStart">Démarrer</sys:String>
   <sys:String x:Key="Str.Cmd.Stop">Arrêter</sys:String>
   <sys:String x:Key="Str.Cmd.Restart">Redémarrer</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceRestart">Redémarrer</sys:String>
   <sys:String x:Key="Str.Cmd.Reload">Recharger</sys:String>
   <sys:String x:Key="Str.Cmd.OpenServices">Ouvrir les services</sys:String>
   <sys:String x:Key="Str.Cmd.SwitchTo">Basculer vers</sys:String>
   <sys:String x:Key="Str.Cmd.BringToFront">Mettre au premier plan</sys:String>
   <sys:String x:Key="Str.Cmd.OpenFileLocation">Ouvrir l'emplacement du fichier</sys:String>
   <sys:String x:Key="Str.Cmd.Properties">Propriétés</sys:String>
+  <sys:String x:Key="Str.Cmd.FileProperties">Propriétés du fichier</sys:String>
   <sys:String x:Key="Str.Cmd.SearchOnline">Rechercher en ligne</sys:String>
   <sys:String x:Key="Str.Cmd.GoToDetails">Accéder aux détails</sys:String>
   <sys:String x:Key="Str.Cmd.GoToServices">Accéder au(x) service(s)</sys:String>
@@ -412,7 +416,7 @@
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">Ne plus me demander</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">Créer une tâche</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.Body">Entrez le nom d'un programme, dossier, document ou ressource Internet, et CtrlShiftEsc l'ouvrira pour vous.</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">Entrez le nom d'un programme, dossier, document ou ressource Internet, et Windows l'ouvrira pour vous.</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">Ouvrir :</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.RunElevated">Créez cette tâche avec les privilèges d'administration.</sys:String>
 
@@ -433,9 +437,11 @@
   <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">Toutes les préférences, les colonnes visibles et les dimensions de fenêtre seront réinitialisées aux valeurs par défaut. Les éléments de démarrage du système ne seront pas modifiés.</sys:String>
 
   <sys:String x:Key="Str.Dialog.SelectColumns.Title">Sélectionner des colonnes</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Desc">Sélectionnez les colonnes qui apparaîtront dans l'onglet Détails du Gestionnaire des tâches.</sys:String>
   <sys:String x:Key="Str.Dialog.SelectColumns.Reset">Réinitialiser les colonnes par défaut</sys:String>
 
   <sys:String x:Key="Str.Dialog.Affinity.Title">Affinité du processeur</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.Prompt">Quels processeurs sont autorisés à exécuter {0} ?</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;Tous les processeurs&gt;</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">Le noyau XNU de macOS n'expose pas d'ancrage déterministe d'affinité processeur par cœur aux processus en espace utilisateur.</sys:String>
 

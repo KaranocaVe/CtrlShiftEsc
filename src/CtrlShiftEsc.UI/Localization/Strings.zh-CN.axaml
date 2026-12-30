@@ -41,6 +41,7 @@
   <sys:String x:Key="Str.Cmd.EfficiencyMode">效率模式</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">查看更多</sys:String>
   <sys:String x:Key="Str.Cmd.View">视图</sys:String>
+  <sys:String x:Key="Str.Cmd.PerfView">查看</sys:String>
   <sys:String x:Key="Str.Cmd.GroupByType">按类型分组</sys:String>
   <sys:String x:Key="Str.Cmd.Expand">展开</sys:String>
   <sys:String x:Key="Str.Cmd.Collapse">折叠</sys:String>
@@ -70,14 +71,17 @@
   <sys:String x:Key="Str.Cmd.SignOff">注销</sys:String>
   <sys:String x:Key="Str.Cmd.SelectColumns">选择列…</sys:String>
   <sys:String x:Key="Str.Cmd.Start">启动</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceStart">开始</sys:String>
   <sys:String x:Key="Str.Cmd.Stop">停止</sys:String>
   <sys:String x:Key="Str.Cmd.Restart">重启</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceRestart">重新启动</sys:String>
   <sys:String x:Key="Str.Cmd.Reload">重新加载</sys:String>
   <sys:String x:Key="Str.Cmd.OpenServices">打开服务</sys:String>
   <sys:String x:Key="Str.Cmd.SwitchTo">切换至</sys:String>
   <sys:String x:Key="Str.Cmd.BringToFront">置于顶层</sys:String>
   <sys:String x:Key="Str.Cmd.OpenFileLocation">打开文件所在的位置</sys:String>
   <sys:String x:Key="Str.Cmd.Properties">属性</sys:String>
+  <sys:String x:Key="Str.Cmd.FileProperties">文件属性</sys:String>
   <sys:String x:Key="Str.Cmd.SearchOnline">在线搜索</sys:String>
   <sys:String x:Key="Str.Cmd.GoToDetails">转到详细信息</sys:String>
   <sys:String x:Key="Str.Cmd.GoToServices">转到服务</sys:String>
@@ -137,7 +141,7 @@
   <sys:String x:Key="Str.Col.BasePriority">基本优先级</sys:String>
   <sys:String x:Key="Str.Col.Elevated">已提升权限</sys:String>
   <sys:String x:Key="Str.Col.WorkingSet">工作集 (内存)</sys:String>
-  <sys:String x:Key="Str.Col.PrivateMemory">内存 (活动专用)</sys:String>
+  <sys:String x:Key="Str.Col.PrivateMemory">内存(活动专用工作集)</sys:String>
   <sys:String x:Key="Str.Col.VirtualSize">虚拟内存大小</sys:String>
   <sys:String x:Key="Str.Col.DiskIo">磁盘 I/O</sys:String>
   <sys:String x:Key="Str.Col.DiskRead">磁盘读取</sys:String>
@@ -167,7 +171,7 @@
   <sys:String x:Key="Str.Perf.Gpu">GPU</sys:String>
   <sys:String x:Key="Str.Perf.Npu">NPU</sys:String>
 
-  <sys:String x:Key="Str.Perf.PercentUtilization">利用率 (%)</sys:String>
+  <sys:String x:Key="Str.Perf.PercentUtilization">利用率 %</sys:String>
   <sys:String x:Key="Str.Perf.PercentUtilization60s">60 秒内的利用率 %</sys:String>
   <sys:String x:Key="Str.Perf.MemoryUsage">内存使用量</sys:String>
   <sys:String x:Key="Str.Perf.MemoryComposition">内存组合</sys:String>
@@ -412,7 +416,7 @@
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">不再询问</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">新建任务</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.Body">键入程序、文件夹、文档或 Internet 资源的名称，CtrlShiftEsc 将为你打开它。</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">Windows 将根据你所键入的名称，为你打开相应的程序、文件夹、文档或 Internet 资源。</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">打开(O):</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.RunElevated">以系统管理权限创建此任务。</sys:String>
 
@@ -433,9 +437,11 @@
   <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">所有偏好设置、表格列布局和窗口尺寸将恢复为出厂默认值，系统启动项不会被修改。</sys:String>
 
   <sys:String x:Key="Str.Dialog.SelectColumns.Title">选择列</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Desc">选择将显示在任务管理器的“详细信息”选项卡上的列。</sys:String>
   <sys:String x:Key="Str.Dialog.SelectColumns.Reset">恢复默认列</sys:String>
 
   <sys:String x:Key="Str.Dialog.Affinity.Title">处理器相关性</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.Prompt">允许 {0} 在哪些处理器上运行?</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;所有处理器&gt;</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">macOS XNU 内核不向用户态进程开放确定性的按核心 CPU 亲和性绑定接口。</sys:String>
 

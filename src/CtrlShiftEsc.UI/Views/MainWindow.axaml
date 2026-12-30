@@ -26,10 +26,14 @@
     <Style Selector="Border.window-frame.win-mica-scrim">
       <Setter Property="Background" Value="{DynamicResource CseWindowsMicaScrimBrush}" />
     </Style>
+    <Style Selector="Window.inactive Border.window-frame.win-mica-scrim">
+      <Setter Property="Background" Value="{DynamicResource CseWindowsInactiveMicaBrush}" />
+    </Style>
     <Style Selector="Border.window-frame.win11-chrome">
       <Setter Property="Background" Value="{DynamicResource CseMicaBackdropBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource CseWindowBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="ClipToBounds" Value="True" />
     </Style>
@@ -47,11 +51,13 @@
           Classes="window-frame"
           Classes.win11-chrome="{Binding UseCustomWin11Chrome}"
           Classes.maximized="{Binding IsMaximized}">
-    <Grid RowDefinitions="51.5,*">
+    <Grid RowDefinitions="Auto,*">
 
-    <!-- ===================== INTEGRATED WIN11 25H2 TITLE BAR (51.5 DIP + 0.5px DWM top = 52 DIP) ===================== -->
+    <!-- ===================== INTEGRATED WIN11 25H2 TITLE BAR (51.5 DIP + 0.5px DWM top = 52 DIP, hidden in Graph Summary View) ===================== -->
     <Panel Grid.Row="0"
            x:Name="TitleBarGrid"
+           Height="51.5"
+           IsVisible="{Binding !IsGraphSummaryView}"
            Background="Transparent"
            PointerPressed="OnTitleBarPointerPressed">
 
@@ -64,19 +70,20 @@
           <!-- Minimal-mode Hamburger button (ONLY visible when < 540 DIP) -->
           <Button Classes="nav-toggle"
                   Margin="4,0,0,0"
+                  Opacity="{Binding TitleTextOpacity}"
                   IsVisible="{Binding IsNavMinimalMode}"
                   Command="{Binding ToggleNavPaneCommand}"
                   ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
             <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="15" Height="10" />
           </Button>
 
-          <!-- App Icon (native Taskmgr.exe icon on Windows at runtime; shared clean-room MIT waveform card on macOS/Linux) -->
+          <!-- App Icon (native Taskmgr.exe icon on Windows at runtime; shared clean-room MIT waveform card on macOS/Linux; stays 100% opaque when unfocused matching Win11) -->
           <Image Source="{DynamicResource CseAppIconImage}"
                  Width="16"
                  Height="16"
                  Stretch="Uniform"
                  VerticalAlignment="Center"
-                 Margin="15,-6,25,0"
+                 Margin="{Binding AppIconMargin}"
                  IsHitTestVisible="False" />
 
           <!-- App Title: 12px Regular @ x=56, trims cleanly at 480 DIP minimum width, dims when window is inactive -->
@@ -122,22 +129,22 @@
                        Classes="search-input"
                        Text="{Binding SearchQuery, Mode=TwoWay}"
                        PlaceholderText="{Binding SearchPlaceholder}"
-                       IsEnabled="{Binding IsSearchEnabled}"
-                       Padding="0,3.5,4,6.5" />
+                       IsEnabled="{Binding IsSearchEnabled}" />
 
               <Button Grid.Column="2"
                       x:Name="ClearSearchButton"
                       Classes="icon-btn"
+                      Foreground="{DynamicResource CseTextSecondaryBrush}"
                       Width="28" Height="28"
                       MinWidth="28" MinHeight="28"
                       Margin="0,0,5,0"
                       VerticalAlignment="Center"
                       Click="OnClearSearchClick"
-                      IsVisible="{Binding SearchQuery, Converter={x:Static helpers:UiConverters.StringNotEmpty}}"
+                      IsVisible="{Binding HasSearchTextOrPreedit}"
                       ToolTip.Tip="{DynamicResource Str.App.ClearSearch}">
                 <Canvas Width="9" Height="9" UseLayoutRounding="True" IsHitTestVisible="False">
                   <Path Data="M 0.5,0.5 L 8.5,8.5 M 8.5,0.5 L 0.5,8.5"
-                        Stroke="{DynamicResource CseTextSecondaryBrush}"
+                        Stroke="{Binding $parent[Button].Foreground}"
                         StrokeThickness="1"
                         StrokeLineCap="Flat" />
                 </Canvas>
@@ -169,7 +176,6 @@
           <!-- Pixel-exact Windows 11 46x32 top-aligned caption buttons (Windows seamless Mica & macOS/Linux Windows11 chrome) -->
           <StackPanel Orientation="Horizontal"
                       VerticalAlignment="Top"
-                      Margin="0,0,0.5,0"
                       UseLayoutRounding="True"
                       IsVisible="{Binding ShowWin11CaptionButtons}">
             <!-- Minimize -->
@@ -226,10 +232,11 @@
     <!-- ===================== NAVIGATION RAIL + PAGE CONTENT HOST ===================== -->
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
 
-      <!-- ADAPTIVE WIN11 25H2 NAVIGATION RAIL (48px compact default / 240px expanded / 0px minimal) -->
+      <!-- ADAPTIVE WIN11 25H2 NAVIGATION RAIL (48px compact default / 240px expanded / 0px minimal, hidden in Graph Summary View) -->
       <Border x:Name="PersistentNavRailBorder"
               Grid.Column="0"
               Classes="nav-rail-persistent"
+              IsVisible="{Binding !IsGraphSummaryView}"
               Width="{Binding NavPaneWidth}"
               ClipToBounds="True">
         <controls:NavRailView x:Name="PersistentNavRail"
@@ -241,7 +248,10 @@
       <Panel Grid.Column="1">
 
         <!-- Standard 7 Data Pages inside Opaque Top-Left Rounded Content Layer (#FFFFFF Light / #191919 Dark) -->
-        <Border Classes="content-layer" IsVisible="{Binding !IsSettingsSelected}">
+        <Border Classes="content-layer"
+                Classes.minimal="{Binding IsNavMinimalMode}"
+                Classes.graph-summary="{Binding IsGraphSummaryView}"
+                IsVisible="{Binding !IsSettingsSelected}">
           <Grid RowDefinitions="Auto,*">
 
             <!-- Dismissible Inline Fluent InfoBar Banner -->
@@ -290,6 +300,7 @@
           <Panel>
             <Border CornerRadius="0,8,0,0" ClipToBounds="True">
               <controls:NavRailView x:Name="OverlayNavRail"
+                                    IsOverlayRail="True"
                                     ShowLabels="True"
                                     ShowHamburger="True" />
             </Border>

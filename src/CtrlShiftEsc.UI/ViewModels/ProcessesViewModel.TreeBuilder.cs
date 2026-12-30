@@ -132,12 +132,33 @@ public sealed partial class ProcessesViewModel
 
         ReconcileCollection(desired);
 
-        // Restore selection stably
+        // Restore selection stably (including when a child row's parent group collapses
+        // or a 2-process group shrinks to a single standalone process row).
         if (prevKey is not null)
         {
             ProcessRowViewModel? restored = Rows.FirstOrDefault(r =>
                 (prevPid != 0 && r.Pid == prevPid && r.StartTimeNs == prevStart) ||
                 string.Equals(r.RowKey, prevKey, StringComparison.Ordinal));
+            if (restored is null && prevPid != 0)
+            {
+                restored = Rows.FirstOrDefault(r =>
+                    r.GroupMembers is { Count: > 0 } members &&
+                    members.Any(m => m.Pid == prevPid && m.StartTimeNs == prevStart));
+            }
+            if (restored is null && prevKey.StartsWith("group:", StringComparison.Ordinal))
+            {
+                int secondColon = prevKey.IndexOf(':', 6);
+                if (secondColon > 0 && secondColon + 1 < prevKey.Length)
+                {
+                    string prevGroupKey = prevKey[(secondColon + 1)..];
+                    restored = Rows.FirstOrDefault(r =>
+                        r.RawProcess is { } rp &&
+                        string.Equals(
+                            !string.IsNullOrWhiteSpace(rp.GroupKey) ? rp.GroupKey : rp.DisplayName,
+                            prevGroupKey,
+                            StringComparison.OrdinalIgnoreCase));
+                }
+            }
             if (!ReferenceEquals(SelectedRow, restored))
             {
                 SelectedRow = restored;
@@ -319,11 +340,9 @@ public sealed partial class ProcessesViewModel
         row.IsEfficiencyMode = members.All(m => m.EfficiencyMode.IsAvailable && m.EfficiencyMode.Value);
         row.IsSuspended = members.All(m => m.Status is ProcessStatus.Suspended or ProcessStatus.Stopped);
         row.IsCritical = members.Any(PlatformFormatter.IsCriticalProcess);
-        row.StatusText = row.IsSuspended
-            ? LocalizationService.Instance.GetString("Str.Status.Suspended", "Suspended")
-            : row.IsEfficiencyMode
-                ? LocalizationService.Instance.GetString("Str.Status.EfficiencyMode", "Efficiency mode")
-                : string.Empty;
+        // Win11 25H2: group rows show right-aligned icon badges only (green double-leaf for Efficiency mode,
+        // amber pause badge for Suspended) without text clutter.
+        row.StatusText = string.Empty;
 
         double sumCpu = 0;
         bool anyCpu = false;
@@ -454,11 +473,11 @@ public sealed partial class ProcessesViewModel
         row.IsEfficiencyMode = proc.EfficiencyMode.IsAvailable && proc.EfficiencyMode.Value;
         row.IsSuspended = proc.Status is ProcessStatus.Suspended or ProcessStatus.Stopped;
         row.IsCritical = PlatformFormatter.IsCriticalProcess(proc);
+        // Win11 25H2: leaf rows show "Suspended" text alongside the pause badge, while Efficiency mode
+        // renders solely as the right-aligned green double-leaf badge (with tooltip).
         row.StatusText = row.IsSuspended
             ? LocalizationService.Instance.GetString("Str.Status.Suspended", "Suspended")
-            : row.IsEfficiencyMode
-                ? LocalizationService.Instance.GetString("Str.Status.EfficiencyMode", "Efficiency mode")
-                : string.Empty;
+            : string.Empty;
 
         MetricValue<double> disk = (proc.DiskReadBytesPerSec.IsAvailable || proc.DiskWriteBytesPerSec.IsAvailable)
             ? MetricValue<double>.Available(

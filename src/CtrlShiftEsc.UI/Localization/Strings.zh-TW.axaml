@@ -41,6 +41,7 @@
   <sys:String x:Key="Str.Cmd.EfficiencyMode">效率模式</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">查看更多</sys:String>
   <sys:String x:Key="Str.Cmd.View">檢視</sys:String>
+  <sys:String x:Key="Str.Cmd.PerfView">檢視</sys:String>
   <sys:String x:Key="Str.Cmd.GroupByType">依類型分組</sys:String>
   <sys:String x:Key="Str.Cmd.Expand">展開</sys:String>
   <sys:String x:Key="Str.Cmd.Collapse">摺疊</sys:String>
@@ -70,14 +71,17 @@
   <sys:String x:Key="Str.Cmd.SignOff">登出</sys:String>
   <sys:String x:Key="Str.Cmd.SelectColumns">選取欄位…</sys:String>
   <sys:String x:Key="Str.Cmd.Start">啟動</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceStart">開始</sys:String>
   <sys:String x:Key="Str.Cmd.Stop">停止</sys:String>
   <sys:String x:Key="Str.Cmd.Restart">重新啟動</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceRestart">重新啟動</sys:String>
   <sys:String x:Key="Str.Cmd.Reload">重新載入</sys:String>
   <sys:String x:Key="Str.Cmd.OpenServices">開啟服務</sys:String>
   <sys:String x:Key="Str.Cmd.SwitchTo">切換至</sys:String>
   <sys:String x:Key="Str.Cmd.BringToFront">移至最前面</sys:String>
   <sys:String x:Key="Str.Cmd.OpenFileLocation">開啟檔案位置</sys:String>
   <sys:String x:Key="Str.Cmd.Properties">內容</sys:String>
+  <sys:String x:Key="Str.Cmd.FileProperties">檔案內容</sys:String>
   <sys:String x:Key="Str.Cmd.SearchOnline">線上搜尋</sys:String>
   <sys:String x:Key="Str.Cmd.GoToDetails">移至詳細資料</sys:String>
   <sys:String x:Key="Str.Cmd.GoToServices">移至服務</sys:String>
@@ -412,7 +416,7 @@
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">不要再詢問我</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">建立新工作</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.Body">輸入程式、資料夾、文件或網際網路資源名稱，CtrlShiftEsc 會為您開啟。</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">輸入程式、資料夾、文件或網際網路資源名稱，Windows 會為您開啟。</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">開啟:</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.RunElevated">以系統管理員權限建立此工作。</sys:String>
 
@@ -433,9 +437,11 @@
   <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">所有偏好設定、顯示欄位及視窗範圍都會重設為出廠預設值。作業系統啟動項目不會受到修改。</sys:String>
 
   <sys:String x:Key="Str.Dialog.SelectColumns.Title">選取欄位</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Desc">選取將顯示於工作管理員 [詳細資料] 索引標籤上的欄位。</sys:String>
   <sys:String x:Key="Str.Dialog.SelectColumns.Reset">重設為預設欄位</sys:String>
 
   <sys:String x:Key="Str.Dialog.Affinity.Title">處理器親和性</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.Prompt">要允許 {0} 在哪些處理器上執行?</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;所有處理器&gt;</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">macOS XNU 核心未向使用者空間處理程序公開確定性的個別核心 CPU 親和性釘選機制。</sys:String>
 

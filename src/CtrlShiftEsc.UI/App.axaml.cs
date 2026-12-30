@@ -40,15 +40,37 @@ public partial class App : Application
     private NativeMenuItem? _trayExitItem;
     private bool _ownsClient;
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TopLevel, object> ScalingHookedTopLevels = new();
+
+    private static void UpdateTopLevelHairlineThickness(TopLevel topLevel)
+    {
+        double scale = Math.Max(1.0, topLevel.RenderScaling);
+        double px = 1.0 / scale;
+        topLevel.Resources["CseHairlineThickness"] = new Thickness(px);
+        topLevel.Resources["CseHairlineRightThickness"] = new Thickness(0, 0, px, 0);
+        topLevel.Resources["CseHairlineBottomThickness"] = new Thickness(0, 0, 0, px);
+        topLevel.Resources["CseHairlineHeight"] = px;
+        // Native Win32 Details/Services small icon is 16 physical px (16 DIP @ 100%, 8 DIP @ 200%);
+        // macOS/Linux use crisp 12 DIP small icons.
+        topLevel.Resources["CseSmallIconSize"] = OperatingSystem.IsWindows() ? (16.0 / scale) : 12.0;
+    }
+
     static App()
     {
-        // Enforce grayscale antialiasing on EVERY TopLevel (Windows, Dialogs, and PopupRoot
-        // windows hosting ToolTips, ContextMenus, MenuFlyouts, and ComboBox popups).
+        // Enforce grayscale antialiasing and exact 1-physical-pixel hairlines on EVERY TopLevel
+        // (Windows, Dialogs, and PopupRoot windows hosting ToolTips, ContextMenus, MenuFlyouts, and ComboBox popups).
         Control.LoadedEvent.AddClassHandler<TopLevel>(
             static (topLevel, _) =>
             {
                 topLevel.UseLayoutRounding = true;
                 TextOptions.SetTextRenderingMode(topLevel, TextRenderingMode.Antialias);
+                UpdateTopLevelHairlineThickness(topLevel);
+                if (!ScalingHookedTopLevels.TryGetValue(topLevel, out object? _))
+                {
+                    ScalingHookedTopLevels.Add(topLevel, new object());
+                    topLevel.ScalingChanged += (_, _) => UpdateTopLevelHairlineThickness(topLevel);
+                }
+
                 WindowPlatformHelper.ApplyWindowsPopupRoundedCorners(topLevel);
             },
             Avalonia.Interactivity.RoutingStrategies.Direct,
@@ -68,6 +90,40 @@ public partial class App : Application
                         Avalonia.Controls.Primitives.PopupPositioning.PopupPositionerConstraintAdjustment.SlideY;
                 }
             });
+
+        // Toggle .flyout-open on CommandBar overflow "..." buttons while their MenuFlyout is open,
+        // matching Windows 11's #F6F6F6 active highlight pill behind "...".
+        Button.FlyoutProperty.Changed.AddClassHandler<Button>(
+            static (btn, e) =>
+            {
+                if (e.OldValue is FlyoutBase oldFlyout)
+                {
+                    oldFlyout.Opened -= OnButtonFlyoutOpened;
+                    oldFlyout.Closed -= OnButtonFlyoutClosed;
+                }
+
+                if (e.NewValue is FlyoutBase newFlyout && btn.Classes.Contains("command-more-btn"))
+                {
+                    newFlyout.Opened += OnButtonFlyoutOpened;
+                    newFlyout.Closed += OnButtonFlyoutClosed;
+                }
+            });
+    }
+
+    private static void OnButtonFlyoutOpened(object? sender, EventArgs e)
+    {
+        if (sender is FlyoutBase { Target: Control target })
+        {
+            target.Classes.Add("flyout-open");
+        }
+    }
+
+    private static void OnButtonFlyoutClosed(object? sender, EventArgs e)
+    {
+        if (sender is FlyoutBase { Target: Control target })
+        {
+            target.Classes.Remove("flyout-open");
+        }
     }
 
     public static Func<App, (ICoreClient Client, SettingsService Settings, AppHistoryStore History, AppLaunchOptions Options)>? BootstrapFactory { get; set; }
@@ -99,6 +155,7 @@ public partial class App : Application
             LocalizationService.Instance.LanguageChanged += (_, _) =>
                 ApplyWindowsCultureFonts(LocalizationService.Instance.ResolvedLanguageCode);
             Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
+            Resources["CseSmallIconSize"] = 8.0;
         }
         else if (OperatingSystem.IsMacOS())
         {

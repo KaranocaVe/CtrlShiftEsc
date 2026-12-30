@@ -96,7 +96,17 @@ public sealed partial class PerformanceViewModel : ObservableObject
     public bool IsNetworkSelected => SelectedTile?.Kind == PerformanceSubsystemKind.Network;
     public bool IsGpuSelected => SelectedTile?.Kind == PerformanceSubsystemKind.Gpu;
 
-    [ObservableProperty] private bool _isSummaryView;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMasterDetailSplitter))]
+    private bool _isSummaryView;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMasterDetailSplitter))]
+    [NotifyPropertyChangedFor(nameof(ShowGpuMemoryChartSection))]
+    private bool _isGraphSummaryView;
+
+    public bool ShowMasterDetailSplitter => !IsSummaryView && !IsGraphSummaryView;
+
     [ObservableProperty] private bool _hideSidebarGraphs;
 
     [ObservableProperty]
@@ -285,10 +295,24 @@ public sealed partial class PerformanceViewModel : ObservableObject
     [ObservableProperty] private string _gpuCoreCountText = "—";
     [ObservableProperty] private string _gpuDriverVersionText = "—";
     [ObservableProperty] private string _gpuGraphicsApiText = "—";
-    [ObservableProperty] private bool _gpuHasEngines;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowGpuMultiEngineGrid))]
+    private bool _gpuHasEngines;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowGpuMultiEngineGrid))]
+    private bool _showGpuSingleEngine;
+
+    public bool ShowGpuMultiEngineGrid => GpuHasEngines && !ShowGpuSingleEngine;
+
     [ObservableProperty] private bool _gpuIsUnifiedMemory;
     [ObservableProperty] private bool _gpuIsSleepingD3;
-    [ObservableProperty] private bool _showGpuMemoryChart;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowGpuMemoryChartSection))]
+    private bool _showGpuMemoryChart;
+
+    public bool ShowGpuMemoryChartSection => ShowGpuMemoryChart && !IsGraphSummaryView;
     [ObservableProperty] private string _gpuMemoryChartTitle = "GPU Memory";
     [ObservableProperty] private string _gpuMemoryChartMaxLabel = string.Empty;
     [ObservableProperty] private RingSeries? _activeGpuOverallSeries;
@@ -365,6 +389,35 @@ public sealed partial class PerformanceViewModel : ObservableObject
         }
     }
 
+    partial void OnIsSummaryViewChanged(bool value)
+    {
+        if (value && IsGraphSummaryView)
+        {
+            IsGraphSummaryView = false;
+        }
+    }
+
+    partial void OnIsGraphSummaryViewChanged(bool value)
+    {
+        if (value && IsSummaryView)
+        {
+            IsSummaryView = false;
+        }
+
+        if (_isPageActive)
+        {
+            ChartsUpdated?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    partial void OnShowGpuSingleEngineChanged(bool value)
+    {
+        if (_isPageActive)
+        {
+            ChartsUpdated?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     partial void OnHideSidebarGraphsChanged(bool value)
     {
         if (!_suppressSettingsSync)
@@ -393,6 +446,8 @@ public sealed partial class PerformanceViewModel : ObservableObject
     public void ResetViewState()
     {
         IsSummaryView = false;
+        IsGraphSummaryView = false;
+        ShowGpuSingleEngine = false;
         SyncSettingsFromHost();
         UpdateTimeWindowLabel();
         if (_isPageActive)
@@ -669,11 +724,15 @@ public sealed partial class PerformanceViewModel : ObservableObject
     }
 
     [RelayCommand] private void ExitSummaryView() => IsSummaryView = false;
+    [RelayCommand] private void ExitGraphSummaryView() => IsGraphSummaryView = false;
     [RelayCommand] private void SetGraphOverall() => ShowLogicalProcessors = false;
     [RelayCommand] private void SetGraphLogicalProcessors() => ShowLogicalProcessors = true;
+    [RelayCommand] private void SetGpuMultipleEngines() => ShowGpuSingleEngine = false;
+    [RelayCommand] private void SetGpuSingleEngine() => ShowGpuSingleEngine = true;
     [RelayCommand] private void ToggleLogicalProcessors() => ShowLogicalProcessors = !ShowLogicalProcessors;
     [RelayCommand] private void ToggleKernelTimes() => ShowKernelTimes = !ShowKernelTimes;
     [RelayCommand] private void ToggleSummaryView() => IsSummaryView = !IsSummaryView;
+    [RelayCommand] private void ToggleGraphSummaryView() => IsGraphSummaryView = !IsGraphSummaryView;
     [RelayCommand] private void ToggleHideSidebarGraphs() => HideSidebarGraphs = !HideSidebarGraphs;
 
     [RelayCommand]

@@ -1,0 +1,60 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CtrlShiftEsc.UI.Views.Dialogs.SelectColumnsDialog"
+        Title="{DynamicResource Str.Dialog.SelectColumns.Title}"
+        Width="340"
+        Height="350"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CseDialogSurfaceBackgroundBrush}">
+
+  <Border Classes="winui-dialog-shell">
+    <Grid RowDefinitions="*,Auto">
+      <Border Grid.Row="0" Classes="winui-dialog-body" Padding="14,14,14,12">
+        <Grid RowDefinitions="Auto,*">
+          <TextBlock Grid.Row="0"
+                     Text="{DynamicResource Str.Dialog.SelectColumns.Desc}"
+                     FontFamily="{DynamicResource CseUiFontFamily}"
+                     FontSize="12"
+                     LineHeight="17"
+                     Foreground="{DynamicResource CseTitleTextForegroundBrush}"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,10" />
+          <Border Grid.Row="1"
+                  Background="{DynamicResource CseLayerBrush}"
+                  BorderBrush="{DynamicResource CseDialogListBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="0"
+                  Padding="8,6">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
+              <StackPanel x:Name="ColumnsCheckList" Spacing="3" />
+            </ScrollViewer>
+          </Border>
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1" Classes="winui-dialog-footer" Padding="14,12">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button Classes="dialog-win32-btn"
+                  Content="{DynamicResource Str.Dialog.Ok}"
+                  FontSize="12"
+                  MinWidth="82"
+                  MinHeight="26"
+                  Height="26"
+                  CornerRadius="2"
+                  IsDefault="True"
+                  Click="OnOkClick" />
+          <Button Classes="dialog-win32-btn"
+                  Content="{DynamicResource Str.Dialog.Cancel}"
+                  FontSize="12"
+                  MinWidth="82"
+                  MinHeight="26"
+                  Height="26"
+                  CornerRadius="2"
+                  IsCancel="True"
+                  Click="OnCancelClick" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

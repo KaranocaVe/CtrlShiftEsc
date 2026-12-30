@@ -12,7 +12,7 @@ public partial class GpuDetailView : UserControl
 
     public void RefreshCharts(PerformanceViewModel vm)
     {
-        if (vm.GpuHasEngines)
+        if (vm.ShowGpuMultiEngineGrid)
         {
             Gpu3dChart?.NotifyDataUpdated();
             GpuCopyChart?.NotifyDataUpdated();
@@ -24,7 +24,7 @@ public partial class GpuDetailView : UserControl
             GpuOverallChart?.NotifyDataUpdated();
         }
 
-        if (vm.ShowGpuMemoryChart)
+        if (vm.ShowGpuMemoryChartSection)
         {
             GpuMemoryChart?.NotifyDataUpdated();
         }

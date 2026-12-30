@@ -22,6 +22,9 @@ public partial class NavRailView : UserControl
     public static readonly StyledProperty<bool> ShowHamburgerProperty =
         AvaloniaProperty.Register<NavRailView, bool>(nameof(ShowHamburger), true);
 
+    public static readonly StyledProperty<bool> IsOverlayRailProperty =
+        AvaloniaProperty.Register<NavRailView, bool>(nameof(IsOverlayRail), false);
+
     private readonly ScaleTransform _pillScale = new(1.0, 1.0);
     private readonly TranslateTransform _pillTranslate = new(0.0, 0.0);
     private readonly FrameAnimator _pillAnimator = new();
@@ -55,6 +58,17 @@ public partial class NavRailView : UserControl
     {
         get => GetValue(ShowHamburgerProperty);
         set => SetValue(ShowHamburgerProperty, value);
+    }
+
+    public bool IsOverlayRail
+    {
+        get => GetValue(IsOverlayRailProperty);
+        set => SetValue(IsOverlayRailProperty, value);
+    }
+
+    public void DisposeAnimator()
+    {
+        _pillAnimator.Dispose();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -103,7 +117,7 @@ public partial class NavRailView : UserControl
     {
         if (e.PropertyName == nameof(MainWindowViewModel.SelectedPage))
         {
-            bool shouldAnimate = _hasInitialPlacement && MotionPolicy.IsEnabled && IsEffectivelyVisible;
+            bool shouldAnimate = !IsOverlayRail && _hasInitialPlacement && MotionPolicy.IsEnabled && IsEffectivelyVisible;
             SnapPillToSelected(animate: shouldAnimate);
         }
     }
@@ -148,6 +162,24 @@ public partial class NavRailView : UserControl
         }
 
         double targetY = Math.Round(pt.Y);
+        bool isSettings = _vm.SelectedPage == NavPage.Settings;
+
+        // If a primary nav item is scrolled outside NavScrollViewer's viewport, clip or hide
+        // the pill so it never paints over the Settings footer row.
+        if (!isSettings && NavScrollViewer.Bounds.Height > 0.0)
+        {
+            double scrollBottom = NavScrollViewer.Bounds.Height;
+            bool outsideViewport = targetY + ActiveIndicatorPill.Height <= 0.0 || targetY >= scrollBottom;
+            if (outsideViewport)
+            {
+                _pillAnimator.Cancel();
+                ActiveIndicatorPill.IsVisible = false;
+                _lastPillY = targetY;
+                _hasInitialPlacement = true;
+                return;
+            }
+        }
+
         ActiveIndicatorPill.IsVisible = true;
 
         if (animate && _lastPillY.HasValue)
@@ -156,9 +188,11 @@ public partial class NavRailView : UserControl
             double fromY = _pillAnimator.IsRunning ? _pillTranslate.Y : _lastPillY.Value;
             if (Math.Abs(targetY - fromY) >= 1.0)
             {
+                // Release region clip during cross-boundary glide, then restore scroll-viewport clip on settle.
+                PillHostCanvas.Clip = null;
                 _lastPillY = targetY;
                 _hasInitialPlacement = true;
-                RunConnectedPillAnimation(fromY, targetY);
+                RunConnectedPillAnimation(fromY, targetY, isSettings);
                 return;
             }
         }
@@ -168,9 +202,23 @@ public partial class NavRailView : UserControl
         _pillScale.ScaleY = 1.0;
         _lastPillY = targetY;
         _hasInitialPlacement = true;
+        UpdatePillRegionClip(isSettings);
     }
 
-    private void RunConnectedPillAnimation(double fromY, double toY)
+    private void UpdatePillRegionClip(bool isSettings)
+    {
+        if (isSettings || NavScrollViewer.Bounds.Height <= 0.0)
+        {
+            PillHostCanvas.Clip = null;
+        }
+        else
+        {
+            double width = Math.Max(16.0, PillHostCanvas.Bounds.Width);
+            PillHostCanvas.Clip = new RectangleGeometry(new Rect(0, 0, width, NavScrollViewer.Bounds.Height));
+        }
+    }
+
+    private void RunConnectedPillAnimation(double fromY, double toY, bool isSettingsTarget)
     {
         double distance = Math.Abs(toY - fromY);
         double peakStretch = Math.Clamp(1.0 + (distance / 80.0), 1.35, 2.3);
@@ -189,6 +237,7 @@ public partial class NavRailView : UserControl
             {
                 _pillTranslate.Y = toY;
                 _pillScale.ScaleY = 1.0;
+                UpdatePillRegionClip(isSettingsTarget);
             });
     }
 

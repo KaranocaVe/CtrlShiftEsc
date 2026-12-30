@@ -17,6 +17,7 @@ public partial class UsersView : UserControl
         InitializeComponent();
         TableRightClickHelper.Attach(UsersListBox);
         TableScrollAnchorBehavior.Attach(UsersListBox);
+        UsersListBox.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
     }
 
     private void OnRunNewTaskClick(object? sender, RoutedEventArgs e)
@@ -34,9 +35,25 @@ public partial class UsersView : UserControl
     private void OnContextMenuOpening(object? sender, CancelEventArgs e)
     {
         if (DataContext is not UsersViewModel vm ||
-            TableRightClickHelper.ShouldCancelContextMenu(UsersListBox, vm.SelectedRow is { IsProcessRow: true }))
+            TableRightClickHelper.ShouldCancelContextMenu(UsersListBox, vm.HasSelection))
         {
             e.Cancel = true;
+            return;
+        }
+
+        UsersListBox.Classes.Add("context-menu-open");
+    }
+
+    private void OnContextMenuClosed(object? sender, RoutedEventArgs e)
+    {
+        UsersListBox.Classes.Remove("context-menu-open");
+    }
+
+    private void OnClearSearchClick(object? sender, RoutedEventArgs e)
+    {
+        if (this.FindAncestorOfType<Window>()?.DataContext is MainWindowViewModel mainVm)
+        {
+            mainVm.ClearSearchCommand.Execute(null);
         }
     }
 

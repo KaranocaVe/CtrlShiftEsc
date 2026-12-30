@@ -41,6 +41,7 @@
   <sys:String x:Key="Str.Cmd.EfficiencyMode">効率モード</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">さらに表示</sys:String>
   <sys:String x:Key="Str.Cmd.View">表示</sys:String>
+  <sys:String x:Key="Str.Cmd.PerfView">表示</sys:String>
   <sys:String x:Key="Str.Cmd.GroupByType">種類別にグループ化</sys:String>
   <sys:String x:Key="Str.Cmd.Expand">展開</sys:String>
   <sys:String x:Key="Str.Cmd.Collapse">折りたたみ</sys:String>
@@ -70,14 +71,17 @@
   <sys:String x:Key="Str.Cmd.SignOff">サインアウト</sys:String>
   <sys:String x:Key="Str.Cmd.SelectColumns">列の選択…</sys:String>
   <sys:String x:Key="Str.Cmd.Start">開始</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceStart">開始</sys:String>
   <sys:String x:Key="Str.Cmd.Stop">停止</sys:String>
   <sys:String x:Key="Str.Cmd.Restart">再起動</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceRestart">再起動</sys:String>
   <sys:String x:Key="Str.Cmd.Reload">再読み込み</sys:String>
   <sys:String x:Key="Str.Cmd.OpenServices">サービスを開く</sys:String>
   <sys:String x:Key="Str.Cmd.SwitchTo">切り替え</sys:String>
   <sys:String x:Key="Str.Cmd.BringToFront">最前面に表示</sys:String>
   <sys:String x:Key="Str.Cmd.OpenFileLocation">ファイルの場所を開く</sys:String>
   <sys:String x:Key="Str.Cmd.Properties">プロパティ</sys:String>
+  <sys:String x:Key="Str.Cmd.FileProperties">ファイルのプロパティ</sys:String>
   <sys:String x:Key="Str.Cmd.SearchOnline">オンラインで検索</sys:String>
   <sys:String x:Key="Str.Cmd.GoToDetails">詳細の表示</sys:String>
   <sys:String x:Key="Str.Cmd.GoToServices">サービスの表示</sys:String>
@@ -412,7 +416,7 @@
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">次回から確認しない</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">新しいタスクの作成</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.Body">プログラム、フォルダー、ドキュメント、またはインターネット リソースの名前を入力すると、CtrlShiftEsc で開きます。</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">プログラム、フォルダー、ドキュメント、またはインターネット リソースの名前を入力すると、Windows で開きます。</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">開く:</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.RunElevated">このタスクに管理者特権を付与して作成します。</sys:String>
 
@@ -433,9 +437,11 @@
   <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">すべての環境設定、表示列、およびウィンドウ サイズが初期設定にリセットされます。OS のスタートアップ項目は変更されません。</sys:String>
 
   <sys:String x:Key="Str.Dialog.SelectColumns.Title">列の選択</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Desc">タスク マネージャーの [詳細] ページに表示する列を選択します。</sys:String>
   <sys:String x:Key="Str.Dialog.SelectColumns.Reset">既定の列にリセット</sys:String>
 
   <sys:String x:Key="Str.Dialog.Affinity.Title">プロセッサの関係</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.Prompt">{0} を実行するプロセッサを選択してください。</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;すべてのプロセッサ&gt;</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">macOS XNU カーネルは、ユーザー空間プロセスに対するコア単位の確定的な CPU アフィニティ固定を公開していません。</sys:String>
 

@@ -41,6 +41,7 @@
   <sys:String x:Key="Str.Cmd.EfficiencyMode">Effizienzmodus</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">Mehr anzeigen</sys:String>
   <sys:String x:Key="Str.Cmd.View">Ansicht</sys:String>
+  <sys:String x:Key="Str.Cmd.PerfView">Ansicht</sys:String>
   <sys:String x:Key="Str.Cmd.GroupByType">Nach Typ gruppieren</sys:String>
   <sys:String x:Key="Str.Cmd.Expand">Erweitern</sys:String>
   <sys:String x:Key="Str.Cmd.Collapse">Reduzieren</sys:String>
@@ -70,14 +71,17 @@
   <sys:String x:Key="Str.Cmd.SignOff">Abmelden</sys:String>
   <sys:String x:Key="Str.Cmd.SelectColumns">Spalten auswählen…</sys:String>
   <sys:String x:Key="Str.Cmd.Start">Starten</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceStart">Starten</sys:String>
   <sys:String x:Key="Str.Cmd.Stop">Beenden</sys:String>
   <sys:String x:Key="Str.Cmd.Restart">Neu starten</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceRestart">Neu starten</sys:String>
   <sys:String x:Key="Str.Cmd.Reload">Neu laden</sys:String>
   <sys:String x:Key="Str.Cmd.OpenServices">Dienste öffnen</sys:String>
   <sys:String x:Key="Str.Cmd.SwitchTo">Wechseln zu</sys:String>
   <sys:String x:Key="Str.Cmd.BringToFront">In den Vordergrund</sys:String>
   <sys:String x:Key="Str.Cmd.OpenFileLocation">Dateipfad öffnen</sys:String>
   <sys:String x:Key="Str.Cmd.Properties">Eigenschaften</sys:String>
+  <sys:String x:Key="Str.Cmd.FileProperties">Dateieigenschaften</sys:String>
   <sys:String x:Key="Str.Cmd.SearchOnline">Online suchen</sys:String>
   <sys:String x:Key="Str.Cmd.GoToDetails">Zu Details wechseln</sys:String>
   <sys:String x:Key="Str.Cmd.GoToServices">Zu Dienst(en) wechseln</sys:String>
@@ -412,7 +416,7 @@
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">Nicht mehr nachfragen</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">Neuen Task erstellen</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.Body">Geben Sie den Namen eines Programms, eines Ordners, eines Dokuments oder einer Internetressource an, das bzw. die in CtrlShiftEsc geöffnet werden soll.</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">Geben Sie den Namen eines Programms, eines Ordners, eines Dokuments oder einer Internetressource an, das bzw. die in Windows geöffnet werden soll.</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">Öffnen:</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.RunElevated">Diesen Task mit Administratorrechten erstellen.</sys:String>
 
@@ -433,9 +437,11 @@
   <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">Alle Einstellungen, sichtbaren Spalten und Fensterabmessungen werden auf die Werkseinstellungen zurückgesetzt. Autostart-Elemente des Betriebssystems werden nicht geändert.</sys:String>
 
   <sys:String x:Key="Str.Dialog.SelectColumns.Title">Spalten auswählen</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Desc">Wählen Sie die Spalten aus, die auf der Registerkarte „Details“ des Task-Managers angezeigt werden sollen.</sys:String>
   <sys:String x:Key="Str.Dialog.SelectColumns.Reset">Auf Standardspalten zurücksetzen</sys:String>
 
   <sys:String x:Key="Str.Dialog.Affinity.Title">Prozessorzugehörigkeit</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.Prompt">Welche Prozessoren dürfen {0} ausführen?</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;Alle Prozessoren&gt;</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">Der macOS-XNU-Kernel bietet Benutzermodusprozessen keine deterministische CPU-Kernbindung.</sys:String>
 

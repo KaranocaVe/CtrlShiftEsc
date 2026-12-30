@@ -38,6 +38,7 @@ public static class MotionPolicy
     public static readonly TimeSpan NavPaneDuration = TimeSpan.FromMilliseconds(120);
     public static readonly TimeSpan DrawerOpenDuration = TimeSpan.FromMilliseconds(160);
     public static readonly TimeSpan DrawerCloseDuration = TimeSpan.FromMilliseconds(120);
+    public static readonly TimeSpan ExpanderDuration = TimeSpan.FromMilliseconds(167);
 
     public static bool IsEnabled
     {

@@ -56,7 +56,7 @@
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
             <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
             <Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedRight" HorizontalOffset="6" VerticalOffset="-3">
+              <MenuFlyout Placement="BottomEdgeAlignedRight" HorizontalOffset="3" VerticalOffset="1">
                 <MenuItem Header="{DynamicResource Str.Cmd.View}">
                   <MenuItem.Icon>
                     <PathIcon Data="{DynamicResource Icon.ViewGrid.Regular}" Width="14" Height="14" />
@@ -66,9 +66,11 @@
                             IsChecked="{Binding GroupByType, Mode=OneWay}"
                             Command="{Binding ToggleGroupByTypeCommand}" />
                   <MenuItem Header="{DynamicResource Str.Cmd.ExpandAll}"
-                            Command="{Binding ExpandAllCommand}" />
+                            Command="{Binding ExpandAllCommand}"
+                            IsEnabled="{Binding GroupByType}" />
                   <MenuItem Header="{DynamicResource Str.Cmd.CollapseAll}"
-                            Command="{Binding CollapseAllCommand}" />
+                            Command="{Binding CollapseAllCommand}"
+                            IsEnabled="{Binding GroupByType}" />
                 </MenuItem>
               </MenuFlyout>
             </Button.Flyout>
@@ -90,6 +92,26 @@
         <Border Grid.Row="0" Classes="table-header-bar">
           <Border.ContextMenu>
             <ContextMenu>
+              <MenuItem Header="{DynamicResource Str.Col.Status}"
+                        ToggleType="CheckBox"
+                        IsChecked="{Binding ShowStatusColumn, Mode=OneWay}"
+                        Command="{Binding ToggleStatusColumnCommand}" />
+              <MenuItem Header="{DynamicResource Str.Col.Cpu}"
+                        ToggleType="CheckBox"
+                        IsChecked="{Binding ShowCpuColumn, Mode=OneWay}"
+                        Command="{Binding ToggleCpuColumnCommand}" />
+              <MenuItem Header="{DynamicResource Str.Col.Memory}"
+                        ToggleType="CheckBox"
+                        IsChecked="{Binding ShowMemoryColumn, Mode=OneWay}"
+                        Command="{Binding ToggleMemoryColumnCommand}" />
+              <MenuItem Header="{DynamicResource Str.Col.Disk}"
+                        ToggleType="CheckBox"
+                        IsChecked="{Binding ShowDiskColumn, Mode=OneWay}"
+                        Command="{Binding ToggleDiskColumnCommand}" />
+              <MenuItem Header="{DynamicResource Str.Col.Network}"
+                        ToggleType="CheckBox"
+                        IsChecked="{Binding ShowNetworkColumn, Mode=OneWay}"
+                        Command="{Binding ToggleNetworkColumnCommand}" />
               <MenuItem Header="{DynamicResource Str.Col.Gpu}"
                         ToggleType="CheckBox"
                         IsChecked="{Binding ShowGpuColumn, Mode=OneWay}"
@@ -143,6 +165,7 @@
             <!-- Status (120 DIP, x=410..530) -->
             <Button Grid.Column="1"
                     Width="{Binding StatusColWidth}"
+                    IsVisible="{Binding ShowStatusColumn}"
                     Classes="col-header"
                     Command="{Binding SortByCommand}"
                     CommandParameter="Status"
@@ -171,6 +194,7 @@
               </Grid>
             </Button>
             <Thumb Grid.Column="1"
+                   IsVisible="{Binding ShowStatusColumn}"
                    Classes="col-resizer"
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
@@ -180,6 +204,7 @@
             <!-- CPU (73 DIP) -->
             <Button Grid.Column="2"
                     Width="{Binding CpuColWidth}"
+                    IsVisible="{Binding ShowCpuColumn}"
                     Classes="col-header"
                     Command="{Binding SortByCommand}"
                     CommandParameter="Cpu"
@@ -192,11 +217,11 @@
                        Margin="0,1,0,0"
                        IsVisible="{Binding IsSortedByCpu}">
                   <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                            Width="8" Height="8"
+                            Width="7" Height="5"
                             Foreground="{DynamicResource CseColumnHeaderTextBrush}"
                             IsVisible="{Binding SortDescending}" />
                   <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
-                            Width="8" Height="8"
+                            Width="7" Height="5"
                             Foreground="{DynamicResource CseColumnHeaderTextBrush}"
                             IsVisible="{Binding !SortDescending}" />
                 </Panel>
@@ -204,7 +229,7 @@
                   <TextBlock Grid.Row="0"
                              Text="{Binding TotalCpuSummary}"
                              Classes="header-summary"
-                             Margin="0,4,0,0"
+                             Margin="0,4.5,0,0"
                              HorizontalAlignment="Right"
                              VerticalAlignment="Top" />
                   <TextBlock Grid.Row="1"
@@ -217,6 +242,7 @@
               </Panel>
             </Button>
             <Thumb Grid.Column="2"
+                   IsVisible="{Binding ShowCpuColumn}"
                    Classes="col-resizer"
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
@@ -226,6 +252,7 @@
             <!-- Memory (73 DIP Windows / 80 DIP macOS) -->
             <Button Grid.Column="3"
                     Width="{Binding MemoryColWidth}"
+                    IsVisible="{Binding ShowMemoryColumn}"
                     Classes="col-header"
                     Command="{Binding SortByCommand}"
                     CommandParameter="Memory"
@@ -238,11 +265,11 @@
                        Margin="0,1,0,0"
                        IsVisible="{Binding IsSortedByMemory}">
                   <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}"
-                            Width="8" Height="8"
+                            Width="7" Height="5"
                             Foreground="{DynamicResource CseColumnHeaderTextBrush}"
                             IsVisible="{Binding SortDescending}" />
                   <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}"
-                            Width="8" Height="8"
+                            Width="7" Height="5"
                             Foreground="{DynamicResource CseColumnHeaderTextBrush}"
                             IsVisible="{Binding !SortDescending}" />
                 </Panel>
@@ -250,7 +277,7 @@
                   <TextBlock Grid.Row="0"
                              Text="{Binding TotalMemorySummary}"
                              Classes="header-summary"
-                             Margin="0,4,0,0"
+                             Margin="0,4.5,0,0"
                              HorizontalAlignment="Right"
                              VerticalAlignment="Top" />
                   <TextBlock Grid.Row="1"
@@ -263,6 +290,7 @@
               </Panel>
             </Button>
             <Thumb Grid.Column="3"
+                   IsVisible="{Binding ShowMemoryColumn}"
                    Classes="col-resizer"
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
@@ -272,6 +300,7 @@
             <!-- Disk (73 DIP) -->
             <Button Grid.Column="4"
                     Width="{Binding DiskColWidth}"
+                    IsVisible="{Binding ShowDiskColumn}"
                     Classes="col-header"
                     Command="{Binding SortByCommand}"
                     CommandParameter="Disk"
@@ -296,7 +325,7 @@
                   <TextBlock Grid.Row="0"
                              Text="{Binding TotalDiskSummary}"
                              Classes="header-summary"
-                             Margin="0,4,0,0"
+                             Margin="0,4.5,0,0"
                              HorizontalAlignment="Right"
                              VerticalAlignment="Top" />
                   <TextBlock Grid.Row="1"
@@ -309,6 +338,7 @@
               </Panel>
             </Button>
             <Thumb Grid.Column="4"
+                   IsVisible="{Binding ShowDiskColumn}"
                    Classes="col-resizer"
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
@@ -318,6 +348,7 @@
             <!-- Network (73 DIP) -->
             <Button Grid.Column="5"
                     Width="{Binding NetworkColWidth}"
+                    IsVisible="{Binding ShowNetworkColumn}"
                     Classes="col-header"
                     Command="{Binding SortByCommand}"
                     CommandParameter="Network"
@@ -342,7 +373,7 @@
                   <TextBlock Grid.Row="0"
                              Text="{Binding TotalNetworkSummary}"
                              Classes="header-summary"
-                             Margin="0,4,0,0"
+                             Margin="0,4.5,0,0"
                              HorizontalAlignment="Right"
                              VerticalAlignment="Top" />
                   <TextBlock Grid.Row="1"
@@ -355,6 +386,7 @@
               </Panel>
             </Button>
             <Thumb Grid.Column="5"
+                   IsVisible="{Binding ShowNetworkColumn}"
                    Classes="col-resizer"
                    HorizontalAlignment="Right"
                    Margin="0,0,-3,0"
@@ -389,7 +421,7 @@
                   <TextBlock Grid.Row="0"
                              Text="{Binding TotalGpuSummary}"
                              Classes="header-summary"
-                             Margin="0,4,0,0"
+                             Margin="0,4.5,0,0"
                              HorizontalAlignment="Right"
                              VerticalAlignment="Top" />
                   <TextBlock Grid.Row="1"
@@ -478,18 +510,42 @@
                           Command="{Binding EndTaskCommand}"
                           IsEnabled="{Binding CanEndSelectedTask}" />
                 <MenuItem Header="{DynamicResource Str.Cmd.ResourceValues}">
-                  <MenuItem Header="{DynamicResource Str.Col.Memory}"
-                            ToggleType="CheckBox"
-                            IsChecked="{Binding ShowMemoryAsPercent, Mode=OneWay}"
-                            Command="{Binding ToggleMemoryPercentCommand}" />
-                  <MenuItem Header="{DynamicResource Str.Col.Disk}"
-                            ToggleType="CheckBox"
-                            IsChecked="{Binding ShowDiskAsPercent, Mode=OneWay}"
-                            Command="{Binding ToggleDiskPercentCommand}" />
-                  <MenuItem Header="{DynamicResource Str.Col.Network}"
-                            ToggleType="CheckBox"
-                            IsChecked="{Binding ShowNetworkAsPercent, Mode=OneWay}"
-                            Command="{Binding ToggleNetworkPercentCommand}" />
+                  <MenuItem Header="{DynamicResource Str.Col.Memory}">
+                    <MenuItem Header="{DynamicResource Str.Cmd.Values}"
+                              ToggleType="Radio"
+                              GroupName="ProcResMem"
+                              IsChecked="{Binding !ShowMemoryAsPercent, Mode=OneWay}"
+                              Command="{Binding SetMemoryValuesCommand}" />
+                    <MenuItem Header="{DynamicResource Str.Cmd.Percents}"
+                              ToggleType="Radio"
+                              GroupName="ProcResMem"
+                              IsChecked="{Binding ShowMemoryAsPercent, Mode=OneWay}"
+                              Command="{Binding SetMemoryPercentsCommand}" />
+                  </MenuItem>
+                  <MenuItem Header="{DynamicResource Str.Col.Disk}">
+                    <MenuItem Header="{DynamicResource Str.Cmd.Values}"
+                              ToggleType="Radio"
+                              GroupName="ProcResDisk"
+                              IsChecked="{Binding !ShowDiskAsPercent, Mode=OneWay}"
+                              Command="{Binding SetDiskValuesCommand}" />
+                    <MenuItem Header="{DynamicResource Str.Cmd.Percents}"
+                              ToggleType="Radio"
+                              GroupName="ProcResDisk"
+                              IsChecked="{Binding ShowDiskAsPercent, Mode=OneWay}"
+                              Command="{Binding SetDiskPercentsCommand}" />
+                  </MenuItem>
+                  <MenuItem Header="{DynamicResource Str.Col.Network}">
+                    <MenuItem Header="{DynamicResource Str.Cmd.Values}"
+                              ToggleType="Radio"
+                              GroupName="ProcResNet"
+                              IsChecked="{Binding !ShowNetworkAsPercent, Mode=OneWay}"
+                              Command="{Binding SetNetworkValuesCommand}" />
+                    <MenuItem Header="{DynamicResource Str.Cmd.Percents}"
+                              ToggleType="Radio"
+                              GroupName="ProcResNet"
+                              IsChecked="{Binding ShowNetworkAsPercent, Mode=OneWay}"
+                              Command="{Binding SetNetworkPercentsCommand}" />
+                  </MenuItem>
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="{DynamicResource Str.Cmd.EfficiencyMode}"
@@ -523,51 +579,54 @@
               <DataTemplate x:DataType="vm:ProcessRowViewModel">
                 <Panel Height="{Binding EffectiveRowHeight}">
 
-                  <!-- Tier Group Header (Apps / Background processes / Windows processes): 38 DIP, non-selectable -->
-                  <Panel IsVisible="{Binding IsTierHeader}"
-                         Background="{DynamicResource CseLayerBrush}"
-                         PointerPressed="OnTierHeaderPointerPressed">
-                    <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
-                          IsHitTestVisible="False">
-                      <Border Grid.Column="0"
-                              Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NameColWidth}"
-                              BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                              BorderThickness="0,0,1,0" />
-                      <Border Grid.Column="1"
-                              Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).StatusColWidth}"
-                              BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                              BorderThickness="0,0,1,0" />
-                      <Border Grid.Column="2"
-                              Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).CpuColWidth}"
-                              BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                              BorderThickness="0,0,1,0" />
-                      <Border Grid.Column="3"
-                              Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).MemoryColWidth}"
-                              BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                              BorderThickness="0,0,1,0" />
-                      <Border Grid.Column="4"
-                              Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).DiskColWidth}"
-                              BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                              BorderThickness="0,0,1,0" />
-                      <Border Grid.Column="5"
-                              Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkColWidth}"
-                              BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                              BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkCellBorderThickness}" />
-                      <Border Grid.Column="6"
-                              Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuColWidth}"
-                              IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowGpuColumn}"
-                              BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                              BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuCellBorderThickness}" />
-                    </Grid>
-                    <Border Padding="16,3,12,0"
-                            Background="Transparent">
+                  <!-- Tier Group Header (Apps / Background processes / Windows processes): 38 DIP with subtle Win11 vertical column dividers -->
+                  <Grid IsVisible="{Binding IsTierHeader}"
+                        ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
+                        Background="{DynamicResource CseLayerBrush}"
+                        PointerPressed="OnTierHeaderPointerPressed">
+                    <Border Grid.Column="0"
+                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NameColWidth}"
+                            Padding="16,3,12,0"
+                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                            BorderThickness="0,0,1,0"
+                            ClipToBounds="True">
                       <TextBlock Text="{Binding TierHeaderDisplayText}"
                                  Classes="group-header"
                                  LineHeight="22"
                                  TextTrimming="CharacterEllipsis"
                                  VerticalAlignment="Center" />
                     </Border>
-                  </Panel>
+                    <Border Grid.Column="1"
+                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).StatusColWidth}"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowStatusColumn}"
+                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                            BorderThickness="0,0,1,0" />
+                    <Border Grid.Column="2"
+                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).CpuColWidth}"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowCpuColumn}"
+                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                            BorderThickness="0,0,1,0" />
+                    <Border Grid.Column="3"
+                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).MemoryColWidth}"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowMemoryColumn}"
+                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                            BorderThickness="0,0,1,0" />
+                    <Border Grid.Column="4"
+                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).DiskColWidth}"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowDiskColumn}"
+                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                            BorderThickness="0,0,1,0" />
+                    <Border Grid.Column="5"
+                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkColWidth}"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowNetworkColumn}"
+                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                            BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkCellBorderThickness}" />
+                    <Border Grid.Column="6"
+                            Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuColWidth}"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowGpuColumn}"
+                            BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
+                            BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuCellBorderThickness}" />
+                  </Grid>
 
                   <!-- Metric Row (AppGroup / Process / Child): uniform 28 DIP (22 DIP compact) matching Win11 Task Manager -->
                   <Grid IsVisible="{Binding IsMetricRow}"
@@ -631,32 +690,43 @@
                       </Grid>
                     </Border>
 
-                    <!-- Column 1: Status + Efficiency Leaf (120 DIP) -->
+                    <!-- Column 1: Status text left + Win11 right-aligned Efficiency Leaf / Suspended Pause badge (120 DIP) -->
                     <Border Grid.Column="1"
                             Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).StatusColWidth}"
-                            Padding="6,0"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowStatusColumn}"
+                            Padding="6,0,8,0"
                             BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                             BorderThickness="0,0,1,0"
                             ClipToBounds="True">
-                      <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
-                        <PathIcon Grid.Column="0"
-                                  Data="{DynamicResource Icon.Leaf.Filled}"
-                                  Width="12" Height="12"
-                                  Margin="0,0,5,0"
-                                  Foreground="{DynamicResource CseSuccessBrush}"
-                                  IsVisible="{Binding IsEfficiencyMode}"
-                                  ToolTip.Tip="{DynamicResource Str.Status.EfficiencyMode}" />
-                        <TextBlock Grid.Column="1"
+                      <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                        <TextBlock Grid.Column="0"
                                    Text="{Binding StatusText}"
-                                   Classes="caption"
+                                   Classes="metric"
                                    TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    Spacing="4"
+                                    VerticalAlignment="Center"
+                                    Margin="4,0,0,0">
+                          <PathIcon Data="{DynamicResource Icon.Suspended.Regular}"
+                                    Width="14" Height="14"
+                                    Foreground="{DynamicResource CseSuspendedBadgeBrush}"
+                                    IsVisible="{Binding IsSuspended}"
+                                    ToolTip.Tip="{DynamicResource Str.Status.Suspended}" />
+                          <PathIcon Data="{DynamicResource Icon.Leaf.Regular}"
+                                    Width="14" Height="14"
+                                    Foreground="{DynamicResource CseSuccessBrush}"
+                                    IsVisible="{Binding IsEfficiencyMode}"
+                                    ToolTip.Tip="{DynamicResource Str.Status.EfficiencyMode}" />
+                        </StackPanel>
                       </Grid>
                     </Border>
 
                     <!-- Column 2: CPU (73 DIP, 1px Vertical Heatmap Divider, Zero Horizontal Borders) -->
                     <Border Grid.Column="2"
                             Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).CpuColWidth}"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowCpuColumn}"
                             Background="{Binding CpuHeatBrush}"
                             BackgroundSizing="OuterBorderEdge"
                             BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
@@ -674,6 +744,7 @@
                     <!-- Column 3: Memory (73 DIP Win / 80 DIP macOS, 1px Vertical Heatmap Divider) -->
                     <Border Grid.Column="3"
                             Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).MemoryColWidth}"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowMemoryColumn}"
                             Background="{Binding MemoryHeatBrush}"
                             BackgroundSizing="OuterBorderEdge"
                             BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
@@ -691,6 +762,7 @@
                     <!-- Column 4: Disk (73 DIP, 1px Vertical Heatmap Divider) -->
                     <Border Grid.Column="4"
                             Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).DiskColWidth}"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowDiskColumn}"
                             Background="{Binding DiskHeatBrush}"
                             BackgroundSizing="OuterBorderEdge"
                             BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
@@ -708,6 +780,7 @@
                     <!-- Column 5: Network (73 DIP; continuous right heatmap divider matching Win11) -->
                     <Border Grid.Column="5"
                             Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkColWidth}"
+                            IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowNetworkColumn}"
                             Background="{Binding NetworkHeatBrush}"
                             BackgroundSizing="OuterBorderEdge"
                             BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"

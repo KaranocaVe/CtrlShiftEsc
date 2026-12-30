@@ -93,7 +93,7 @@
                     HorizontalAlignment="Right"
                     Spacing="8">
           <Button x:Name="FilePropertiesBtn"
-                  Content="{DynamicResource Str.Cmd.Properties}"
+                  Content="{DynamicResource Str.Cmd.FileProperties}"
                   MinWidth="96"
                   Click="OnFilePropertiesClick" />
           <Button x:Name="OpenLocationBtn"

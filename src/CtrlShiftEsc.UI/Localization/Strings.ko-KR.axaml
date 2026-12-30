@@ -41,6 +41,7 @@
   <sys:String x:Key="Str.Cmd.EfficiencyMode">효율성 모드</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">자세히 보기</sys:String>
   <sys:String x:Key="Str.Cmd.View">보기</sys:String>
+  <sys:String x:Key="Str.Cmd.PerfView">보기</sys:String>
   <sys:String x:Key="Str.Cmd.GroupByType">유형별 그룹화</sys:String>
   <sys:String x:Key="Str.Cmd.Expand">확장</sys:String>
   <sys:String x:Key="Str.Cmd.Collapse">축소</sys:String>
@@ -70,14 +71,17 @@
   <sys:String x:Key="Str.Cmd.SignOff">로그오프</sys:String>
   <sys:String x:Key="Str.Cmd.SelectColumns">열 선택…</sys:String>
   <sys:String x:Key="Str.Cmd.Start">시작</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceStart">시작</sys:String>
   <sys:String x:Key="Str.Cmd.Stop">중지</sys:String>
   <sys:String x:Key="Str.Cmd.Restart">다시 시작</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceRestart">다시 시작</sys:String>
   <sys:String x:Key="Str.Cmd.Reload">다시 로드</sys:String>
   <sys:String x:Key="Str.Cmd.OpenServices">서비스 열기</sys:String>
   <sys:String x:Key="Str.Cmd.SwitchTo">전환</sys:String>
   <sys:String x:Key="Str.Cmd.BringToFront">맨 앞으로 가져오기</sys:String>
   <sys:String x:Key="Str.Cmd.OpenFileLocation">파일 위치 열기</sys:String>
   <sys:String x:Key="Str.Cmd.Properties">속성</sys:String>
+  <sys:String x:Key="Str.Cmd.FileProperties">파일 속성</sys:String>
   <sys:String x:Key="Str.Cmd.SearchOnline">온라인 검색</sys:String>
   <sys:String x:Key="Str.Cmd.GoToDetails">세부 정보로 이동</sys:String>
   <sys:String x:Key="Str.Cmd.GoToServices">서비스로 이동</sys:String>
@@ -412,7 +416,7 @@
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">다시 묻지 않음</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">새 작업 만들기</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.Body">열려는 프로그램, 폴더, 문서 또는 인터넷 리소스 이름을 입력하면 CtrlShiftEsc에서 엽니다.</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">열려는 프로그램, 폴더, 문서 또는 인터넷 리소스 이름을 입력하면 Windows에서 엽니다.</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">열기:</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.RunElevated">관리자 권한으로 이 작업 만들기</sys:String>
 
@@ -433,9 +437,11 @@
   <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">모든 기본 설정, 표시되는 열 및 창 크기가 초기 기본값으로 재설정됩니다. OS 시작 항목은 수정되지 않습니다.</sys:String>
 
   <sys:String x:Key="Str.Dialog.SelectColumns.Title">열 선택</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Desc">작업 관리자의 세부 정보 페이지에 표시할 열을 선택합니다.</sys:String>
   <sys:String x:Key="Str.Dialog.SelectColumns.Reset">기본 열로 재설정</sys:String>
 
   <sys:String x:Key="Str.Dialog.Affinity.Title">프로세서 선호도</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.Prompt">{0}을(를) 실행할 수 있는 프로세서는 무엇입니까?</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;모든 프로세서&gt;</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">macOS XNU 커널은 사용자 공간 프로세스에 결정적 코어별 CPU 선호도 고정 기능을 제공하지 않습니다.</sys:String>
 

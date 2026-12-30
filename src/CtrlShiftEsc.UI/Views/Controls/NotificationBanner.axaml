@@ -40,7 +40,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource CseCriticalBrush}" />
     </Style>
     <Style Selector="Border#BannerCard.severity-error PathIcon#SeverityIcon">
-      <Setter Property="Data" Value="{DynamicResource Icon.Dismiss.Filled}" />
+      <Setter Property="Data" Value="{DynamicResource Icon.ErrorCircle.Filled}" />
       <Setter Property="Foreground" Value="{DynamicResource CseCriticalBrush}" />
     </Style>
   </UserControl.Styles>
@@ -65,7 +65,8 @@
                    Text="{Binding BannerMessage}"
                    FontSize="13"
                    Foreground="{DynamicResource CseTextSecondaryBrush}"
-                   TextTrimming="CharacterEllipsis" />
+                   TextTrimming="CharacterEllipsis"
+                   ToolTip.Tip="{Binding BannerMessage}" />
       </Grid>
       <Button Grid.Column="2"
               Classes="icon-btn"

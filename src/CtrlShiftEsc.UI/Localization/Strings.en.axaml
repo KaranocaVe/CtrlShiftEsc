@@ -41,6 +41,7 @@
   <sys:String x:Key="Str.Cmd.EfficiencyMode">Efficiency mode</sys:String>
   <sys:String x:Key="Str.Cmd.SeeMore">See more</sys:String>
   <sys:String x:Key="Str.Cmd.View">View</sys:String>
+  <sys:String x:Key="Str.Cmd.PerfView">View</sys:String>
   <sys:String x:Key="Str.Cmd.GroupByType">Group by type</sys:String>
   <sys:String x:Key="Str.Cmd.Expand">Expand</sys:String>
   <sys:String x:Key="Str.Cmd.Collapse">Collapse</sys:String>
@@ -70,14 +71,17 @@
   <sys:String x:Key="Str.Cmd.SignOff">Sign off</sys:String>
   <sys:String x:Key="Str.Cmd.SelectColumns">Select columns…</sys:String>
   <sys:String x:Key="Str.Cmd.Start">Start</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceStart">Start</sys:String>
   <sys:String x:Key="Str.Cmd.Stop">Stop</sys:String>
   <sys:String x:Key="Str.Cmd.Restart">Restart</sys:String>
+  <sys:String x:Key="Str.Cmd.ServiceRestart">Restart</sys:String>
   <sys:String x:Key="Str.Cmd.Reload">Reload</sys:String>
   <sys:String x:Key="Str.Cmd.OpenServices">Open Services</sys:String>
   <sys:String x:Key="Str.Cmd.SwitchTo">Switch to</sys:String>
   <sys:String x:Key="Str.Cmd.BringToFront">Bring to front</sys:String>
   <sys:String x:Key="Str.Cmd.OpenFileLocation">Open file location</sys:String>
   <sys:String x:Key="Str.Cmd.Properties">Properties</sys:String>
+  <sys:String x:Key="Str.Cmd.FileProperties">File properties</sys:String>
   <sys:String x:Key="Str.Cmd.SearchOnline">Search online</sys:String>
   <sys:String x:Key="Str.Cmd.GoToDetails">Go to details</sys:String>
   <sys:String x:Key="Str.Cmd.GoToServices">Go to service(s)</sys:String>
@@ -412,7 +416,7 @@
   <sys:String x:Key="Str.Dialog.DoNotAskAgain">Do not ask me again</sys:String>
 
   <sys:String x:Key="Str.Dialog.RunTask.Title">Create new task</sys:String>
-  <sys:String x:Key="Str.Dialog.RunTask.Body">Type the name of a program, folder, document, or Internet resource, and CtrlShiftEsc will open it for you.</sys:String>
+  <sys:String x:Key="Str.Dialog.RunTask.Body">Type the name of a program, folder, document, or Internet resource, and Windows will open it for you.</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.OpenLabel">Open:</sys:String>
   <sys:String x:Key="Str.Dialog.RunTask.RunElevated">Create this task with administrative privileges.</sys:String>
 
@@ -433,9 +437,11 @@
   <sys:String x:Key="Str.Dialog.RestoreDefaults.Body">All preferences, visible columns, and window bounds will be reset to factory defaults. OS startup items will not be modified.</sys:String>
 
   <sys:String x:Key="Str.Dialog.SelectColumns.Title">Select columns</sys:String>
+  <sys:String x:Key="Str.Dialog.SelectColumns.Desc">Select the columns that will appear on the Details page of Task Manager.</sys:String>
   <sys:String x:Key="Str.Dialog.SelectColumns.Reset">Reset to default columns</sys:String>
 
   <sys:String x:Key="Str.Dialog.Affinity.Title">Processor affinity</sys:String>
+  <sys:String x:Key="Str.Dialog.Affinity.Prompt">Which processors are allowed to run {0}?</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.AllProcessors">&lt;All Processors&gt;</sys:String>
   <sys:String x:Key="Str.Dialog.Affinity.MacOsUnsupported">macOS XNU kernel does not expose deterministic per-core CPU affinity pinning to user-space processes.</sys:String>
 

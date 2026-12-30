@@ -31,7 +31,7 @@
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
             <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
             <Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedRight" VerticalOffset="-1">
+              <MenuFlyout Placement="BottomEdgeAlignedRight" HorizontalOffset="3" VerticalOffset="1">
                 <MenuItem Header="{DynamicResource Str.Cmd.ShowAllProcessesHistory}"
                           ToggleType="CheckBox"
                           IsChecked="{Binding ShowAllProcesses, Mode=OneWay}"
@@ -119,10 +119,10 @@
       </Grid>
     </Border>
 
-          <!-- ===================== ROWS (28 DIP DEFAULT) ===================== -->
-          <ListBox Grid.Row="1"
-                   Classes="cse-table clipped-row-overlay"
-                   helpers:TableLayoutHelper.RowOverlayWidth="519"
+          <!-- ===================== ROWS (28 DIP DEFAULT, FULL-WIDTH SELECTION MATCHING WIN11) ===================== -->
+          <ListBox x:Name="AppHistoryListBox"
+                   Grid.Row="1"
+                   Classes="cse-table"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    ItemsSource="{Binding Rows}"
                    SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
@@ -131,6 +131,17 @@
             <VirtualizingStackPanel />
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
+        <ListBox.ContextMenu>
+          <ContextMenu Opening="OnContextMenuOpening" Closed="OnContextMenuClosed">
+            <MenuItem Header="{DynamicResource Str.Cmd.OpenApp}"
+                      Command="{Binding OpenAppCommand}"
+                      IsEnabled="{Binding CanOpenApp}" />
+            <Separator />
+            <MenuItem Header="{DynamicResource Str.Cmd.Copy}"
+                      Command="{Binding CopySelectedNameCommand}"
+                      IsEnabled="{Binding HasSelection}" />
+          </ContextMenu>
+        </ListBox.ContextMenu>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:AppHistoryRowViewModel">
             <Grid ColumnDefinitions="198,107,107,107,*"
@@ -219,7 +230,37 @@
                  Margin="0,34,0,0"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
-                 IsVisible="{Binding IsEmptyState}" />
+                 IsVisible="{Binding IsEmptyNoData}" />
+
+      <StackPanel IsVisible="{Binding IsEmptySearchResult}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Margin="0,34,0,0"
+                  Spacing="0">
+        <TextBlock Text="{DynamicResource Str.App.NoFilterResults}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="14"
+                   LineHeight="18"
+                   Foreground="{DynamicResource CseTextPrimaryBrush}"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="{DynamicResource Str.App.NoFilterResultsHint}"
+                   FontFamily="{DynamicResource CseUiFontFamily}"
+                   FontSize="14"
+                   LineHeight="18"
+                   Foreground="{DynamicResource CseTextSecondaryBrush}"
+                   HorizontalAlignment="Center"
+                   Margin="0,1,0,22" />
+        <Button Classes="inline-link"
+                HorizontalAlignment="Center"
+                Click="OnClearSearchClick">
+          <Border Classes="inline-link-underline">
+            <TextBlock Text="{DynamicResource Str.App.ResetFilter}"
+                       Classes="link-text"
+                       FontSize="14"
+                       LineHeight="20" />
+          </Border>
+        </Button>
+      </StackPanel>
     </Panel>
   </Grid>
 </UserControl>

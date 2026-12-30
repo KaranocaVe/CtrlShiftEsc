@@ -134,7 +134,7 @@ public partial class ProcessesView : UserControl
                     ProcessListBox.UpdateLayout();
                     if (ProcessListBox.ContainerFromIndex(skipTo) is Control nextContainer)
                     {
-                        nextContainer.Focus();
+                        nextContainer.Focus(NavigationMethod.Directional);
                     }
                 }
 

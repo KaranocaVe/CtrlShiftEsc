@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Xml.Linq;
 using Avalonia.Media.Imaging;
+using SkiaSharp;
 
 namespace CtrlShiftEsc.UI.Helpers;
 
@@ -547,7 +548,7 @@ public static partial class NativeIconProvider
                 foreach (string suffix in preferredSuffixes)
                 {
                     string candidate = Path.Combine(assetDir, $"{stem}{suffix}{ext}");
-                    if (File.Exists(candidate))
+                    if (File.Exists(candidate) && IsVisibleOnCurrentTheme(candidate))
                     {
                         using FileStream fs = File.OpenRead(candidate);
                         return new Bitmap(fs);
@@ -556,7 +557,7 @@ public static partial class NativeIconProvider
 
                 string? anyMatch = Directory.EnumerateFiles(assetDir, $"{stem}*{ext}")
                     .Where(f => !Path.GetFileName(f).Contains("contrast-", StringComparison.OrdinalIgnoreCase))
-                    .FirstOrDefault(f => Path.GetFileName(f).Contains("unplated", StringComparison.OrdinalIgnoreCase));
+                    .FirstOrDefault(f => Path.GetFileName(f).Contains("unplated", StringComparison.OrdinalIgnoreCase) && IsVisibleOnCurrentTheme(f));
                 if (anyMatch is not null)
                 {
                     using FileStream fs = File.OpenRead(anyMatch);
@@ -570,5 +571,55 @@ public static partial class NativeIconProvider
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Rejects pure-white unplated UWP monochrome assets (e.g. Windows Suggestions / Toast hosts) when
+    /// running in Light theme so they never render as invisible white-on-white holes in process lists.
+    /// </summary>
+    private static bool IsVisibleOnCurrentTheme(string imagePath)
+    {
+        if (_preferDarkTheme)
+        {
+            return true;
+        }
+
+        try
+        {
+            using SKBitmap? bmp = SKBitmap.Decode(imagePath);
+            if (bmp is null || bmp.Width <= 0 || bmp.Height <= 0)
+            {
+                return false;
+            }
+
+            int opaqueCount = 0;
+            int minLuma = 255;
+            for (int y = 0; y < bmp.Height; y++)
+            {
+                for (int x = 0; x < bmp.Width; x++)
+                {
+                    SKColor c = bmp.GetPixel(x, y);
+                    if (c.Alpha >= 32)
+                    {
+                        opaqueCount++;
+                        int luma = ((c.Red * 299) + (c.Green * 587) + (c.Blue * 114)) / 1000;
+                        if (luma < minLuma)
+                        {
+                            minLuma = luma;
+                            if (minLuma <= 228)
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return opaqueCount > 0 && minLuma <= 228;
+        }
+        catch
+        {
+            return true;
+        }
     }
 }

@@ -7,10 +7,19 @@
              x:Class="CtrlShiftEsc.UI.Views.PerformanceView"
              x:DataType="vm:PerformanceViewModel">
 
+  <UserControl.Styles>
+    <Style Selector="Border.perf-detail-viewport">
+      <Setter Property="Padding" Value="20,12,24,20" />
+    </Style>
+    <Style Selector="Border.perf-detail-viewport.graph-summary">
+      <Setter Property="Padding" Value="19,18,24,20" />
+    </Style>
+  </UserControl.Styles>
+
   <Grid RowDefinitions="Auto,*">
 
-    <!-- ===================== WIN11 25H2 PAGE COMMAND BAR (51 DIP) ===================== -->
-    <Border Grid.Row="0" Classes="page-commandbar">
+    <!-- ===================== WIN11 25H2 PAGE COMMAND BAR (51 DIP, hidden in Graph Summary View) ===================== -->
+    <Border Grid.Row="0" Classes="page-commandbar" IsVisible="{Binding !IsGraphSummaryView}">
       <Grid ColumnDefinitions="Auto,*">
         <TextBlock Grid.Column="0"
                    Text="{DynamicResource Str.Nav.Performance}"
@@ -22,14 +31,14 @@
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
                     Spacing="2">
-          <!-- Visible Exit Summary View button whenever Graph Summary View is active -->
+          <!-- Visible Exit Summary View button whenever Sidebar Summary View is active -->
           <Button Classes="command-btn active"
                   IsVisible="{Binding IsSummaryView}"
                   Command="{Binding ExitSummaryViewCommand}"
-                  ToolTip.Tip="{DynamicResource Str.Cmd.GraphSummaryView}">
+                  ToolTip.Tip="{DynamicResource Str.Cmd.SummaryView}">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="12" Height="12" />
-              <TextBlock Text="{DynamicResource Str.Cmd.GraphSummaryView}" VerticalAlignment="Center" />
+              <TextBlock Text="{DynamicResource Str.Cmd.SummaryView}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
 
@@ -50,7 +59,7 @@
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
             <PathIcon Data="{DynamicResource Icon.More.Regular}" Width="16" Height="16" />
             <Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedRight" VerticalOffset="-1">
+              <MenuFlyout Placement="BottomEdgeAlignedRight" HorizontalOffset="3" VerticalOffset="1">
                 <MenuItem Header="{DynamicResource Str.Cmd.Copy}"
                           Command="{Binding CopySummaryCommand}">
                   <MenuItem.Icon>
@@ -58,8 +67,7 @@
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="{DynamicResource Str.Cmd.OpenResourceMonitor}"
-                          Command="{Binding OpenResourceMonitorCommand}"
-                          IsVisible="{Binding IsWindows}">
+                          Command="{Binding OpenResourceMonitorCommand}">
                   <MenuItem.Icon>
                     <PathIcon Data="{DynamicResource Icon.OpenExternal.Regular}" Width="14" Height="14" />
                   </MenuItem.Icon>
@@ -79,10 +87,14 @@
                           ToggleType="CheckBox"
                           IsChecked="{Binding HideSidebarGraphs, Mode=OneWay}"
                           Command="{Binding ToggleHideSidebarGraphsCommand}" />
-                <MenuItem Header="{DynamicResource Str.Cmd.GraphSummaryView}"
+                <MenuItem Header="{DynamicResource Str.Cmd.SummaryView}"
                           ToggleType="CheckBox"
                           IsChecked="{Binding IsSummaryView, Mode=OneWay}"
                           Command="{Binding ToggleSummaryViewCommand}" />
+                <MenuItem Header="{DynamicResource Str.Cmd.GraphSummaryView}"
+                          ToggleType="CheckBox"
+                          IsChecked="{Binding IsGraphSummaryView, Mode=OneWay}"
+                          Command="{Binding ToggleGraphSummaryViewCommand}" />
               </MenuFlyout>
             </Button.Flyout>
           </Button>
@@ -103,12 +115,12 @@
                Grid.Column="0"
                Classes="perf-sidebar"
                Padding="3,7,0,0"
+               IsVisible="{Binding !IsGraphSummaryView}"
                ItemsSource="{Binding Tiles}"
-               SelectedItem="{Binding SelectedTile, Mode=TwoWay}"
-               DoubleTapped="OnSidebarDoubleTapped">
+               SelectedItem="{Binding SelectedTile, Mode=TwoWay}">
         <ListBox.ContextMenu>
-          <ContextMenu>
-            <MenuItem Header="{DynamicResource Str.Cmd.GraphSummaryView}"
+          <ContextMenu Opening="OnSidebarContextMenuOpening">
+            <MenuItem Header="{DynamicResource Str.Cmd.SummaryView}"
                       ToggleType="CheckBox"
                       IsChecked="{Binding IsSummaryView, Mode=OneWay}"
                       Command="{Binding ToggleSummaryViewCommand}" />
@@ -118,20 +130,15 @@
                       Command="{Binding ToggleHideSidebarGraphsCommand}" />
             <Separator />
             <MenuItem Header="{DynamicResource Str.Cmd.Copy}"
-                      Command="{Binding CopySummaryCommand}">
-              <MenuItem.Icon>
-                <PathIcon Data="{DynamicResource Icon.Copy.Regular}" Width="14" Height="14" />
-              </MenuItem.Icon>
-            </MenuItem>
+                      InputGesture="Ctrl+C"
+                      Command="{Binding CopySummaryCommand}" />
           </ContextMenu>
         </ListBox.ContextMenu>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PerformanceTileViewModel">
             <Border Padding="10,10,6,10"
                     MinHeight="60"
-                    Background="Transparent"
-                    ToolTip.Tip="{Binding ActivityTooltip}"
-                    ToolTip.ShowDelay="500">
+                    Background="Transparent">
               <Grid ColumnDefinitions="Auto,*">
                 <!-- Live 60x(stretch, min 40) Sparkline Chart (or DotIcon when Hide graphs enabled) -->
                 <Panel Grid.Column="0" VerticalAlignment="Stretch">
@@ -166,8 +173,8 @@
                              FontFamily="{DynamicResource CseUiFontFamily}"
                              FontSize="16"
                              FontWeight="Normal"
-                             LineHeight="20"
-                             Margin="0,-5,0,0"
+                             LineHeight="22"
+                             Margin="0,-5,0,-1"
                              Foreground="{DynamicResource CseTitleTextForegroundBrush}"
                              TextTrimming="CharacterEllipsis" />
                   <TextBlock Text="{Binding SubtitleLine1}"
@@ -197,10 +204,11 @@
       <!-- 8px RESIZABLE SPLITTER (uninterrupted canvas per Win11 25H2) -->
       <GridSplitter Grid.Column="1"
                     Width="8"
+                    Focusable="False"
                     ResizeDirection="Columns"
                     Background="Transparent"
                     BorderThickness="0"
-                    IsVisible="{Binding !IsSummaryView}" />
+                    IsVisible="{Binding ShowMasterDetailSplitter}" />
 
       <!-- RIGHT DETAIL PANE -->
       <ScrollViewer x:Name="DetailScrollViewer"
@@ -223,17 +231,40 @@
                         IsChecked="{Binding ShowLogicalProcessors, Mode=OneWay}"
                         Command="{Binding SetGraphLogicalProcessorsCommand}" />
             </MenuItem>
+            <MenuItem Header="{DynamicResource Str.Cmd.ChangeGraphTo}"
+                      IsVisible="{Binding IsGpuSelected}"
+                      IsEnabled="{Binding GpuHasEngines}">
+              <MenuItem Header="{DynamicResource Str.Cmd.GraphMultipleEngines}"
+                        ToggleType="Radio"
+                        GroupName="GpuGraphMode"
+                        IsChecked="{Binding !ShowGpuSingleEngine, Mode=OneWay}"
+                        Command="{Binding SetGpuMultipleEnginesCommand}" />
+              <MenuItem Header="{DynamicResource Str.Cmd.GraphSingleEngine}"
+                        ToggleType="Radio"
+                        GroupName="GpuGraphMode"
+                        IsChecked="{Binding ShowGpuSingleEngine, Mode=OneWay}"
+                        Command="{Binding SetGpuSingleEngineCommand}" />
+            </MenuItem>
             <MenuItem Header="{DynamicResource Str.Cmd.ShowKernelTimes}"
                       ToggleType="CheckBox"
                       IsChecked="{Binding ShowKernelTimes, Mode=OneWay}"
                       Command="{Binding ToggleKernelTimesCommand}"
                       IsVisible="{Binding IsCpuSelected}" />
             <Separator IsVisible="{Binding IsCpuSelected}" />
-            <MenuItem Header="{DynamicResource Str.Cmd.View}">
-              <MenuItem Header="{DynamicResource Str.Cmd.GraphSummaryView}"
+            <Separator IsVisible="{Binding IsGpuSelected}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.GraphSummaryView}"
+                      ToggleType="CheckBox"
+                      IsChecked="{Binding IsGraphSummaryView, Mode=OneWay}"
+                      Command="{Binding ToggleGraphSummaryViewCommand}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.PerfView}">
+              <MenuItem Header="{DynamicResource Str.Cmd.SummaryView}"
                         ToggleType="CheckBox"
                         IsChecked="{Binding IsSummaryView, Mode=OneWay}"
                         Command="{Binding ToggleSummaryViewCommand}" />
+              <MenuItem Header="{DynamicResource Str.Cmd.GraphSummaryView}"
+                        ToggleType="CheckBox"
+                        IsChecked="{Binding IsGraphSummaryView, Mode=OneWay}"
+                        Command="{Binding ToggleGraphSummaryViewCommand}" />
               <MenuItem Header="{DynamicResource Str.Cmd.HideGraphs}"
                         ToggleType="CheckBox"
                         IsChecked="{Binding HideSidebarGraphs, Mode=OneWay}"
@@ -241,16 +272,14 @@
             </MenuItem>
             <Separator />
             <MenuItem Header="{DynamicResource Str.Cmd.Copy}"
-                      Command="{Binding CopySummaryCommand}">
-              <MenuItem.Icon>
-                <PathIcon Data="{DynamicResource Icon.Copy.Regular}" Width="14" Height="14" />
-              </MenuItem.Icon>
-            </MenuItem>
+                      InputGesture="Ctrl+C"
+                      Command="{Binding CopySummaryCommand}" />
           </ContextMenu>
         </ScrollViewer.ContextMenu>
 
         <Border x:Name="DetailViewportHost"
-                Padding="20,12,24,20"
+                Classes="perf-detail-viewport"
+                Classes.graph-summary="{Binding IsGraphSummaryView}"
                 Background="Transparent"
                 VerticalAlignment="Stretch">
           <Panel Background="Transparent">

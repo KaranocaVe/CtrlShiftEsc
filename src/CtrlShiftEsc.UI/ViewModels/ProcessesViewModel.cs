@@ -79,6 +79,26 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
     [ObservableProperty] private string _totalGpuSummary = "0%";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private bool _showStatusColumn = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private bool _showCpuColumn = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private bool _showMemoryColumn = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private bool _showDiskColumn = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
+    private bool _showNetworkColumn = true;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NetworkCellBorderThickness))]
     [NotifyPropertyChangedFor(nameof(GpuCellBorderThickness))]
     [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
@@ -90,12 +110,15 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
     [NotifyPropertyChangedFor(nameof(TotalVisibleColumnsWidth))]
     private bool _showPowerColumn;
 
+    // Native Win11 frames the rightmost heatmap column continuously through TierHeaders and rows.
     public Thickness NetworkCellBorderThickness => new(0, 0, 1, 0);
 
-    public Thickness GpuCellBorderThickness =>
-        ShowPowerColumn ? new Thickness(0, 0, 1, 0) : new Thickness(0);
+    public Thickness GpuCellBorderThickness => new(0, 0, 1, 0);
 
-    [ObservableProperty] private bool _groupByType = true;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ExpandAllCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CollapseAllCommand))]
+    private bool _groupByType = true;
     [ObservableProperty] private bool _showMemoryAsPercent;
     [ObservableProperty] private bool _showDiskAsPercent;
     [ObservableProperty] private bool _showNetworkAsPercent;
@@ -138,7 +161,11 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
     [ObservableProperty] private string _matchCountText = string.Empty;
 
     public double TotalFixedColumnsWidth =>
-        StatusColWidth + CpuColWidth + MemoryColWidth + DiskColWidth + NetworkColWidth +
+        (ShowStatusColumn ? StatusColWidth : 0) +
+        (ShowCpuColumn ? CpuColWidth : 0) +
+        (ShowMemoryColumn ? MemoryColWidth : 0) +
+        (ShowDiskColumn ? DiskColWidth : 0) +
+        (ShowNetworkColumn ? NetworkColWidth : 0) +
         (ShowGpuColumn ? GpuColWidth : 0) +
         (ShowPowerColumn ? PowerColWidth : 0);
 
@@ -296,6 +323,11 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
     public void ResetViewState()
     {
         _hasUserToggledGpuColumn = false;
+        ShowStatusColumn = true;
+        ShowCpuColumn = true;
+        ShowMemoryColumn = true;
+        ShowDiskColumn = true;
+        ShowNetworkColumn = true;
         ShowGpuColumn = false;
         ShowPowerColumn = false;
         NameColWidth = 360;
@@ -465,10 +497,10 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(GroupByType))]
     private void ExpandAll()
     {
-        if (_lastSnapshot is null)
+        if (_lastSnapshot is null || !GroupByType)
         {
             return;
         }
@@ -484,17 +516,45 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
             }
         }
 
-        RebuildRows();
+        _pendingAnchorRow = SelectedRow;
+        try
+        {
+            RebuildRows();
+        }
+        finally
+        {
+            _pendingAnchorRow = null;
+        }
+
+        OnPropertyChanged(nameof(CanExpandSelected));
+        OnPropertyChanged(nameof(CanCollapseSelected));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(GroupByType))]
     private void CollapseAll()
     {
+        if (!GroupByType)
+        {
+            return;
+        }
+
         _expandedKeys.Clear();
         _expandedKeys.Add("tier:App");
         _expandedKeys.Add("tier:Background");
         _expandedKeys.Add("tier:System");
-        RebuildRows();
+
+        _pendingAnchorRow = SelectedRow;
+        try
+        {
+            RebuildRows();
+        }
+        finally
+        {
+            _pendingAnchorRow = null;
+        }
+
+        OnPropertyChanged(nameof(CanExpandSelected));
+        OnPropertyChanged(nameof(CanCollapseSelected));
     }
 
     [RelayCommand]
@@ -508,6 +568,39 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
 
     [RelayCommand]
     private void ToggleNetworkPercent() => ShowNetworkAsPercent = !ShowNetworkAsPercent;
+
+    [RelayCommand]
+    private void SetMemoryValues() => ShowMemoryAsPercent = false;
+
+    [RelayCommand]
+    private void SetMemoryPercents() => ShowMemoryAsPercent = true;
+
+    [RelayCommand]
+    private void SetDiskValues() => ShowDiskAsPercent = false;
+
+    [RelayCommand]
+    private void SetDiskPercents() => ShowDiskAsPercent = true;
+
+    [RelayCommand]
+    private void SetNetworkValues() => ShowNetworkAsPercent = false;
+
+    [RelayCommand]
+    private void SetNetworkPercents() => ShowNetworkAsPercent = true;
+
+    [RelayCommand]
+    private void ToggleStatusColumn() => ShowStatusColumn = !ShowStatusColumn;
+
+    [RelayCommand]
+    private void ToggleCpuColumn() => ShowCpuColumn = !ShowCpuColumn;
+
+    [RelayCommand]
+    private void ToggleMemoryColumn() => ShowMemoryColumn = !ShowMemoryColumn;
+
+    [RelayCommand]
+    private void ToggleDiskColumn() => ShowDiskColumn = !ShowDiskColumn;
+
+    [RelayCommand]
+    private void ToggleNetworkColumn() => ShowNetworkColumn = !ShowNetworkColumn;
 
     [RelayCommand]
     private void ToggleGpuColumn()

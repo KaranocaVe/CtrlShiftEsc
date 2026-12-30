@@ -416,7 +416,9 @@ public sealed class TelemetryChartControl : Control
         var effectiveBackground = ResolveBackgroundColor(isDark);
         var effectiveGridColor = ResolveGridColor(isDark);
 
-        var effectiveColumns = Math.Max(1, GridColumns);
+        var effectiveColumns = !IsSet(GridColumnsProperty)
+            ? Math.Clamp((int)Math.Round(bounds.Width / 42.0), 4, 24)
+            : Math.Max(1, GridColumns);
         var effectiveRows = !IsSet(GridRowsProperty) && bounds.Height < 100.0
             ? 5
             : Math.Max(1, GridRows);
@@ -792,25 +794,31 @@ public sealed class TelemetryChartControl : Control
                     resources.GridPath.Rewind();
 
                     var rows = renderParams.GridRows;
+                    var scaleCollisionMargin = MathF.Max(1.5f * invScaleY, 1.5f);
                     for (var r = 1; r < rows; r++)
                     {
                         var y = SkiaChartPrimitives.SnapCenter(plotTop + (plotHeight * r / rows), scaleY, invScaleY, transY);
+                        if (drawTopScaleLine && MathF.Abs(y - topScaleY) < scaleCollisionMargin)
+                        {
+                            continue;
+                        }
+
                         resources.GridPath.MoveTo(plotLeft, y);
                         resources.GridPath.LineTo(plotRight, y);
                     }
 
                     var intervals = Math.Max(1, capacity - 1);
-                    var stepSamples = Math.Max(1, intervals / renderParams.GridColumns);
-                    var phase = (int)(tickIndex % (ulong)stepSamples);
+                    float stepSamples = intervals / (float)Math.Max(1, renderParams.GridColumns);
+                    float phase = (float)(tickIndex % Math.Max(1UL, (ulong)MathF.Max(1f, MathF.Round(stepSamples))));
 
-                    for (var sampleFromRight = phase; sampleFromRight < intervals; sampleFromRight += stepSamples)
+                    for (float sampleFromRight = phase; sampleFromRight < intervals; sampleFromRight += stepSamples)
                     {
-                        if (sampleFromRight == 0)
+                        if (sampleFromRight <= 0.01f)
                         {
                             continue;
                         }
 
-                        var ratio = 1f - ((float)sampleFromRight / intervals);
+                        var ratio = 1f - (sampleFromRight / intervals);
                         var x = SkiaChartPrimitives.SnapCenter(plotLeft + (plotWidth * ratio), scaleX, invScaleX, transX);
                         if (x > plotLeft + invScaleX && x < plotRight - invScaleX)
                         {
@@ -1236,17 +1244,17 @@ public sealed class TelemetryChartControl : Control
                     }
 
                     var intervals = Math.Max(1, capacity - 1);
-                    var stepSamples = Math.Max(1, intervals / renderParams.GridColumns);
-                    var phase = (int)(tickIndex % (ulong)stepSamples);
+                    double stepSamples = intervals / (double)Math.Max(1, renderParams.GridColumns);
+                    double phase = tickIndex % Math.Max(1UL, (ulong)Math.Max(1.0, Math.Round(stepSamples)));
 
-                    for (var s = phase; s < intervals; s += stepSamples)
+                    for (double s = phase; s < intervals; s += stepSamples)
                     {
-                        if (s == 0)
+                        if (s <= 0.01)
                         {
                             continue;
                         }
 
-                        var x = Math.Floor(plotLeft + (plotWidth * (1.0 - ((double)s / intervals)))) + 0.5;
+                        var x = Math.Floor(plotLeft + (plotWidth * (1.0 - (s / intervals)))) + 0.5;
                         if (x > plotLeft + 1.0 && x < plotRight - 1.0)
                         {
                             context.DrawLine(gridPen, new Point(x, plotTop), new Point(x, plotBottom));

@@ -34,12 +34,13 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
   </Style>
 
-  <!-- TASKMANAGER part 15: 16px Regular -->
+  <!-- TASKMANAGER part 15: 16px Regular (LineHeight=22 clears PingFang/Noto CJK while Margin preserves 20 DIP pitch) -->
   <Style Selector="TextBlock.perf-subtitle">
     <Setter Property="FontFamily" Value="{DynamicResource CseDisplayFontFamily}" />
     <Setter Property="FontSize" Value="16" />
     <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="LineHeight" Value="20" />
+    <Setter Property="LineHeight" Value="22" />
+    <Setter Property="Margin" Value="0,0,0,-2" />
     <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
   </Style>
 
@@ -51,13 +52,13 @@
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
-  <!-- TASKMANAGER part 19: 20px Regular high-contrast KPI value (LineHeight=27 clears 'p'/'()' descenders while keeping 23 DIP pitch) -->
+  <!-- TASKMANAGER part 19: 20px Regular high-contrast KPI value (matches Win11 48 DIP / 96px KPI row cadence while clearing descenders) -->
   <Style Selector="TextBlock.kpi-value">
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="20" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="LineHeight" Value="27" />
-    <Setter Property="Margin" Value="0,0,0,-4" />
+    <Setter Property="Margin" Value="0,-1.5,0,-4" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
   </Style>
@@ -67,7 +68,7 @@
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="LineHeight" Value="15.5" />
+    <Setter Property="LineHeight" Value="17" />
     <Setter Property="Foreground" Value="{DynamicResource CseChartTextBrush}" />
   </Style>
 
@@ -76,7 +77,7 @@
     <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="LineHeight" Value="15.5" />
+    <Setter Property="LineHeight" Value="17" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -171,6 +172,16 @@
     <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
     <Setter Property="CornerRadius" Value="8,0,0,0" />
     <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+
+  <Style Selector="Border.content-layer.minimal">
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+
+  <Style Selector="Border.content-layer.graph-summary">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
   </Style>
 
   <Style Selector="Border.page-commandbar">
@@ -314,20 +325,22 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="FontFamily" Value="{DynamicResource CseWinUiFontFamily}" />
     <Setter Property="FontSize" Value="14" />
-    <Setter Property="LineHeight" Value="19" />
-    <Setter Property="Padding" Value="0,3.5,4,6.5" />
+    <Setter Property="LineHeight" Value="20" />
+    <Setter Property="Padding" Value="0,3,4,6" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="CaretBrush" Value="{DynamicResource CseTitleTextForegroundBrush}" />
     <Setter Property="PlaceholderForeground" Value="{DynamicResource CseSearchPlaceholderBrush}" />
   </Style>
 
   <Style Selector="TextBox.search-input:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="PlaceholderForeground" Value="{DynamicResource CseSearchPlaceholderBrush}" />
   </Style>
 
   <Style Selector="TextBox.search-input:focus">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
     <Setter Property="PlaceholderForeground" Value="{DynamicResource CseSearchPlaceholderBrush}" />
   </Style>
 
@@ -439,6 +452,12 @@
     <Setter Property="Opacity" Value="0.75" />
   </Style>
 
+  <Style Selector="Button.inline-link:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
   <Style Selector="Button.inline-link Border.inline-link-underline">
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="0,0,0,1" />
@@ -475,13 +494,28 @@
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
 
+  <Style Selector="Button.command-more-btn.flyout-open /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Button.command-more-btn:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+  </Style>
+
+  <Style Selector="Button.command-more-btn:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+  </Style>
+
   <Style Selector="Button.command-btn.active /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseSelectionOverlayBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
   </Style>
 
   <Style Selector="Button.command-btn.active:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseControlHoverBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseControlStrokeBrush}" />
   </Style>
 
@@ -586,21 +620,26 @@
     <Setter Property="Foreground" Value="{DynamicResource CseColumnHeaderTextBrush}" />
   </Style>
 
+  <Style Selector="Button.col-header:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+  </Style>
+
   <Style Selector="Button.col-header.borderless">
     <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsHeaderDividerBrush}" />
-    <Setter Property="BorderThickness" Value="0,0,0.5,0" />
+    <Setter Property="BorderThickness" Value="{DynamicResource CseHairlineRightThickness}" />
     <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
   </Style>
 
   <Style Selector="Button.col-header.borderless:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CseDetailsHeaderHoverBgBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsHeaderHoverBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsHeaderDividerBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
   </Style>
 
   <Style Selector="Button.col-header.borderless:pressed /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource CseDetailsHeaderHoverBgBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsHeaderHoverBgBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseDetailsHeaderPressedBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsHeaderDividerBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
   </Style>
 
@@ -643,21 +682,32 @@
   </Style>
 
   <Style Selector="Button.nav-item.selected /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
   <Style Selector="Button.nav-item.selected:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CseControlHoverBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
   </Style>
 
+  <Style Selector="Button.nav-item.selected:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.nav-item:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+  </Style>
+
+  <!-- Keep labels opaque so the 240 <-> 48 NavigationView width clip reveals/hides them smoothly without Frame-0 vanish -->
   <Style Selector="TextBlock.nav-item-label">
     <Setter Property="Opacity" Value="1" />
   </Style>
 
   <Style Selector="TextBlock.nav-item-label.hidden">
-    <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
 
   <!-- ===================== VIRTUALIZED FLUENT TABLES (LISTBOX) ===================== -->
@@ -670,12 +720,14 @@
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
     <Setter Property="ScrollViewer.AllowAutoHide" Value="False" />
+    <Setter Property="ScrollViewer.IsScrollInertiaEnabled" Value="False" />
   </Style>
 
   <Style Selector="ListBox.cse-table ListBoxItem">
     <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="MinHeight" Value="22" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Stretch" />
     <Setter Property="Background" Value="Transparent" />
@@ -759,11 +811,22 @@
     <Setter Property="BorderThickness" Value="0" />
   </Style>
 
-  <!-- Win11 25H2: 0.5 DIP focus rectangle appears ONLY when the selected row holds focus (or its row ContextMenu is open) -->
+  <!-- Win11 25H2: 1-physical-pixel focus rectangle appears ONLY when active & focused (or row ContextMenu is open),
+       and hides cleanly when the window becomes inactive -->
   <Style Selector="ListBox.cse-table ListBoxItem:selected:focus /template/ Border#PART_SelectionOverlay, ListBox.cse-table ListBoxItem:selected:focus-within /template/ Border#PART_SelectionOverlay, ListBox.cse-table ListBoxItem:selected:focus:pointerover /template/ Border#PART_SelectionOverlay, ListBox.cse-table ListBoxItem:selected:focus-within:pointerover /template/ Border#PART_SelectionOverlay, ListBox.cse-table.context-menu-open ListBoxItem:selected /template/ Border#PART_SelectionOverlay">
     <Setter Property="Background" Value="{DynamicResource CseRowSelectedOverlayBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseTitleTextForegroundBrush}" />
-    <Setter Property="BorderThickness" Value="0.5" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CseRowFocusBorderBrush}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource CseHairlineThickness}" />
+  </Style>
+
+  <Style Selector="Window.inactive ListBox.cse-table ListBoxItem:selected:focus /template/ Border#PART_SelectionOverlay, Window.inactive ListBox.cse-table ListBoxItem:selected:focus-within /template/ Border#PART_SelectionOverlay">
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="ListBox.cse-table.clipped-row-overlay ListBoxItem /template/ Border#PART_Border">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Width" Value="{Binding Path=(helpers:TableLayoutHelper.RowOverlayWidth), RelativeSource={RelativeSource AncestorType=ListBox}}" />
   </Style>
 
   <Style Selector="ListBox.cse-table.clipped-row-overlay ListBoxItem /template/ Border#PART_SelectionOverlay">
@@ -782,7 +845,7 @@
   </Style>
 
   <!-- Classic Win11 Details & Services ListView hover/selection (cobalt fill on PART_Border UNDER text/icons;
-       0.5 DIP border on PART_SelectionOverlay so selecting a row never inflates row height by +1 DIP) -->
+       1-physical-pixel border on PART_SelectionOverlay so selecting a row never inflates row height) -->
   <Style Selector="ListBox.cse-table.classic-grid ListBoxItem">
     <Setter Property="MinHeight" Value="16" />
   </Style>
@@ -814,13 +877,13 @@
   <Style Selector="ListBox.cse-table.classic-grid ListBoxItem:selected /template/ Border#PART_SelectionOverlay">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsRowSelectedBorderBrush}" />
-    <Setter Property="BorderThickness" Value="0.5" />
+    <Setter Property="BorderThickness" Value="{DynamicResource CseHairlineThickness}" />
   </Style>
 
   <Style Selector="ListBox.cse-table.classic-grid ListBoxItem:selected:pointerover /template/ Border#PART_SelectionOverlay">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsRowSelectedHoverBorderBrush}" />
-    <Setter Property="BorderThickness" Value="0.5" />
+    <Setter Property="BorderThickness" Value="{DynamicResource CseHairlineThickness}" />
   </Style>
 
   <!-- ===================== PERFORMANCE SIDEBAR TILES ===================== -->
@@ -830,12 +893,14 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="3,8,0,0" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.IsScrollInertiaEnabled" Value="False" />
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem">
     <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Template">
@@ -882,12 +947,20 @@
     <Setter Property="Background" Value="{DynamicResource CsePerfHoverTileBrush}" />
   </Style>
 
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:pressed /template/ Border#PART_TileBorder">
+    <Setter Property="Background" Value="{DynamicResource CsePerfPressedTileBrush}" />
+  </Style>
+
   <Style Selector="ListBox.perf-sidebar ListBoxItem:selected /template/ Border#PART_TileBorder">
     <Setter Property="Background" Value="{DynamicResource CsePerfSelectedTileBrush}" />
   </Style>
 
   <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:pointerover /template/ Border#PART_TileBorder">
     <Setter Property="Background" Value="{DynamicResource CsePerfSelectedTileBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:pressed /template/ Border#PART_TileBorder">
+    <Setter Property="Background" Value="{DynamicResource CsePerfPressedTileBrush}" />
   </Style>
 
   <!-- ===================== TREE CHEVRON BUTTON (WIN11 TASKMGR: TRANSPARENT HIT TARGET, NO HOVER BOX) ===================== -->

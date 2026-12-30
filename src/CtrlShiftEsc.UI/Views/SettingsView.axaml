@@ -37,9 +37,9 @@
 
   <Grid RowDefinitions="Auto,*" Background="Transparent">
 
-    <!-- ===================== HEADER ROW (Win11 25H2 SettingsPage.xaml: x=74, y=58..110) ===================== -->
+    <!-- ===================== HEADER ROW (Win11 25H2 SettingsPage.xaml: full-width responsive cards) ===================== -->
     <Border Grid.Row="0" Height="58" Padding="25,6.5,24,0" Background="Transparent">
-      <Grid MaxWidth="1081" HorizontalAlignment="Stretch">
+      <Grid>
         <TextBlock Text="{DynamicResource Str.Nav.Settings}"
                    Classes="settings-title"
                    VerticalAlignment="Top" />
@@ -50,10 +50,10 @@
     <ScrollViewer Grid.Row="1"
                   HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto"
+                  AllowAutoHide="False"
                   Background="Transparent">
-      <Border Padding="25,0,24,32" Background="Transparent">
-        <StackPanel MaxWidth="1081"
-                    HorizontalAlignment="Stretch"
+      <Border Padding="25,0,10,32" Background="Transparent">
+        <StackPanel HorizontalAlignment="Stretch"
                     Spacing="0">
 
           <!-- ==================== 1. APPEARANCE (Win11 25H2 First Section) ==================== -->
@@ -213,7 +213,6 @@
                                 Classes.expanded="{Binding IsWindowManagementExpanded}"
                                 Data="{DynamicResource Icon.ChevronDown.Regular}"
                                 Width="11" Height="11"
-                                Margin="0,3,0,0"
                                 Foreground="{DynamicResource CseTextPrimaryBrush}"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center" />
@@ -222,7 +221,7 @@
                 </Border>
               </Button>
 
-              <Border Classes="settings-expander-body" IsVisible="{Binding IsWindowManagementExpanded}">
+              <Border x:Name="WindowManagementBody" Classes="settings-expander-body">
                 <StackPanel Spacing="0">
                   <Border Classes="settings-expander-row">
                     <CheckBox IsChecked="{Binding AlwaysOnTop, Mode=TwoWay}"
@@ -279,7 +278,6 @@
                                 Classes.expanded="{Binding IsOtherOptionsExpanded}"
                                 Data="{DynamicResource Icon.ChevronDown.Regular}"
                                 Width="11" Height="11"
-                                Margin="0,3,0,0"
                                 Foreground="{DynamicResource CseTextPrimaryBrush}"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center" />
@@ -288,7 +286,7 @@
                 </Border>
               </Button>
 
-              <Border Classes="settings-expander-body" IsVisible="{Binding IsOtherOptionsExpanded}">
+              <Border x:Name="OtherOptionsBody" Classes="settings-expander-body">
                 <StackPanel Spacing="0">
                   <Border Classes="settings-expander-row">
                     <CheckBox IsChecked="{Binding ShowFullAccountName, Mode=TwoWay}"

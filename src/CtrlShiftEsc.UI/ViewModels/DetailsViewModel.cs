@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
+using CtrlShiftEsc.UI.Services;
 
 namespace CtrlShiftEsc.UI.ViewModels;
 
@@ -52,13 +53,24 @@ public sealed partial class DetailRowViewModel : ObservableObject
     public uint SortHandles { get; set; }
 }
 
-public sealed partial class DetailsViewModel : ObservableObject
+public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnchorSource
 {
     private readonly IUiInteractionHost _host;
     private readonly Dictionary<string, DetailRowViewModel> _cache = new(StringComparer.Ordinal);
     private SystemSnapshot? _lastSnapshot;
     private string _searchQuery = string.Empty;
     private uint? _pendingSelectPid;
+    private bool _suppressScrollAnchor;
+
+    public event Action<object?>? BeforeRowsReconciled;
+    public event Action<object?>? AfterRowsReconciled;
+
+    public bool ShouldAnchorBackgroundTick =>
+        !_suppressScrollAnchor &&
+        SortColumn is "Name" or "Pid" or "Status" or "User" or "Arch" or "Uac" or "Description";
+
+    public double GetRowHeight(object row) =>
+        _host.Settings.Current.Density == RowDensityOption.Compact ? 16.0 : 17.5;
 
     public DetailsViewModel(IUiInteractionHost host)
     {
@@ -88,11 +100,17 @@ public sealed partial class DetailsViewModel : ObservableObject
     [ObservableProperty] private string _sortColumn = "Name";
     [ObservableProperty] private bool _sortDescending;
     [ObservableProperty] private string _countText = string.Empty;
-    [ObservableProperty] private bool _isEmptyState;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmptySearchResult))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyNoData))]
+    private bool _isEmptyState;
+
+    public bool IsEmptySearchResult => IsEmptyState && !string.IsNullOrWhiteSpace(_searchQuery);
+    public bool IsEmptyNoData => IsEmptyState && string.IsNullOrWhiteSpace(_searchQuery);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
-    private double _nameColWidth = 145;
+    private double _nameColWidth = OperatingSystem.IsWindows() ? 145 : 200;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
@@ -100,11 +118,11 @@ public sealed partial class DetailsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
-    private double _statusColWidth = 76;
+    private double _statusColWidth = OperatingSystem.IsWindows() ? 78 : 90;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
-    private double _userColWidth = 80;
+    private double _userColWidth = OperatingSystem.IsWindows() ? 82 : 108;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
@@ -112,23 +130,23 @@ public sealed partial class DetailsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
-    private double _memoryColWidth = 124;
+    private double _memoryColWidth = OperatingSystem.IsWindows() ? 96 : 124;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
-    private double _threadsColWidth = 54;
+    private double _threadsColWidth = 58;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
-    private double _handlesColWidth = 64;
+    private double _handlesColWidth = 68;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
-    private double _priorityColWidth = 74;
+    private double _priorityColWidth = 78;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
-    private double _archColWidth = 64;
+    private double _archColWidth = OperatingSystem.IsWindows() ? 64 : 82;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
@@ -136,6 +154,26 @@ public sealed partial class DetailsViewModel : ObservableObject
 
     [ObservableProperty]
     private double _descriptionColWidth = 160;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showPidColumn = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showStatusColumn = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showUserColumn = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showCpuColumn = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showMemoryColumn = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
@@ -149,13 +187,30 @@ public sealed partial class DetailsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
     private bool _showPriorityColumn;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showArchColumn = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowUacColumn))]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showUacColumnSetting = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
+    private bool _showDescriptionColumn = !OperatingSystem.IsWindows();
+
     public double FixedColumnsWidth =>
-        NameColWidth + PidColWidth + StatusColWidth + UserColWidth + CpuColWidth +
-        MemoryColWidth +
+        NameColWidth +
+        (ShowPidColumn ? PidColWidth : 0) +
+        (ShowStatusColumn ? StatusColWidth : 0) +
+        (ShowUserColumn ? UserColWidth : 0) +
+        (ShowCpuColumn ? CpuColWidth : 0) +
+        (ShowMemoryColumn ? MemoryColWidth : 0) +
         (ShowThreadsColumn ? ThreadsColWidth : 0) +
         (ShowHandlesColumn ? HandlesColWidth : 0) +
         (ShowPriorityColumn ? PriorityColWidth : 0) +
-        ArchColWidth +
+        (ShowArchColumn ? ArchColWidth : 0) +
         (ShowUacColumn ? UacColWidth : 0);
 
     public void UpdateDescriptionColumnForViewport(double viewportWidth)
@@ -165,7 +220,7 @@ public sealed partial class DetailsViewModel : ObservableObject
             return;
         }
 
-        double target = Math.Max(72.0, Math.Floor(viewportWidth) - FixedColumnsWidth);
+        double target = Math.Max(140.0, Math.Floor(viewportWidth) - FixedColumnsWidth);
         if (Math.Abs(DescriptionColWidth - target) > 0.25)
         {
             DescriptionColWidth = target;
@@ -185,7 +240,7 @@ public sealed partial class DetailsViewModel : ObservableObject
     public bool IsSortedByUac => SortColumn == "Uac";
     public bool IsSortedByDescription => SortColumn == "Description";
 
-    public bool ShowUacColumn => _host.Capabilities.Platform == PlatformId.Windows;
+    public bool ShowUacColumn => _host.Capabilities.Platform == PlatformId.Windows && ShowUacColumnSetting;
     public bool HasSelection => SelectedRow?.Raw is not null;
     public bool CanSetAffinity => HasSelection && _host.Capabilities.ProcessAffinity;
     public string AffinityDisabledTooltip => _host.Capabilities.ProcessAffinity
@@ -221,7 +276,9 @@ public sealed partial class DetailsViewModel : ObservableObject
         }
 
         _searchQuery = normalized;
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
+        OnPropertyChanged(nameof(IsEmptySearchResult));
+        OnPropertyChanged(nameof(IsEmptyNoData));
     }
 
     public event Action<DetailRowViewModel>? ScrollToRowRequested;
@@ -321,21 +378,73 @@ public sealed partial class DetailsViewModel : ObservableObject
 
     public void ResetViewState()
     {
-        NameColWidth = 145;
+        NameColWidth = OperatingSystem.IsWindows() ? 145 : 200;
         PidColWidth = 50;
-        StatusColWidth = 76;
-        UserColWidth = 80;
+        StatusColWidth = OperatingSystem.IsWindows() ? 78 : 90;
+        UserColWidth = OperatingSystem.IsWindows() ? 82 : 108;
         CpuColWidth = 40;
-        MemoryColWidth = 124;
-        ThreadsColWidth = 54;
-        HandlesColWidth = 64;
-        PriorityColWidth = 74;
-        ArchColWidth = 64;
+        MemoryColWidth = OperatingSystem.IsWindows() ? 96 : 124;
+        ThreadsColWidth = 58;
+        HandlesColWidth = 68;
+        PriorityColWidth = 78;
+        ArchColWidth = OperatingSystem.IsWindows() ? 64 : 82;
         UacColWidth = 88;
         DescriptionColWidth = 160;
+        ShowPidColumn = true;
+        ShowStatusColumn = true;
+        ShowUserColumn = true;
+        ShowCpuColumn = true;
+        ShowMemoryColumn = true;
         ShowThreadsColumn = false;
         ShowHandlesColumn = false;
         ShowPriorityColumn = false;
+        ShowArchColumn = true;
+        ShowUacColumnSetting = true;
+        ShowDescriptionColumn = !OperatingSystem.IsWindows();
+    }
+
+    [RelayCommand]
+    private async Task OpenSelectColumnsAsync()
+    {
+        var loc = LocalizationService.Instance;
+        var entries = new List<SelectColumnEntry>
+        {
+            new("Name", loc.GetString("Str.Col.Name", "Name"), true, IsMandatory: true, DefaultChecked: true),
+            new("Pid", loc.GetString("Str.Col.Pid", "PID"), ShowPidColumn, DefaultChecked: true),
+            new("Status", loc.GetString("Str.Col.Status", "Status"), ShowStatusColumn, DefaultChecked: true),
+            new("User", loc.GetString("Str.Col.UserName", "User name"), ShowUserColumn, DefaultChecked: true),
+            new("Cpu", loc.GetString("Str.Col.Cpu", "CPU"), ShowCpuColumn, DefaultChecked: true),
+            new("Memory", loc.GetString("Str.Col.PrivateMemory", "Memory (active private)"), ShowMemoryColumn, DefaultChecked: true),
+            new("Threads", loc.GetString("Str.Col.Threads", "Threads"), ShowThreadsColumn, DefaultChecked: false),
+            new("Handles", HandlesColumnHeader, ShowHandlesColumn, DefaultChecked: false),
+            new("Priority", loc.GetString("Str.Col.BasePriority", "Base priority"), ShowPriorityColumn, DefaultChecked: false),
+            new("Arch", loc.GetString("Str.Col.Architecture", "Architecture"), ShowArchColumn, DefaultChecked: true),
+        };
+
+        if (_host.Capabilities.Platform == PlatformId.Windows)
+        {
+            entries.Add(new("Uac", loc.GetString("Str.Col.UacVirtualization", "UAC virtualization"), ShowUacColumnSetting, DefaultChecked: true));
+        }
+
+        entries.Add(new("Description", loc.GetString("Str.Col.Description", "Description"), ShowDescriptionColumn, DefaultChecked: !OperatingSystem.IsWindows()));
+
+        Dictionary<string, bool>? result = await _host.ShowSelectColumnsDialogAsync(entries);
+        if (result is null)
+        {
+            return;
+        }
+
+        if (result.TryGetValue("Pid", out bool pid)) ShowPidColumn = pid;
+        if (result.TryGetValue("Status", out bool status)) ShowStatusColumn = status;
+        if (result.TryGetValue("User", out bool user)) ShowUserColumn = user;
+        if (result.TryGetValue("Cpu", out bool cpu)) ShowCpuColumn = cpu;
+        if (result.TryGetValue("Memory", out bool mem)) ShowMemoryColumn = mem;
+        if (result.TryGetValue("Threads", out bool threads)) ShowThreadsColumn = threads;
+        if (result.TryGetValue("Handles", out bool handles)) ShowHandlesColumn = handles;
+        if (result.TryGetValue("Priority", out bool prio)) ShowPriorityColumn = prio;
+        if (result.TryGetValue("Arch", out bool arch)) ShowArchColumn = arch;
+        if (result.TryGetValue("Uac", out bool uac)) ShowUacColumnSetting = uac;
+        if (result.TryGetValue("Description", out bool desc)) ShowDescriptionColumn = desc;
     }
 
     [RelayCommand]
@@ -364,7 +473,20 @@ public sealed partial class DetailsViewModel : ObservableObject
         }
 
         NotifySortProperties();
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
+    }
+
+    private void RebuildRowsWithoutScrollAnchor()
+    {
+        _suppressScrollAnchor = true;
+        try
+        {
+            RebuildRows();
+        }
+        finally
+        {
+            _suppressScrollAnchor = false;
+        }
     }
 
     [RelayCommand]
@@ -581,6 +703,25 @@ public sealed partial class DetailsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void SearchOnline()
+    {
+        if (SelectedRow is null)
+        {
+            return;
+        }
+
+        (bool ok, string msg) = ShellLauncher.SearchOnline(SelectedRow.Name);
+        if (!ok)
+        {
+            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.SearchOnline", "Search online"), msg);
+        }
+        else
+        {
+            _host.NotifyMinimizeOnUse();
+        }
+    }
+
+    [RelayCommand]
     private void ShowProperties()
     {
         if (SelectedRow?.Raw is { } proc)
@@ -735,6 +876,8 @@ public sealed partial class DetailsViewModel : ObservableObject
             ? LocalizationService.Instance.FormatString("Str.App.ShowingCount", desired.Count, snap.Processes.Count)
             : string.Empty;
         IsEmptyState = Rows.Count == 0;
+        OnPropertyChanged(nameof(IsEmptySearchResult));
+        OnPropertyChanged(nameof(IsEmptyNoData));
     }
 
     private int CountDescendants(uint rootPid) =>
@@ -790,8 +933,36 @@ public sealed partial class DetailsViewModel : ObservableObject
         };
     }
 
-    private void ReconcileCollection(List<DetailRowViewModel> desired) =>
-        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+    private void ReconcileCollection(List<DetailRowViewModel> desired)
+    {
+        bool alreadyIdentical = Rows.Count == desired.Count;
+        if (alreadyIdentical)
+        {
+            for (int i = 0; i < desired.Count; i++)
+            {
+                if (!ReferenceEquals(Rows[i], desired[i]))
+                {
+                    alreadyIdentical = false;
+                    break;
+                }
+            }
+        }
+
+        if (alreadyIdentical)
+        {
+            return;
+        }
+
+        BeforeRowsReconciled?.Invoke(null);
+        try
+        {
+            CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+        }
+        finally
+        {
+            AfterRowsReconciled?.Invoke(null);
+        }
+    }
 
     private static string FormatUserName(string? rawUser, PlatformId platform, string? hostname, bool showFullAccountName)
     {

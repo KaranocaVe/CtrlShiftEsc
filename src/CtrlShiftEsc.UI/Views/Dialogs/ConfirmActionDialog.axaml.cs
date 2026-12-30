@@ -30,6 +30,17 @@ public partial class ConfirmActionDialog : Window
             HeaderIcon.Bind(PathIcon.ForegroundProperty, this.GetResourceObservable("CseCriticalBrush"));
         }
 
+        if (!request.ShowCancelButton)
+        {
+            CancelButton.IsVisible = false;
+            Grid.SetColumnSpan(ConfirmButton, 2);
+            ConfirmButton.IsCancel = true;
+            if (request.IsDestructive)
+            {
+                HeaderIcon.Bind(PathIcon.DataProperty, this.GetResourceObservable("Icon.ErrorCircle.Filled"));
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(request.CheckBoxText))
         {
             ConfirmCheckBox.Content = new TextBlock

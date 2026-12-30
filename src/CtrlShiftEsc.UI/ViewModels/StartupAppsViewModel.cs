@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
+using CtrlShiftEsc.UI.Services;
 
 namespace CtrlShiftEsc.UI.ViewModels;
 
@@ -39,7 +40,7 @@ public sealed partial class StartupAppRowViewModel : ObservableObject
     public StartupAppInfo? Raw { get; set; }
 }
 
-public sealed partial class StartupAppsViewModel : ObservableObject
+public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScrollAnchorSource
 {
     private static readonly Lazy<double?> CachedWindowsBiosTimeSeconds = new(ReadWindowsBiosTimeSecondsOnce);
 
@@ -48,6 +49,15 @@ public sealed partial class StartupAppsViewModel : ObservableObject
     private readonly Dictionary<string, string> _resolvedCommandPathCache = new(StringComparer.Ordinal);
     private SystemSnapshot? _lastSnapshot;
     private string _searchQuery = string.Empty;
+    private bool _suppressScrollAnchor;
+
+    public event Action<object?>? BeforeRowsReconciled;
+    public event Action<object?>? AfterRowsReconciled;
+
+    public bool ShouldAnchorBackgroundTick => !_suppressScrollAnchor;
+
+    public double GetRowHeight(object row) =>
+        _host.Settings.Current.Density == RowDensityOption.Compact ? 22.0 : 28.0;
 
     public StartupAppsViewModel(IUiInteractionHost host)
     {
@@ -82,7 +92,12 @@ public sealed partial class StartupAppsViewModel : ObservableObject
     private string _lastBiosDurationText = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmptySearchResult))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyNoData))]
     private bool _isEmptyState;
+
+    public bool IsEmptySearchResult => IsEmptyState && !string.IsNullOrWhiteSpace(_searchQuery);
+    public bool IsEmptyNoData => IsEmptyState && string.IsNullOrWhiteSpace(_searchQuery);
 
     public bool IsSortedByName => SortColumn == "Name";
     public bool IsSortedByPublisher => SortColumn == "Publisher";
@@ -104,7 +119,9 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         }
 
         _searchQuery = normalized;
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
+        OnPropertyChanged(nameof(IsEmptySearchResult));
+        OnPropertyChanged(nameof(IsEmptyNoData));
     }
 
     public void UpdateSnapshot(SystemSnapshot snapshot)
@@ -155,7 +172,20 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         }
 
         NotifySortProperties();
-        RebuildRows();
+        RebuildRowsWithoutScrollAnchor();
+    }
+
+    private void RebuildRowsWithoutScrollAnchor()
+    {
+        _suppressScrollAnchor = true;
+        try
+        {
+            RebuildRows();
+        }
+        finally
+        {
+            _suppressScrollAnchor = false;
+        }
     }
 
     [RelayCommand]
@@ -366,6 +396,8 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         LastBiosLabelText = biosLabel;
         LastBiosDurationText = biosDuration;
         IsEmptyState = Rows.Count == 0;
+        OnPropertyChanged(nameof(IsEmptySearchResult));
+        OnPropertyChanged(nameof(IsEmptyNoData));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(CanEnableSelected));
         OnPropertyChanged(nameof(CanDisableSelected));
@@ -522,8 +554,36 @@ public sealed partial class StartupAppsViewModel : ObservableObject
         };
     }
 
-    private void ReconcileCollection(List<StartupAppRowViewModel> desired) =>
-        CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+    private void ReconcileCollection(List<StartupAppRowViewModel> desired)
+    {
+        bool alreadyIdentical = Rows.Count == desired.Count;
+        if (alreadyIdentical)
+        {
+            for (int i = 0; i < desired.Count; i++)
+            {
+                if (!ReferenceEquals(Rows[i], desired[i]))
+                {
+                    alreadyIdentical = false;
+                    break;
+                }
+            }
+        }
+
+        if (alreadyIdentical)
+        {
+            return;
+        }
+
+        BeforeRowsReconciled?.Invoke(null);
+        try
+        {
+            CollectionReconciler.Reconcile(Rows, desired, SelectedRow);
+        }
+        finally
+        {
+            AfterRowsReconciled?.Invoke(null);
+        }
+    }
 
     internal static string ExtractPathFromCommand(string cmd)
     {

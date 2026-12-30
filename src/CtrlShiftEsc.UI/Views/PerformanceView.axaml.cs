@@ -2,7 +2,9 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Helpers;
@@ -21,6 +23,8 @@ public partial class PerformanceView : UserControl
     {
         InitializeComponent();
         TableRightClickHelper.Attach(SidebarListBox);
+        SidebarListBox.AddHandler(PointerPressedEvent, OnSidebarPointerPressed, RoutingStrategies.Tunnel);
+        DetailViewportHost.AddHandler(PointerPressedEvent, OnDetailPointerPressed, RoutingStrategies.Tunnel);
         DataContextChanged += OnDataContextChanged;
     }
 
@@ -122,7 +126,7 @@ public partial class PerformanceView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PerformanceViewModel.IsSummaryView))
+        if (e.PropertyName is nameof(PerformanceViewModel.IsSummaryView) or nameof(PerformanceViewModel.IsGraphSummaryView))
         {
             UpdateSummaryViewLayout();
             UpdateDetailViewportMinHeight();
@@ -179,11 +183,54 @@ public partial class PerformanceView : UserControl
         }
     }
 
-    private void OnSidebarDoubleTapped(object? sender, TappedEventArgs e)
+    private void OnSidebarPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_subscribedVm is { IsSummaryView: true } vm)
+        if (e.ClickCount != 2 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
-            vm.IsSummaryView = false;
+            return;
+        }
+
+        if (e.Source is Visual src &&
+            (src.FindAncestorOfType<ScrollBar>(includeSelf: true) is not null ||
+             src.FindAncestorOfType<ListBoxItem>(includeSelf: true) is null))
+        {
+            return;
+        }
+
+        if (_subscribedVm is { } vm)
+        {
+            vm.IsSummaryView = !vm.IsSummaryView;
+            e.Handled = true;
+        }
+    }
+
+    private void OnDetailPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount != 2 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (e.Source is Visual src &&
+            (src.FindAncestorOfType<Button>(includeSelf: true) is not null ||
+             src.FindAncestorOfType<ScrollBar>(includeSelf: true) is not null))
+        {
+            return;
+        }
+
+        if (_subscribedVm is { } vm)
+        {
+            vm.IsGraphSummaryView = !vm.IsGraphSummaryView;
+            e.Handled = true;
+        }
+    }
+
+    private void OnSidebarContextMenuOpening(object? sender, CancelEventArgs e)
+    {
+        if (_subscribedVm is null ||
+            TableRightClickHelper.ShouldCancelContextMenu(SidebarListBox, _subscribedVm.SelectedTile is not null))
+        {
+            e.Cancel = true;
         }
     }
 
@@ -199,7 +246,22 @@ public partial class PerformanceView : UserControl
             return;
         }
 
-        if (_subscribedVm.IsSummaryView)
+        if (_subscribedVm.IsGraphSummaryView)
+        {
+            double currentWidth = MasterDetailGrid.ColumnDefinitions[0].ActualWidth;
+            if (currentWidth >= 170.0)
+            {
+                _savedSidebarWidth = currentWidth;
+            }
+
+            MasterDetailGrid.ColumnDefinitions[0].MinWidth = 0;
+            MasterDetailGrid.ColumnDefinitions[0].MaxWidth = 0;
+            MasterDetailGrid.ColumnDefinitions[0].Width = new GridLength(0, GridUnitType.Pixel);
+            MasterDetailGrid.ColumnDefinitions[1].Width = new GridLength(0, GridUnitType.Pixel);
+            MasterDetailGrid.ColumnDefinitions[2].MinWidth = 0;
+            MasterDetailGrid.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
+        }
+        else if (_subscribedVm.IsSummaryView)
         {
             double currentWidth = MasterDetailGrid.ColumnDefinitions[0].ActualWidth;
             if (currentWidth >= 170.0)
