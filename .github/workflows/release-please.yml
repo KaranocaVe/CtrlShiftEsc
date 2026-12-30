@@ -26,12 +26,29 @@ jobs:
       version: ${{ steps.release.outputs.version }}
       sha: ${{ steps.release.outputs.sha }}
     steps:
+      # Step 1: Create draft release when a release PR is merged.
+      # Skip PR creation here because a GitHub Draft Release does not create its git tag until
+      # build-and-publish finishes publishing it; running PR creation in the same step causes
+      # release-please to miss the new tag and replay the entire repository history into a bogus PR.
       - uses: googleapis/release-please-action@v5
         id: release
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          skip-github-release: false
+          skip-github-pull-request: true
+
+      # Step 2: Maintain the next release PR on non-release pushes once prior tags are published.
+      - uses: googleapis/release-please-action@v5
+        id: pr
+        if: ${{ steps.release.outputs.release_created != 'true' }}
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          skip-github-release: true
+          skip-github-pull-request: false
 
   build-and-publish:
     name: Build & Publish Release
