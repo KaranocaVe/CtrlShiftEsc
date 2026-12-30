@@ -142,7 +142,7 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
-    private double _memoryColWidth = OperatingSystem.IsWindows() ? 96 : 124;
+    private double _memoryColWidth = OperatingSystem.IsWindows() ? 96 : 136;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FixedColumnsWidth))]
@@ -450,7 +450,7 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         StatusColWidth = OperatingSystem.IsWindows() ? 78 : 90;
         UserColWidth = OperatingSystem.IsWindows() ? 82 : 108;
         CpuColWidth = 40;
-        MemoryColWidth = OperatingSystem.IsWindows() ? 96 : 124;
+        MemoryColWidth = OperatingSystem.IsWindows() ? 96 : 136;
         ThreadsColWidth = 58;
         HandlesColWidth = 68;
         PriorityColWidth = 78;

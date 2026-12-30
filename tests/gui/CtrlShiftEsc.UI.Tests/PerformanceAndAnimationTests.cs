@@ -1034,6 +1034,47 @@ public sealed class PerformanceAndAnimationTests
         Assert.True(reloaded.Current.AlwaysOnTop);
     }
 
+    [Fact]
+    public void App_ResolvePlatformFontFamily_PromotesUnifiedCjkFontsAndLatinFallbacks()
+    {
+        string zhCn = App.ResolvePlatformFontFamily("zh-CN");
+        string zhTw = App.ResolvePlatformFontFamily("zh-TW");
+        string jaJp = App.ResolvePlatformFontFamily("ja-JP");
+        string koKr = App.ResolvePlatformFontFamily("ko-KR");
+        string enUs = App.ResolvePlatformFontFamily("en-US");
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.StartsWith("Microsoft YaHei UI", zhCn, StringComparison.Ordinal);
+            Assert.StartsWith("Microsoft JhengHei UI", zhTw, StringComparison.Ordinal);
+            Assert.StartsWith("Yu Gothic UI", jaJp, StringComparison.Ordinal);
+            Assert.StartsWith("Malgun Gothic", koKr, StringComparison.Ordinal);
+            Assert.StartsWith("Segoe UI", enUs, StringComparison.Ordinal);
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            Assert.StartsWith("PingFang SC", zhCn, StringComparison.Ordinal);
+            Assert.StartsWith("PingFang TC", zhTw, StringComparison.Ordinal);
+            Assert.StartsWith("Hiragino Sans", jaJp, StringComparison.Ordinal);
+            Assert.StartsWith("Apple SD Gothic Neo", koKr, StringComparison.Ordinal);
+            Assert.Contains("Selawik", enUs, StringComparison.Ordinal);
+            Assert.True(
+                enUs.IndexOf("SF Pro Text", StringComparison.Ordinal) < enUs.IndexOf("PingFang SC", StringComparison.Ordinal),
+                $"Expected native Latin/Cyrillic fallback before CJK in Western macOS stack: {enUs}");
+        }
+        else
+        {
+            Assert.StartsWith("Noto Sans CJK SC", zhCn, StringComparison.Ordinal);
+            Assert.StartsWith("Noto Sans CJK TC", zhTw, StringComparison.Ordinal);
+            Assert.StartsWith("Noto Sans CJK JP", jaJp, StringComparison.Ordinal);
+            Assert.StartsWith("Noto Sans CJK KR", koKr, StringComparison.Ordinal);
+            Assert.Contains("Selawik", enUs, StringComparison.Ordinal);
+            Assert.True(
+                enUs.IndexOf("Noto Sans,", StringComparison.Ordinal) < enUs.IndexOf("Noto Sans CJK SC", StringComparison.Ordinal),
+                $"Expected Noto Sans Latin/Cyrillic fallback before CJK in Western Linux stack: {enUs}");
+        }
+    }
+
     [AvaloniaFact]
     public async Task InPlaceVirtualizingStackPanel_AndRecyclingListBox_RecycleInPlaceWithoutReinflatingRowVisuals()
     {

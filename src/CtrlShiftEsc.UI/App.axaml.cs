@@ -184,9 +184,11 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
 
-        // On Windows 11, promote locale-matched Windows NONCLIENTMETRICS UI font so CJK locales
-        // (e.g. zh-CN Microsoft YaHei UI) render Latin digits/names at the exact same optical cap-height
-        // as native Taskmgr.exe, while Western locales use crisp Segoe UI.
+        // Promote locale-matched unified UI font stacks across Windows, macOS, and Linux so CJK
+        // locales (zh-CN/zh-TW/ja-JP/ko-KR) render mixed CJK + Latin + digits from one optically
+        // harmonized typeface (matching native Win11 Taskmgr.exe's Microsoft YaHei UI / JhengHei /
+        // Yu Gothic / Malgun Gothic), while Western locales use Segoe UI (Windows) or bundled
+        // Selawik with native Latin/Cyrillic fallback (macOS/Linux).
         if (OperatingSystem.IsWindows())
         {
             if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
@@ -196,33 +198,14 @@ public partial class App : Application
                 Resources["CsePopupShadowHint"] = false;
             }
 
-            ApplyWindowsCultureFonts(LocalizationService.Instance.ResolvedLanguageCode);
-            LocalizationService.Instance.LanguageChanged += (_, _) =>
-                ApplyWindowsCultureFonts(LocalizationService.Instance.ResolvedLanguageCode);
-            Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
             Resources["CseSmallIconSize"] = 8.0;
         }
-        else if (OperatingSystem.IsMacOS())
-        {
-            var macUiFont = new FontFamily("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, PingFang SC, PingFang TC, Hiragino Sans, Apple SD Gothic Neo");
-            Resources["CseUiFontFamily"] = macUiFont;
-            Resources["CseWinUiFontFamily"] = macUiFont;
-            Resources["CseDisplayFontFamily"] = macUiFont;
-            Resources["CseSmallFontFamily"] = macUiFont;
-            Resources["ContentControlThemeFontFamily"] = macUiFont;
-            // Selawik bundles 300/400/600/700 (no 500 master), so SemiBold (600) keeps weights consistent across OSes.
-            Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
-        }
-        else
-        {
-            var linuxUiFont = new FontFamily("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK JP, Noto Sans CJK KR, DejaVu Sans");
-            Resources["CseUiFontFamily"] = linuxUiFont;
-            Resources["CseWinUiFontFamily"] = linuxUiFont;
-            Resources["CseDisplayFontFamily"] = linuxUiFont;
-            Resources["CseSmallFontFamily"] = linuxUiFont;
-            Resources["ContentControlThemeFontFamily"] = linuxUiFont;
-            Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
-        }
+
+        // Selawik bundles 300/400/600/700 (no 500 master), so SemiBold (600) keeps weights consistent across OSes.
+        Resources["CseSectionFontWeight"] = FontWeight.SemiBold;
+        ApplyCultureFonts(LocalizationService.Instance.ResolvedLanguageCode);
+        LocalizationService.Instance.LanguageChanged += (_, _) =>
+            ApplyCultureFonts(LocalizationService.Instance.ResolvedLanguageCode);
 
         // Attach the Application NativeMenu inside Initialize() BEFORE Avalonia.Native invokes
         // SetupApplicationMenuExporter(), ensuring our localized About & Settings items cleanly
@@ -266,33 +249,62 @@ public partial class App : Application
         _appSettingsItem = appSettingsItem;
     }
 
-    private string? _appliedWindowsFontFamily;
+    private string? _appliedFontFamily;
 
-    private void ApplyWindowsCultureFonts(string? langCode)
+    internal static string ResolvePlatformFontFamily(string? langCode)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return langCode switch
+            {
+                "zh-CN" => "Microsoft YaHei UI, Segoe UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic",
+                "zh-TW" => "Microsoft JhengHei UI, Segoe UI, Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic",
+                "ja-JP" => "Yu Gothic UI, Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic",
+                "ko-KR" => "Malgun Gothic, Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI",
+                _ => "Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic",
+            };
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            return langCode switch
+            {
+                "zh-CN" => "PingFang SC, PingFang TC, Hiragino Sans, Apple SD Gothic Neo, SF Pro Text, Helvetica Neue, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik",
+                "zh-TW" => "PingFang TC, PingFang SC, Hiragino Sans, Apple SD Gothic Neo, SF Pro Text, Helvetica Neue, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik",
+                "ja-JP" => "Hiragino Sans, PingFang SC, PingFang TC, Apple SD Gothic Neo, SF Pro Text, Helvetica Neue, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik",
+                "ko-KR" => "Apple SD Gothic Neo, PingFang SC, PingFang TC, Hiragino Sans, SF Pro Text, Helvetica Neue, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik",
+                _ => "avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, SF Pro Text, Helvetica Neue, PingFang SC, PingFang TC, Hiragino Sans, Apple SD Gothic Neo",
+            };
+        }
+
+        return langCode switch
+        {
+            "zh-CN" => "Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK JP, Noto Sans CJK KR, Noto Sans, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, DejaVu Sans",
+            "zh-TW" => "Noto Sans CJK TC, Noto Sans CJK SC, Noto Sans CJK JP, Noto Sans CJK KR, Noto Sans, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, DejaVu Sans",
+            "ja-JP" => "Noto Sans CJK JP, Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK KR, Noto Sans, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, DejaVu Sans",
+            "ko-KR" => "Noto Sans CJK KR, Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK JP, Noto Sans, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, DejaVu Sans",
+            _ => "avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, Noto Sans, DejaVu Sans, Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK JP, Noto Sans CJK KR",
+        };
+    }
+
+    private void ApplyCultureFonts(string? langCode)
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() => ApplyWindowsCultureFonts(langCode));
+            Dispatcher.UIThread.Post(() => ApplyCultureFonts(langCode));
             return;
         }
 
-        string family = langCode switch
-        {
-            "zh-CN" => "Microsoft YaHei UI, Segoe UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic",
-            "zh-TW" => "Microsoft JhengHei UI, Segoe UI, Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic",
-            "ja-JP" => "Yu Gothic UI, Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic",
-            "ko-KR" => "Malgun Gothic, Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI",
-            _ => "Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic",
-        };
-        if (string.Equals(_appliedWindowsFontFamily, family, StringComparison.Ordinal))
+        string family = ResolvePlatformFontFamily(langCode);
+        if (string.Equals(_appliedFontFamily, family, StringComparison.Ordinal))
         {
             return;
         }
 
-        _appliedWindowsFontFamily = family;
+        _appliedFontFamily = family;
         var uiFont = new FontFamily(family);
         Resources["CseUiFontFamily"] = uiFont;
-        Resources["CseWinUiFontFamily"] = new FontFamily("Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic");
+        Resources["CseWinUiFontFamily"] = uiFont;
         Resources["CseDisplayFontFamily"] = uiFont;
         Resources["CseSmallFontFamily"] = uiFont;
         Resources["ContentControlThemeFontFamily"] = uiFont;

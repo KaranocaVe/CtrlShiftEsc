@@ -182,7 +182,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{Binding NameColumnHeader}" Classes="col-label" FontSize="13" LineHeight="17" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding NameColumnHeader}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Thumb Grid.Column="0" Classes="col-resizer" Tag="Name" ZIndex="2" />
@@ -201,7 +201,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{DynamicResource Str.Col.Pid}" Classes="col-label" FontSize="13" LineHeight="17" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{DynamicResource Str.Col.Pid}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Thumb Grid.Column="1" Classes="col-resizer" Tag="Pid" ZIndex="2" />
@@ -220,7 +220,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{DynamicResource Str.Col.Description}" Classes="col-label" FontSize="13" LineHeight="17" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{DynamicResource Str.Col.Description}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Thumb Grid.Column="2" Classes="col-resizer" Tag="Description" ZIndex="2" />
@@ -239,7 +239,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="col-label" FontSize="13" LineHeight="17" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Thumb Grid.Column="3" Classes="col-resizer" Tag="Status" ZIndex="2" />
@@ -258,7 +258,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{Binding GroupColumnHeader}" Classes="col-label" FontSize="13" LineHeight="17" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding GroupColumnHeader}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Thumb Grid.Column="4" Classes="col-resizer" Tag="Group" ZIndex="2" />

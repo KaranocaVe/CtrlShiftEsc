@@ -1,13 +1,14 @@
 using Avalonia.Media;
 using Avalonia.Platform;
+using CtrlShiftEsc.UI.Localization;
 using SkiaSharp;
 
 namespace CtrlShiftEsc.UI.Controls;
 
 /// <summary>
-/// Shared Skia chart rendering primitives: cached cross-platform typefaces (Latin-first with
-/// automatic CJK fallback), global-matrix physical pixel snapping (crisp 1px lines at 100%,
-/// 125%, 150%, 175%, and 200% DPI), and zero-allocation path builders.
+/// Shared Skia chart rendering primitives: cached cross-platform typefaces (locale-matched CJK
+/// or Latin-first with automatic CJK fallback), global-matrix physical pixel snapping (crisp 1px
+/// lines at 100%, 125%, 150%, 175%, and 200% DPI), and zero-allocation path builders.
 /// </summary>
 internal static class SkiaChartPrimitives
 {
@@ -15,11 +16,17 @@ internal static class SkiaChartPrimitives
     public static readonly SKTypeface CjkTypeface = ResolveCjkTypeface();
 
     /// <summary>
-    /// Selects the Latin-first UI typeface for ASCII strings and falls back to the platform
-    /// CJK UI typeface when <paramref name="text"/> contains non-ASCII characters.
+    /// Selects the unified locale CJK typeface in CJK locales (or whenever <paramref name="text"/>
+    /// contains non-ASCII characters) so Skia chart annotations match adjacent XAML axis labels,
+    /// and uses the Latin-first UI typeface for ASCII strings in Western locales.
     /// </summary>
     public static SKFont SelectFont(string text, SKFont latinFont, SKFont cjkFont)
     {
+        if (LocalizationService.Instance.ResolvedLanguageCode is "zh-CN" or "zh-TW" or "ja-JP" or "ko-KR")
+        {
+            return cjkFont;
+        }
+
         for (int i = 0; i < text.Length; i++)
         {
             if (text[i] > 0x7F)
