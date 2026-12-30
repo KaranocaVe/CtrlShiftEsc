@@ -13,6 +13,7 @@ public sealed class TestAppBuilder
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UseSkia()
+            .ConfigureFonts(fm => CtrlShiftEsc.UI.Helpers.BundledFontCollection.RegisterWith(fm))
             .UseHeadless(new AvaloniaHeadlessPlatformOptions
             {
                 UseHeadlessDrawing = false,

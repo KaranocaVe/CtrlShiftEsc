@@ -58,10 +58,11 @@ internal static class Program
     {
         string defaultFontFamily = OperatingSystem.IsWindows()
             ? "Segoe UI"
-            : "avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik";
+            : CtrlShiftEsc.UI.Helpers.BundledFontCollection.FamilyUri("Selawik");
 
         AppBuilder builder = AppBuilder.Configure<CtrlShiftEsc.UI.App>()
             .UsePlatformDetect()
+            .ConfigureFonts(fm => CtrlShiftEsc.UI.Helpers.BundledFontCollection.RegisterWith(fm))
             .With(new FontManagerOptions
             {
                 DefaultFamilyName = defaultFontFamily,

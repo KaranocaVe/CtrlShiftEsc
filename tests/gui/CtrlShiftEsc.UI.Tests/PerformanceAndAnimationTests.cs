@@ -1103,11 +1103,11 @@ public sealed class PerformanceAndAnimationTests
             var koKrStock = App.ResolvePlatformFontStacks("ko-KR", stockCatalog);
             var enUsStock = App.ResolvePlatformFontStacks("en", stockCatalog);
 
-            Assert.StartsWith("Noto Sans CJK SC", zhCnStock.Ui, StringComparison.Ordinal);
-            Assert.StartsWith("Noto Sans CJK TC", zhTwStock.Ui, StringComparison.Ordinal);
-            Assert.StartsWith("Noto Sans CJK JP", jaJpStock.Ui, StringComparison.Ordinal);
-            Assert.StartsWith("Noto Sans CJK KR", koKrStock.Ui, StringComparison.Ordinal);
-            Assert.StartsWith("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik", enUsStock.Ui, StringComparison.Ordinal);
+            Assert.StartsWith("fonts:CtrlShiftEsc#CseUiSC", zhCnStock.Ui, StringComparison.Ordinal);
+            Assert.StartsWith("fonts:CtrlShiftEsc#CseUiTC", zhTwStock.Ui, StringComparison.Ordinal);
+            Assert.StartsWith("fonts:CtrlShiftEsc#CseUiJP", jaJpStock.Ui, StringComparison.Ordinal);
+            Assert.StartsWith("fonts:CtrlShiftEsc#CseUiKR", koKrStock.Ui, StringComparison.Ordinal);
+            Assert.StartsWith("fonts:CtrlShiftEsc#Selawik", enUsStock.Ui, StringComparison.Ordinal);
 
             if (OperatingSystem.IsMacOS())
             {
@@ -1120,6 +1120,94 @@ public sealed class PerformanceAndAnimationTests
                 Assert.True(
                     enUsStock.Ui.IndexOf("Noto Sans,", StringComparison.Ordinal) < enUsStock.Ui.IndexOf("Noto Sans CJK SC", StringComparison.Ordinal),
                     $"Expected Noto Sans Latin/Cyrillic fallback before CJK on Linux: {enUsStock.Ui}");
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void BundledFontCollection_DecompressesAllLatinAndCjkPacks_AndResolvesGlyphs()
+    {
+        BundledFontCollection.EnsureRegistered();
+        BundledFontCollection pack = BundledFontCollection.Instance;
+
+        // Verify all 5 Selawik faces + all 8 regional CJK Regular/Bold faces decompress cleanly and resolve in Avalonia + Skia.
+        (string Family, string Entry, char SampleChar, FontWeight Weight)[] checks =
+        [
+            ("Selawik", "selawk.ttf", 'A', FontWeight.Normal),
+            ("Selawik", "selawksb.ttf", 'A', FontWeight.SemiBold),
+            ("CseUiSC", "CseUiSC-Regular.otf", '浏', FontWeight.Normal),
+            ("CseUiSC", "CseUiSC-Bold.otf", '浏', FontWeight.Bold),
+            ("CseUiTC", "CseUiTC-Regular.otf", '殭', FontWeight.Normal),
+            ("CseUiTC", "CseUiTC-Bold.otf", '殭', FontWeight.Bold),
+            ("CseUiJP", "CseUiJP-Regular.otf", 'プ', FontWeight.Normal),
+            ("CseUiJP", "CseUiJP-Bold.otf", 'プ', FontWeight.Bold),
+            ("CseUiKR", "CseUiKR-Regular.otf", '프', FontWeight.Normal),
+            ("CseUiKR", "CseUiKR-Bold.otf", '프', FontWeight.Bold),
+        ];
+
+        foreach ((string family, string entry, char ch, FontWeight weight) in checks)
+        {
+            using SKTypeface? skTf = pack.TryCreateSkTypeface(entry);
+            Assert.NotNull(skTf);
+            Assert.NotEqual(0, skTf!.GetGlyph(ch));
+            Assert.NotEqual(0, skTf.GetGlyph('0'));
+
+            var typeface = new Typeface(new FontFamily(BundledFontCollection.FamilyUri(family)), FontStyle.Normal, weight);
+            Assert.True(
+                FontManager.Current.TryGetGlyphTypeface(typeface, out GlyphTypeface? glyphTf) && glyphTf is not null,
+                $"Expected FontManager to resolve bundled {family} ({weight}) via fonts:CtrlShiftEsc.");
+            Assert.True(
+                glyphTf!.CharacterToGlyphMap.TryGetGlyph(ch, out ushort gid) && gid != 0,
+                $"Expected bundled {family} ({weight}) to contain glyph for '{ch}'.");
+        }
+
+        // Verify composite FontFamily fallback across Regular + SemiBold + Bold (no Regular/Bold subset tofu bug)
+        // AND western -> bundled CseUiSC fallback for CJK text (e.g. Settings language dropdown / CJK process names).
+        (string Stack, FontWeight Weight, string Sample, string ExpectedFamily)[] compositeChecks =
+        [
+            ("fonts:CtrlShiftEsc#CseUiSC, PingFang SC", FontWeight.Normal, "浏览器 网易云音乐 CPU 12.3%", "CseUiSC"),
+            ("fonts:CtrlShiftEsc#CseUiSC, PingFang SC", FontWeight.SemiBold, "浏览器 网易云音乐 琥珀", "CseUiSC"),
+            ("fonts:CtrlShiftEsc#CseUiTC, PingFang TC", FontWeight.SemiBold, "殭屍處理程序 繁體中文", "CseUiTC"),
+            ("fonts:CtrlShiftEsc#CseUiJP, Hiragino Sans", FontWeight.SemiBold, "タスク マネージャー 日本語", "CseUiJP"),
+            ("fonts:CtrlShiftEsc#CseUiKR, Apple SD Gothic Neo", FontWeight.SemiBold, "작업 관리자 한국어", "CseUiKR"),
+            ("fonts:CtrlShiftEsc#Selawik, fonts:CtrlShiftEsc#CseUiSC, SF Pro Text", FontWeight.Normal, "Task Manager 简体中文", "Selawik"),
+        ];
+
+        foreach ((string stack, FontWeight weight, string sample, string expectedPrimary) in compositeChecks)
+        {
+            var ff = new FontFamily(stack);
+            var tf = new Typeface(ff, FontStyle.Normal, weight);
+            Assert.True(
+                FontManager.Current.TryGetGlyphTypeface(tf, out GlyphTypeface? primaryGt) && primaryGt is not null,
+                $"Expected composite stack '{stack}' ({weight}) to resolve primary typeface.");
+            Assert.Equal(expectedPrimary, primaryGt!.FamilyName);
+
+            using var layout = new Avalonia.Media.TextFormatting.TextLayout(
+                sample,
+                tf,
+                14.0,
+                Brushes.Black);
+            Assert.True(layout.Width > 0 && layout.Height > 0, $"Expected positive layout bounds for '{sample}'.");
+
+            foreach (char c in sample)
+            {
+                if (char.IsWhiteSpace(c))
+                {
+                    continue;
+                }
+
+                if (primaryGt.CharacterToGlyphMap.TryGetGlyph(c, out ushort primaryGid) && primaryGid != 0)
+                {
+                    continue;
+                }
+
+                Assert.True(
+                    FontManager.Current.TryMatchCharacter(c, FontStyle.Normal, weight, FontStretch.Normal, ff, null, out Typeface matched) &&
+                    FontManager.Current.TryGetGlyphTypeface(matched, out GlyphTypeface? fallbackGt) &&
+                    fallbackGt is not null &&
+                    fallbackGt.CharacterToGlyphMap.TryGetGlyph(c, out ushort fbGid) &&
+                    fbGid != 0,
+                    $"Expected composite stack '{stack}' ({weight}) to shape '{c}' without tofu.");
             }
         }
     }

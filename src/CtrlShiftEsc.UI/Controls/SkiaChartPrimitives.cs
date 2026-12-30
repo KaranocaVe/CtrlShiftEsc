@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using Avalonia.Media;
-using Avalonia.Platform;
+using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
 using SkiaSharp;
 
@@ -232,35 +232,22 @@ internal static class SkiaChartPrimitives
         return null;
     }
 
+    private static bool ForceBundledFonts =>
+        string.Equals(Environment.GetEnvironmentVariable("CSE_FORCE_BUNDLED_FONTS"), "1", StringComparison.Ordinal);
+
     private static SKTypeface ResolveLatinTypeface()
     {
-        // Prefer authentic Windows 11 Segoe UI Variable Small / Segoe UI whenever installed on any OS.
-        if (TryMatchExactInstalledFamily("Segoe UI Variable Small", "Segoe UI Variable Text", "Segoe UI") is { } segoe)
+        // 1. Prefer authentic Windows 11 Segoe UI Variable Small / Segoe UI whenever installed.
+        if (!ForceBundledFonts &&
+            TryMatchExactInstalledFamily("Segoe UI Variable Small", "Segoe UI Variable Text", "Segoe UI") is { } segoe)
         {
             return segoe;
         }
 
-        // Load bundled Selawik (metric-compatible with Segoe UI) so Skia chart annotations
-        // match the adjacent XAML axis labels on macOS and Linux.
-        try
+        // 2. Load bundled Brotli-compressed Selawik (metric-compatible Segoe UI twin).
+        if (BundledFontCollection.TryCreateSkTypefaceStatic("selawk.ttf") is { } bundled)
         {
-            var uri = new Uri("avares://CtrlShiftEsc.UI/Assets/Fonts/selawk.ttf");
-            if (AssetLoader.Exists(uri))
-            {
-                using Stream stream = AssetLoader.Open(uri);
-                using var ms = new MemoryStream();
-                stream.CopyTo(ms);
-                using var data = SKData.CreateCopy(ms.ToArray());
-                SKTypeface? bundled = SKTypeface.FromData(data);
-                if (bundled is not null)
-                {
-                    return bundled;
-                }
-            }
-        }
-        catch
-        {
-            // Fall back to system font when running without Avalonia asset loader initialized.
+            return bundled;
         }
 
         return TryMatchExactInstalledFamily(
@@ -276,48 +263,35 @@ internal static class SkiaChartPrimitives
 
     private static SKTypeface ResolveCjkTypefaceForLanguage(string langCode)
     {
-        string[] candidates = langCode switch
+        // 1. Authentic Windows 11 locale CJK font whenever installed on Windows, macOS, or Linux.
+        string[] winAuthentic = langCode switch
         {
-            "zh-TW" =>
-            [
-                "Microsoft JhengHei UI",
-                "Microsoft JhengHei",
-                "Noto Sans CJK TC",
-                "Source Han Sans TC",
-                "PingFang TC",
-                "Microsoft YaHei UI",
-                "PingFang SC",
-            ],
-            "ja-JP" =>
-            [
-                "Yu Gothic UI",
-                "Yu Gothic",
-                "Meiryo UI",
-                "Meiryo",
-                "Noto Sans CJK JP",
-                "Source Han Sans JP",
-                "Hiragino Sans",
-                "PingFang SC",
-            ],
-            "ko-KR" =>
-            [
-                "Malgun Gothic",
-                "Noto Sans CJK KR",
-                "Source Han Sans KR",
-                "Apple SD Gothic Neo",
-                "PingFang SC",
-            ],
-            _ =>
-            [
-                "Microsoft YaHei UI",
-                "Microsoft YaHei",
-                "Noto Sans CJK SC",
-                "Source Han Sans CN",
-                "PingFang SC",
-                "WenQuanYi Micro Hei",
-            ],
+            "zh-TW" => ["Microsoft JhengHei UI", "Microsoft JhengHei"],
+            "ja-JP" => ["Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo"],
+            "ko-KR" => ["Malgun Gothic"],
+            _ => ["Microsoft YaHei UI", "Microsoft YaHei"],
+        };
+        if (!ForceBundledFonts && TryMatchExactInstalledFamily(winAuthentic) is { } authentic)
+        {
+            return authentic;
+        }
+
+        // 2. Built-in Brotli-compressed SIL OFL-1.1 regional CJK font (zero OS font drift).
+        if (BundledFontCollection.GetBundledCjkRegularEntryForLanguage(langCode) is { } entryName &&
+            BundledFontCollection.TryCreateSkTypefaceStatic(entryName) is { } bundledCjk)
+        {
+            return bundledCjk;
+        }
+
+        // 3. Platform CJK fallback if bundled pack is unavailable.
+        string[] fallbacks = langCode switch
+        {
+            "zh-TW" => ["Noto Sans CJK TC", "Source Han Sans TC", "PingFang TC", "PingFang SC"],
+            "ja-JP" => ["Noto Sans CJK JP", "Source Han Sans JP", "Hiragino Sans", "PingFang SC"],
+            "ko-KR" => ["Noto Sans CJK KR", "Source Han Sans KR", "Apple SD Gothic Neo", "PingFang SC"],
+            _ => ["Noto Sans CJK SC", "Source Han Sans CN", "PingFang SC", "WenQuanYi Micro Hei"],
         };
 
-        return TryMatchExactInstalledFamily(candidates) ?? LatinTypeface;
+        return TryMatchExactInstalledFamily(fallbacks) ?? LatinTypeface;
     }
 }

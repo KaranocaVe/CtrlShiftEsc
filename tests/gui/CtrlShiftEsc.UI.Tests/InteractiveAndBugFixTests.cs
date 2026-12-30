@@ -1607,13 +1607,11 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Settle(window);
             Assert.True(winMgmtBody.IsVisible);
 
-            // 6. Bundled selawk.ttf composite U+2026 ellipsis glyph has valid non-truncated horizontal bbox
-            var fontUri = new Uri("avares://CtrlShiftEsc.UI/Assets/Fonts/selawk.ttf");
-            Assert.True(Avalonia.Platform.AssetLoader.Exists(fontUri));
-            using Stream fontStream = Avalonia.Platform.AssetLoader.Open(fontUri);
-            using var ms = new MemoryStream();
-            fontStream.CopyTo(ms);
-            using var skData = SkiaSharp.SKData.CreateCopy(ms.ToArray());
+            // 6. Bundled compressed selawk.ttf composite U+2026 ellipsis glyph has valid non-truncated horizontal bbox
+            byte[]? selawkBytes = CtrlShiftEsc.UI.Helpers.BundledFontCollection.Instance.TryGetRawFontBytes("selawk.ttf");
+            Assert.NotNull(selawkBytes);
+            Assert.NotEmpty(selawkBytes!);
+            using var skData = SkiaSharp.SKData.CreateCopy(selawkBytes!);
             using SkiaSharp.SKTypeface? typeface = SkiaSharp.SKTypeface.FromData(skData);
             Assert.NotNull(typeface);
             using var skFont = new SkiaSharp.SKFont(typeface, 12f);

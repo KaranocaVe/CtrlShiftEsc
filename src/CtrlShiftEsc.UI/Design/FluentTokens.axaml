@@ -3,12 +3,13 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
   <!-- Typography Font Families
-       Default targets bundled Microsoft Selawik (OFL-1.1 metric-identical Segoe UI twin) for macOS & Linux.
-       On Windows, App.Initialize() promotes native Segoe UI Variable Text/Display/Small automatically. -->
-  <FontFamily x:Key="CseUiFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
-  <FontFamily x:Key="CseWinUiFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
-  <FontFamily x:Key="CseDisplayFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
-  <FontFamily x:Key="CseSmallFontFamily">avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik</FontFamily>
+       Default targets bundled compressed Microsoft Selawik (OFL-1.1 metric-identical Segoe UI twin)
+       via BundledFontCollection (fonts:CtrlShiftEsc). App.Initialize() promotes authentic Windows 11
+       per-locale fonts when installed and pairs regional bundled CseUi{SC,TC,JP,KR} packs otherwise. -->
+  <FontFamily x:Key="CseUiFontFamily">fonts:CtrlShiftEsc#Selawik</FontFamily>
+  <FontFamily x:Key="CseWinUiFontFamily">fonts:CtrlShiftEsc#Selawik</FontFamily>
+  <FontFamily x:Key="CseDisplayFontFamily">fonts:CtrlShiftEsc#Selawik</FontFamily>
+  <FontFamily x:Key="CseSmallFontFamily">fonts:CtrlShiftEsc#Selawik</FontFamily>
   <FontFamily x:Key="CseMonoFontFamily">Cascadia Mono, SF Mono, JetBrains Mono, Menlo, Consolas, monospace</FontFamily>
   <FontWeight x:Key="CseSectionFontWeight">SemiBold</FontWeight>
   <!-- On Windows 11, App.Initialize() overrides this to False so Win32 never spawns square CS_DROPSHADOW

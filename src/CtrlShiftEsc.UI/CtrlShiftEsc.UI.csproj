@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\Fonts\*.ttf" />
+    <AvaloniaResource Include="Assets\Fonts\*.pack.br" />
   </ItemGroup>
 
   <ItemGroup>

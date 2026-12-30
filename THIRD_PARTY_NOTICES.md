@@ -64,8 +64,16 @@ This file documents the third-party open-source software, fonts, icon assets, an
 
 - **Component:** `microsoft/Selawik` (`v1.01`)
 - **Source:** https://github.com/microsoft/Selawik
-- **Usage:** Embedded metric-compatible Segoe UI open-source twin (`selawkl.ttf`, `selawksl.ttf`, `selawk.ttf`, `selawksb.ttf`, `selawkb.ttf`) bundled in `src/CtrlShiftEsc.UI/Assets/Fonts/` so macOS and Linux render native Windows 11 typography metrics and visual density alongside `Segoe UI Variable` on Windows.
+- **Usage:** Embedded metric-compatible Segoe UI open-source twin (`selawkl.ttf`, `selawksl.ttf`, `selawk.ttf`, `selawksb.ttf`, `selawkb.ttf`) stored in Brotli-11 compressed pack `src/CtrlShiftEsc.UI/Assets/Fonts/cse-fonts-latin.pack.br` (~75 KB) and loaded lazily under `fonts:CtrlShiftEsc#Selawik` so macOS and Linux render native Windows 11 typography metrics and visual density alongside `Segoe UI Variable` on Windows.
 - **Copyright:** Copyright (c) Microsoft Corporation.
+- **License:** SIL Open Font License 1.1 (`OFL-1.1`).
+
+### 3.3 Google & Adobe Noto Sans CJK / Source Han Sans Derivatives (`OFL-1.1`)
+
+- **Component:** `notofonts/noto-cjk` (`v2.004`, Noto Sans CJK SC / TC / JP / KR)
+- **Source:** https://github.com/notofonts/noto-cjk
+- **Usage:** Subsetted (GB2312 Level-1 + UI for `zh-CN`, Big5 Level-1 + UI for `zh-TW`, JIS X 0208 Level-1 + Kana + UI for `ja-JP`, KS X 1001 Hangul + UI for `ko-KR`, matching full Regular + Bold weights), renamed per OFL-1.1 Section 3 Reserved Font Name terms to `CseUiSC`, `CseUiTC`, `CseUiJP`, and `CseUiKR`, harmonized to Windows 11 vertical line metrics, and packed with solid Brotli-11 compression in `src/CtrlShiftEsc.UI/Assets/Fonts/cse-fonts-cjk.pack.br` (~3.33 MB) so stock macOS and Linux installs render consistent regional CJK typography without relying on mismatched system fonts.
+- **Copyright:** Copyright 2014–2021 Adobe & Google LLC.
 - **License:** SIL Open Font License 1.1 (`OFL-1.1`).
 
 ---

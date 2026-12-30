@@ -182,6 +182,7 @@ public partial class App : Application
 
     public override void Initialize()
     {
+        BundledFontCollection.EnsureRegistered();
         AvaloniaXamlLoader.Load(this);
 
         // Promote locale-matched unified UI font stacks across Windows, macOS, and Linux so CJK
@@ -249,7 +250,11 @@ public partial class App : Application
         _appSettingsItem = appSettingsItem;
     }
 
-    private const string BundledSelawikUri = "avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik";
+    private static readonly string BundledSelawikUri = BundledFontCollection.FamilyUri("Selawik");
+    private static readonly string BundledCjkScUri = BundledFontCollection.FamilyUri("CseUiSC");
+    private static readonly string BundledCjkTcUri = BundledFontCollection.FamilyUri("CseUiTC");
+    private static readonly string BundledCjkJpUri = BundledFontCollection.FamilyUri("CseUiJP");
+    private static readonly string BundledCjkKrUri = BundledFontCollection.FamilyUri("CseUiKR");
 
     private static readonly Lazy<HashSet<string>> InstalledFontFamilies = new(LoadInstalledFontFamilies);
 
@@ -283,6 +288,8 @@ public partial class App : Application
         string? langCode,
         IReadOnlySet<string>? installedFamilies = null)
     {
+        bool forceBundled = installedFamilies is null &&
+            string.Equals(Environment.GetEnvironmentVariable("CSE_FORCE_BUNDLED_FONTS"), "1", StringComparison.Ordinal);
         IReadOnlySet<string> installed = installedFamilies ?? InstalledFontFamilies.Value;
         bool hasCatalog = installed.Count > 0;
 
@@ -312,66 +319,83 @@ public partial class App : Application
         string BuildWesternStack(string variableOpticalName)
         {
             var chain = new List<string>(16);
-            // 1. Authentic Windows 11 Segoe UI Variable (exact optical size) / Segoe UI when installed on any OS.
-            AppendPresent(chain, installed, hasCatalog, variableOpticalName, "Segoe UI");
+            // 1. Authentic Windows 11 Segoe UI Variable (exact optical size) / Segoe UI when installed.
+            if (!forceBundled)
+            {
+                AppendPresent(chain, installed, hasCatalog, variableOpticalName, "Segoe UI");
+            }
 
-            // 2. Microsoft's official OFL Segoe UI metric twin (bundled Selawik) when Segoe UI is absent.
+            // 2. Built-in Brotli-compressed Microsoft Selawik (OFL-1.1 Segoe UI metric twin).
             if (chain.Count == 0 || !OperatingSystem.IsWindows())
             {
                 AppendUnique(chain, BundledSelawikUri);
             }
 
-            // 3. Native Latin/Cyrillic/Greek/Vietnamese fallback (Selawik has 352 Latin glyphs only).
+            // 3. Authentic Windows CJK fallbacks (if installed), then built-in CseUiSC BEFORE any
+            //    systemfont: entry (Avalonia's SystemFontCollection runs platform fallback on the
+            //    first systemfont: entry, which would otherwise shadow later fonts:CtrlShiftEsc entries).
+            //    CseUiSC only loads lazily if a character is absent from Selawik (e.g. language dropdown
+            //    or CJK process names) and omits Cyrillic/Greek so those still reach SF Pro / Noto Sans.
+            if (!forceBundled)
+            {
+                AppendPresent(
+                    chain,
+                    installed,
+                    hasCatalog,
+                    "Microsoft YaHei UI",
+                    "Microsoft YaHei",
+                    "Microsoft JhengHei UI",
+                    "Microsoft JhengHei",
+                    "Yu Gothic UI",
+                    "Yu Gothic",
+                    "Malgun Gothic");
+            }
+
+            if (!OperatingSystem.IsWindows() || forceBundled)
+            {
+                AppendUnique(chain, BundledCjkScUri);
+            }
+
+            // 4. Native Latin-Extended/Cyrillic/Greek/Vietnamese fallback, then OS CJK rare-glyph safety net.
             if (OperatingSystem.IsMacOS())
             {
                 AppendPresent(chain, installed, hasCatalog, "SF Pro Text", "Helvetica Neue");
-            }
-            else if (!OperatingSystem.IsWindows())
-            {
-                AppendPresent(chain, installed, hasCatalog, "Noto Sans", "DejaVu Sans");
-            }
-
-            // 4. Authentic Windows CJK fallbacks first, then platform CJK fallbacks for mixed-script process names.
-            AppendPresent(
-                chain,
-                installed,
-                hasCatalog,
-                "Microsoft YaHei UI",
-                "Microsoft YaHei",
-                "Microsoft JhengHei UI",
-                "Microsoft JhengHei",
-                "Yu Gothic UI",
-                "Yu Gothic",
-                "Malgun Gothic");
-
-            if (OperatingSystem.IsMacOS())
-            {
                 AppendPresent(chain, installed, hasCatalog, "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo");
             }
             else if (!OperatingSystem.IsWindows())
             {
+                AppendPresent(chain, installed, hasCatalog, "Noto Sans", "DejaVu Sans");
                 AppendPresent(chain, installed, hasCatalog, "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR");
             }
 
             return string.Join(", ", chain);
         }
 
-        string BuildCjkStack(string[] winAuthentic, string[] crossPlatformTwins, string[] otherWinCjk, string[] otherPlatformCjk)
+        string BuildCjkStack(
+            string[] winAuthentic,
+            string bundledRegionUri,
+            string[] rareGlyphPlatformFallbacks,
+            string[] otherWinCjk,
+            string[] otherPlatformCjk)
         {
             var chain = new List<string>(16);
             // 1. Authentic Windows 11 locale UI font first whenever installed on Windows, macOS, or Linux.
-            AppendPresent(chain, installed, hasCatalog, winAuthentic);
-            // 2. Nearest cross-platform CJK sans-serif fallback when proprietary Windows fonts are absent.
-            AppendPresent(chain, installed, hasCatalog, crossPlatformTwins);
-            // 3. Authentic Windows Latin & sibling CJK fallbacks.
-            AppendPresent(chain, installed, hasCatalog, "Segoe UI Variable Text", "Segoe UI");
-            AppendPresent(chain, installed, hasCatalog, otherWinCjk);
-            AppendPresent(chain, installed, hasCatalog, otherPlatformCjk);
-
-            if (chain.Count == 0 || !OperatingSystem.IsWindows())
+            if (!forceBundled)
             {
-                AppendUnique(chain, BundledSelawikUri);
+                AppendPresent(chain, installed, hasCatalog, winAuthentic);
             }
+            // 2. Built-in Brotli-compressed SIL OFL-1.1 regional CJK font (Win11 YaHei-harmonized metrics)
+            //    so stock macOS & Linux machines render self-contained consistent typography out of the box!
+            AppendUnique(chain, bundledRegionUri);
+            // 3. Rare-glyph safety net (for ultra-rare Unicode characters outside bundled Level-1 charsets).
+            AppendPresent(chain, installed, hasCatalog, rareGlyphPlatformFallbacks);
+            if (!forceBundled)
+            {
+                AppendPresent(chain, installed, hasCatalog, "Segoe UI Variable Text", "Segoe UI");
+                AppendPresent(chain, installed, hasCatalog, otherWinCjk);
+            }
+            AppendPresent(chain, installed, hasCatalog, otherPlatformCjk);
+            AppendUnique(chain, BundledSelawikUri);
 
             return string.Join(", ", chain);
         }
@@ -385,6 +409,7 @@ public partial class App : Application
             case "zh-CN":
                 ui = BuildCjkStack(
                     ["Microsoft YaHei UI", "Microsoft YaHei"],
+                    BundledCjkScUri,
                     ["Noto Sans CJK SC", "Source Han Sans CN", "PingFang SC", "WenQuanYi Micro Hei"],
                     ["Microsoft JhengHei UI", "Microsoft JhengHei", "Yu Gothic UI", "Malgun Gothic"],
                     ["PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR"]);
@@ -395,6 +420,7 @@ public partial class App : Application
             case "zh-TW":
                 ui = BuildCjkStack(
                     ["Microsoft JhengHei UI", "Microsoft JhengHei"],
+                    BundledCjkTcUri,
                     ["Noto Sans CJK TC", "Source Han Sans TC", "PingFang TC"],
                     ["Microsoft YaHei UI", "Microsoft YaHei", "Yu Gothic UI", "Malgun Gothic"],
                     ["PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", "Noto Sans CJK SC", "Noto Sans CJK JP", "Noto Sans CJK KR"]);
@@ -404,9 +430,10 @@ public partial class App : Application
 
             case "ja-JP":
                 // Intentionally skip macOS built-in "YuGothic" (ships Medium 500 minimum, no Regular 400);
-                // prefer true Windows "Yu Gothic UI" / "Yu Gothic" / "Meiryo", else Noto Sans CJK JP / Hiragino Sans.
+                // prefer authentic Windows "Yu Gothic UI"/"Yu Gothic"/"Meiryo", then built-in CseUiJP, then system fallback.
                 ui = BuildCjkStack(
                     ["Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo"],
+                    BundledCjkJpUri,
                     ["Noto Sans CJK JP", "Source Han Sans JP", "Hiragino Sans"],
                     ["Microsoft YaHei UI", "Microsoft JhengHei UI", "Malgun Gothic"],
                     ["PingFang SC", "PingFang TC", "Apple SD Gothic Neo", "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK KR"]);
@@ -417,6 +444,7 @@ public partial class App : Application
             case "ko-KR":
                 ui = BuildCjkStack(
                     ["Malgun Gothic"],
+                    BundledCjkKrUri,
                     ["Noto Sans CJK KR", "Source Han Sans KR", "Apple SD Gothic Neo"],
                     ["Microsoft YaHei UI", "Microsoft JhengHei UI", "Yu Gothic UI"],
                     ["PingFang SC", "PingFang TC", "Hiragino Sans", "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP"]);
@@ -452,6 +480,15 @@ public partial class App : Application
         if (string.Equals(_appliedFontKey, compositeKey, StringComparison.Ordinal))
         {
             return;
+        }
+
+        // Pre-warm only the active bundled family if it is the primary choice (zero startup cost
+        // on Windows where native Win11 fonts sit at index 0).
+        if (ui.StartsWith(BundledFontCollection.SchemePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            int endIdx = ui.IndexOf(',');
+            string primaryUri = endIdx > 0 ? ui[..endIdx] : ui;
+            BundledFontCollection.Instance.EnsureFamilyLoaded(primaryUri[BundledFontCollection.SchemePrefix.Length..]);
         }
 
         _appliedFontKey = compositeKey;
