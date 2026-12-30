@@ -6,6 +6,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: cache-cleanup-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   cleanup:
     name: Purge Closed PR Actions Caches

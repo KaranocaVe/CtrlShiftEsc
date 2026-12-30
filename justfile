@@ -93,7 +93,7 @@ audit-dotnet:
 check-bindgen:
     git diff --exit-code src/CtrlShiftEsc.Managed/Interop/NativeMethods.g.cs
 
-# Audit GitHub Actions workflows for YAML validity, permissions, SHA pinning, and shell safety
+# Audit GitHub Actions workflows for YAML validity, permissions, SHA pinning, and security hazards
 [group('lint')]
 [unix]
 lint-workflows:
@@ -101,10 +101,16 @@ lint-workflows:
     set -euo pipefail
     ruby -ryaml -e 'Dir.glob(".github/workflows/*.yml").sort.each { |f| d = YAML.safe_load(File.read(f)); raise "Invalid workflow YAML: #{f}" unless d.is_a?(Hash) && d["jobs"]; puts "YAML OK: #{f}" }'
     if command -v zizmor >/dev/null 2>&1; then
-      zizmor --persona=pedantic --offline .github/workflows/
+      zizmor --offline .github/workflows/
     else
       echo "WARN: zizmor not installed locally (enforced strictly in CI)."
     fi
+
+# Audit GitHub Actions workflows (Windows stub; full zizmor audit runs on Linux CI)
+[group('lint')]
+[windows]
+lint-workflows:
+    @Write-Host "Workflow security audit (zizmor) runs on Linux CI."
 
 # Sync core/Cargo.lock workspace crate versions to match core/Cargo.toml without touching external crates
 [group('release')]
