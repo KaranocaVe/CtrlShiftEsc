@@ -1037,41 +1037,90 @@ public sealed class PerformanceAndAnimationTests
     [Fact]
     public void App_ResolvePlatformFontFamily_PromotesUnifiedCjkFontsAndLatinFallbacks()
     {
-        string zhCn = App.ResolvePlatformFontFamily("zh-CN");
-        string zhTw = App.ResolvePlatformFontFamily("zh-TW");
-        string jaJp = App.ResolvePlatformFontFamily("ja-JP");
-        string koKr = App.ResolvePlatformFontFamily("ko-KR");
-        string enUs = App.ResolvePlatformFontFamily("en-US");
+        // 1. Authentic Windows 11 font set present (Windows 11 or macOS/Linux with MS fonts installed):
+        //    EVERY language must select its authentic Windows 11 Taskmgr primary typeface first!
+        var win11Catalog = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Segoe UI Variable Text",
+            "Segoe UI Variable Display",
+            "Segoe UI Variable Small",
+            "Segoe UI",
+            "Microsoft YaHei UI",
+            "Microsoft JhengHei UI",
+            "Yu Gothic UI",
+            "Malgun Gothic",
+            "Cascadia Mono",
+            "Consolas",
+            "PingFang SC",
+            "Hiragino Sans",
+            "Apple SD Gothic Neo",
+            "SF Pro Text",
+            "Noto Sans",
+            "Noto Sans CJK SC",
+        };
 
-        if (OperatingSystem.IsWindows())
+        var zhCnWin = App.ResolvePlatformFontStacks("zh-CN", win11Catalog);
+        var zhTwWin = App.ResolvePlatformFontStacks("zh-TW", win11Catalog);
+        var jaJpWin = App.ResolvePlatformFontStacks("ja-JP", win11Catalog);
+        var koKrWin = App.ResolvePlatformFontStacks("ko-KR", win11Catalog);
+        var enUsWin = App.ResolvePlatformFontStacks("en", win11Catalog);
+
+        Assert.StartsWith("Microsoft YaHei UI", zhCnWin.Ui, StringComparison.Ordinal);
+        Assert.StartsWith("Microsoft JhengHei UI", zhTwWin.Ui, StringComparison.Ordinal);
+        Assert.StartsWith("Yu Gothic UI", jaJpWin.Ui, StringComparison.Ordinal);
+        Assert.StartsWith("Malgun Gothic", koKrWin.Ui, StringComparison.Ordinal);
+        Assert.StartsWith("Segoe UI Variable Text", enUsWin.Ui, StringComparison.Ordinal);
+        Assert.StartsWith("Segoe UI Variable Display", enUsWin.Display, StringComparison.Ordinal);
+        Assert.StartsWith("Segoe UI Variable Small", enUsWin.Small, StringComparison.Ordinal);
+        Assert.StartsWith("Cascadia Mono", enUsWin.Mono, StringComparison.Ordinal);
+
+        // 2. Stock non-Windows machine WITHOUT proprietary Microsoft fonts installed:
+        //    Western locales promote bundled Selawik (Segoe UI twin) + native Latin/Cyrillic fallback before CJK;
+        //    CJK locales promote clean unified CJK sans-serif (never splitting Latin Selawik from CJK).
+        if (!OperatingSystem.IsWindows())
         {
-            Assert.StartsWith("Microsoft YaHei UI", zhCn, StringComparison.Ordinal);
-            Assert.StartsWith("Microsoft JhengHei UI", zhTw, StringComparison.Ordinal);
-            Assert.StartsWith("Yu Gothic UI", jaJp, StringComparison.Ordinal);
-            Assert.StartsWith("Malgun Gothic", koKr, StringComparison.Ordinal);
-            Assert.StartsWith("Segoe UI", enUs, StringComparison.Ordinal);
-        }
-        else if (OperatingSystem.IsMacOS())
-        {
-            Assert.StartsWith("PingFang SC", zhCn, StringComparison.Ordinal);
-            Assert.StartsWith("PingFang TC", zhTw, StringComparison.Ordinal);
-            Assert.StartsWith("Hiragino Sans", jaJp, StringComparison.Ordinal);
-            Assert.StartsWith("Apple SD Gothic Neo", koKr, StringComparison.Ordinal);
-            Assert.Contains("Selawik", enUs, StringComparison.Ordinal);
-            Assert.True(
-                enUs.IndexOf("SF Pro Text", StringComparison.Ordinal) < enUs.IndexOf("PingFang SC", StringComparison.Ordinal),
-                $"Expected native Latin/Cyrillic fallback before CJK in Western macOS stack: {enUs}");
-        }
-        else
-        {
-            Assert.StartsWith("Noto Sans CJK SC", zhCn, StringComparison.Ordinal);
-            Assert.StartsWith("Noto Sans CJK TC", zhTw, StringComparison.Ordinal);
-            Assert.StartsWith("Noto Sans CJK JP", jaJp, StringComparison.Ordinal);
-            Assert.StartsWith("Noto Sans CJK KR", koKr, StringComparison.Ordinal);
-            Assert.Contains("Selawik", enUs, StringComparison.Ordinal);
-            Assert.True(
-                enUs.IndexOf("Noto Sans,", StringComparison.Ordinal) < enUs.IndexOf("Noto Sans CJK SC", StringComparison.Ordinal),
-                $"Expected Noto Sans Latin/Cyrillic fallback before CJK in Western Linux stack: {enUs}");
+            var stockCatalog = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "SF Pro Text",
+                "Helvetica Neue",
+                "PingFang SC",
+                "PingFang TC",
+                "Hiragino Sans",
+                "Apple SD Gothic Neo",
+                "Noto Sans",
+                "Noto Sans CJK SC",
+                "Noto Sans CJK TC",
+                "Noto Sans CJK JP",
+                "Noto Sans CJK KR",
+                "SF Mono",
+                "Menlo",
+                "DejaVu Sans",
+            };
+
+            var zhCnStock = App.ResolvePlatformFontStacks("zh-CN", stockCatalog);
+            var zhTwStock = App.ResolvePlatformFontStacks("zh-TW", stockCatalog);
+            var jaJpStock = App.ResolvePlatformFontStacks("ja-JP", stockCatalog);
+            var koKrStock = App.ResolvePlatformFontStacks("ko-KR", stockCatalog);
+            var enUsStock = App.ResolvePlatformFontStacks("en", stockCatalog);
+
+            Assert.StartsWith("Noto Sans CJK SC", zhCnStock.Ui, StringComparison.Ordinal);
+            Assert.StartsWith("Noto Sans CJK TC", zhTwStock.Ui, StringComparison.Ordinal);
+            Assert.StartsWith("Noto Sans CJK JP", jaJpStock.Ui, StringComparison.Ordinal);
+            Assert.StartsWith("Noto Sans CJK KR", koKrStock.Ui, StringComparison.Ordinal);
+            Assert.StartsWith("avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik", enUsStock.Ui, StringComparison.Ordinal);
+
+            if (OperatingSystem.IsMacOS())
+            {
+                Assert.True(
+                    enUsStock.Ui.IndexOf("SF Pro Text", StringComparison.Ordinal) < enUsStock.Ui.IndexOf("PingFang SC", StringComparison.Ordinal),
+                    $"Expected native Latin/Cyrillic fallback before CJK on macOS: {enUsStock.Ui}");
+            }
+            else
+            {
+                Assert.True(
+                    enUsStock.Ui.IndexOf("Noto Sans,", StringComparison.Ordinal) < enUsStock.Ui.IndexOf("Noto Sans CJK SC", StringComparison.Ordinal),
+                    $"Expected Noto Sans Latin/Cyrillic fallback before CJK on Linux: {enUsStock.Ui}");
+            }
         }
     }
 

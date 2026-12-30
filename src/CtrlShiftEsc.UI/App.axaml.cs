@@ -249,42 +249,194 @@ public partial class App : Application
         _appSettingsItem = appSettingsItem;
     }
 
-    private string? _appliedFontFamily;
+    private const string BundledSelawikUri = "avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik";
 
-    internal static string ResolvePlatformFontFamily(string? langCode)
+    private static readonly Lazy<HashSet<string>> InstalledFontFamilies = new(LoadInstalledFontFamilies);
+
+    private string? _appliedFontKey;
+
+    private static HashSet<string> LoadInstalledFontFamilies()
     {
-        if (OperatingSystem.IsWindows())
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
         {
-            return langCode switch
+            foreach (string family in SKFontManager.Default.FontFamilies)
             {
-                "zh-CN" => "Microsoft YaHei UI, Segoe UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic",
-                "zh-TW" => "Microsoft JhengHei UI, Segoe UI, Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic",
-                "ja-JP" => "Yu Gothic UI, Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic",
-                "ko-KR" => "Malgun Gothic, Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI",
-                _ => "Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Yu Gothic UI, Malgun Gothic",
-            };
+                if (!string.IsNullOrWhiteSpace(family))
+                {
+                    set.Add(family);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Ignore in restricted environments without native font enumeration.
         }
 
-        if (OperatingSystem.IsMacOS())
+        return set;
+    }
+
+    internal static string ResolvePlatformFontFamily(string? langCode) =>
+        ResolvePlatformFontStacks(langCode).Ui;
+
+    internal static (string Ui, string Display, string Small, string Mono) ResolvePlatformFontStacks(
+        string? langCode,
+        IReadOnlySet<string>? installedFamilies = null)
+    {
+        IReadOnlySet<string> installed = installedFamilies ?? InstalledFontFamilies.Value;
+        bool hasCatalog = installed.Count > 0;
+
+        static void AppendPresent(List<string> target, IReadOnlySet<string> catalog, bool useCatalog, params string[] candidates)
         {
-            return langCode switch
+            for (int i = 0; i < candidates.Length; i++)
             {
-                "zh-CN" => "PingFang SC, PingFang TC, Hiragino Sans, Apple SD Gothic Neo, SF Pro Text, Helvetica Neue, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik",
-                "zh-TW" => "PingFang TC, PingFang SC, Hiragino Sans, Apple SD Gothic Neo, SF Pro Text, Helvetica Neue, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik",
-                "ja-JP" => "Hiragino Sans, PingFang SC, PingFang TC, Apple SD Gothic Neo, SF Pro Text, Helvetica Neue, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik",
-                "ko-KR" => "Apple SD Gothic Neo, PingFang SC, PingFang TC, Hiragino Sans, SF Pro Text, Helvetica Neue, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik",
-                _ => "avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, SF Pro Text, Helvetica Neue, PingFang SC, PingFang TC, Hiragino Sans, Apple SD Gothic Neo",
-            };
+                string candidate = candidates[i];
+                if (!useCatalog || catalog.Contains(candidate))
+                {
+                    if (!target.Contains(candidate, StringComparer.OrdinalIgnoreCase))
+                    {
+                        target.Add(candidate);
+                    }
+                }
+            }
         }
 
-        return langCode switch
+        static void AppendUnique(List<string> target, string entry)
         {
-            "zh-CN" => "Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK JP, Noto Sans CJK KR, Noto Sans, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, DejaVu Sans",
-            "zh-TW" => "Noto Sans CJK TC, Noto Sans CJK SC, Noto Sans CJK JP, Noto Sans CJK KR, Noto Sans, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, DejaVu Sans",
-            "ja-JP" => "Noto Sans CJK JP, Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK KR, Noto Sans, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, DejaVu Sans",
-            "ko-KR" => "Noto Sans CJK KR, Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK JP, Noto Sans, avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, DejaVu Sans",
-            _ => "avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik, Noto Sans, DejaVu Sans, Noto Sans CJK SC, Noto Sans CJK TC, Noto Sans CJK JP, Noto Sans CJK KR",
-        };
+            if (!target.Contains(entry, StringComparer.OrdinalIgnoreCase))
+            {
+                target.Add(entry);
+            }
+        }
+
+        string BuildWesternStack(string variableOpticalName)
+        {
+            var chain = new List<string>(16);
+            // 1. Authentic Windows 11 Segoe UI Variable (exact optical size) / Segoe UI when installed on any OS.
+            AppendPresent(chain, installed, hasCatalog, variableOpticalName, "Segoe UI");
+
+            // 2. Microsoft's official OFL Segoe UI metric twin (bundled Selawik) when Segoe UI is absent.
+            if (chain.Count == 0 || !OperatingSystem.IsWindows())
+            {
+                AppendUnique(chain, BundledSelawikUri);
+            }
+
+            // 3. Native Latin/Cyrillic/Greek/Vietnamese fallback (Selawik has 352 Latin glyphs only).
+            if (OperatingSystem.IsMacOS())
+            {
+                AppendPresent(chain, installed, hasCatalog, "SF Pro Text", "Helvetica Neue");
+            }
+            else if (!OperatingSystem.IsWindows())
+            {
+                AppendPresent(chain, installed, hasCatalog, "Noto Sans", "DejaVu Sans");
+            }
+
+            // 4. Authentic Windows CJK fallbacks first, then platform CJK fallbacks for mixed-script process names.
+            AppendPresent(
+                chain,
+                installed,
+                hasCatalog,
+                "Microsoft YaHei UI",
+                "Microsoft YaHei",
+                "Microsoft JhengHei UI",
+                "Microsoft JhengHei",
+                "Yu Gothic UI",
+                "Yu Gothic",
+                "Malgun Gothic");
+
+            if (OperatingSystem.IsMacOS())
+            {
+                AppendPresent(chain, installed, hasCatalog, "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo");
+            }
+            else if (!OperatingSystem.IsWindows())
+            {
+                AppendPresent(chain, installed, hasCatalog, "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR");
+            }
+
+            return string.Join(", ", chain);
+        }
+
+        string BuildCjkStack(string[] winAuthentic, string[] crossPlatformTwins, string[] otherWinCjk, string[] otherPlatformCjk)
+        {
+            var chain = new List<string>(16);
+            // 1. Authentic Windows 11 locale UI font first whenever installed on Windows, macOS, or Linux.
+            AppendPresent(chain, installed, hasCatalog, winAuthentic);
+            // 2. Nearest cross-platform CJK sans-serif fallback when proprietary Windows fonts are absent.
+            AppendPresent(chain, installed, hasCatalog, crossPlatformTwins);
+            // 3. Authentic Windows Latin & sibling CJK fallbacks.
+            AppendPresent(chain, installed, hasCatalog, "Segoe UI Variable Text", "Segoe UI");
+            AppendPresent(chain, installed, hasCatalog, otherWinCjk);
+            AppendPresent(chain, installed, hasCatalog, otherPlatformCjk);
+
+            if (chain.Count == 0 || !OperatingSystem.IsWindows())
+            {
+                AppendUnique(chain, BundledSelawikUri);
+            }
+
+            return string.Join(", ", chain);
+        }
+
+        string ui;
+        string display;
+        string small;
+
+        switch (langCode)
+        {
+            case "zh-CN":
+                ui = BuildCjkStack(
+                    ["Microsoft YaHei UI", "Microsoft YaHei"],
+                    ["Noto Sans CJK SC", "Source Han Sans CN", "PingFang SC", "WenQuanYi Micro Hei"],
+                    ["Microsoft JhengHei UI", "Microsoft JhengHei", "Yu Gothic UI", "Malgun Gothic"],
+                    ["PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR"]);
+                display = ui;
+                small = ui;
+                break;
+
+            case "zh-TW":
+                ui = BuildCjkStack(
+                    ["Microsoft JhengHei UI", "Microsoft JhengHei"],
+                    ["Noto Sans CJK TC", "Source Han Sans TC", "PingFang TC"],
+                    ["Microsoft YaHei UI", "Microsoft YaHei", "Yu Gothic UI", "Malgun Gothic"],
+                    ["PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", "Noto Sans CJK SC", "Noto Sans CJK JP", "Noto Sans CJK KR"]);
+                display = ui;
+                small = ui;
+                break;
+
+            case "ja-JP":
+                // Intentionally skip macOS built-in "YuGothic" (ships Medium 500 minimum, no Regular 400);
+                // prefer true Windows "Yu Gothic UI" / "Yu Gothic" / "Meiryo", else Noto Sans CJK JP / Hiragino Sans.
+                ui = BuildCjkStack(
+                    ["Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo"],
+                    ["Noto Sans CJK JP", "Source Han Sans JP", "Hiragino Sans"],
+                    ["Microsoft YaHei UI", "Microsoft JhengHei UI", "Malgun Gothic"],
+                    ["PingFang SC", "PingFang TC", "Apple SD Gothic Neo", "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK KR"]);
+                display = ui;
+                small = ui;
+                break;
+
+            case "ko-KR":
+                ui = BuildCjkStack(
+                    ["Malgun Gothic"],
+                    ["Noto Sans CJK KR", "Source Han Sans KR", "Apple SD Gothic Neo"],
+                    ["Microsoft YaHei UI", "Microsoft JhengHei UI", "Yu Gothic UI"],
+                    ["PingFang SC", "PingFang TC", "Hiragino Sans", "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP"]);
+                display = ui;
+                small = ui;
+                break;
+
+            default:
+                ui = BuildWesternStack("Segoe UI Variable Text");
+                display = BuildWesternStack("Segoe UI Variable Display");
+                small = BuildWesternStack("Segoe UI Variable Small");
+                break;
+        }
+
+        var monoChain = new List<string>(8);
+        AppendPresent(monoChain, installed, hasCatalog, "Cascadia Mono", "Consolas", "SF Mono", "JetBrains Mono", "Menlo", "DejaVu Sans Mono");
+        AppendUnique(monoChain, "monospace");
+        string mono = string.Join(", ", monoChain);
+
+        return (ui, display, small, mono);
     }
 
     private void ApplyCultureFonts(string? langCode)
@@ -295,18 +447,24 @@ public partial class App : Application
             return;
         }
 
-        string family = ResolvePlatformFontFamily(langCode);
-        if (string.Equals(_appliedFontFamily, family, StringComparison.Ordinal))
+        (string ui, string display, string small, string mono) = ResolvePlatformFontStacks(langCode);
+        string compositeKey = $"{ui}|{display}|{small}|{mono}";
+        if (string.Equals(_appliedFontKey, compositeKey, StringComparison.Ordinal))
         {
             return;
         }
 
-        _appliedFontFamily = family;
-        var uiFont = new FontFamily(family);
+        _appliedFontKey = compositeKey;
+        var uiFont = new FontFamily(ui);
+        var displayFont = string.Equals(display, ui, StringComparison.Ordinal) ? uiFont : new FontFamily(display);
+        var smallFont = string.Equals(small, ui, StringComparison.Ordinal) ? uiFont : new FontFamily(small);
+        var monoFont = new FontFamily(mono);
+
         Resources["CseUiFontFamily"] = uiFont;
         Resources["CseWinUiFontFamily"] = uiFont;
-        Resources["CseDisplayFontFamily"] = uiFont;
-        Resources["CseSmallFontFamily"] = uiFont;
+        Resources["CseDisplayFontFamily"] = displayFont;
+        Resources["CseSmallFontFamily"] = smallFont;
+        Resources["CseMonoFontFamily"] = monoFont;
         Resources["ContentControlThemeFontFamily"] = uiFont;
     }
 

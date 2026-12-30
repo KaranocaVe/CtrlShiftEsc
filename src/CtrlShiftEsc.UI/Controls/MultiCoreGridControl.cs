@@ -8,6 +8,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using Avalonia.Styling;
+using CtrlShiftEsc.UI.Localization;
 using SkiaSharp;
 
 namespace CtrlShiftEsc.UI.Controls;
@@ -468,6 +469,18 @@ public sealed class MultiCoreGridControl : Control
         public readonly SKPathEffect KernelDashEffect = SKPathEffect.CreateDash([1.25f, 0.75f], 0f);
 
         public readonly SKFont LabelFont = new(SkiaChartPrimitives.LatinTypeface, 10f) { Subpixel = true };
+        private string? _syncedFontLangCode;
+
+        public void SyncLocaleFonts(string? langCode)
+        {
+            if (string.Equals(_syncedFontLangCode, langCode, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _syncedFontLangCode = langCode;
+            LabelFont.Typeface = SkiaChartPrimitives.ResolveTypefaceForLanguage(langCode);
+        }
 
         public float[] SampleScratch = new float[RingSeries.DefaultCapacity];
         public float[] KernelScratch = new float[RingSeries.DefaultCapacity];
@@ -688,6 +701,7 @@ public sealed class MultiCoreGridControl : Control
                 var drawInteriorGrid = renderParams.ShowGrid && cellW >= 44f && cellH >= 32f;
                 var drawLabels = renderParams.ShowCoreLabels && cellW >= 36f && cellH >= 24f;
                 var drawPercentText = drawLabels && cellW >= 82f && cellH >= 34f;
+                resources.SyncLocaleFonts(LocalizationService.Instance.ResolvedLanguageCode);
                 var labelMetrics = resources.LabelFont.Metrics;
 
                 // Check once whether any per-core kernel series actually contains finite samples.

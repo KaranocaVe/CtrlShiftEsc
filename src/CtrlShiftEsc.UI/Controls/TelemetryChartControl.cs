@@ -9,6 +9,7 @@ using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using Avalonia.Styling;
+using CtrlShiftEsc.UI.Localization;
 using SkiaSharp;
 
 namespace CtrlShiftEsc.UI.Controls;
@@ -640,6 +641,21 @@ public sealed class TelemetryChartControl : Control
         public readonly SKFont BadgeFontCjk = new(SkiaChartPrimitives.CjkTypeface, 11f) { Subpixel = true };
         public readonly SKFont ScaleRefFontLatin = new(SkiaChartPrimitives.LatinTypeface, 10.5f) { Subpixel = true };
         public readonly SKFont ScaleRefFontCjk = new(SkiaChartPrimitives.CjkTypeface, 10.5f) { Subpixel = true };
+        private string? _syncedFontLangCode;
+
+        public void SyncLocaleFonts(string? langCode)
+        {
+            if (string.Equals(_syncedFontLangCode, langCode, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _syncedFontLangCode = langCode;
+            SKTypeface tf = SkiaChartPrimitives.ResolveTypefaceForLanguage(langCode);
+            BadgeFontCjk.Typeface = tf;
+            ScaleRefFontCjk.Typeface = tf;
+            CachedScaleRefFont = null;
+        }
 
         public float[] PrimaryScratch = new float[RingSeries.DefaultCapacity];
         public float[] SecondaryScratch = new float[RingSeries.DefaultCapacity];
@@ -951,6 +967,7 @@ public sealed class TelemetryChartControl : Control
                 if (drawTopScaleLine && !renderParams.IsSparkline && plotWidth > 120f && plotHeight >= 48f)
                 {
                     var culture = CultureInfo.CurrentUICulture;
+                    resources.SyncLocaleFonts(LocalizationService.Instance.ResolvedLanguageCode);
                     string refLabel;
                     SKFont refFont;
                     float labelWidth;
@@ -1107,6 +1124,7 @@ public sealed class TelemetryChartControl : Control
                 badgeText = $"{timeLabel}  {valStr}";
             }
 
+            resources.SyncLocaleFonts(LocalizationService.Instance.ResolvedLanguageCode);
             var badgeFont = SkiaChartPrimitives.SelectFont(badgeText, resources.BadgeFontLatin, resources.BadgeFontCjk);
             var textWidth = badgeFont.MeasureText(badgeText);
             var metrics = badgeFont.Metrics;

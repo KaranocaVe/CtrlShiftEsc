@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Avalonia.Media;
 using Avalonia.Platform;
 using CtrlShiftEsc.UI.Localization;
@@ -6,14 +7,32 @@ using SkiaSharp;
 namespace CtrlShiftEsc.UI.Controls;
 
 /// <summary>
-/// Shared Skia chart rendering primitives: cached cross-platform typefaces (locale-matched CJK
-/// or Latin-first with automatic CJK fallback), global-matrix physical pixel snapping (crisp 1px
-/// lines at 100%, 125%, 150%, 175%, and 200% DPI), and zero-allocation path builders.
+/// Shared Skia chart rendering primitives: cached cross-platform typefaces (authentic Windows 11
+/// per-language UI fonts whenever installed, with clean cross-platform fallbacks), global-matrix
+/// physical pixel snapping (crisp 1px lines at 100%, 125%, 150%, 175%, and 200% DPI), and
+/// zero-allocation path builders.
 /// </summary>
 internal static class SkiaChartPrimitives
 {
+    private static readonly ConcurrentDictionary<string, SKTypeface> LocaleTypefaceCache = new(StringComparer.OrdinalIgnoreCase);
+
     public static readonly SKTypeface LatinTypeface = ResolveLatinTypeface();
-    public static readonly SKTypeface CjkTypeface = ResolveCjkTypeface();
+    public static readonly SKTypeface CjkTypeface = ResolveCjkTypefaceForLanguage("zh-CN");
+
+    /// <summary>
+    /// Resolves and caches the authentic Windows 11 typeface for <paramref name="langCode"/>
+    /// (e.g. Microsoft YaHei UI for zh-CN, Microsoft JhengHei UI/JhengHei for zh-TW, Yu Gothic UI
+    /// for ja-JP, Malgun Gothic for ko-KR, Segoe UI Variable Small / Segoe UI / Selawik for Western).
+    /// </summary>
+    public static SKTypeface ResolveTypefaceForLanguage(string? langCode)
+    {
+        string key = string.IsNullOrWhiteSpace(langCode) ? "en" : langCode;
+        return LocaleTypefaceCache.GetOrAdd(key, static code => code switch
+        {
+            "zh-CN" or "zh-TW" or "ja-JP" or "ko-KR" => ResolveCjkTypefaceForLanguage(code),
+            _ => LatinTypeface,
+        });
+    }
 
     /// <summary>
     /// Selects the unified locale CJK typeface in CJK locales (or whenever <paramref name="text"/>
@@ -192,13 +211,33 @@ internal static class SkiaChartPrimitives
         return hasFinite;
     }
 
+    private static SKTypeface? TryMatchExactInstalledFamily(params string[] candidates)
+    {
+        SKFontManager mgr = SKFontManager.Default;
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            string name = candidates[i];
+            SKTypeface? tf = mgr.MatchFamily(name, SKFontStyle.Normal);
+            if (tf is not null)
+            {
+                if (string.Equals(tf.FamilyName, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return tf;
+                }
+
+                tf.Dispose();
+            }
+        }
+
+        return null;
+    }
+
     private static SKTypeface ResolveLatinTypeface()
     {
-        if (OperatingSystem.IsWindows())
+        // Prefer authentic Windows 11 Segoe UI Variable Small / Segoe UI whenever installed on any OS.
+        if (TryMatchExactInstalledFamily("Segoe UI Variable Small", "Segoe UI Variable Text", "Segoe UI") is { } segoe)
         {
-            return SKTypeface.FromFamilyName("Segoe UI")
-                ?? SKTypeface.FromFamilyName("Microsoft YaHei UI")
-                ?? SKTypeface.Default;
+            return segoe;
         }
 
         // Load bundled Selawik (metric-compatible with Segoe UI) so Skia chart annotations
@@ -224,39 +263,61 @@ internal static class SkiaChartPrimitives
             // Fall back to system font when running without Avalonia asset loader initialized.
         }
 
-        if (OperatingSystem.IsMacOS())
-        {
-            return SKTypeface.FromFamilyName("Helvetica Neue")
-                ?? SKTypeface.FromFamilyName("SF Pro Text")
-                ?? SKTypeface.FromFamilyName("PingFang SC")
-                ?? SKTypeface.Default;
-        }
-
-        return SKTypeface.FromFamilyName("Noto Sans")
-            ?? SKTypeface.FromFamilyName("DejaVu Sans")
-            ?? SKTypeface.FromFamilyName("Liberation Sans")
+        return TryMatchExactInstalledFamily(
+            "SF Pro Text",
+            "Helvetica Neue",
+            "Noto Sans",
+            "DejaVu Sans",
+            "Liberation Sans",
+            "Microsoft YaHei UI",
+            "PingFang SC")
             ?? SKTypeface.Default;
     }
 
-    private static SKTypeface ResolveCjkTypeface()
+    private static SKTypeface ResolveCjkTypefaceForLanguage(string langCode)
     {
-        if (OperatingSystem.IsWindows())
+        string[] candidates = langCode switch
         {
-            return SKTypeface.FromFamilyName("Microsoft YaHei UI")
-                ?? SKTypeface.FromFamilyName("Segoe UI")
-                ?? SKTypeface.Default;
-        }
+            "zh-TW" =>
+            [
+                "Microsoft JhengHei UI",
+                "Microsoft JhengHei",
+                "Noto Sans CJK TC",
+                "Source Han Sans TC",
+                "PingFang TC",
+                "Microsoft YaHei UI",
+                "PingFang SC",
+            ],
+            "ja-JP" =>
+            [
+                "Yu Gothic UI",
+                "Yu Gothic",
+                "Meiryo UI",
+                "Meiryo",
+                "Noto Sans CJK JP",
+                "Source Han Sans JP",
+                "Hiragino Sans",
+                "PingFang SC",
+            ],
+            "ko-KR" =>
+            [
+                "Malgun Gothic",
+                "Noto Sans CJK KR",
+                "Source Han Sans KR",
+                "Apple SD Gothic Neo",
+                "PingFang SC",
+            ],
+            _ =>
+            [
+                "Microsoft YaHei UI",
+                "Microsoft YaHei",
+                "Noto Sans CJK SC",
+                "Source Han Sans CN",
+                "PingFang SC",
+                "WenQuanYi Micro Hei",
+            ],
+        };
 
-        if (OperatingSystem.IsMacOS())
-        {
-            return SKTypeface.FromFamilyName("PingFang SC")
-                ?? SKTypeface.FromFamilyName("Helvetica Neue")
-                ?? SKTypeface.Default;
-        }
-
-        return SKTypeface.FromFamilyName("Noto Sans CJK SC")
-            ?? SKTypeface.FromFamilyName("WenQuanYi Micro Hei")
-            ?? SKTypeface.FromFamilyName("DejaVu Sans")
-            ?? SKTypeface.Default;
+        return TryMatchExactInstalledFamily(candidates) ?? LatinTypeface;
     }
 }

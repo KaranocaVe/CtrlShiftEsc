@@ -1187,7 +1187,11 @@ public sealed class InteractiveAndBugFixTests : IDisposable
                 Settle(propDlg);
                 SelectableTextBlock monoTb = propDlg.GetVisualDescendants().OfType<SelectableTextBlock>()
                     .First(t => t.Classes.Contains("mono"));
-                Assert.Contains("Mono", monoTb.FontFamily.Name, StringComparison.OrdinalIgnoreCase);
+                Assert.True(
+                    monoTb.FontFamily.Name.Contains("Mono", StringComparison.OrdinalIgnoreCase) ||
+                    monoTb.FontFamily.Name.Contains("Consolas", StringComparison.OrdinalIgnoreCase) ||
+                    monoTb.FontFamily.Name.Contains("Menlo", StringComparison.OrdinalIgnoreCase),
+                    $"Expected monospace font family, got '{monoTb.FontFamily.Name}'");
             }
             finally
             {
