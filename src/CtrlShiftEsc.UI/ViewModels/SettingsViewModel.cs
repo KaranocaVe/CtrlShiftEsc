@@ -255,7 +255,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         (bool ok, string msg) = ShellLauncher.OpenFolder(dir);
         if (!ok)
         {
-            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Settings.OpenLogsFolder", "Open logs folder"), msg);
+            _ = _host.ShowMessageDialogAsync(LocalizationService.Instance.GetString("Str.Settings.OpenLogsFolder", "Open logs folder"), msg);
         }
         else
         {
@@ -282,7 +282,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         _host.AppHistory.ClearHistory();
         _host.NotifyAppHistoryCleared();
-        _host.ShowNotification("info", loc.GetString("Str.Settings.ClearAppHistory", "Clear App history database"), "Cleared local App history database.");
     }
 
     [RelayCommand]
@@ -305,14 +304,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         RefreshLocalizedChoices();
         LoadFromSettings();
         _host.NotifyRestoreDefaults();
-        _host.ShowNotification("success", loc.GetString("Str.Settings.RestoreDefaults", "Restore defaults"), "Restored default settings.");
     }
 
     [RelayCommand]
     private async Task CopyVersionInfoAsync()
     {
         string info = $"{VersionText}\n{PlatformSummaryText}\n{AbiVersionText}\n.NET {Environment.Version}";
-        await _host.CopyToClipboardAsync(info, "Copied version info to clipboard.");
+        await _host.CopyToClipboardAsync(info);
     }
 
     private void Persist(Action<AppSettings> mutate)

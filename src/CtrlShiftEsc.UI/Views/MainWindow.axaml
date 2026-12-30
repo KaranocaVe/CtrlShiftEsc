@@ -166,17 +166,8 @@
           </Border>
         </ui:ProportionalMaxWidthDecorator>
 
-        <!-- Right: Subtle Paused Badge + Windows Native Spacer (144 DIP) / Custom Win11 46x32 Caption Buttons -->
+        <!-- Right: Windows Native Spacer (144 DIP) / Custom Win11 46x32 Caption Buttons -->
         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch" Margin="8,0,0,0">
-          <Border Classes="paused-badge" IsVisible="{Binding ShowPausedBadge}" Margin="0,0,12,0" VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <PathIcon Data="{DynamicResource Icon.Pause.Filled}" Width="10" Height="10"
-                        Foreground="{DynamicResource CseCautionBrush}" />
-              <TextBlock Text="{Binding PausedBadgeText}" FontSize="11.5" FontWeight="SemiBold"
-                         Foreground="{DynamicResource CseTextPrimaryBrush}" />
-            </StackPanel>
-          </Border>
-
           <!-- Safe spacer for Windows native DWM Minimize, Maximize, Close caption buttons -->
           <Border Width="144" IsVisible="{Binding ShowWindowsNativeCaptionSpacer}" />
 
@@ -262,23 +253,14 @@
                 Classes.minimal="{Binding IsNavMinimalMode}"
                 Classes.graph-summary="{Binding IsGraphSummaryView}"
                 IsVisible="{Binding !IsSettingsSelected}">
-          <Grid RowDefinitions="Auto,*">
-
-            <!-- Dismissible Inline Fluent InfoBar Banner -->
-            <controls:NotificationBanner Grid.Row="0" BannerMargin="12,10,12,0" />
-
-            <!-- Active Data Page Host (pages instantiated lazily on first visit for fast cold startup) -->
-            <Panel x:Name="DataPagesHost" Grid.Row="1" />
-          </Grid>
+          <!-- Active Data Page Host (pages instantiated lazily on first visit for fast cold startup) -->
+          <Panel x:Name="DataPagesHost" />
         </Border>
 
         <!-- Settings Page: Transparent directly over Window Mica Backdrop (SettingsBorderOverlayStyle) -->
-        <Grid Background="Transparent"
-              RowDefinitions="Auto,*"
-              IsVisible="{Binding IsSettingsSelected}">
-          <controls:NotificationBanner Grid.Row="0" BannerMargin="24,10,24,0" />
-          <Panel x:Name="SettingsPageHost" Grid.Row="1" />
-        </Grid>
+        <Panel x:Name="SettingsPageHost"
+               Background="Transparent"
+               IsVisible="{Binding IsSettingsSelected}" />
       </Panel>
 
       <!-- Compact / Minimal Overlay Drawer (< 1008 DIP) with WinUI 3 horizontal slide & light-dismiss backdrop -->

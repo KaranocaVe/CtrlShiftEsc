@@ -1030,10 +1030,6 @@ public partial class MainWindow : Window
                 }
 
                 _vm.Settings.Save();
-                _vm.ShowNotification(
-                    "success",
-                    LocalizationService.Instance.GetString("Str.Cmd.RunNewTask", "Run new task"),
-                    msg);
                 OnMinimizeOnUseRequested();
                 return;
             }

@@ -741,11 +741,11 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
             return;
         }
 
+        var loc = LocalizationService.Instance;
         bool anyCritical = targets.Any(PlatformFormatter.IsCriticalProcess);
         if (anyCritical && _host.Settings.Current.ConfirmEndCriticalProcess)
         {
             ProcessInfo first = targets[0];
-            var loc = LocalizationService.Instance;
             ConfirmDialogResult res = await _host.ShowConfirmDialogAsync(new ConfirmDialogRequest(
                 Title: loc.FormatString("Str.Dialog.EndCritical.Title", first.DisplayName),
                 Body: loc.FormatString("Str.Dialog.EndCritical.Body", first.DisplayName, first.Pid),
@@ -781,26 +781,20 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
             }
         }
 
-        string endTitle = LocalizationService.Instance.GetString("Str.Cmd.EndTask", "End task");
+        string endTitle = loc.GetString("Str.Cmd.EndTask", "End task");
         if (succeeded > 0)
         {
+            await _host.RequestImmediateRefreshAsync();
             if (failed > 0 && lastError is not null)
             {
-                _host.ShowNotification("warning", endTitle, $"Ended {succeeded}/{targets.Count} processes for {row.Name} ({failed} failed: {lastError}).");
-            }
-            else
-            {
-                _host.ShowNotification(
-                    "success",
+                await _host.ShowMessageDialogAsync(
                     endTitle,
-                    $"Sent termination signal to {row.Name} ({succeeded} process{(succeeded == 1 ? "" : "es")}).");
+                    loc.FormatString("Str.Error.PartialEndTask", succeeded, targets.Count, row.Name, failed, lastError));
             }
-
-            await _host.RequestImmediateRefreshAsync();
         }
         else if (lastError is not null)
         {
-            _host.ShowNotification("error", endTitle, lastError);
+            await _host.ShowMessageDialogAsync(endTitle, lastError);
         }
     }
 
@@ -829,12 +823,11 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
         try
         {
             await _host.CoreClient.ExecuteProcessActionAsync(proc.Pid, proc.StartTimeNs, ProcessActionKind.TerminateTree);
-            _host.ShowNotification("success", loc.GetString("Str.Cmd.EndProcessTree", "End process tree"), $"Terminated process tree for {proc.DisplayName} (PID {proc.Pid}).");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", loc.GetString("Str.Cmd.EndProcessTree", "End process tree"), ex.Message);
+            await _host.ShowMessageDialogAsync(loc.GetString("Str.Cmd.EndProcessTree", "End process tree"), ex.Message);
         }
     }
 
@@ -874,15 +867,11 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
         try
         {
             await _host.CoreClient.SetProcessEfficiencyModeAsync(proc.Pid, proc.StartTimeNs, enable);
-            _host.ShowNotification(
-                "success",
-                loc.GetString("Str.Cmd.EfficiencyMode", "Efficiency mode"),
-                $"{(enable ? "Enabled" : "Disabled")} Efficiency mode for {proc.DisplayName} (PID {proc.Pid}).");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", loc.GetString("Str.Cmd.EfficiencyMode", "Efficiency mode"), ex.Message);
+            await _host.ShowMessageDialogAsync(loc.GetString("Str.Cmd.EfficiencyMode", "Efficiency mode"), ex.Message);
         }
     }
 
@@ -896,7 +885,7 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
         (bool ok, string msg) = ShellLauncher.OpenFileLocation(exe);
         if (!ok)
         {
-            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
+            _ = _host.ShowMessageDialogAsync(LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
         }
         else
         {
@@ -945,7 +934,7 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
         }
 
         string line = $"{SelectedRow.Name}\t{SelectedRow.StatusText}\t{SelectedRow.CpuText}\t{SelectedRow.MemoryText}\t{SelectedRow.DiskText}\t{SelectedRow.NetworkText}\t{SelectedRow.GpuText}";
-        await _host.CopyToClipboardAsync(line, "Copied process metrics to clipboard.");
+        await _host.CopyToClipboardAsync(line);
     }
 
     private void NotifySortProperties()

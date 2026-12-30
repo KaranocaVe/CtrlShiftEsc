@@ -13,12 +13,9 @@
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
-    <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*">
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
       <TextBlock Grid.Column="0" Text="{Binding GpuTitle}" Classes="perf-title" />
-      <Border Grid.Column="1" Classes="pill-badge" Margin="10,0,0,0" IsVisible="{Binding GpuIsUnifiedMemory}">
-        <TextBlock Text="{DynamicResource Str.Perf.UnifiedMemory}" Classes="caption" />
-      </Border>
-      <TextBlock Grid.Column="2" Text="{Binding GpuModelSubtitle}"
+      <TextBlock Grid.Column="1" Text="{Binding GpuModelSubtitle}"
                  Classes="perf-subtitle"
                  HorizontalAlignment="Right" VerticalAlignment="Bottom"
                  Margin="15,0,0,0"

@@ -14,8 +14,6 @@
   <sys:String x:Key="Str.App.ResetFilter">필터 재설정</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">검색 지우기</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">{1}개 중 {0}개 표시</sys:String>
-  <sys:String x:Key="Str.App.PausedBadge">일시 중지됨</sys:String>
-  <sys:String x:Key="Str.App.PausedCtrlBadge">일시 중지됨 (Ctrl)</sys:String>
   <sys:String x:Key="Str.App.ElevatedBadge">관리자 권한</sys:String>
   <sys:String x:Key="Str.App.ToggleNavigation">탐색 전환</sys:String>
   <sys:String x:Key="Str.Window.Minimize">최소화</sys:String>
@@ -274,9 +272,7 @@
   <sys:String x:Key="Str.Perf.EngineVideoEncode">비디오 인코딩</sys:String>
 
   <!-- ===================== 앱 기록, 시작 앱 및 서비스 ===================== -->
-  <sys:String x:Key="Str.AppHistory.BannerLocal">{0}부터 CtrlShiftEsc에서 추적됨 (로컬 세션 기록)</sys:String>
   <sys:String x:Key="Str.AppHistory.BannerSystem">{0} 이후의 리소스 사용량</sys:String>
-  <sys:String x:Key="Str.AppHistory.TooltipLocal">애플리케이션이 실행되는 동안 사용량이 CtrlShiftEsc의 로컬 SQLite 데이터베이스에 누적됩니다.</sys:String>
 
   <sys:String x:Key="Str.Startup.LastBiosTime">마지막 BIOS 시간: {0}</sys:String>
   <sys:String x:Key="Str.Startup.LastBootTime">마지막 부팅 시간: {0}</sys:String>
@@ -308,7 +304,7 @@
   <sys:String x:Key="Str.Settings.UpdateSpeedDesc">시스템 리소스 사용량 보고서를 업데이트할 빈도 선택</sys:String>
 
   <sys:String x:Key="Str.Settings.AlwaysOnTop">항상 위</sys:String>
-  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">CtrlShiftEsc를 항상 다른 창 위에 표시합니다.</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">작업 관리자를 항상 다른 창 위에 표시합니다.</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUse">사용 시 최소화</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">다른 애플리케이션으로 전환할 때 자동으로 최소화합니다.</sys:String>
   <sys:String x:Key="Str.Settings.HideWhenMinimized">최소화할 때 숨기기</sys:String>
@@ -481,5 +477,16 @@
   <sys:String x:Key="Str.About.Platform">플랫폼</sys:String>
   <sys:String x:Key="Str.About.Runtime">런타임</sys:String>
   <sys:String x:Key="Str.About.License">라이선스</sys:String>
+
+  <!-- 지역화된 오류 및 대화 상자 메시지 -->
+  <sys:String x:Key="Str.Error.CannotFindFile">Windows에서 '{0}'을(를) 찾을 수 없습니다. 이름을 올바르게 입력했는지 확인하고 다시 시도하십시오.</sys:String>
+  <sys:String x:Key="Str.Error.EnterCommand">명령 또는 응용 프로그램 경로를 입력하세요.</sys:String>
+  <sys:String x:Key="Str.Error.PathUnavailable">이 프로세스의 파일 경로를 사용할 수 없습니다.</sys:String>
+  <sys:String x:Key="Str.Error.PathNotFound">경로가 존재하지 않습니다: {0}</sys:String>
+  <sys:String x:Key="Str.Error.OpenFailed">'{0}'을(를) 열지 못했습니다.</sys:String>
+  <sys:String x:Key="Str.Error.StartFailed">'{0}'을(를) 시작하지 못했습니다: {1}</sys:String>
+  <sys:String x:Key="Str.Error.PartialEndTask">{2}의 {0}/{1}개 프로세스를 종료했습니다({3}개 실패: {4}).</sys:String>
+  <sys:String x:Key="Str.Error.ServicesWindowsOnly">Windows 서비스 콘솔(services.msc)은 Windows에서만 사용할 수 있습니다.</sys:String>
+  <sys:String x:Key="Str.Error.DisconnectRequiresPrivileges">세션 연결을 끊으려면 OS 세션 관리자 권한이 필요합니다.</sys:String>
 
 </ResourceDictionary>

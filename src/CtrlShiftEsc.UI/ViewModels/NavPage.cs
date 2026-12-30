@@ -48,7 +48,7 @@ public interface IUiInteractionHost
     AppThemeOption? ActiveThemeOverride => null;
     string? ActiveLanguageOverride => null;
 
-    void ShowNotification(string severity, string title, string message);
+    Task ShowMessageDialogAsync(string title, string message, bool isError = true);
     Task RequestImmediateRefreshAsync();
     void NavigateToPage(NavPage page);
     void NavigateToDetails(uint pid);
@@ -59,7 +59,7 @@ public interface IUiInteractionHost
     Task<ulong?> ShowAffinityDialogAsync(ProcessInfo process, uint logicalCores);
     Task<Dictionary<string, bool>?> ShowSelectColumnsDialogAsync(IReadOnlyList<SelectColumnEntry> columns) =>
         Task.FromResult<Dictionary<string, bool>?>(null);
-    Task CopyToClipboardAsync(string text, string? feedbackMessage = null);
+    Task CopyToClipboardAsync(string text);
     void NotifySettingsApplied();
     void ClearThemeOverride() { }
     void ClearLanguageOverride() { }

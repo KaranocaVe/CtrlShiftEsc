@@ -14,8 +14,6 @@
   <sys:String x:Key="Str.App.ResetFilter">Filter zurücksetzen</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">Suche löschen</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">{0} von {1} werden angezeigt</sys:String>
-  <sys:String x:Key="Str.App.PausedBadge">Angehalten</sys:String>
-  <sys:String x:Key="Str.App.PausedCtrlBadge">Angehalten (Strg)</sys:String>
   <sys:String x:Key="Str.App.ElevatedBadge">Erhöht</sys:String>
   <sys:String x:Key="Str.App.ToggleNavigation">Navigation umschalten</sys:String>
   <sys:String x:Key="Str.Window.Minimize">Minimieren</sys:String>
@@ -274,9 +272,7 @@
   <sys:String x:Key="Str.Perf.EngineVideoEncode">Videocodierung</sys:String>
 
   <!-- ===================== APP-VERLAUF, AUTOSTART & DIENSTE ===================== -->
-  <sys:String x:Key="Str.AppHistory.BannerLocal">Von CtrlShiftEsc seit {0} aufgezeichnet (lokaler Sitzungsverlauf)</sys:String>
   <sys:String x:Key="Str.AppHistory.BannerSystem">Ressourcennutzung seit {0}</sys:String>
-  <sys:String x:Key="Str.AppHistory.TooltipLocal">Die Nutzung wird während der Ausführung von CtrlShiftEsc in der lokalen SQLite-Datenbank erfasst.</sys:String>
 
   <sys:String x:Key="Str.Startup.LastBiosTime">Letzte BIOS-Zeit: {0}</sys:String>
   <sys:String x:Key="Str.Startup.LastBootTime">Letzte Startzeit: {0}</sys:String>
@@ -308,7 +304,7 @@
   <sys:String x:Key="Str.Settings.UpdateSpeedDesc">Auswählen, wie oft der Bericht zur Systemressourcennutzung aktualisiert wird</sys:String>
 
   <sys:String x:Key="Str.Settings.AlwaysOnTop">Immer im Vordergrund</sys:String>
-  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">CtrlShiftEsc immer über anderen Fenstern anzeigen.</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">Task-Manager immer über anderen Fenstern anzeigen.</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUse">Nach Verwendung minimieren</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">Beim Wechseln zu einer anderen Anwendung automatisch minimieren.</sys:String>
   <sys:String x:Key="Str.Settings.HideWhenMinimized">Ausblenden, wenn minimiert</sys:String>
@@ -481,5 +477,16 @@
   <sys:String x:Key="Str.About.Platform">Plattform</sys:String>
   <sys:String x:Key="Str.About.Runtime">Laufzeit</sys:String>
   <sys:String x:Key="Str.About.License">Lizenz</sys:String>
+
+  <!-- Lokalisierte Fehler- und Dialogmeldungen -->
+  <sys:String x:Key="Str.Error.CannotFindFile">"{0}" konnte nicht gefunden werden. Stellen Sie sicher, dass Sie den Namen richtig eingegeben haben, und wiederholen Sie den Vorgang.</sys:String>
+  <sys:String x:Key="Str.Error.EnterCommand">Geben Sie einen Befehl oder Anwendungspfad ein.</sys:String>
+  <sys:String x:Key="Str.Error.PathUnavailable">Der Dateipfad ist für diesen Prozess nicht verfügbar.</sys:String>
+  <sys:String x:Key="Str.Error.PathNotFound">Pfad existiert nicht: {0}</sys:String>
+  <sys:String x:Key="Str.Error.OpenFailed">"{0}" konnte nicht geöffnet werden.</sys:String>
+  <sys:String x:Key="Str.Error.StartFailed">"{0}" konnte nicht gestartet werden: {1}</sys:String>
+  <sys:String x:Key="Str.Error.PartialEndTask">{0} von {1} Prozessen für {2} beendet ({3} fehlgeschlagen: {4}).</sys:String>
+  <sys:String x:Key="Str.Error.ServicesWindowsOnly">Die Windows-Dienstekonsole (services.msc) ist nur unter Windows verfügbar.</sys:String>
+  <sys:String x:Key="Str.Error.DisconnectRequiresPrivileges">Zum Trennen einer Sitzung sind Rechte des Betriebssystem-Sitzungsmanagers erforderlich.</sys:String>
 
 </ResourceDictionary>

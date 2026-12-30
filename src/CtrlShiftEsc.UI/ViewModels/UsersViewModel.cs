@@ -302,7 +302,7 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
     {
         if (SelectedRow is { } row && !string.IsNullOrWhiteSpace(row.Name))
         {
-            await _host.CopyToClipboardAsync(row.Name, $"Copied \"{row.Name}\" to clipboard.");
+            await _host.CopyToClipboardAsync(row.Name);
         }
     }
 
@@ -333,25 +333,27 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
         try
         {
             await _host.CoreClient.ExecuteProcessActionAsync(proc.Pid, proc.StartTimeNs, ProcessActionKind.Terminate);
-            _host.ShowNotification("success", loc.GetString("Str.Cmd.EndTask", "End task"), $"Sent termination signal to {proc.DisplayName} (PID {proc.Pid}).");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", loc.GetString("Str.Cmd.EndTask", "End task"), ex.Message);
+            await _host.ShowMessageDialogAsync(loc.GetString("Str.Cmd.EndTask", "End task"), ex.Message);
         }
     }
 
     [RelayCommand]
     private void DisconnectSession()
     {
+        var loc = LocalizationService.Instance;
         if (!CanDisconnect)
         {
-            _host.ShowNotification("info", LocalizationService.Instance.GetString("Str.Cmd.Disconnect", "Disconnect"), DisconnectTooltip);
             return;
         }
 
-        _host.ShowNotification("info", LocalizationService.Instance.GetString("Str.Cmd.Disconnect", "Disconnect"), "Session disconnect requires OS session manager privileges.");
+        _ = _host.ShowMessageDialogAsync(
+            loc.GetString("Str.Cmd.Disconnect", "Disconnect"),
+            loc.GetString("Str.Error.DisconnectRequiresPrivileges", "Session disconnect requires OS session manager privileges."),
+            isError: false);
     }
 
     [RelayCommand]
@@ -360,7 +362,7 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
         (bool ok, string msg) = ShellLauncher.OpenManageUserAccounts();
         if (!ok)
         {
-            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.ManageUserAccounts", "Manage user accounts"), msg);
+            _ = _host.ShowMessageDialogAsync(LocalizationService.Instance.GetString("Str.Cmd.ManageUserAccounts", "Manage user accounts"), msg);
         }
         else
         {
@@ -375,7 +377,7 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
         (bool ok, string msg) = ShellLauncher.OpenFileLocation(exe);
         if (!ok)
         {
-            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
+            _ = _host.ShowMessageDialogAsync(LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
         }
         else
         {

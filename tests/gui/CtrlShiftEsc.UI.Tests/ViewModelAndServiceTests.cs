@@ -487,11 +487,9 @@ public sealed class ViewModelAndServiceTests : IDisposable
         ulong perfTickBeforeFreeze = vm.PerformanceVm.CpuOverallSeries.TickIndex;
         Assert.True(perfTickBeforeFreeze >= 1);
 
-        // Hold Ctrl -> momentary freeze active
+        // Hold Ctrl -> momentary freeze active (without any non-Win11 titlebar badge)
         vm.SetCtrlFreeze(true);
         Assert.True(vm.IsCtrlFreezeActive);
-        Assert.True(vm.ShowPausedBadge);
-        Assert.Contains("Ctrl", vm.PausedBadgeText, StringComparison.Ordinal);
 
         // Wait for at least 2 more polling ticks while frozen
         await DispatcherPump.WaitUntilAsync(
@@ -512,9 +510,22 @@ public sealed class ViewModelAndServiceTests : IDisposable
         DispatcherPump.Flush();
 
         Assert.False(vm.IsCtrlFreezeActive);
-        Assert.False(vm.ShowPausedBadge);
         Assert.Equal("75%", vm.ProcessesVm.TotalCpuSummary);
         Assert.Contains(vm.ProcessesVm.Rows, r => r.Name == "BetaApp");
+
+        // Error feedback routes to a single-button modal dialog (no inline InfoBar banner)
+        ConfirmDialogRequest? capturedModal = null;
+        vm.ConfirmDialogHandler += req =>
+        {
+            capturedModal = req;
+            return Task.FromResult(new ConfirmDialogResult(true, false));
+        };
+        await vm.ShowMessageDialogAsync("End task", "Access denied.");
+        Assert.NotNull(capturedModal);
+        Assert.Equal("End task", capturedModal!.Title);
+        Assert.Equal("Access denied.", capturedModal.Body);
+        Assert.False(capturedModal.ShowCancelButton);
+        Assert.True(capturedModal.IsDestructive);
     }
 
     // =========================================================================

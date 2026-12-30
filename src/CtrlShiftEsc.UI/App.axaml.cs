@@ -989,10 +989,10 @@ public partial class App : Application
             };
             viewRefresh.Click += (_, _) => _ = vm.RequestImmediateRefreshAsync();
 
-            var speedHigh = CreateSpeedMenuItem(loc.GetString("Str.Speed.High", "High"), UpdateSpeedOption.High, vm);
-            var speedNormal = CreateSpeedMenuItem(loc.GetString("Str.Speed.Normal", "Normal"), UpdateSpeedOption.Normal, vm);
-            var speedLow = CreateSpeedMenuItem(loc.GetString("Str.Speed.Low", "Low"), UpdateSpeedOption.Low, vm);
-            var speedPaused = CreateSpeedMenuItem(loc.GetString("Str.Speed.Paused", "Paused"), UpdateSpeedOption.Paused, vm);
+            var speedHigh = CreateSpeedMenuItem(loc.GetString("Str.Cmd.SpeedHigh", "High"), UpdateSpeedOption.High, vm);
+            var speedNormal = CreateSpeedMenuItem(loc.GetString("Str.Cmd.SpeedNormal", "Normal"), UpdateSpeedOption.Normal, vm);
+            var speedLow = CreateSpeedMenuItem(loc.GetString("Str.Cmd.SpeedLow", "Low"), UpdateSpeedOption.Low, vm);
+            var speedPaused = CreateSpeedMenuItem(loc.GetString("Str.Cmd.SpeedPaused", "Paused"), UpdateSpeedOption.Paused, vm);
 
             var speedSub = new NativeMenu();
             speedSub.Items.Add(speedHigh);
@@ -1233,10 +1233,10 @@ public partial class App : Application
             if (_viewMenuRoot is not null) _viewMenuRoot.Header = loc.GetString("Str.Menu.View", "View");
             if (_viewRefreshItem is not null) _viewRefreshItem.Header = loc.GetString("Str.Cmd.RefreshNow", "Refresh now");
             if (_viewUpdateSpeedRoot is not null) _viewUpdateSpeedRoot.Header = loc.GetString("Str.Cmd.UpdateSpeed", "Update speed");
-            if (_viewSpeedHighItem is not null) _viewSpeedHighItem.Header = loc.GetString("Str.Speed.High", "High");
-            if (_viewSpeedNormalItem is not null) _viewSpeedNormalItem.Header = loc.GetString("Str.Speed.Normal", "Normal");
-            if (_viewSpeedLowItem is not null) _viewSpeedLowItem.Header = loc.GetString("Str.Speed.Low", "Low");
-            if (_viewSpeedPausedItem is not null) _viewSpeedPausedItem.Header = loc.GetString("Str.Speed.Paused", "Paused");
+            if (_viewSpeedHighItem is not null) _viewSpeedHighItem.Header = loc.GetString("Str.Cmd.SpeedHigh", "High");
+            if (_viewSpeedNormalItem is not null) _viewSpeedNormalItem.Header = loc.GetString("Str.Cmd.SpeedNormal", "Normal");
+            if (_viewSpeedLowItem is not null) _viewSpeedLowItem.Header = loc.GetString("Str.Cmd.SpeedLow", "Low");
+            if (_viewSpeedPausedItem is not null) _viewSpeedPausedItem.Header = loc.GetString("Str.Cmd.SpeedPaused", "Paused");
             if (_viewAlwaysOnTopItem is not null) _viewAlwaysOnTopItem.Header = alwaysOnTop;
 
             if (_viewPageItems is { Length: 7 })

@@ -250,7 +250,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScroll
         string detail = string.IsNullOrWhiteSpace(row.CommandText)
             ? $"{row.SourceText} · {row.StatusText}"
             : $"{row.SourceText} · {row.StatusText} · {row.CommandText}";
-        _host.ShowNotification("info", title, detail);
+        _ = _host.ShowMessageDialogAsync(title, detail, isError: false);
     }
 
     [RelayCommand]
@@ -266,7 +266,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScroll
         (bool ok, string msg) = ShellLauncher.OpenFileLocation(candidate);
         if (!ok)
         {
-            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
+            _ = _host.ShowMessageDialogAsync(LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
         }
         else
         {
@@ -295,15 +295,11 @@ public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScroll
         try
         {
             await _host.CoreClient.ExecuteStartupActionAsync(row.Id, action);
-            _host.ShowNotification(
-                "success",
-                loc.GetString("Str.Nav.StartupApps", "Startup apps"),
-                $"{(action == StartupActionKind.Enable ? "Enabled" : "Disabled")} startup item '{row.Name}'.");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", loc.GetString("Str.Nav.StartupApps", "Startup apps"), ex.Message);
+            await _host.ShowMessageDialogAsync(loc.GetString("Str.Nav.StartupApps", "Startup apps"), ex.Message);
         }
     }
 

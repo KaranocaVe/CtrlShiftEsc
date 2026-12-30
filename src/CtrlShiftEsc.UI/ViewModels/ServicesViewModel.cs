@@ -430,12 +430,15 @@ public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnc
             }
             catch (Exception ex)
             {
-                _host.ShowNotification("error", title, ex.Message);
+                _ = _host.ShowMessageDialogAsync(title, ex.Message);
             }
         }
         else
         {
-            _host.ShowNotification("info", title, "Windows Services console (services.msc) is only available on Windows.");
+            _ = _host.ShowMessageDialogAsync(
+                title,
+                loc.GetString("Str.Error.ServicesWindowsOnly", "Windows Services console (services.msc) is only available on Windows."),
+                isError: false);
         }
     }
 
@@ -462,7 +465,7 @@ public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnc
     {
         if (SelectedRow is not null)
         {
-            await _host.CopyToClipboardAsync(SelectedRow.Name, $"Copied '{SelectedRow.Name}' to clipboard.");
+            await _host.CopyToClipboardAsync(SelectedRow.Name);
         }
     }
 
@@ -476,19 +479,21 @@ public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnc
         var loc = LocalizationService.Instance;
         if (svc.IsReadOnly)
         {
-            _host.ShowNotification("warning", loc.GetString("Str.Nav.Services", "Services"), SelectedRow.ReadOnlyTooltip ?? "Service is read-only.");
+            await _host.ShowMessageDialogAsync(
+                loc.GetString("Str.Nav.Services", "Services"),
+                SelectedRow.ReadOnlyTooltip ?? loc.GetString("Str.Services.ReadOnlyTooltip", "Administrator privileges are required to control this service."),
+                isError: false);
             return;
         }
 
         try
         {
             await _host.CoreClient.ExecuteServiceActionAsync(svc.Name, action, svc.Domain);
-            _host.ShowNotification("success", loc.GetString("Str.Nav.Services", "Services"), $"Executed '{action}' on {svc.Name}.");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", loc.GetString("Str.Nav.Services", "Services"), ex.Message);
+            await _host.ShowMessageDialogAsync(loc.GetString("Str.Nav.Services", "Services"), ex.Message);
         }
     }
 

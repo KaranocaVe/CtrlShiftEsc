@@ -278,10 +278,6 @@
       </LinearGradientBrush>
       <SolidColorBrush x:Key="CseAccentDisabledBrush" Color="#1A000000" />
       <SolidColorBrush x:Key="CseTextOnAccentDisabledBrush" Color="#5C000000" />
-      <SolidColorBrush x:Key="CseBannerSuccessBgBrush" Color="#1F107C10" />
-      <SolidColorBrush x:Key="CseBannerWarningBgBrush" Color="#22D9961A" />
-      <SolidColorBrush x:Key="CseBannerErrorBgBrush" Color="#24C42B1C" />
-      <SolidColorBrush x:Key="CseBannerInfoBgBrush" Color="#1E0078D4" />
 
       <Color x:Key="CseControlStrokeColor">#0F000000</Color>
       <Color x:Key="CseControlStrokeSecondaryColor">#29000000</Color>
@@ -612,10 +608,6 @@
       </LinearGradientBrush>
       <SolidColorBrush x:Key="CseAccentDisabledBrush" Color="#12FFFFFF" />
       <SolidColorBrush x:Key="CseTextOnAccentDisabledBrush" Color="#87FFFFFF" />
-      <SolidColorBrush x:Key="CseBannerSuccessBgBrush" Color="#226CCB5F" />
-      <SolidColorBrush x:Key="CseBannerWarningBgBrush" Color="#22FCE100" />
-      <SolidColorBrush x:Key="CseBannerErrorBgBrush" Color="#26FF99A4" />
-      <SolidColorBrush x:Key="CseBannerInfoBgBrush" Color="#2260CDFF" />
 
       <Color x:Key="CseControlStrokeColor">#12FFFFFF</Color>
       <Color x:Key="CseControlStrokeSecondaryColor">#18FFFFFF</Color>

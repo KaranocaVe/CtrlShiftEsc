@@ -14,8 +14,6 @@
   <sys:String x:Key="Str.App.ResetFilter">Reset filter</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">Clear search</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">Showing {0} of {1}</sys:String>
-  <sys:String x:Key="Str.App.PausedBadge">Paused</sys:String>
-  <sys:String x:Key="Str.App.PausedCtrlBadge">Paused (Ctrl)</sys:String>
   <sys:String x:Key="Str.App.ElevatedBadge">Elevated</sys:String>
   <sys:String x:Key="Str.App.ToggleNavigation">Toggle navigation</sys:String>
   <sys:String x:Key="Str.Window.Minimize">Minimize</sys:String>
@@ -274,9 +272,7 @@
   <sys:String x:Key="Str.Perf.EngineVideoEncode">Video Encode</sys:String>
 
   <!-- ===================== APP HISTORY, STARTUP & SERVICES ===================== -->
-  <sys:String x:Key="Str.AppHistory.BannerLocal">Tracked by CtrlShiftEsc since {0} (local session history)</sys:String>
   <sys:String x:Key="Str.AppHistory.BannerSystem">Resource usage since {0}</sys:String>
-  <sys:String x:Key="Str.AppHistory.TooltipLocal">Usage is accumulated in CtrlShiftEsc's local SQLite ledger while the application is running.</sys:String>
 
   <sys:String x:Key="Str.Startup.LastBiosTime">Last BIOS time: {0}</sys:String>
   <sys:String x:Key="Str.Startup.LastBootTime">Last boot time: {0}</sys:String>
@@ -308,7 +304,7 @@
   <sys:String x:Key="Str.Settings.UpdateSpeedDesc">Choose how often to update the system resource usage report</sys:String>
 
   <sys:String x:Key="Str.Settings.AlwaysOnTop">Always on top</sys:String>
-  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">Keep CtrlShiftEsc floating above other windows.</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">Keep Task Manager floating above other windows.</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUse">Minimize on use</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">Minimize automatically when switching to another application.</sys:String>
   <sys:String x:Key="Str.Settings.HideWhenMinimized">Hide when minimized</sys:String>
@@ -481,5 +477,16 @@
   <sys:String x:Key="Str.About.Platform">Platform</sys:String>
   <sys:String x:Key="Str.About.Runtime">Runtime</sys:String>
   <sys:String x:Key="Str.About.License">License</sys:String>
+
+  <!-- Localized Error & Operation Dialog Messages -->
+  <sys:String x:Key="Str.Error.CannotFindFile">Windows cannot find '{0}'. Make sure you typed the name correctly, and then try again.</sys:String>
+  <sys:String x:Key="Str.Error.EnterCommand">Please enter a command or application path.</sys:String>
+  <sys:String x:Key="Str.Error.PathUnavailable">File path is not available for this process.</sys:String>
+  <sys:String x:Key="Str.Error.PathNotFound">Path does not exist: {0}</sys:String>
+  <sys:String x:Key="Str.Error.OpenFailed">Failed to open '{0}'.</sys:String>
+  <sys:String x:Key="Str.Error.StartFailed">Failed to start '{0}': {1}</sys:String>
+  <sys:String x:Key="Str.Error.PartialEndTask">Ended {0} of {1} processes for {2} ({3} failed: {4}).</sys:String>
+  <sys:String x:Key="Str.Error.ServicesWindowsOnly">Windows Services console (services.msc) is only available on Windows.</sys:String>
+  <sys:String x:Key="Str.Error.DisconnectRequiresPrivileges">Session disconnect requires OS session manager privileges.</sys:String>
 
 </ResourceDictionary>

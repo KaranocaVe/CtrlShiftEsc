@@ -94,7 +94,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception ex)
         {
-            ShowNotification("error", "Telemetry refresh", ex.Message);
+            System.Diagnostics.Debug.WriteLine($"Telemetry refresh error: {ex.Message}");
         }
         finally
         {
@@ -246,7 +246,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception ex)
         {
-            ShowNotification("error", "Telemetry sampler stopped", ex.Message);
+            System.Diagnostics.Debug.WriteLine($"Telemetry sampler stopped: {ex.Message}");
         }
     }
 

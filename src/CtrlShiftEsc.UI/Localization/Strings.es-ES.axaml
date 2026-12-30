@@ -14,8 +14,6 @@
   <sys:String x:Key="Str.App.ResetFilter">Restablecer filtro</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">Borrar búsqueda</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">Mostrando {0} de {1}</sys:String>
-  <sys:String x:Key="Str.App.PausedBadge">En pausa</sys:String>
-  <sys:String x:Key="Str.App.PausedCtrlBadge">En pausa (Ctrl)</sys:String>
   <sys:String x:Key="Str.App.ElevatedBadge">Elevado</sys:String>
   <sys:String x:Key="Str.App.ToggleNavigation">Alternar navegación</sys:String>
   <sys:String x:Key="Str.Window.Minimize">Minimizar</sys:String>
@@ -274,9 +272,7 @@
   <sys:String x:Key="Str.Perf.EngineVideoEncode">Codificación de vídeo</sys:String>
 
   <!-- ===================== APP HISTORY, STARTUP & SERVICES ===================== -->
-  <sys:String x:Key="Str.AppHistory.BannerLocal">Registrado por CtrlShiftEsc desde {0} (historial de sesión local)</sys:String>
   <sys:String x:Key="Str.AppHistory.BannerSystem">Uso de recursos desde {0}</sys:String>
-  <sys:String x:Key="Str.AppHistory.TooltipLocal">El uso se acumula en el registro SQLite local de CtrlShiftEsc mientras la aplicación está en ejecución.</sys:String>
 
   <sys:String x:Key="Str.Startup.LastBiosTime">Último tiempo de BIOS: {0}</sys:String>
   <sys:String x:Key="Str.Startup.LastBootTime">Último tiempo de arranque: {0}</sys:String>
@@ -308,7 +304,7 @@
   <sys:String x:Key="Str.Settings.UpdateSpeedDesc">Elija la frecuencia con la que se actualiza el informe de uso de recursos del sistema</sys:String>
 
   <sys:String x:Key="Str.Settings.AlwaysOnTop">Siempre visible</sys:String>
-  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">Mantener CtrlShiftEsc por encima de otras ventanas.</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">Mantener el Administrador de tareas por encima de otras ventanas.</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUse">Minimizar al usarse</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">Minimizar automáticamente al cambiar a otra aplicación.</sys:String>
   <sys:String x:Key="Str.Settings.HideWhenMinimized">Ocultar al estar minimizado</sys:String>
@@ -481,5 +477,16 @@
   <sys:String x:Key="Str.About.Platform">Plataforma</sys:String>
   <sys:String x:Key="Str.About.Runtime">Entorno</sys:String>
   <sys:String x:Key="Str.About.License">Licencia</sys:String>
+
+  <!-- Mensajes de error y diálogo localizados -->
+  <sys:String x:Key="Str.Error.CannotFindFile">Windows no puede encontrar el archivo "{0}". Asegúrese de que el nombre esté escrito correctamente e inténtelo de nuevo.</sys:String>
+  <sys:String x:Key="Str.Error.EnterCommand">Escriba un comando o una ruta de aplicación.</sys:String>
+  <sys:String x:Key="Str.Error.PathUnavailable">La ruta del archivo no está disponible para este proceso.</sys:String>
+  <sys:String x:Key="Str.Error.PathNotFound">La ruta no existe: {0}</sys:String>
+  <sys:String x:Key="Str.Error.OpenFailed">No se pudo abrir "{0}".</sys:String>
+  <sys:String x:Key="Str.Error.StartFailed">No se pudo iniciar "{0}": {1}</sys:String>
+  <sys:String x:Key="Str.Error.PartialEndTask">Se finalizaron {0} de {1} procesos para {2} ({3} fallaron: {4}).</sys:String>
+  <sys:String x:Key="Str.Error.ServicesWindowsOnly">La consola de Servicios de Windows (services.msc) solo está disponible en Windows.</sys:String>
+  <sys:String x:Key="Str.Error.DisconnectRequiresPrivileges">Desconectar una sesión requiere privilegios del administrador de sesiones del sistema.</sys:String>
 
 </ResourceDictionary>

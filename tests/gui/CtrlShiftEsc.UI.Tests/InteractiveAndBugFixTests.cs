@@ -1065,41 +1065,17 @@ public sealed class InteractiveAndBugFixTests : IDisposable
                 Assert.Equal(vm.ProcessesVm.Rows[secondTierIdx - 1], vm.ProcessesVm.SelectedRow);
             }
 
-            // 8c. NotificationBanner: distinct icons per severity, live theme reactivity, Grid ellipsis host
-            NotificationBanner banner = window.GetVisualDescendants().OfType<NotificationBanner>()
-                .First(b => b.IsEffectivelyVisible || b.BannerMargin.Left == 12);
-            Border bannerCard = banner.FindControl<Border>("BannerCard")!;
-            PathIcon severityIcon = banner.FindControl<PathIcon>("SeverityIcon")!;
-            Assert.NotNull(bannerCard);
-            Assert.NotNull(severityIcon);
-
-            vm.ShowNotification("warning", "Warn", "A very long notification message that should ellipsize inside a Grid column");
-            Settle(window);
-            Assert.Contains("severity-warning", bannerCard.Classes);
-            StreamGeometry? warningGeom = severityIcon.Data as StreamGeometry;
-            Assert.NotNull(warningGeom);
-            IBrush? darkWarnBg = bannerCard.Background;
-
-            if (Application.Current is App liveApp)
-            {
-                liveApp.ApplyTheme(AppThemeOption.Light);
-                Settle(window);
-                Assert.NotEqual(darkWarnBg, bannerCard.Background);
-                liveApp.ApplyTheme(AppThemeOption.Dark);
-                Settle(window);
-            }
-
-            vm.ShowNotification("error", "Err", "Failure details");
-            Settle(window);
-            Assert.Contains("severity-error", bannerCard.Classes);
-            Assert.NotEqual(warningGeom, severityIcon.Data);
-
-            // Ensure message TextBlock is hosted in a Grid (not horizontal StackPanel) so TextTrimming works
-            TextBlock msgTb = bannerCard.GetVisualDescendants().OfType<TextBlock>()
-                .First(t => t.TextTrimming == TextTrimming.CharacterEllipsis);
-            Assert.IsType<Grid>(msgTb.Parent);
-            vm.DismissNotificationCommand.Execute(null);
-            Settle(window);
+            // 8c. Win11 parity: no invented inline InfoBar banner or titlebar Paused pill; errors render as OK-only modal dialog
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("paused-badge"));
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("pill-badge"));
+            var errDlg = new ConfirmActionDialog(new ConfirmDialogRequest(
+                Title: "Err",
+                Body: "Failure details",
+                ConfirmButtonText: "OK",
+                IsDestructive: true,
+                ShowCancelButton: false));
+            Assert.False(errDlg.FindControl<Button>("CancelButton")!.IsVisible);
+            Assert.Equal(2, Grid.GetColumnSpan(errDlg.FindControl<Button>("ConfirmButton")!));
 
             // 8d. Details & Services: classic-grid selection, native Win11 17.5 / 19.5 DIP row heights,
             //     DPI-aware 1px dividers + left-aligned PID + scoped header offset (never leaking into ContextMenu)

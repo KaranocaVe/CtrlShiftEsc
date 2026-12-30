@@ -14,8 +14,6 @@
   <sys:String x:Key="Str.App.ResetFilter">Réinitialiser le filtre</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">Effacer la recherche</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">Affichage de {0} sur {1}</sys:String>
-  <sys:String x:Key="Str.App.PausedBadge">En pause</sys:String>
-  <sys:String x:Key="Str.App.PausedCtrlBadge">En pause (Ctrl)</sys:String>
   <sys:String x:Key="Str.App.ElevatedBadge">Élevé</sys:String>
   <sys:String x:Key="Str.App.ToggleNavigation">Activer/désactiver la navigation</sys:String>
   <sys:String x:Key="Str.Window.Minimize">Réduire</sys:String>
@@ -274,9 +272,7 @@
   <sys:String x:Key="Str.Perf.EngineVideoEncode">Encodage vidéo</sys:String>
 
   <!-- ===================== APP HISTORY, STARTUP & SERVICES ===================== -->
-  <sys:String x:Key="Str.AppHistory.BannerLocal">Suivi par CtrlShiftEsc depuis {0} (historique de session locale)</sys:String>
   <sys:String x:Key="Str.AppHistory.BannerSystem">Utilisation des ressources depuis {0}</sys:String>
-  <sys:String x:Key="Str.AppHistory.TooltipLocal">L'utilisation est cumulée dans le journal SQLite local de CtrlShiftEsc pendant l'exécution de l'application.</sys:String>
 
   <sys:String x:Key="Str.Startup.LastBiosTime">Dernier temps du BIOS : {0}</sys:String>
   <sys:String x:Key="Str.Startup.LastBootTime">Dernier temps de démarrage : {0}</sys:String>
@@ -308,7 +304,7 @@
   <sys:String x:Key="Str.Settings.UpdateSpeedDesc">Choisir la fréquence d'actualisation du rapport d'utilisation des ressources système</sys:String>
 
   <sys:String x:Key="Str.Settings.AlwaysOnTop">Toujours visible</sys:String>
-  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">Maintenir CtrlShiftEsc au-dessus des autres fenêtres.</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">Maintenir le Gestionnaire des tâches au-dessus des autres fenêtres.</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUse">Réduire après utilisation</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">Réduire automatiquement lors du basculement vers une autre application.</sys:String>
   <sys:String x:Key="Str.Settings.HideWhenMinimized">Masquer une fois réduite</sys:String>
@@ -481,5 +477,16 @@
   <sys:String x:Key="Str.About.Platform">Plateforme</sys:String>
   <sys:String x:Key="Str.About.Runtime">Environnement</sys:String>
   <sys:String x:Key="Str.About.License">Licence</sys:String>
+
+  <!-- Messages d'erreur et de dialogue localisés -->
+  <sys:String x:Key="Str.Error.CannotFindFile">Windows ne trouve pas « {0} ». Vérifiez que vous avez entré le nom correct, puis réessayez.</sys:String>
+  <sys:String x:Key="Str.Error.EnterCommand">Veuillez saisir une commande ou un chemin d'application.</sys:String>
+  <sys:String x:Key="Str.Error.PathUnavailable">Le chemin d'accès au fichier n'est pas disponible pour ce processus.</sys:String>
+  <sys:String x:Key="Str.Error.PathNotFound">Le chemin n'existe pas : {0}</sys:String>
+  <sys:String x:Key="Str.Error.OpenFailed">Impossible d'ouvrir « {0} ».</sys:String>
+  <sys:String x:Key="Str.Error.StartFailed">Impossible de démarrer « {0} » : {1}</sys:String>
+  <sys:String x:Key="Str.Error.PartialEndTask">{0} processus sur {1} arrêtés pour {2} ({3} échec(s) : {4}).</sys:String>
+  <sys:String x:Key="Str.Error.ServicesWindowsOnly">La console Services Windows (services.msc) est uniquement disponible sous Windows.</sys:String>
+  <sys:String x:Key="Str.Error.DisconnectRequiresPrivileges">La déconnexion de session nécessite des privilèges du gestionnaire de sessions du système.</sys:String>
 
 </ResourceDictionary>

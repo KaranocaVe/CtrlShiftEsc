@@ -37,7 +37,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private TaskCompletionSource<bool> _speedSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private DispatcherTimer? _searchDebounceTimer;
     private string _pendingSearchValue = string.Empty;
-    private CancellationTokenSource? _notificationAutoDismissCts;
     private DateTimeOffset _lastHistoryFlushUtc = DateTimeOffset.UtcNow;
     private long _lastPerformanceSampleTickMs;
     private long _lastSlowTabSampleTickMs;
@@ -269,17 +268,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     [ObservableProperty] private string _searchPlaceholder = string.Empty;
     [ObservableProperty] private bool _isCtrlFreezeActive;
     [ObservableProperty] private bool _isExplicitlyPaused;
-    [ObservableProperty] private bool _showPausedBadge;
-    [ObservableProperty] private string _pausedBadgeText = string.Empty;
     [ObservableProperty] private bool _alwaysOnTop;
     [ObservableProperty] private double _rowHeight = 28;
     [ObservableProperty] private double _childRowHeight = 22;
     [ObservableProperty] private double _detailsRowHeight = 17.5;
     [ObservableProperty] private double _servicesRowHeight = 19.5;
-    [ObservableProperty] private bool _bannerVisible;
-    [ObservableProperty] private string _bannerSeverity = "info";
-    [ObservableProperty] private string _bannerTitle = string.Empty;
-    [ObservableProperty] private string _bannerMessage = string.Empty;
     [ObservableProperty] private UpdateSpeedOption _currentUpdateSpeed = UpdateSpeedOption.Normal;
 
     partial void OnSelectedPageChanged(NavPage value)
@@ -452,12 +445,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     [RelayCommand] private void SelectNavPage(NavPage page) => NavigateToPage(page);
     [RelayCommand] private void ClearSearch() => SearchQuery = string.Empty;
-    [RelayCommand]
-    private void DismissNotification()
-    {
-        CancelNotificationAutoDismiss();
-        BannerVisible = false;
-    }
     [RelayCommand] private void OpenRunNewTask() => OpenRunNewTaskDialog();
     [RelayCommand] private async Task RefreshNowAsync() => await RequestImmediateRefreshAsync();
 
@@ -563,61 +550,35 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         return Task.FromResult<Dictionary<string, bool>?>(null);
     }
 
-    public async Task CopyToClipboardAsync(string text, string? feedbackMessage = null)
+    public async Task CopyToClipboardAsync(string text)
     {
         if (ClipboardCopyHandler is not null)
         {
             await ClipboardCopyHandler.Invoke(text);
         }
+    }
 
-        if (!string.IsNullOrWhiteSpace(feedbackMessage))
+    public Task ShowMessageDialogAsync(string title, string message, bool isError = true)
+    {
+        if (ConfirmDialogHandler is null)
         {
-            ShowNotification("success", LocalizationService.Instance.GetString("Str.Cmd.Copy", "Copy"), feedbackMessage);
+            return Task.CompletedTask;
         }
-    }
 
-    public void ShowNotification(string severity, string title, string message)
-    {
-        Dispatcher.UIThread.Post(() =>
+        string okText = LocalizationService.Instance.GetString("Str.Dialog.Ok", "OK");
+        var request = new ConfirmDialogRequest(
+            Title: title,
+            Body: message,
+            ConfirmButtonText: okText,
+            IsDestructive: isError,
+            ShowCancelButton: false);
+
+        if (Dispatcher.UIThread.CheckAccess())
         {
-            CancelNotificationAutoDismiss();
-            BannerSeverity = severity;
-            BannerTitle = title;
-            BannerMessage = message;
-            BannerVisible = true;
+            return ShowConfirmDialogAsync(request);
+        }
 
-            if (string.Equals(severity, "success", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(severity, "info", StringComparison.OrdinalIgnoreCase))
-            {
-                var cts = new CancellationTokenSource();
-                _notificationAutoDismissCts = cts;
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        await Task.Delay(4000, cts.Token).ConfigureAwait(false);
-                        await Dispatcher.UIThread.InvokeAsync(() =>
-                        {
-                            if (!cts.IsCancellationRequested && ReferenceEquals(_notificationAutoDismissCts, cts))
-                            {
-                                BannerVisible = false;
-                            }
-                        });
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        // Replaced or manually dismissed
-                    }
-                });
-            }
-        });
-    }
-
-    private void CancelNotificationAutoDismiss()
-    {
-        _notificationAutoDismissCts?.Cancel();
-        _notificationAutoDismissCts?.Dispose();
-        _notificationAutoDismissCts = null;
+        return Dispatcher.UIThread.InvokeAsync(() => ShowConfirmDialogAsync(request));
     }
 
     public void ClearThemeOverride() => ActiveThemeOverride = null;
@@ -686,11 +647,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
             string json = JsonSerializer.Serialize(payload, DiagnosticsJsonContext.Default.DiagnosticsExportPayload);
             await File.WriteAllTextAsync(outPath, json);
             ShellLauncher.OpenFileLocation(outPath);
-            ShowNotification("success", title, $"Saved diagnostics bundle: {outPath}");
         }
         catch (Exception ex)
         {
-            ShowNotification("error", title, ex.Message);
+            await ShowMessageDialogAsync(title, ex.Message);
         }
     }
 
@@ -835,12 +795,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     private void UpdatePauseState()
     {
-        var loc = LocalizationService.Instance;
         IsExplicitlyPaused = _settings.Current.UpdateSpeed == UpdateSpeedOption.Paused;
-        ShowPausedBadge = IsCtrlFreezeActive || IsExplicitlyPaused;
-        PausedBadgeText = IsCtrlFreezeActive
-            ? loc.GetString("Str.App.PausedCtrlBadge", "Paused (Ctrl)")
-            : loc.GetString("Str.App.PausedBadge", "Paused");
     }
 
     private void UpdateDensityHeights()
@@ -916,7 +871,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         NativeIconProvider.IconsBatchUpdated -= OnNativeIconsBatchUpdated;
         PerformanceVm.PropertyChanged -= OnPerformanceVmPropertyChanged;
         AppHistoryVm.Dispose();
-        CancelNotificationAutoDismiss();
         _searchDebounceTimer?.Stop();
         _searchDebounceTimer = null;
         _pollingCts?.Cancel();

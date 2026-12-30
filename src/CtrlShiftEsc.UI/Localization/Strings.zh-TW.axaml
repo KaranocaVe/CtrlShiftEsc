@@ -14,8 +14,6 @@
   <sys:String x:Key="Str.App.ResetFilter">重設篩選器</sys:String>
   <sys:String x:Key="Str.App.ClearSearch">清除搜尋</sys:String>
   <sys:String x:Key="Str.App.ShowingCount">顯示 {0} / {1} 個項目</sys:String>
-  <sys:String x:Key="Str.App.PausedBadge">已暫停</sys:String>
-  <sys:String x:Key="Str.App.PausedCtrlBadge">已暫停 (Ctrl)</sys:String>
   <sys:String x:Key="Str.App.ElevatedBadge">系統管理員</sys:String>
   <sys:String x:Key="Str.App.ToggleNavigation">切換導覽</sys:String>
   <sys:String x:Key="Str.Window.Minimize">最小化</sys:String>
@@ -274,9 +272,7 @@
   <sys:String x:Key="Str.Perf.EngineVideoEncode">視訊編碼</sys:String>
 
   <!-- ===================== 應用程式歷程記錄、啟動應用程式與服務 ===================== -->
-  <sys:String x:Key="Str.AppHistory.BannerLocal">由 CtrlShiftEsc 自 {0} 起追蹤（本機工作階段歷程記錄）</sys:String>
   <sys:String x:Key="Str.AppHistory.BannerSystem">自 {0} 起的資源使用量</sys:String>
-  <sys:String x:Key="Str.AppHistory.TooltipLocal">資源使用量會在 CtrlShiftEsc 執行期間持續累計至本機 SQLite 資料庫。</sys:String>
 
   <sys:String x:Key="Str.Startup.LastBiosTime">上次 BIOS 時間: {0}</sys:String>
   <sys:String x:Key="Str.Startup.LastBootTime">上次開機時間: {0}</sys:String>
@@ -308,7 +304,7 @@
   <sys:String x:Key="Str.Settings.UpdateSpeedDesc">選擇更新系統資源使用量報告的頻率</sys:String>
 
   <sys:String x:Key="Str.Settings.AlwaysOnTop">最上層顯示</sys:String>
-  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">讓 CtrlShiftEsc 視窗始終浮動於其他視窗之上。</sys:String>
+  <sys:String x:Key="Str.Settings.AlwaysOnTopDesc">讓工作管理員視窗始終浮動於其他視窗之上。</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUse">使用時最小化</sys:String>
   <sys:String x:Key="Str.Settings.MinimizeOnUseDesc">切換至其他應用程式時自動最小化。</sys:String>
   <sys:String x:Key="Str.Settings.HideWhenMinimized">最小化時隱藏</sys:String>
@@ -481,5 +477,16 @@
   <sys:String x:Key="Str.About.Platform">平台</sys:String>
   <sys:String x:Key="Str.About.Runtime">執行階段</sys:String>
   <sys:String x:Key="Str.About.License">授權條款</sys:String>
+
+  <!-- 本地化錯誤與操作對話方塊訊息 -->
+  <sys:String x:Key="Str.Error.CannotFindFile">Windows 找不到「{0}」。請確定您輸入的名稱正確，然後再試一次。</sys:String>
+  <sys:String x:Key="Str.Error.EnterCommand">請輸入命令或應用程式路徑。</sys:String>
+  <sys:String x:Key="Str.Error.PathUnavailable">無法取得此處理程序的檔案路徑。</sys:String>
+  <sys:String x:Key="Str.Error.PathNotFound">路徑不存在: {0}</sys:String>
+  <sys:String x:Key="Str.Error.OpenFailed">無法開啟「{0}」。</sys:String>
+  <sys:String x:Key="Str.Error.StartFailed">無法啟動「{0}」: {1}</sys:String>
+  <sys:String x:Key="Str.Error.PartialEndTask">已結束 {2} 的 {0}/{1} 個處理程序（{3} 個失敗: {4}）。</sys:String>
+  <sys:String x:Key="Str.Error.ServicesWindowsOnly">Windows 服務主控台 (services.msc) 僅於 Windows 上可用。</sys:String>
+  <sys:String x:Key="Str.Error.DisconnectRequiresPrivileges">中斷使用者工作階段需要作業系統工作階段管理員權限。</sys:String>
 
 </ResourceDictionary>

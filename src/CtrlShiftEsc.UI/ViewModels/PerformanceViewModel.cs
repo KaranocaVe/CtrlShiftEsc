@@ -712,8 +712,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
         if (!result.Ok)
         {
-            _host.ShowNotification(
-                "warning",
+            _ = _host.ShowMessageDialogAsync(
                 LocalizationService.Instance.GetString("Str.Cmd.OpenResourceMonitor", "Open Resource Monitor"),
                 result.Message);
         }
@@ -744,7 +743,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
         }
 
         string text = BuildCopySummary(_lastSnapshot, SelectedTile);
-        await _host.CopyToClipboardAsync(text, $"Copied {SelectedTile.Title} summary to clipboard.");
+        await _host.CopyToClipboardAsync(text);
     }
 
     private void FlushVisibleUiState(SystemSnapshot snapshot, List<NetworkInfo> displayNics)

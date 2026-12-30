@@ -583,12 +583,11 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         try
         {
             await _host.CoreClient.ExecuteProcessActionAsync(proc.Pid, proc.StartTimeNs, ProcessActionKind.Terminate);
-            _host.ShowNotification("success", loc.GetString("Str.Cmd.EndTask", "End task"), $"Terminated {proc.Name} (PID {proc.Pid}).");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", loc.GetString("Str.Cmd.EndTask", "End task"), ex.Message);
+            await _host.ShowMessageDialogAsync(loc.GetString("Str.Cmd.EndTask", "End task"), ex.Message);
         }
     }
 
@@ -618,12 +617,11 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         try
         {
             await _host.CoreClient.ExecuteProcessActionAsync(proc.Pid, proc.StartTimeNs, ProcessActionKind.TerminateTree);
-            _host.ShowNotification("success", loc.GetString("Str.Cmd.EndProcessTree", "End process tree"), $"Terminated process tree for {proc.Name} (PID {proc.Pid}).");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", loc.GetString("Str.Cmd.EndProcessTree", "End process tree"), ex.Message);
+            await _host.ShowMessageDialogAsync(loc.GetString("Str.Cmd.EndProcessTree", "End process tree"), ex.Message);
         }
     }
 
@@ -639,12 +637,11 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         try
         {
             await _host.CoreClient.SetProcessPriorityAsync(proc.Pid, proc.StartTimeNs, level);
-            _host.ShowNotification("success", loc.GetString("Str.Cmd.SetPriority", "Set priority"), $"Updated priority of {proc.Name} (PID {proc.Pid}) to {level}.");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", loc.GetString("Str.Cmd.SetPriority", "Set priority"), ex.Message);
+            await _host.ShowMessageDialogAsync(loc.GetString("Str.Cmd.SetPriority", "Set priority"), ex.Message);
         }
     }
 
@@ -659,7 +656,7 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         var loc = LocalizationService.Instance;
         if (!_host.Capabilities.ProcessAffinity)
         {
-            _host.ShowNotification("info", loc.GetString("Str.Cmd.SetAffinity", "Set affinity"), AffinityDisabledTooltip);
+            await _host.ShowMessageDialogAsync(loc.GetString("Str.Cmd.SetAffinity", "Set affinity"), AffinityDisabledTooltip, isError: false);
             return;
         }
 
@@ -673,11 +670,10 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         try
         {
             await _host.CoreClient.SetProcessAffinityAsync(proc.Pid, proc.StartTimeNs, newMask.Value);
-            _host.ShowNotification("success", loc.GetString("Str.Cmd.SetAffinity", "Set affinity"), $"Updated CPU affinity mask for {proc.Name} (PID {proc.Pid}).");
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", loc.GetString("Str.Cmd.SetAffinity", "Set affinity"), ex.Message);
+            await _host.ShowMessageDialogAsync(loc.GetString("Str.Cmd.SetAffinity", "Set affinity"), ex.Message);
         }
     }
 
@@ -697,12 +693,11 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         try
         {
             await _host.CoreClient.ExecuteProcessActionAsync(proc.Pid, proc.StartTimeNs, action);
-            _host.ShowNotification("success", label, $"{label} succeeded for {proc.Name} (PID {proc.Pid}).");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", label, ex.Message);
+            await _host.ShowMessageDialogAsync(label, ex.Message);
         }
     }
 
@@ -741,12 +736,11 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         try
         {
             await _host.CoreClient.SetProcessEfficiencyModeAsync(proc.Pid, proc.StartTimeNs, enable);
-            _host.ShowNotification("success", label, $"{(enable ? "Enabled" : "Disabled")} Efficiency mode for {proc.Name} (PID {proc.Pid}).");
             await _host.RequestImmediateRefreshAsync();
         }
         catch (Exception ex)
         {
-            _host.ShowNotification("error", label, ex.Message);
+            await _host.ShowMessageDialogAsync(label, ex.Message);
         }
     }
 
@@ -761,7 +755,7 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         (bool ok, string msg) = ShellLauncher.OpenFileLocation(proc.ExePath);
         if (!ok)
         {
-            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
+            _ = _host.ShowMessageDialogAsync(LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
         }
         else
         {
@@ -780,7 +774,7 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         (bool ok, string msg) = ShellLauncher.SearchOnline(SelectedRow.Name);
         if (!ok)
         {
-            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.SearchOnline", "Search online"), msg);
+            _ = _host.ShowMessageDialogAsync(LocalizationService.Instance.GetString("Str.Cmd.SearchOnline", "Search online"), msg);
         }
         else
         {

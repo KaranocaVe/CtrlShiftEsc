@@ -209,9 +209,9 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
     {
         _lastRenderedMutationVersion = _host.AppHistory.MutationVersion;
         var loc = LocalizationService.Instance;
-        string sinceDate = _host.AppHistory.TrackingSinceUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", loc.CurrentCulture);
-        ProvenanceBannerText = loc.FormatString("Str.AppHistory.BannerLocal", sinceDate);
-        ProvenanceTooltip = loc.GetString("Str.AppHistory.TooltipLocal");
+        string sinceDate = _host.AppHistory.TrackingSinceUtc.ToLocalTime().ToString("d", loc.CurrentCulture);
+        ProvenanceBannerText = loc.FormatString("Str.AppHistory.BannerSystem", sinceDate);
+        ProvenanceTooltip = string.Empty;
 
         IReadOnlyList<AppHistoryRecord> records = _host.AppHistory.GetSnapshotUnsorted(ShowAllProcesses);
         bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
@@ -341,7 +341,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
         (bool ok, string msg) = ShellLauncher.RunNewTask(exePath, runElevated: false);
         if (!ok)
         {
-            _host.ShowNotification("warning", LocalizationService.Instance.GetString("Str.Cmd.OpenApp", "Open app"), msg);
+            _ = _host.ShowMessageDialogAsync(LocalizationService.Instance.GetString("Str.Cmd.OpenApp", "Open app"), msg);
         }
         else
         {
@@ -354,7 +354,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
     {
         if (SelectedRow is { } row && !string.IsNullOrWhiteSpace(row.Name))
         {
-            await _host.CopyToClipboardAsync(row.Name, $"Copied \"{row.Name}\" to clipboard.");
+            await _host.CopyToClipboardAsync(row.Name);
         }
     }
 
@@ -395,7 +395,6 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
         await _host.AppHistory.ClearHistoryAsync();
         _cache.Clear();
         Refresh();
-        _host.ShowNotification("info", loc.GetString("Str.Nav.AppHistory", "App history"), "Cleared local application usage history.");
     }
 
     private void SubscribeToThemeChanges()

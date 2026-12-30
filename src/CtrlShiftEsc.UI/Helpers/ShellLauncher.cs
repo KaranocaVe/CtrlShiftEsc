@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using CtrlShiftEsc.UI.Localization;
 
 namespace CtrlShiftEsc.UI.Helpers;
 
@@ -11,14 +12,15 @@ public static class ShellLauncher
 {
     public static (bool Ok, string Message) OpenFileProperties(string? filePath)
     {
+        var loc = LocalizationService.Instance;
         if (string.IsNullOrWhiteSpace(filePath))
         {
-            return (false, "File path is not available.");
+            return (false, loc.GetString("Str.Error.PathUnavailable", "File path is not available for this process."));
         }
 
         if (!File.Exists(filePath) && !Directory.Exists(filePath))
         {
-            return (false, $"Path does not exist: {filePath}");
+            return (false, loc.FormatString("Str.Error.PathNotFound", filePath));
         }
 
         try
@@ -35,10 +37,10 @@ public static class ShellLauncher
                 };
                 if (ShellExecuteExW(ref info))
                 {
-                    return (true, $"Opened file properties: {filePath}");
+                    return (true, string.Empty);
                 }
 
-                return (false, $"ShellExecuteExW(properties) failed (Win32 error {Marshal.GetLastWin32Error()}).");
+                return (false, loc.FormatString("Str.Error.OpenFailed", filePath));
             }
 
             if (OperatingSystem.IsMacOS())
@@ -50,14 +52,14 @@ public static class ShellLauncher
                 psi.ArgumentList.Add("-e");
                 psi.ArgumentList.Add("tell application \"Finder\" to activate");
                 Process.Start(psi);
-                return (true, $"Opened Get Info: {filePath}");
+                return (true, string.Empty);
             }
 
             return OpenFileLocation(filePath);
         }
         catch (Exception ex)
         {
-            return (false, $"Failed to open file properties: {ex.Message}");
+            return (false, loc.FormatString("Str.Error.StartFailed", filePath, ex.Message));
         }
     }
 
@@ -95,14 +97,15 @@ public static class ShellLauncher
 
     public static (bool Ok, string Message) OpenFileLocation(string? filePath)
     {
+        var loc = LocalizationService.Instance;
         if (string.IsNullOrWhiteSpace(filePath))
         {
-            return (false, "Executable path is not available for this process.");
+            return (false, loc.GetString("Str.Error.PathUnavailable", "File path is not available for this process."));
         }
 
         if (!File.Exists(filePath) && !Directory.Exists(filePath))
         {
-            return (false, $"Path does not exist: {filePath}");
+            return (false, loc.FormatString("Str.Error.PathNotFound", filePath));
         }
 
         try
@@ -113,7 +116,7 @@ public static class ShellLauncher
                 psi.ArgumentList.Add("-R");
                 psi.ArgumentList.Add(filePath);
                 Process.Start(psi);
-                return (true, $"Revealed in Finder: {filePath}");
+                return (true, string.Empty);
             }
 
             if (OperatingSystem.IsWindows())
@@ -122,7 +125,7 @@ public static class ShellLauncher
                 {
                     UseShellExecute = true,
                 });
-                return (true, $"Revealed in Explorer: {filePath}");
+                return (true, string.Empty);
             }
 
             string dir = Directory.Exists(filePath)
@@ -131,11 +134,11 @@ public static class ShellLauncher
             var linuxPsi = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
             linuxPsi.ArgumentList.Add(dir);
             Process.Start(linuxPsi);
-            return (true, $"Opened containing folder: {dir}");
+            return (true, string.Empty);
         }
         catch (Exception ex)
         {
-            return (false, $"Failed to open file location: {ex.Message}");
+            return (false, loc.FormatString("Str.Error.StartFailed", filePath, ex.Message));
         }
     }
 
@@ -247,9 +250,10 @@ public static class ShellLauncher
 
     public static (bool Ok, string Message) RunNewTask(string commandLine, bool runElevated)
     {
+        var loc = LocalizationService.Instance;
         if (string.IsNullOrWhiteSpace(commandLine))
         {
-            return (false, "Please enter a command or application path.");
+            return (false, loc.GetString("Str.Error.EnterCommand", "Please enter a command or application path."));
         }
 
         string trimmed = commandLine.Trim();
@@ -274,7 +278,7 @@ public static class ShellLauncher
                     psi.ArgumentList.Add("-e");
                     psi.ArgumentList.Add($"do shell script \"{escaped}\" with administrator privileges");
                     Process.Start(psi);
-                    return (true, $"Requested elevated launch: {trimmed}");
+                    return (true, string.Empty);
                 }
 
                 if (unquoted.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
@@ -294,10 +298,10 @@ public static class ShellLauncher
                     if (proc is not null && proc.WaitForExit(3000) && proc.ExitCode != 0)
                     {
                         string err = proc.StandardError.ReadToEnd().Trim();
-                        return (false, string.IsNullOrEmpty(err) ? $"Failed to open '{unquoted}'." : err);
+                        return (false, string.IsNullOrEmpty(err) ? loc.FormatString("Str.Error.OpenFailed", unquoted) : err);
                     }
 
-                    return (true, $"Opened: {unquoted}");
+                    return (true, string.Empty);
                 }
 
                 if (unquoted.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
@@ -315,23 +319,23 @@ public static class ShellLauncher
                     if (proc is not null && proc.WaitForExit(3000) && proc.ExitCode != 0)
                     {
                         string err = proc.StandardError.ReadToEnd().Trim();
-                        return (false, string.IsNullOrEmpty(err) ? $"Failed to open '{unquoted}'." : err);
+                        return (false, string.IsNullOrEmpty(err) ? loc.FormatString("Str.Error.OpenFailed", unquoted) : err);
                     }
 
-                    return (true, $"Opened: {unquoted}");
+                    return (true, string.Empty);
                 }
 
                 (string cmdToken, _) = SplitCommand(trimmed);
                 if (!CanResolveUnixCommand(cmdToken))
                 {
-                    return (false, $"Command or path not found: {cmdToken}");
+                    return (false, loc.FormatString("Str.Error.CannotFindFile", cmdToken));
                 }
 
                 var shPsi = new ProcessStartInfo("/bin/zsh") { UseShellExecute = false };
                 shPsi.ArgumentList.Add("-lc");
                 shPsi.ArgumentList.Add($"({trimmed}) >/dev/null 2>&1 &");
                 Process.Start(shPsi);
-                return (true, $"Started task: {trimmed}");
+                return (true, string.Empty);
             }
 
             if (OperatingSystem.IsWindows())
@@ -344,7 +348,7 @@ public static class ShellLauncher
                 }
 
                 Process.Start(psi);
-                return (true, $"Started task: {trimmed}");
+                return (true, string.Empty);
             }
 
             if (unquoted.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
@@ -354,7 +358,7 @@ public static class ShellLauncher
                 var xdgPsi = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
                 xdgPsi.ArgumentList.Add(unquoted);
                 Process.Start(xdgPsi);
-                return (true, $"Opened: {unquoted}");
+                return (true, string.Empty);
             }
 
             if (runElevated)
@@ -364,24 +368,24 @@ public static class ShellLauncher
                 pkPsi.ArgumentList.Add("-c");
                 pkPsi.ArgumentList.Add(trimmed);
                 Process.Start(pkPsi);
-                return (true, $"Requested elevated launch: {trimmed}");
+                return (true, string.Empty);
             }
 
             (string linuxToken, _) = SplitCommand(trimmed);
             if (!CanResolveUnixCommand(linuxToken))
             {
-                return (false, $"Command or path not found: {linuxToken}");
+                return (false, loc.FormatString("Str.Error.CannotFindFile", linuxToken));
             }
 
             var bashPsi = new ProcessStartInfo("/bin/sh") { UseShellExecute = false };
             bashPsi.ArgumentList.Add("-c");
             bashPsi.ArgumentList.Add($"({trimmed}) >/dev/null 2>&1 &");
             Process.Start(bashPsi);
-            return (true, $"Started task: {trimmed}");
+            return (true, string.Empty);
         }
         catch (Exception ex)
         {
-            return (false, $"Failed to start '{trimmed}': {ex.Message}");
+            return (false, loc.FormatString("Str.Error.StartFailed", trimmed, ex.Message));
         }
     }
 

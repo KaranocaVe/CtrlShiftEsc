@@ -68,8 +68,7 @@ public partial class ProcessPropertiesDialog : Window
         (bool ok, string msg) = ShellLauncher.OpenFileProperties(_exePath);
         if (!ok && Owner?.DataContext is MainWindowViewModel mainVm)
         {
-            mainVm.ShowNotification(
-                "warning",
+            _ = mainVm.ShowMessageDialogAsync(
                 LocalizationService.Instance.GetString("Str.Cmd.Properties", "Properties"),
                 msg);
         }
@@ -80,8 +79,7 @@ public partial class ProcessPropertiesDialog : Window
         (bool ok, string msg) = ShellLauncher.OpenFileLocation(_exePath);
         if (!ok && Owner?.DataContext is MainWindowViewModel mainVm)
         {
-            mainVm.ShowNotification(
-                "warning",
+            _ = mainVm.ShowMessageDialogAsync(
                 LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"),
                 msg);
         }
