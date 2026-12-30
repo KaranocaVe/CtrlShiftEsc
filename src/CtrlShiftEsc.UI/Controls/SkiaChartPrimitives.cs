@@ -15,9 +15,11 @@ namespace CtrlShiftEsc.UI.Controls;
 internal static class SkiaChartPrimitives
 {
     private static readonly ConcurrentDictionary<string, SKTypeface> LocaleTypefaceCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Lazy<SKTypeface> LazyLatinTypeface = new(ResolveLatinTypeface);
+    private static readonly Lazy<SKTypeface> LazyCjkTypeface = new(() => ResolveCjkTypefaceForLanguage("zh-CN"));
 
-    public static readonly SKTypeface LatinTypeface = ResolveLatinTypeface();
-    public static readonly SKTypeface CjkTypeface = ResolveCjkTypefaceForLanguage("zh-CN");
+    public static SKTypeface LatinTypeface => LazyLatinTypeface.Value;
+    public static SKTypeface CjkTypeface => LazyCjkTypeface.Value;
 
     /// <summary>
     /// Resolves and caches the authentic Windows 11 typeface for <paramref name="langCode"/>

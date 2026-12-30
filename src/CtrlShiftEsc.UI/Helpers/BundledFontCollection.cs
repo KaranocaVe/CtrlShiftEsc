@@ -6,7 +6,6 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
-using Avalonia.Platform;
 using SkiaSharp;
 
 namespace CtrlShiftEsc.UI.Helpers;
@@ -24,8 +23,8 @@ public sealed class BundledFontCollection : FontCollectionBase
     public const string SchemePrefix = "fonts:CtrlShiftEsc#";
     public static readonly Uri CollectionKey = new("fonts:CtrlShiftEsc");
 
-    private static readonly Uri LatinPackUri = new("avares://CtrlShiftEsc.UI/Assets/Fonts/cse-fonts-latin.pack.br");
-    private static readonly Uri CjkPackUri = new("avares://CtrlShiftEsc.UI/Assets/Fonts/cse-fonts-cjk.pack.br");
+    private const string LatinPackResourceName = "CtrlShiftEsc.UI.Assets.Fonts.cse-fonts-latin.pack.br";
+    private const string CjkPackResourceName = "CtrlShiftEsc.UI.Assets.Fonts.cse-fonts-cjk.pack.br";
     private static readonly ReadOnlyMemory<byte> PackMagic = "CSEF"u8.ToArray();
 
     // Process-wide decompressed byte cache (shared across FontManager lifetimes / headless tests).
@@ -280,43 +279,63 @@ public sealed class BundledFontCollection : FontCollectionBase
 
     private static Dictionary<string, byte[]> EnsureLatinEntries()
     {
-        if (_latinEntries is { } cached)
+        if (_latinEntries is { Count: > 0 } cached)
         {
             return cached;
         }
 
         lock (PackLock)
         {
-            _latinEntries ??= LoadPack(LatinPackUri);
-            return _latinEntries;
+            if (_latinEntries is { Count: > 0 } existing)
+            {
+                return existing;
+            }
+
+            Dictionary<string, byte[]> loaded = LoadPack(LatinPackResourceName);
+            if (loaded.Count > 0)
+            {
+                _latinEntries = loaded;
+            }
+
+            return loaded;
         }
     }
 
     private static Dictionary<string, byte[]> EnsureCjkEntries()
     {
-        if (_cjkEntries is { } cached)
+        if (_cjkEntries is { Count: > 0 } cached)
         {
             return cached;
         }
 
         lock (PackLock)
         {
-            _cjkEntries ??= LoadPack(CjkPackUri);
-            return _cjkEntries;
+            if (_cjkEntries is { Count: > 0 } existing)
+            {
+                return existing;
+            }
+
+            Dictionary<string, byte[]> loaded = LoadPack(CjkPackResourceName);
+            if (loaded.Count > 0)
+            {
+                _cjkEntries = loaded;
+            }
+
+            return loaded;
         }
     }
 
-    private static Dictionary<string, byte[]> LoadPack(Uri assetUri)
+    private static Dictionary<string, byte[]> LoadPack(string resourceName)
     {
         var result = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            if (!AssetLoader.Exists(assetUri))
+            using Stream? compressed = typeof(BundledFontCollection).Assembly.GetManifestResourceStream(resourceName);
+            if (compressed is null)
             {
                 return result;
             }
 
-            using Stream compressed = AssetLoader.Open(assetUri);
             using var brotli = new BrotliStream(compressed, CompressionMode.Decompress);
             using var decompressed = new MemoryStream();
             brotli.CopyTo(decompressed);

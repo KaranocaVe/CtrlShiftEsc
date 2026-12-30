@@ -1124,6 +1124,26 @@ public sealed class PerformanceAndAnimationTests
         }
     }
 
+    [Fact]
+    public void BundledFontCollection_LoadsPacksWithoutAvaloniaInitialization()
+    {
+        // Pure [Fact] (no Avalonia app / AssetLoader initialized): EmbeddedResource packs MUST
+        // decompress cleanly regardless of xUnit execution order!
+        byte[]? latin = BundledFontCollection.TryGetRawFontBytesStatic("selawk.ttf");
+        byte[]? cjk = BundledFontCollection.TryGetRawFontBytesStatic("CseUiSC-Regular.otf");
+        Assert.NotNull(latin);
+        Assert.NotEmpty(latin!);
+        Assert.NotNull(cjk);
+        Assert.NotEmpty(cjk!);
+
+        using SKTypeface? skLatin = BundledFontCollection.TryCreateSkTypefaceStatic("selawk.ttf");
+        using SKTypeface? skCjk = BundledFontCollection.TryCreateSkTypefaceStatic("CseUiSC-Regular.otf");
+        Assert.NotNull(skLatin);
+        Assert.NotNull(skCjk);
+        Assert.NotEqual(0, skLatin!.GetGlyph('A'));
+        Assert.NotEqual(0, skCjk!.GetGlyph('进'));
+    }
+
     [AvaloniaFact]
     public void BundledFontCollection_DecompressesAllLatinAndCjkPacks_AndResolvesGlyphs()
     {
