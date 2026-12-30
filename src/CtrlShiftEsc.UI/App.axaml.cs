@@ -417,7 +417,11 @@ public partial class App : Application
     {
         MotionPolicy.ForceDisabled = true;
         InitializeForDesktop(client, settings, history, options, ownsClient: false);
-        ApplyRuntimeWindowsNativeIcons();
+        if (!OperatingSystem.IsWindows())
+        {
+            PreRasterizeNonWindowsStockIcons();
+        }
+
         ApplyInitialPreferences();
 
         NavPage? pageOverride = !string.IsNullOrWhiteSpace(_launchOptions.InitialPage)
