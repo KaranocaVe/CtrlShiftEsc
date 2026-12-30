@@ -1561,6 +1561,23 @@ mod tests {
         assert!(snap.memory.wired_bytes.is_available());
         assert!(snap.memory.compressed_bytes.is_available());
 
+        // Fast SYSTEM_SUMMARY process_count must stay aligned with full PROCESSES enumeration
+        // (regression guard against misinterpreting proc_listallpids count as a byte length).
+        let snap_procs = match engine.sample(SamplingMask::SYSTEM_SUMMARY | SamplingMask::PROCESSES)
+        {
+            Ok(s) => s,
+            Err(e) => panic!("sample with PROCESSES failed: {e}"),
+        };
+        assert!(
+            snap.cpu
+                .process_count
+                .abs_diff(snap_procs.cpu.process_count)
+                <= (snap_procs.cpu.process_count / 5).max(32),
+            "SYSTEM_SUMMARY process_count ({}) drifted far from PROCESSES count ({})",
+            snap.cpu.process_count,
+            snap_procs.cpu.process_count
+        );
+
         // SetAffinity must honestly return NotSupported on macOS XNU.
         let pid = std::process::id();
         let err =

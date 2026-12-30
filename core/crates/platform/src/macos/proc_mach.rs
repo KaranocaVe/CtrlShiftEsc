@@ -340,15 +340,28 @@ pub(super) fn read_mach_processor_set_load_info() -> Option<(u32, u32)> {
     (threads > 0).then_some((tasks, threads))
 }
 
-/// Counts live BSD processes in O(1) via `proc_listallpids(NULL, 0)` without reading process tables.
+/// Counts live BSD processes via `proc_listallpids` without querying per-PID metadata.
+///
+/// Unlike `proc_listpids`, macOS `proc_listallpids` returns a PID *count* (not byte size),
+/// and passing `(NULL, 0)` returns a padded sizing hint. Providing a scratch PID buffer
+/// yields the exact live BSD process count matching `ps -Ax` and `SamplingMask::PROCESSES`.
 pub(super) fn count_macos_processes() -> Option<u32> {
-    // SAFETY: passing a null buffer and length 0 queries the required byte size for all PIDs.
-    let bytes = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
-    if bytes <= 0 {
+    // SAFETY: passing a null buffer and length 0 queries the estimated PID count (not bytes).
+    let est = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
+    if est <= 0 {
         return None;
     }
-    let count = usize::try_from(bytes).ok()? / size_of::<libc::c_int>();
-    u32::try_from(count).ok().filter(|&n| n > 0)
+    let cap = usize::try_from(est).ok()?.saturating_add(64);
+    let mut pids = vec![0 as libc::c_int; cap];
+    let buf_bytes =
+        libc::c_int::try_from(pids.len().saturating_mul(size_of::<libc::c_int>())).ok()?;
+    // SAFETY: `pids` is valid writable memory of `buf_bytes` bytes; `proc_listallpids` writes
+    // up to `cap` PIDs and returns the exact PID count (not bytes).
+    let actual = unsafe { libc::proc_listallpids(pids.as_mut_ptr().cast(), buf_bytes) };
+    u32::try_from(actual)
+        .ok()
+        .filter(|&n| n > 0)
+        .or_else(|| u32::try_from(est).ok())
 }
 
 pub(super) fn sysctl_u64(name: &str) -> Option<u64> {
