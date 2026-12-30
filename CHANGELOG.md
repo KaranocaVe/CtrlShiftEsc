@@ -4,6 +4,19 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.15.0...v0.16.0) (2026-12-30)
+
+
+### Features
+
+* **ci:** add automated 6-platform release package verification and rollback ([433e7c7](https://github.com/KaranocaVe/CtrlShiftEsc/commit/433e7c785a1868ac68ead1f1f5945f3e8c50d0a6))
+
+
+### Bug Fixes
+
+* **app-history:** fix broken App History tracking, clear, open-app, and network telemetry across all platforms ([fd4df79](https://github.com/KaranocaVe/CtrlShiftEsc/commit/fd4df79d74c8e8a3091e989f649112a387f5a621))
+* **ci:** retry macOS hdiutil create and attach on transient Resource busy ([56dca60](https://github.com/KaranocaVe/CtrlShiftEsc/commit/56dca60910fca482fa9a2b1c6cb20a98d130e716))
+
 ## [0.15.0](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.5...v0.15.0) (2026-12-30)
 
 
