@@ -4,6 +4,14 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.1](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.0...v0.14.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **ui:** fix dynamic hover tooltip placement and interactive UI bugs ([33cf947](https://github.com/KaranocaVe/CtrlShiftEsc/commit/33cf9476c85b91fb949dc22ac65892cc2df53246))
+* **ui:** load bundled font packs via EmbeddedResource without negative caching ([a0165ee](https://github.com/KaranocaVe/CtrlShiftEsc/commit/a0165ee735b922539545f5c6d332d5af8223250e))
+
 ## [0.14.0](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.6...v0.14.0) (2026-12-30)
 
 
