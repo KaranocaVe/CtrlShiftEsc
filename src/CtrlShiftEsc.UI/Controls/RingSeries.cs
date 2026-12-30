@@ -13,8 +13,13 @@ public sealed class RingSeries
     private int _head;
     private int _count;
     private ulong _tickIndex;
+    private ulong _contentVersion;
+    private int _sameRunLength;
     private float _latest = float.NaN;
     private float _latestFinite = float.NaN;
+    private float _cachedMax;
+    private bool _hasFiniteCachedMax;
+    private bool _maxDirty;
 
     public RingSeries(int capacity = DefaultCapacity, string? label = null)
     {
@@ -67,6 +72,22 @@ public sealed class RingSeries
     }
 
     /// <summary>
+    /// Monotonic version that increments only when the visible sample sequence changes
+    /// (stays constant when pushing identical samples onto an already-full uniform ring,
+    /// such as an idle 0% sparkline).
+    /// </summary>
+    public ulong ContentVersion
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _contentVersion;
+            }
+        }
+    }
+
+    /// <summary>
     /// Most recently pushed sample value (may be <see cref="float.NaN"/> if empty or a gap marker).
     /// </summary>
     public float Latest
@@ -102,6 +123,12 @@ public sealed class RingSeries
     {
         lock (_sync)
         {
+            bool bufferWasFull = _count == _buffer.Length;
+            float overwritten = bufferWasFull ? _buffer[_head] : float.NaN;
+            bool sameAsLatest = _count > 0 &&
+                ((float.IsNaN(value) && float.IsNaN(_latest)) || value == _latest);
+            bool wasUniformAndUnchanged = bufferWasFull && _sameRunLength >= _buffer.Length && sameAsLatest;
+
             _buffer[_head] = value;
             _head++;
             if (_head == _buffer.Length)
@@ -114,11 +141,40 @@ public sealed class RingSeries
                 _count++;
             }
 
+            _sameRunLength = sameAsLatest
+                ? Math.Min(_buffer.Length, _sameRunLength + 1)
+                : 1;
+
             _tickIndex++;
+            if (!wasUniformAndUnchanged)
+            {
+                _contentVersion++;
+            }
+
             _latest = value;
             if (float.IsFinite(value))
             {
                 _latestFinite = value;
+            }
+
+            if (!_maxDirty)
+            {
+                if (bufferWasFull && float.IsFinite(overwritten) && _hasFiniteCachedMax && overwritten >= _cachedMax)
+                {
+                    if (float.IsFinite(value) && value >= _cachedMax)
+                    {
+                        _cachedMax = value;
+                    }
+                    else
+                    {
+                        _maxDirty = true;
+                    }
+                }
+                else if (float.IsFinite(value) && (!_hasFiniteCachedMax || value > _cachedMax))
+                {
+                    _cachedMax = value;
+                    _hasFiniteCachedMax = true;
+                }
             }
         }
     }
@@ -139,8 +195,13 @@ public sealed class RingSeries
             _head = 0;
             _count = 0;
             _tickIndex = 0;
+            _sameRunLength = 0;
+            _contentVersion++;
             _latest = float.NaN;
             _latestFinite = float.NaN;
+            _cachedMax = 0f;
+            _hasFiniteCachedMax = false;
+            _maxDirty = false;
         }
     }
 
@@ -194,6 +255,11 @@ public sealed class RingSeries
     {
         lock (_sync)
         {
+            if (!_maxDirty)
+            {
+                return _hasFiniteCachedMax ? _cachedMax : 0f;
+            }
+
             var found = false;
             var max = 0f;
             var capacity = _buffer.Length;
@@ -219,7 +285,10 @@ public sealed class RingSeries
                 }
             }
 
-            return found ? max : 0f;
+            _hasFiniteCachedMax = found;
+            _cachedMax = found ? max : 0f;
+            _maxDirty = false;
+            return _cachedMax;
         }
     }
 

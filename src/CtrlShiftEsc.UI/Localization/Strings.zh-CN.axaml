@@ -466,4 +466,20 @@
   <sys:String x:Key="Str.Availability.CollectionFailed.Label">采集失败</sys:String>
   <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">由于系统遥测接口返回意外错误，采集此指标失败。</sys:String>
 
+  <!-- Native Menu & About Dialog -->
+  <sys:String x:Key="Str.Menu.About">关于任务管理器</sys:String>
+  <sys:String x:Key="Str.Menu.File">文件</sys:String>
+  <sys:String x:Key="Str.Menu.View">查看</sys:String>
+  <sys:String x:Key="Str.Menu.Window">窗口</sys:String>
+  <sys:String x:Key="Str.Menu.Help">帮助</sys:String>
+  <sys:String x:Key="Str.Menu.ShowWindow">显示任务管理器</sys:String>
+  <sys:String x:Key="Str.Menu.CloseWindow">关闭窗口</sys:String>
+  <sys:String x:Key="Str.Menu.Zoom">缩放</sys:String>
+  <sys:String x:Key="Str.Menu.Quit">退出任务管理器</sys:String>
+  <sys:String x:Key="Str.Menu.GitHubRepo">GitHub 仓库</sys:String>
+  <sys:String x:Key="Str.About.Description">基于原生 Rust 系统遥测引擎与 Avalonia Fluent 2 打造的跨平台 Windows 11 任务管理器高仿实现。</sys:String>
+  <sys:String x:Key="Str.About.Platform">平台</sys:String>
+  <sys:String x:Key="Str.About.Runtime">运行时</sys:String>
+  <sys:String x:Key="Str.About.License">许可证</sys:String>
+
 </ResourceDictionary>

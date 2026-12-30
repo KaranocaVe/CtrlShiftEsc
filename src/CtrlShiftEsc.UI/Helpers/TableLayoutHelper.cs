@@ -14,7 +14,11 @@ public static class TableLayoutHelper
     /// across trailing blank viewport space or intersect the vertical scrollbar.
     /// </summary>
     public static readonly AttachedProperty<double> RowOverlayWidthProperty =
-        AvaloniaProperty.RegisterAttached<ListBox, double>("RowOverlayWidth", typeof(TableLayoutHelper), double.NaN);
+        AvaloniaProperty.RegisterAttached<Control, double>(
+            "RowOverlayWidth",
+            typeof(TableLayoutHelper),
+            defaultValue: double.NaN,
+            inherits: true);
 
     public static double GetRowOverlayWidth(AvaloniaObject element) =>
         element.GetValue(RowOverlayWidthProperty);

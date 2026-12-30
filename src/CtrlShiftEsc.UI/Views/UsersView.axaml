@@ -412,8 +412,7 @@
               <Border Grid.Column="1"
                       Padding="6,0"
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding StatusText}"
                            Classes="metric"
                            TextTrimming="CharacterEllipsis" />
@@ -424,8 +423,7 @@
                       Background="{Binding CpuHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding CpuText}"
                            Classes="metric"
                            Foreground="{Binding CpuForegroundBrush}"
@@ -439,8 +437,7 @@
                       Background="{Binding MemoryHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding MemoryText}"
                            Classes="metric"
                            Foreground="{Binding MemoryForegroundBrush}"
@@ -454,8 +451,7 @@
                       Background="{Binding DiskHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding DiskText}"
                            Classes="metric"
                            Foreground="{Binding DiskForegroundBrush}"
@@ -469,8 +465,7 @@
                       Background="{Binding NetworkHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding NetworkText}"
                            Classes="metric"
                            Foreground="{Binding NetworkForegroundBrush}"

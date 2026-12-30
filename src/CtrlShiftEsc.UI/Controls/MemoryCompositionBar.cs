@@ -62,6 +62,8 @@ public sealed class MemoryCompositionBar : Control
     private double _cachedStrokeWidth;
     private ImmutableSolidColorBrush? _cachedAccentBrush;
     private ImmutablePen? _cachedDividerPen;
+    private TopLevel? _attachedTopLevel;
+    private double _renderScaling = 1.0;
 
     static MemoryCompositionBar()
     {
@@ -151,13 +153,40 @@ public sealed class MemoryCompositionBar : Control
     {
         base.OnAttachedToVisualTree(e);
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        _attachedTopLevel = TopLevel.GetTopLevel(this);
+        if (_attachedTopLevel is not null)
+        {
+            _attachedTopLevel.ScalingChanged += OnTopLevelScalingChanged;
+            UpdateCachedScaling(_attachedTopLevel.RenderScaling);
+        }
+
         UpdateAutomationName();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_attachedTopLevel is not null)
+        {
+            _attachedTopLevel.ScalingChanged -= OnTopLevelScalingChanged;
+            _attachedTopLevel = null;
+        }
+
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnTopLevelScalingChanged(object? sender, EventArgs e)
+    {
+        if (_attachedTopLevel is not null)
+        {
+            UpdateCachedScaling(_attachedTopLevel.RenderScaling);
+            InvalidateVisual();
+        }
+    }
+
+    private void UpdateCachedScaling(double scale)
+    {
+        _renderScaling = double.IsFinite(scale) && scale > 0.0 ? scale : 1.0;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -225,11 +254,7 @@ public sealed class MemoryCompositionBar : Control
         var opaqueAccent = Color.FromArgb(0xFF, effectiveAccent.R, effectiveAccent.G, effectiveAccent.B);
 
         // Win11 25H2 Memory Composition bar uses crisp 1.0 DIP borders and internal segment dividers.
-        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
-        if (!double.IsFinite(scale) || scale <= 0.0)
-        {
-            scale = 1.0;
-        }
+        double scale = _renderScaling;
 
         const double borderThickness = 1.0;
         const double halfBorder = 0.5;

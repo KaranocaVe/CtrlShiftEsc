@@ -11,6 +11,22 @@
     <Style Selector="ListBox.cse-table.classic-grid /template/ ScrollViewer#PART_ScrollViewer /template/ ScrollContentPresenter#PART_ContentPresenter">
       <Setter Property="Margin" Value="0,22,0,0" />
     </Style>
+    <Style Selector="ListBox#ServicesListBox Border.svc-cell">
+      <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsBodyDividerBrush}" />
+      <Setter Property="BorderThickness" Value="{DynamicResource CseHairlineRightThickness}" />
+    </Style>
+    <Style Selector="ListBox#ServicesListBox TextBlock.svc-text">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="LineHeight" Value="17" />
+      <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox#ServicesListBox TextBlock.metric">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="LineHeight" Value="17" />
+      <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,*">
@@ -280,9 +296,8 @@
                   ToolTip.Tip="{Binding ReadOnlyTooltip}">
               <!-- Name + DPI-matched Win11 double-gear service icon (16px physical Win11 / 12 DIP macOS & Linux) -->
               <Border Grid.Column="0"
+                      Classes="svc-cell"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).NameColWidth, FallbackValue=180}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
                       Padding="4,0,2,0"
                       ClipToBounds="True">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="3">
@@ -294,72 +309,44 @@
                          VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1"
                              Text="{Binding Name}"
-                             FontFamily="{DynamicResource CseUiFontFamily}"
-                             FontSize="13"
-                             FontWeight="Normal"
-                             LineHeight="17"
-                             Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                             VerticalAlignment="Center"
+                             Classes="svc-text"
                              TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding Name}" />
                 </Grid>
               </Border>
               <!-- PID (left-aligned matching live Win11 Services) -->
               <Border Grid.Column="1"
+                      Classes="svc-cell"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).PidColWidth, FallbackValue=50}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
-                <TextBlock Text="{Binding PidText}" Classes="metric" FontSize="13" LineHeight="17" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+                      Padding="4,0,4,0">
+                <TextBlock Text="{Binding PidText}" Classes="metric" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Description -->
               <Border Grid.Column="2"
+                      Classes="svc-cell"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).DescriptionColWidth, FallbackValue=260}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
+                      Padding="4,0,4,0">
                 <TextBlock Text="{Binding Description}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="13"
-                           FontWeight="Normal"
-                           LineHeight="17"
-                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                           VerticalAlignment="Center"
+                           Classes="svc-text"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding Description}" />
               </Border>
               <!-- Status -->
               <Border Grid.Column="3"
+                      Classes="svc-cell"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).StatusColWidth, FallbackValue=100}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      BorderThickness="{DynamicResource CseHairlineRightThickness}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
+                      Padding="4,0,4,0">
                 <TextBlock Text="{Binding StatusText}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="13"
-                           FontWeight="Normal"
-                           LineHeight="17"
-                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                           VerticalAlignment="Center"
+                           Classes="svc-text"
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Group (Win11 svchost group / macOS Domain / Linux Scope) -->
               <Border Grid.Column="4"
                       Width="{Binding $parent[UserControl].((vm:ServicesViewModel)DataContext).GroupColWidth, FallbackValue=101}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
                       BorderThickness="0"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
+                      Padding="4,0,4,0">
                 <TextBlock Text="{Binding GroupText}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="13"
-                           FontWeight="Normal"
-                           LineHeight="17"
-                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                           VerticalAlignment="Center"
+                           Classes="svc-text"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding GroupText}" />
               </Border>

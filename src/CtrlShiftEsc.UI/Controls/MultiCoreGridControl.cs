@@ -61,6 +61,7 @@ public sealed class MultiCoreGridControl : Control
     private SkiaGridResources? _resources;
     private int _hoveredCoreIndex = -1;
     private long _lastAutomationUpdateTimestamp;
+    private Color? _cachedThemeGridColor;
 
     static MultiCoreGridControl()
     {
@@ -188,7 +189,7 @@ public sealed class MultiCoreGridControl : Control
     /// </summary>
     public void NotifyDataUpdated()
     {
-        if (!IsVisible)
+        if (!IsEffectivelyVisible)
         {
             return;
         }
@@ -209,12 +210,14 @@ public sealed class MultiCoreGridControl : Control
     {
         base.OnAttachedToVisualTree(e);
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        _cachedThemeGridColor = null;
         UpdateAutomationNameIfDue(force: true);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
+        _cachedThemeGridColor = null;
         base.OnDetachedFromVisualTree(e);
 
         var res = Interlocked.Exchange(ref _resources, null);
@@ -243,7 +246,6 @@ public sealed class MultiCoreGridControl : Control
         {
             _hoveredCoreIndex = idx;
             UpdateHoveredTooltip();
-            InvalidateVisual();
         }
     }
 
@@ -255,7 +257,6 @@ public sealed class MultiCoreGridControl : Control
         {
             _hoveredCoreIndex = -1;
             ToolTip.SetTip(this, null);
-            InvalidateVisual();
         }
     }
 
@@ -277,7 +278,7 @@ public sealed class MultiCoreGridControl : Control
         var isDark = ActualThemeVariant == ThemeVariant.Dark;
         var maxVal = double.IsFinite(MaxValue) && MaxValue > 0 ? MaxValue : 100.0;
         var spacing = Math.Clamp(CellSpacing, 0.0, 24.0);
-        var effectiveGridColor = ResolveGridColor(isDark);
+        var effectiveGridColor = ShowGrid ? ResolveGridColor(isDark) : default;
 
         var renderParams = new MultiCoreRenderParams(
             bounds,
@@ -290,7 +291,6 @@ public sealed class MultiCoreGridControl : Control
             ShowGrid,
             spacing,
             maxVal,
-            _hoveredCoreIndex,
             isDark);
 
         context.Custom(new MultiCoreDrawOperation(resources, seriesList, KernelSeriesList, renderParams));
@@ -303,16 +303,21 @@ public sealed class MultiCoreGridControl : Control
             return GridColor;
         }
 
-        if (this.TryFindResource("CseChartGridColor", ActualThemeVariant, out var res) && res is Color tokenColor)
+        if (_cachedThemeGridColor is Color cached)
         {
-            return tokenColor;
+            return cached;
         }
 
-        return isDark ? DefaultDarkGridColor : DefaultLightGridColor;
+        Color resolved = this.TryFindResource("CseChartGridColor", ActualThemeVariant, out var res) && res is Color tokenColor
+            ? tokenColor
+            : (isDark ? DefaultDarkGridColor : DefaultLightGridColor);
+        _cachedThemeGridColor = resolved;
+        return resolved;
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
+        _cachedThemeGridColor = null;
         InvalidateVisual();
     }
 
@@ -439,17 +444,18 @@ public sealed class MultiCoreGridControl : Control
         bool ShowGrid,
         double CellSpacing,
         double MaxValue,
-        int HoveredCoreIndex,
         bool IsDarkTheme);
 
     private sealed class SkiaGridResources : IDisposable
     {
         public readonly Lock Sync = new();
+        public readonly SKPath BackgroundPath = new();
         public readonly SKPath GridPath = new();
         public readonly SKPath LinePath = new();
         public readonly SKPath FillPath = new();
         public readonly SKPath KernelLinePath = new();
         public readonly SKPath KernelFillPath = new();
+        public readonly SKPath BorderPath = new();
 
         public readonly SKPaint BackgroundPaint = new() { Style = SKPaintStyle.Fill, IsAntialias = false };
         public readonly SKPaint GridPaint = new() { Style = SKPaintStyle.Stroke, IsAntialias = false };
@@ -491,11 +497,13 @@ public sealed class MultiCoreGridControl : Control
                 }
 
                 IsDisposed = true;
+                BackgroundPath.Dispose();
                 GridPath.Dispose();
                 LinePath.Dispose();
                 FillPath.Dispose();
                 KernelLinePath.Dispose();
                 KernelFillPath.Dispose();
+                BorderPath.Dispose();
 
                 BackgroundPaint.Dispose();
                 GridPaint.Dispose();
@@ -697,8 +705,19 @@ public sealed class MultiCoreGridControl : Control
                     }
                 }
 
-                // Pass 1: Cell canvas backgrounds + batched interior gridlines in a single SKPath (zero per-cell Save/Clip/Restore!)
+                // Single pass over all N cores: batch backgrounds, gridlines, fills, strokes,
+                // kernel overlays, and cell borders into shared SKPaths (~6 Skia draw calls total).
+                resources.BackgroundPath.Rewind();
                 resources.GridPath.Rewind();
+                resources.FillPath.Rewind();
+                resources.LinePath.Rewind();
+                resources.KernelFillPath.Rewind();
+                resources.KernelLinePath.Rewind();
+                resources.BorderPath.Rewind();
+
+                bool hasPrimaryPaths = false;
+                bool hasKernelPaths = false;
+
                 for (var i = 0; i < count; i++)
                 {
                     var row = i / cols;
@@ -711,14 +730,16 @@ public sealed class MultiCoreGridControl : Control
                     var tileW = MathF.Max(1f, right - left);
                     var tileH = MathF.Max(1f, bottom - top);
 
-                    var cellRect = new SKRect(left - halfPxX, top - halfPxY, right + halfPxX, bottom + halfPxY);
-                    canvas.DrawRect(cellRect, resources.BackgroundPaint);
+                    resources.BackgroundPath.AddRect(new SKRect(left - halfPxX, top - halfPxY, right + halfPxX, bottom + halfPxY));
+                    resources.BorderPath.AddRect(new SKRect(left, top, left + tileW, top + tileH));
+
+                    var series = seriesList[i];
+                    var capacity = series.Capacity;
+                    resources.EnsureScratchCapacity(capacity);
+                    var sampleCount = series.CopyTo(resources.SampleScratch.AsSpan(0, capacity), out var tickIndex);
 
                     if (drawInteriorGrid)
                     {
-                        var series = seriesList[i];
-                        var capacity = series.Capacity;
-                        var tickIndex = series.TickIndex;
                         const int hDivs = 10;
                         int vDivs = Math.Clamp((int)MathF.Round(tileW / 42f), 4, 24);
                         for (var r = 1; r < hDivs; r++)
@@ -746,32 +767,8 @@ public sealed class MultiCoreGridControl : Control
                             }
                         }
                     }
-                }
 
-                if (drawInteriorGrid)
-                {
-                    canvas.DrawPath(resources.GridPath, resources.GridPaint);
-                }
-
-                // Pass 2: Series paths (clamped cleanly inside [left..right, top..bottom]), labels, and 1px cell borders
-                for (var i = 0; i < count; i++)
-                {
-                    var row = i / cols;
-                    var col = i % cols;
-
-                    var left = SkiaChartPrimitives.SnapCenter(col * (cellW + spacing), scaleX, invScaleX, transX);
-                    var top = SkiaChartPrimitives.SnapCenter(row * (cellH + spacing), scaleY, invScaleY, transY);
-                    var right = SkiaChartPrimitives.SnapCenter((col * (cellW + spacing)) + cellW - invScaleX, scaleX, invScaleX, transX);
-                    var bottom = SkiaChartPrimitives.SnapCenter((row * (cellH + spacing)) + cellH - invScaleY, scaleY, invScaleY, transY);
-                    var tileW = MathF.Max(1f, right - left);
-                    var tileH = MathF.Max(1f, bottom - top);
-
-                    var series = seriesList[i];
-                    var capacity = series.Capacity;
-                    resources.EnsureScratchCapacity(capacity);
-                    var sampleCount = series.CopyTo(resources.SampleScratch.AsSpan(0, capacity), out _);
-
-                    // Primary utilization area & line (all coords clamped to [left..right, top..bottom])
+                    // Primary utilization area & line (strictly disjoint per cell, batched without rewind)
                     if (sampleCount > 0 && SkiaChartPrimitives.BuildSeriesPaths(
                         resources.SampleScratch.AsSpan(0, sampleCount),
                         capacity,
@@ -783,10 +780,10 @@ public sealed class MultiCoreGridControl : Control
                         effectiveMax,
                         resources.LinePath,
                         resources.FillPath,
-                        buildFill: true))
+                        buildFill: true,
+                        rewind: false))
                     {
-                        canvas.DrawPath(resources.FillPath, resources.FillPaint);
-                        canvas.DrawPath(resources.LinePath, resources.StrokePaint);
+                        hasPrimaryPaths = true;
                     }
 
                     // Optional kernel times overlay (only when per-core kernel telemetry exists)
@@ -809,23 +806,53 @@ public sealed class MultiCoreGridControl : Control
                             effectiveMax,
                             resources.KernelLinePath,
                             resources.KernelFillPath,
-                            buildFill: true))
+                            buildFill: true,
+                            rewind: false))
                         {
-                            canvas.DrawPath(resources.KernelFillPath, resources.KernelFillPaint);
-                            canvas.DrawPath(resources.KernelLinePath, resources.KernelStrokePaint);
+                            hasKernelPaths = true;
                         }
                     }
+                }
 
-                    // Subtle core corner label (e.g. "CPU 0", "P0", "E4")
-                    if (drawLabels)
+                // Draw batched layers in exact Win11 z-order: Background -> Grid -> Primary -> Kernel -> Labels -> Border
+                canvas.DrawPath(resources.BackgroundPath, resources.BackgroundPaint);
+
+                if (drawInteriorGrid)
+                {
+                    canvas.DrawPath(resources.GridPath, resources.GridPaint);
+                }
+
+                if (hasPrimaryPaths)
+                {
+                    canvas.DrawPath(resources.FillPath, resources.FillPaint);
+                    canvas.DrawPath(resources.LinePath, resources.StrokePaint);
+                }
+
+                if (hasKernelPaths)
+                {
+                    canvas.DrawPath(resources.KernelFillPath, resources.KernelFillPaint);
+                    canvas.DrawPath(resources.KernelLinePath, resources.KernelStrokePaint);
+                }
+
+                if (drawLabels)
+                {
+                    for (var i = 0; i < count; i++)
                     {
+                        var row = i / cols;
+                        var col = i % cols;
+
+                        var left = SkiaChartPrimitives.SnapCenter(col * (cellW + spacing), scaleX, invScaleX, transX);
+                        var top = SkiaChartPrimitives.SnapCenter(row * (cellH + spacing), scaleY, invScaleY, transY);
+                        var right = SkiaChartPrimitives.SnapCenter((col * (cellW + spacing)) + cellW - invScaleX, scaleX, invScaleX, transX);
+
+                        var series = seriesList[i];
                         var label = GetCoreLabel(series, i);
                         var textY = top + 3f - labelMetrics.Ascent;
                         canvas.DrawText(label, left + 4f, textY, resources.LabelFont, resources.LabelPaint);
 
-                        if (drawPercentText && sampleCount > 0)
+                        if (drawPercentText)
                         {
-                            var latest = resources.SampleScratch[sampleCount - 1];
+                            var latest = series.Latest;
                             if (float.IsFinite(latest))
                             {
                                 var pctText = GetPercentLabel(latest);
@@ -834,12 +861,12 @@ public sealed class MultiCoreGridControl : Control
                             }
                         }
                     }
-
-                    // Crisp 1px physical-pixel-snapped neutral gray border (#757575, uniform 1px matching Win11)
-                    resources.BorderPaint.Color = borderSk;
-                    resources.BorderPaint.StrokeWidth = onePx;
-                    canvas.DrawRect(left, top, tileW, tileH, resources.BorderPaint);
                 }
+
+                // Crisp 1px physical-pixel-snapped neutral gray borders (#757575)
+                resources.BorderPaint.Color = borderSk;
+                resources.BorderPaint.StrokeWidth = onePx;
+                canvas.DrawPath(resources.BorderPath, resources.BorderPaint);
             }
         }
 
@@ -876,7 +903,6 @@ public sealed class MultiCoreGridControl : Control
             var linePen = new ImmutablePen(strokeBrush, count > 32 ? 1.0 : 1.25);
             var kernelPen = new ImmutablePen(strokeBrush, 1.0);
             var borderPen = new ImmutablePen(borderBrush, 1.0);
-            var hoverBorderPen = new ImmutablePen(borderBrush, 2.0);
             var effectiveMax = Math.Max(1e-6, renderParams.MaxValue);
             var drawInteriorGrid = renderParams.ShowGrid && cellW >= 44.0 && cellH >= 32.0;
 

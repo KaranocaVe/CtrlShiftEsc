@@ -26,6 +26,7 @@ public sealed partial class StartupAppRowViewModel : ObservableObject
     [ObservableProperty] private string _impactText = string.Empty;
     [ObservableProperty] private string _sourceText = string.Empty;
     [ObservableProperty] private string _commandText = string.Empty;
+    [ObservableProperty] private string? _tooltipText;
     [ObservableProperty] private bool _enabled;
     [ObservableProperty] private bool _canToggle;
     [ObservableProperty] private string? _toggleDisabledTooltip;
@@ -64,7 +65,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScroll
         _host = host;
     }
 
-    public ObservableCollection<StartupAppRowViewModel> Rows { get; } = [];
+    public ObservableCollection<StartupAppRowViewModel> Rows { get; } = new BulkObservableCollection<StartupAppRowViewModel>();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
@@ -142,7 +143,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScroll
                 continue;
             }
 
-            if (updatedPaths is not null && !updatedPaths.Contains(path))
+            if (updatedPaths is not null && !NativeIconProvider.MatchesUpdatedBatch(path, updatedPaths))
             {
                 continue;
             }
@@ -347,6 +348,7 @@ public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScroll
             row.ImpactText = PlatformFormatter.FormatStartupImpact(item.Impact);
             row.SourceText = item.Source;
             row.CommandText = item.Command;
+            row.TooltipText = BuildRowTooltip(loc, item.Source, item.Command);
             row.AppIcon = NativeIconProvider.TryGetIcon(exePath);
             row.ToggleDisabledTooltip = item.CanToggle
                 ? null
@@ -665,6 +667,26 @@ public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScroll
 
         int space = trimmed.IndexOf(' ');
         return space > 0 ? trimmed[..space] : trimmed;
+    }
+
+    private static string? BuildRowTooltip(LocalizationService loc, string source, string command)
+    {
+        bool hasSource = !string.IsNullOrWhiteSpace(source);
+        bool hasCommand = !string.IsNullOrWhiteSpace(command);
+        if (!hasSource && !hasCommand)
+        {
+            return null;
+        }
+
+        string sourceLine = hasSource
+            ? $"{loc.GetString("Str.Col.StartupType", "Startup type")}: {source}"
+            : string.Empty;
+        if (hasSource && hasCommand)
+        {
+            return $"{sourceLine}\n{command}";
+        }
+
+        return hasSource ? sourceLine : command;
     }
 
     private void NotifySortProperties()

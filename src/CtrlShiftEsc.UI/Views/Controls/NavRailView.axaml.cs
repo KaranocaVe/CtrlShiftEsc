@@ -33,6 +33,7 @@ public partial class NavRailView : UserControl
     private double? _lastPillY;
     private double _lastRailHeight;
     private bool _hasInitialPlacement;
+    private bool _isSubscribedLayoutUpdated;
 
     public NavRailView()
     {
@@ -45,7 +46,7 @@ public partial class NavRailView : UserControl
         DataContextChanged += OnDataContextChanged;
         SizeChanged += OnRailSizeChanged;
         NavScrollViewer.ScrollChanged += (_, _) => SnapPillToSelected(animate: false);
-        NavItemsControl.LayoutUpdated += OnNavLayoutUpdated;
+        EnsureLayoutUpdatedSubscription();
     }
 
     public bool ShowLabels
@@ -75,14 +76,34 @@ public partial class NavRailView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _hasInitialPlacement = false;
+        EnsureLayoutUpdatedSubscription();
         _lastRailHeight = Bounds.Height;
         Dispatcher.UIThread.Post(() => SnapPillToSelected(animate: false), DispatcherPriority.Loaded);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        StopLayoutUpdatedSubscription();
         _pillAnimator.Cancel();
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void EnsureLayoutUpdatedSubscription()
+    {
+        if (!_isSubscribedLayoutUpdated)
+        {
+            NavItemsControl.LayoutUpdated += OnNavLayoutUpdated;
+            _isSubscribedLayoutUpdated = true;
+        }
+    }
+
+    private void StopLayoutUpdatedSubscription()
+    {
+        if (_isSubscribedLayoutUpdated)
+        {
+            NavItemsControl.LayoutUpdated -= OnNavLayoutUpdated;
+            _isSubscribedLayoutUpdated = false;
+        }
     }
 
     private void OnRailSizeChanged(object? sender, SizeChangedEventArgs e)
@@ -109,6 +130,7 @@ public partial class NavRailView : UserControl
             _vm = vm;
             vm.PropertyChanged += OnVmPropertyChanged;
             _hasInitialPlacement = false;
+            EnsureLayoutUpdatedSubscription();
             SnapPillToSelected(animate: false);
         }
     }
@@ -176,6 +198,7 @@ public partial class NavRailView : UserControl
                 ActiveIndicatorPill.IsVisible = false;
                 _lastPillY = targetY;
                 _hasInitialPlacement = true;
+                StopLayoutUpdatedSubscription();
                 return;
             }
         }
@@ -192,6 +215,7 @@ public partial class NavRailView : UserControl
                 PillHostCanvas.Clip = null;
                 _lastPillY = targetY;
                 _hasInitialPlacement = true;
+                StopLayoutUpdatedSubscription();
                 RunConnectedPillAnimation(fromY, targetY, isSettings);
                 return;
             }
@@ -202,6 +226,7 @@ public partial class NavRailView : UserControl
         _pillScale.ScaleY = 1.0;
         _lastPillY = targetY;
         _hasInitialPlacement = true;
+        StopLayoutUpdatedSubscription();
         UpdatePillRegionClip(isSettings);
     }
 

@@ -181,8 +181,7 @@
                       Background="{Binding CpuTimeHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding CpuTimeText}"
                            Classes="metric"
                            Foreground="{Binding CpuTimeForegroundBrush}"
@@ -195,8 +194,7 @@
                       Background="{Binding NetworkHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding NetworkText}"
                            Classes="metric"
                            Foreground="{Binding NetworkForegroundBrush}"
@@ -209,8 +207,7 @@
                       Background="{Binding DiskIoHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding DiskText}"
                            Classes="metric"
                            Foreground="{Binding DiskIoForegroundBrush}"

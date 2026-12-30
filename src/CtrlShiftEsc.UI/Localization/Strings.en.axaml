@@ -466,4 +466,20 @@
   <sys:String x:Key="Str.Availability.CollectionFailed.Label">Collection failed</sys:String>
   <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">Collecting this metric failed due to an unexpected OS telemetry error.</sys:String>
 
+  <!-- Native Menu & About Dialog -->
+  <sys:String x:Key="Str.Menu.About">About Task Manager</sys:String>
+  <sys:String x:Key="Str.Menu.File">File</sys:String>
+  <sys:String x:Key="Str.Menu.View">View</sys:String>
+  <sys:String x:Key="Str.Menu.Window">Window</sys:String>
+  <sys:String x:Key="Str.Menu.Help">Help</sys:String>
+  <sys:String x:Key="Str.Menu.ShowWindow">Show Task Manager</sys:String>
+  <sys:String x:Key="Str.Menu.CloseWindow">Close Window</sys:String>
+  <sys:String x:Key="Str.Menu.Zoom">Zoom</sys:String>
+  <sys:String x:Key="Str.Menu.Quit">Quit Task Manager</sys:String>
+  <sys:String x:Key="Str.Menu.GitHubRepo">GitHub Repository</sys:String>
+  <sys:String x:Key="Str.About.Description">Cross-platform Windows 11 Task Manager clone powered by a native Rust telemetry engine and Avalonia Fluent 2.</sys:String>
+  <sys:String x:Key="Str.About.Platform">Platform</sys:String>
+  <sys:String x:Key="Str.About.Runtime">Runtime</sys:String>
+  <sys:String x:Key="Str.About.License">License</sys:String>
+
 </ResourceDictionary>

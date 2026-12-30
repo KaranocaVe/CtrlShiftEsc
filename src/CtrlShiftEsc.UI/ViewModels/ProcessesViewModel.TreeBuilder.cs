@@ -445,8 +445,14 @@ public sealed partial class ProcessesViewModel
         double parentRowHeight,
         double childRowHeight)
     {
-        string rowKey = $"proc:{proc.Pid}:{proc.StartTimeNs}";
-        ProcessRowViewModel row = GetOrCreateRow(rowKey, ProcessRowKind.Process);
+        var pidKey = (proc.Pid, proc.StartTimeNs);
+        if (!_singleProcessRowCache.TryGetValue(pidKey, out ProcessRowViewModel? row))
+        {
+            string rowKey = $"proc:{proc.Pid}:{proc.StartTimeNs}";
+            row = GetOrCreateRow(rowKey, ProcessRowKind.Process);
+            _singleProcessRowCache[pidKey] = row;
+        }
+
         row.Depth = depth;
         row.EffectiveRowHeight = depth >= 1 ? childRowHeight : parentRowHeight;
         row.Tier = proc.Tier;
@@ -521,16 +527,42 @@ public sealed partial class ProcessesViewModel
         HeatmapPaletteOption palette,
         bool isDark)
     {
+        int formatGen = (LocalizationService.Instance.IsZhUi ? 1 : 0)
+                        | (ShowMemoryAsPercent ? 2 : 0)
+                        | (ShowDiskAsPercent ? 4 : 0)
+                        | (ShowNetworkAsPercent ? 8 : 0)
+                        | (LocalizationService.Instance.ResolvedLanguageCode.GetHashCode(StringComparison.Ordinal) << 4);
+        if (row.CachedFormatGen != formatGen)
+        {
+            row.CachedFormatGen = formatGen;
+            row.CachedCpuTenths = int.MinValue;
+            row.CachedMemTenthsMb = long.MinValue;
+            row.CachedMemPctTenths = int.MinValue;
+            row.CachedDiskTenths = long.MinValue;
+            row.CachedNetTenths = long.MinValue;
+            row.CachedGpuTenths = int.MinValue;
+        }
+
         // CPU
         if (!cpu.IsAvailable)
         {
-            row.CpuText = MetricFormatter.UnavailableDash;
-            row.CpuTooltip = MetricFormatter.FormatAvailabilityTooltip(cpu.Availability);
+            int availCode = -(int)cpu.Availability - 1;
+            if (row.CachedCpuTenths != availCode)
+            {
+                row.CachedCpuTenths = availCode;
+                row.CpuText = MetricFormatter.UnavailableDash;
+                row.CpuTooltip = MetricFormatter.FormatAvailabilityTooltip(cpu.Availability);
+            }
         }
         else
         {
-            row.CpuText = ProcessMetricsFormatter.FormatZeroAwarePercent(cpu.Value);
-            row.CpuTooltip = null;
+            int cpuTenths = double.IsFinite(cpu.Value) ? (int)Math.Round(cpu.Value * 10.0) : -999;
+            if (row.CachedCpuTenths != cpuTenths)
+            {
+                row.CachedCpuTenths = cpuTenths;
+                row.CpuText = ProcessMetricsFormatter.FormatZeroAwarePercent(cpu.Value);
+                row.CpuTooltip = null;
+            }
         }
 
         row.SortCpu = cpu.IsAvailable ? cpu.Value : -1;
@@ -542,18 +574,46 @@ public sealed partial class ProcessesViewModel
         double memPct = memory.IsAvailable ? (memory.Value * 100.0) / totalRam : 0;
         if (!memory.IsAvailable)
         {
-            row.MemoryText = MetricFormatter.UnavailableDash;
-            row.MemoryTooltip = MetricFormatter.FormatAvailabilityTooltip(memory.Availability);
+            long availCode = -(long)memory.Availability - 1;
+            if (row.CachedMemTenthsMb != availCode)
+            {
+                row.CachedMemTenthsMb = availCode;
+                row.CachedMemPctTenths = int.MinValue;
+                row.MemoryText = MetricFormatter.UnavailableDash;
+                row.MemoryTooltip = MetricFormatter.FormatAvailabilityTooltip(memory.Availability);
+            }
         }
         else if (ShowMemoryAsPercent)
         {
-            row.MemoryText = ProcessMetricsFormatter.FormatZeroAwarePercent(memPct);
-            row.MemoryTooltip = MetricFormatter.FormatBytes(memory.Value);
+            int pctTenths = (int)Math.Round(memPct * 10.0);
+            long memTenthsMb = (long)Math.Round((memory.Value / (1024.0 * 1024.0)) * 10.0);
+            if (row.CachedMemPctTenths != pctTenths)
+            {
+                row.CachedMemPctTenths = pctTenths;
+                row.MemoryText = ProcessMetricsFormatter.FormatZeroAwarePercent(memPct);
+            }
+
+            if (row.CachedMemTenthsMb != memTenthsMb)
+            {
+                row.CachedMemTenthsMb = memTenthsMb;
+                row.MemoryTooltip = MetricFormatter.FormatBytes(memory.Value);
+            }
         }
         else
         {
-            row.MemoryText = ProcessMetricsFormatter.FormatMemoryMb(memory.Value);
-            row.MemoryTooltip = $"{MetricFormatter.FormatPercent(memPct, decimals: 1)} of system memory";
+            long memTenthsMb = (long)Math.Round((memory.Value / (1024.0 * 1024.0)) * 10.0);
+            int pctTenths = (int)Math.Round(memPct * 10.0);
+            if (row.CachedMemTenthsMb != memTenthsMb)
+            {
+                row.CachedMemTenthsMb = memTenthsMb;
+                row.MemoryText = ProcessMetricsFormatter.FormatMemoryMb(memory.Value);
+            }
+
+            if (row.CachedMemPctTenths != pctTenths)
+            {
+                row.CachedMemPctTenths = pctTenths;
+                row.MemoryTooltip = $"{MetricFormatter.FormatPercent(memPct, decimals: 1)} of system memory";
+            }
         }
 
         row.SortMemoryBytes = memory.IsAvailable ? memory.Value : -1;
@@ -564,19 +624,36 @@ public sealed partial class ProcessesViewModel
         // Disk
         if (!diskBytesPerSec.IsAvailable)
         {
-            row.DiskText = MetricFormatter.UnavailableDash;
-            row.DiskTooltip = MetricFormatter.FormatAvailabilityTooltip(diskBytesPerSec.Availability);
+            long availCode = -(long)diskBytesPerSec.Availability - 1;
+            if (row.CachedDiskTenths != availCode)
+            {
+                row.CachedDiskTenths = availCode;
+                row.DiskText = MetricFormatter.UnavailableDash;
+                row.DiskTooltip = MetricFormatter.FormatAvailabilityTooltip(diskBytesPerSec.Availability);
+            }
         }
         else if (ShowDiskAsPercent)
         {
             double diskPct = Math.Min(100.0, (diskBytesPerSec.Value / (500.0 * 1024 * 1024)) * 100.0);
-            row.DiskText = ProcessMetricsFormatter.FormatZeroAwarePercent(diskPct);
-            row.DiskTooltip = MetricFormatter.FormatRateBytesPerSec(diskBytesPerSec.Value);
+            long diskQ = (long)Math.Round(diskPct * 10.0);
+            if (row.CachedDiskTenths != diskQ)
+            {
+                row.CachedDiskTenths = diskQ;
+                row.DiskText = ProcessMetricsFormatter.FormatZeroAwarePercent(diskPct);
+                row.DiskTooltip = MetricFormatter.FormatRateBytesPerSec(diskBytesPerSec.Value);
+            }
         }
         else
         {
-            row.DiskText = ProcessMetricsFormatter.FormatDiskMbPerSec(diskBytesPerSec.Value);
-            row.DiskTooltip = null;
+            long diskTenths = double.IsFinite(diskBytesPerSec.Value)
+                ? (long)Math.Round((diskBytesPerSec.Value / (1024.0 * 1024.0)) * 10.0)
+                : -999;
+            if (row.CachedDiskTenths != diskTenths)
+            {
+                row.CachedDiskTenths = diskTenths;
+                row.DiskText = ProcessMetricsFormatter.FormatDiskMbPerSec(diskBytesPerSec.Value);
+                row.DiskTooltip = null;
+            }
         }
 
         row.SortDiskBytesPerSec = diskBytesPerSec.IsAvailable ? diskBytesPerSec.Value : -1;
@@ -587,19 +664,36 @@ public sealed partial class ProcessesViewModel
         // Network
         if (!netBytesPerSec.IsAvailable)
         {
-            row.NetworkText = MetricFormatter.UnavailableDash;
-            row.NetworkTooltip = MetricFormatter.FormatAvailabilityTooltip(netBytesPerSec.Availability);
+            long availCode = -(long)netBytesPerSec.Availability - 1;
+            if (row.CachedNetTenths != availCode)
+            {
+                row.CachedNetTenths = availCode;
+                row.NetworkText = MetricFormatter.UnavailableDash;
+                row.NetworkTooltip = MetricFormatter.FormatAvailabilityTooltip(netBytesPerSec.Availability);
+            }
         }
         else if (ShowNetworkAsPercent)
         {
             double netPct = Math.Min(100.0, ((netBytesPerSec.Value * 8.0) / 1_000_000_000.0) * 100.0);
-            row.NetworkText = ProcessMetricsFormatter.FormatZeroAwarePercent(netPct);
-            row.NetworkTooltip = MetricFormatter.FormatBitsPerSec(netBytesPerSec.Value * 8.0);
+            long netQ = (long)Math.Round(netPct * 10.0);
+            if (row.CachedNetTenths != netQ)
+            {
+                row.CachedNetTenths = netQ;
+                row.NetworkText = ProcessMetricsFormatter.FormatZeroAwarePercent(netPct);
+                row.NetworkTooltip = MetricFormatter.FormatBitsPerSec(netBytesPerSec.Value * 8.0);
+            }
         }
         else
         {
-            row.NetworkText = ProcessMetricsFormatter.FormatNetMbps(netBytesPerSec.Value);
-            row.NetworkTooltip = null;
+            long netTenths = double.IsFinite(netBytesPerSec.Value)
+                ? (long)Math.Round(((netBytesPerSec.Value * 8.0) / 1_000_000.0) * 10.0)
+                : -999;
+            if (row.CachedNetTenths != netTenths)
+            {
+                row.CachedNetTenths = netTenths;
+                row.NetworkText = ProcessMetricsFormatter.FormatNetMbps(netBytesPerSec.Value);
+                row.NetworkTooltip = null;
+            }
         }
 
         row.SortNetworkBytesPerSec = netBytesPerSec.IsAvailable ? netBytesPerSec.Value : -1;
@@ -690,7 +784,10 @@ public sealed partial class ProcessesViewModel
             {
                 if (!desiredSet.Contains(key) && !_expandedKeys.Contains(key))
                 {
-                    _rowCache.Remove(key);
+                    if (_rowCache.Remove(key, out ProcessRowViewModel? removed) && removed.Kind == ProcessRowKind.Process)
+                    {
+                        _singleProcessRowCache.Remove((removed.Pid, removed.StartTimeNs));
+                    }
                 }
             }
         }

@@ -1,7 +1,10 @@
+using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Xml.Linq;
+using Avalonia;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using SkiaSharp;
 
 namespace CtrlShiftEsc.UI.Helpers;
@@ -548,20 +551,25 @@ public static partial class NativeIconProvider
                 foreach (string suffix in preferredSuffixes)
                 {
                     string candidate = Path.Combine(assetDir, $"{stem}{suffix}{ext}");
-                    if (File.Exists(candidate) && IsVisibleOnCurrentTheme(candidate))
+                    if (File.Exists(candidate) && TryDecodeThemeVisibleBitmap(candidate) is { } bmp)
                     {
-                        using FileStream fs = File.OpenRead(candidate);
-                        return new Bitmap(fs);
+                        return bmp;
                     }
                 }
 
-                string? anyMatch = Directory.EnumerateFiles(assetDir, $"{stem}*{ext}")
-                    .Where(f => !Path.GetFileName(f).Contains("contrast-", StringComparison.OrdinalIgnoreCase))
-                    .FirstOrDefault(f => Path.GetFileName(f).Contains("unplated", StringComparison.OrdinalIgnoreCase) && IsVisibleOnCurrentTheme(f));
-                if (anyMatch is not null)
+                foreach (string f in Directory.EnumerateFiles(assetDir, $"{stem}*{ext}"))
                 {
-                    using FileStream fs = File.OpenRead(anyMatch);
-                    return new Bitmap(fs);
+                    string fileName = Path.GetFileName(f);
+                    if (fileName.Contains("contrast-", StringComparison.OrdinalIgnoreCase) ||
+                        !fileName.Contains("unplated", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (TryDecodeThemeVisibleBitmap(f) is { } bmp)
+                    {
+                        return bmp;
+                    }
                 }
             }
         }
@@ -574,52 +582,116 @@ public static partial class NativeIconProvider
     }
 
     /// <summary>
-    /// Rejects pure-white unplated UWP monochrome assets (e.g. Windows Suggestions / Toast hosts) when
-    /// running in Light theme so they never render as invisible white-on-white holes in process lists.
+    /// Decodes a packaged UWP PNG icon in a single pass and rejects pure-white unplated monochrome
+    /// assets (e.g. Windows Suggestions / Toast hosts) in Light theme without double-decoding.
     /// </summary>
-    private static bool IsVisibleOnCurrentTheme(string imagePath)
+    private static Bitmap? TryDecodeThemeVisibleBitmap(string imagePath)
     {
         if (_preferDarkTheme)
         {
-            return true;
+            using FileStream fs = File.OpenRead(imagePath);
+            return new Bitmap(fs);
         }
 
         try
         {
-            using SKBitmap? bmp = SKBitmap.Decode(imagePath);
-            if (bmp is null || bmp.Width <= 0 || bmp.Height <= 0)
+            using SKBitmap? raw = SKBitmap.Decode(imagePath);
+            if (raw is null || raw.Width <= 0 || raw.Height <= 0)
             {
-                return false;
+                return null;
             }
 
-            int opaqueCount = 0;
-            int minLuma = 255;
-            for (int y = 0; y < bmp.Height; y++)
+            // Ensure BGRA8888 layout so we can inspect pixels directly with zero per-pixel P/Invoke
+            // AND copy directly into a WriteableBitmap without decoding the PNG a second time.
+            SKBitmap? converted = null;
+            SKBitmap bgra = raw;
+            if (raw.ColorType != SKColorType.Bgra8888)
             {
-                for (int x = 0; x < bmp.Width; x++)
+                converted = new SKBitmap(raw.Width, raw.Height, SKColorType.Bgra8888, raw.AlphaType);
+                if (!raw.CopyTo(converted, SKColorType.Bgra8888))
                 {
-                    SKColor c = bmp.GetPixel(x, y);
-                    if (c.Alpha >= 32)
+                    converted.Dispose();
+                    using FileStream fs = File.OpenRead(imagePath);
+                    return new Bitmap(fs);
+                }
+
+                bgra = converted;
+            }
+
+            try
+            {
+                ReadOnlySpan<byte> bytes = bgra.GetPixelSpan();
+                bool visible = false;
+                for (int i = 0; i + 3 < bytes.Length; i += 4)
+                {
+                    byte a = bytes[i + 3];
+                    if (a >= 32)
                     {
-                        opaqueCount++;
-                        int luma = ((c.Red * 299) + (c.Green * 587) + (c.Blue * 114)) / 1000;
-                        if (luma < minLuma)
+                        int b = bytes[i];
+                        int g = bytes[i + 1];
+                        int r = bytes[i + 2];
+                        // For premultiplied pixels, scale RGB back up to straight luma before thresholding
+                        if (bgra.AlphaType == SKAlphaType.Premul && a < 255)
                         {
-                            minLuma = luma;
-                            if (minLuma <= 228)
-                            {
-                                return true;
-                            }
+                            r = Math.Min(255, (r * 255) / a);
+                            g = Math.Min(255, (g * 255) / a);
+                            b = Math.Min(255, (b * 255) / a);
+                        }
+
+                        int luma = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+                        if (luma <= 228)
+                        {
+                            visible = true;
+                            break;
                         }
                     }
                 }
-            }
 
-            return opaqueCount > 0 && minLuma <= 228;
+                if (!visible)
+                {
+                    return null;
+                }
+
+                AlphaFormat alphaFmt = bgra.AlphaType == SKAlphaType.Premul
+                    ? AlphaFormat.Premul
+                    : AlphaFormat.Unpremul;
+                var wb = new WriteableBitmap(
+                    new PixelSize(bgra.Width, bgra.Height),
+                    new Vector(96, 96),
+                    PixelFormat.Bgra8888,
+                    alphaFmt);
+                using (ILockedFramebuffer fb = wb.Lock())
+                {
+                    int srcStride = bgra.RowBytes;
+                    int copyRowBytes = Math.Min(srcStride, fb.RowBytes);
+                    nint srcPtr = bgra.GetPixels();
+                    nint dstPtr = fb.Address;
+                    byte[] rowBuf = ArrayPool<byte>.Shared.Rent(copyRowBytes);
+                    try
+                    {
+                        for (int y = 0; y < bgra.Height; y++)
+                        {
+                            Marshal.Copy(srcPtr + (y * srcStride), rowBuf, 0, copyRowBytes);
+                            Marshal.Copy(rowBuf, 0, dstPtr + (y * fb.RowBytes), copyRowBytes);
+                        }
+                    }
+                    finally
+                    {
+                        ArrayPool<byte>.Shared.Return(rowBuf);
+                    }
+                }
+
+                return wb;
+            }
+            finally
+            {
+                converted?.Dispose();
+            }
         }
         catch
         {
-            return true;
+            using FileStream fs = File.OpenRead(imagePath);
+            return new Bitmap(fs);
         }
     }
 }

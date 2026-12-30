@@ -731,7 +731,6 @@
                             BackgroundSizing="OuterBorderEdge"
                             BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                             BorderThickness="0,0,1,0"
-                            ClipToBounds="True"
                             ToolTip.Tip="{Binding CpuTooltip}">
                       <TextBlock Text="{Binding CpuText}"
                                  Classes="metric"
@@ -749,7 +748,6 @@
                             BackgroundSizing="OuterBorderEdge"
                             BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                             BorderThickness="0,0,1,0"
-                            ClipToBounds="True"
                             ToolTip.Tip="{Binding MemoryTooltip}">
                       <TextBlock Text="{Binding MemoryText}"
                                  Classes="metric"
@@ -767,7 +765,6 @@
                             BackgroundSizing="OuterBorderEdge"
                             BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                             BorderThickness="0,0,1,0"
-                            ClipToBounds="True"
                             ToolTip.Tip="{Binding DiskTooltip}">
                       <TextBlock Text="{Binding DiskText}"
                                  Classes="metric"
@@ -785,7 +782,6 @@
                             BackgroundSizing="OuterBorderEdge"
                             BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                             BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).NetworkCellBorderThickness}"
-                            ClipToBounds="True"
                             ToolTip.Tip="{Binding NetworkTooltip}">
                       <TextBlock Text="{Binding NetworkText}"
                                  Classes="metric"
@@ -803,7 +799,6 @@
                             BackgroundSizing="OuterBorderEdge"
                             BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                             BorderThickness="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).GpuCellBorderThickness}"
-                            ClipToBounds="True"
                             ToolTip.Tip="{Binding GpuTooltip}">
                       <TextBlock Text="{Binding GpuText}"
                                  Classes="metric"
@@ -818,8 +813,7 @@
                             Width="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).PowerColWidth}"
                             IsVisible="{Binding $parent[UserControl].((vm:ProcessesViewModel)DataContext).ShowPowerColumn}"
                             Padding="6,0"
-                            BorderThickness="0"
-                            ClipToBounds="True">
+                            BorderThickness="0">
                       <TextBlock Text="{Binding PowerUsageText}"
                                  Classes="metric"
                                  TextTrimming="CharacterEllipsis" />

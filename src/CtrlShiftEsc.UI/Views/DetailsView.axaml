@@ -13,10 +13,21 @@
       <Setter Property="Margin" Value="0,21,0,0" />
     </Style>
     <Style Selector="Border.detail-cell">
+      <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsBodyDividerBrush}" />
       <Setter Property="BorderThickness" Value="{DynamicResource CseHairlineRightThickness}" />
     </Style>
     <Style Selector="Border.detail-cell.last-col">
       <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ListBox#DetailsListBox TextBlock.detail-text">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="LineHeight" Value="16" />
+      <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox#DetailsListBox TextBlock.metric">
+      <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
     </Style>
   </UserControl.Styles>
 
@@ -411,7 +422,6 @@
                       Classes="detail-cell"
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsNameLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).NameColWidth, FallbackValue=145}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
                       Padding="4,0,2,0"
                       ClipToBounds="True">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="3">
@@ -432,12 +442,7 @@
                   </Panel>
                   <TextBlock Grid.Column="1"
                              Text="{Binding Name}"
-                             FontFamily="{DynamicResource CseUiFontFamily}"
-                             FontSize="12"
-                             FontWeight="Normal"
-                             LineHeight="16"
-                             Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                             VerticalAlignment="Center"
+                             Classes="detail-text"
                              TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding Name}" />
                 </Grid>
@@ -448,10 +453,8 @@
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsPidLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).PidColWidth, FallbackValue=52}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowPidColumn, FallbackValue=True}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
-                <TextBlock Text="{Binding PidText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+                      Padding="4,0,4,0">
+                <TextBlock Text="{Binding PidText}" Classes="metric" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Status -->
               <Border Grid.Column="2"
@@ -459,16 +462,9 @@
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsStatusLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).StatusColWidth, FallbackValue=90}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowStatusColumn, FallbackValue=True}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
+                      Padding="4,0,4,0">
                 <TextBlock Text="{Binding StatusText}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           LineHeight="16"
-                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                           VerticalAlignment="Center"
+                           Classes="detail-text"
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- User name -->
@@ -477,16 +473,9 @@
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsUserLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).UserColWidth, FallbackValue=92}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowUserColumn, FallbackValue=True}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
+                      Padding="4,0,4,0">
                 <TextBlock Text="{Binding UserName}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           LineHeight="16"
-                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                           VerticalAlignment="Center"
+                           Classes="detail-text"
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- CPU -->
@@ -495,10 +484,8 @@
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsCpuLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).CpuColWidth, FallbackValue=42}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowCpuColumn, FallbackValue=True}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
-                <TextBlock Text="{Binding CpuText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                      Padding="4,0,4,0">
+                <TextBlock Text="{Binding CpuText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Memory -->
               <Border Grid.Column="5"
@@ -506,10 +493,8 @@
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsMemoryLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).MemoryColWidth, FallbackValue=124}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowMemoryColumn, FallbackValue=True}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
-                <TextBlock Text="{Binding MemoryText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                      Padding="4,0,4,0">
+                <TextBlock Text="{Binding MemoryText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Threads -->
               <Border Grid.Column="6"
@@ -517,10 +502,8 @@
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsThreadsLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ThreadsColWidth, FallbackValue=58}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowThreadsColumn, FallbackValue=False}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
-                <TextBlock Text="{Binding ThreadsText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                      Padding="4,0,4,0">
+                <TextBlock Text="{Binding ThreadsText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Handles / File descriptors -->
               <Border Grid.Column="7"
@@ -528,11 +511,9 @@
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsHandlesLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).HandlesColWidth, FallbackValue=68}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowHandlesColumn, FallbackValue=False}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
                       Padding="4,0,4,0"
-                      ClipToBounds="True"
                       ToolTip.Tip="{Binding HandlesTooltip}">
-                <TextBlock Text="{Binding HandlesText}" Classes="metric" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding HandlesText}" Classes="metric" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Base priority -->
               <Border Grid.Column="8"
@@ -540,16 +521,9 @@
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsPriorityLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).PriorityColWidth, FallbackValue=78}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowPriorityColumn, FallbackValue=False}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
+                      Padding="4,0,4,0">
                 <TextBlock Text="{Binding PriorityText}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           LineHeight="16"
-                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                           VerticalAlignment="Center"
+                           Classes="detail-text"
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Architecture -->
@@ -558,16 +532,9 @@
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsArchLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ArchColWidth, FallbackValue=82}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowArchColumn, FallbackValue=True}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
+                      Padding="4,0,4,0">
                 <TextBlock Text="{Binding ArchText}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           LineHeight="16"
-                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                           VerticalAlignment="Center"
+                           Classes="detail-text"
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- UAC virtualization (Windows-only) -->
@@ -576,33 +543,19 @@
                       Classes.last-col="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).IsUacLastColumn, FallbackValue=False}"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).UacColWidth, FallbackValue=88}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowUacColumn, FallbackValue=False}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
+                      Padding="4,0,4,0">
                 <TextBlock Text="{Binding UacText}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           LineHeight="16"
-                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                           VerticalAlignment="Center"
+                           Classes="detail-text"
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Description -->
               <Border Grid.Column="11"
                       Width="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).DescriptionColWidth, FallbackValue=160}"
                       IsVisible="{Binding $parent[UserControl].((vm:DetailsViewModel)DataContext).ShowDescriptionColumn, FallbackValue=True}"
-                      BorderBrush="{DynamicResource CseDetailsBodyDividerBrush}"
                       BorderThickness="0"
-                      Padding="4,0,4,0"
-                      ClipToBounds="True">
+                      Padding="4,0,4,0">
                 <TextBlock Text="{Binding Description}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           LineHeight="16"
-                           Foreground="{DynamicResource CseDetailsHeaderTextBrush}"
-                           VerticalAlignment="Center"
+                           Classes="detail-text"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding DescriptionTooltip}" />
               </Border>

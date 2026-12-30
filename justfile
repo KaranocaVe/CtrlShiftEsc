@@ -230,11 +230,11 @@ verify-version tag:
 publish version rid=default_rid out_dir="":
     {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} --self-contained true -p:PublishSingleFile=false -p:PublishReadyToRun=true -p:PublishTrimmed=true -p:TrimMode=partial -p:Version={{ version }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
 
-# Publish single-file, compressed, trimmed, ReadyToRun Windows .exe
+# Publish single-file, trimmed, ReadyToRun Windows .exe (uncompressed for OS mmap cold-start speed)
 [group('release')]
 [windows]
 publish version rid=default_rid out_dir="":
-    {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishReadyToRun=true -p:PublishTrimmed=true -p:TrimMode=partial -p:Version={{ version }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
+    {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -p:PublishTrimmed=true -p:TrimMode=partial -p:Version={{ version }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
 
 # Compile macOS Liquid Glass icon bundle (assets/icons/CtrlShiftEsc.icon) with Xcode actool
 [group('dev')]
@@ -292,6 +292,8 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     fi
     chmod +x "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
 
+    CF_BUNDLE_VER="${VERSION%%-*}"
+
     cat > "${APP_DIR}/Contents/Info.plist" <<EOF
     <?xml version="1.0" encoding="UTF-8"?>
     <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -329,11 +331,17 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
       <key>CFBundleShortVersionString</key>
       <string>${VERSION}</string>
       <key>CFBundleVersion</key>
-      <string>${VERSION}</string>
+      <string>${CF_BUNDLE_VER}</string>
+      <key>LSApplicationCategoryType</key>
+      <string>public.app-category.utilities</string>
       <key>LSMinimumSystemVersion</key>
       <string>13.0</string>
       <key>NSHighResolutionCapable</key>
       <true/>
+      <key>NSHumanReadableCopyright</key>
+      <string>Copyright © 2026 CtrlShiftEsc Contributors. MIT License.</string>
+      <key>NSPrincipalClass</key>
+      <string>NSApplication</string>
       <key>NSSupportsAutomaticGraphicsSwitching</key>
       <true/>
     </dict>
@@ -410,6 +418,7 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
                "${DEB_ROOT}/usr/lib/ctrlshiftesc" \
                "${DEB_ROOT}/usr/bin" \
                "${DEB_ROOT}/usr/share/applications" \
+               "${DEB_ROOT}/usr/share/metainfo" \
                "${DEB_ROOT}/usr/share/icons/hicolor/scalable/apps"
 
       cp -a "${PKG_DIR}/." "${DEB_ROOT}/usr/lib/ctrlshiftesc/"
@@ -421,13 +430,32 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
       cat > "${DEB_ROOT}/usr/share/applications/ctrlshiftesc.desktop" <<EOF
     [Desktop Entry]
     Name=CtrlShiftEsc
+    GenericName=Task Manager
+    GenericName[zh_CN]=任务管理器
     Comment=Cross-platform system monitor and task manager
+    Comment[zh_CN]=跨平台系统监视器与任务管理器
     Exec=/usr/bin/ctrlshiftesc
     Icon=ctrlshiftesc
     StartupWMClass=CtrlShiftEsc
+    StartupNotify=true
+    SingleMainWindow=true
     Terminal=false
     Type=Application
     Categories=System;Monitor;
+    Keywords=task;manager;process;monitor;cpu;memory;gpu;disk;network;system;performance;services;
+    EOF
+
+      cat > "${DEB_ROOT}/usr/share/metainfo/io.github.karanocave.ctrlshiftesc.metainfo.xml" <<EOF
+    <?xml version="1.0" encoding="UTF-8"?>
+    <component type="desktop-application">
+      <id>io.github.karanocave.ctrlshiftesc</id>
+      <name>CtrlShiftEsc</name>
+      <summary>Cross-platform Windows 11 Task Manager clone</summary>
+      <metadata_license>MIT</metadata_license>
+      <project_license>MIT</project_license>
+      <launchable type="desktop-id">ctrlshiftesc.desktop</launchable>
+      <url type="homepage">https://github.com/KaranocaVe/CtrlShiftEsc</url>
+    </component>
     EOF
 
       cat > "${DEB_ROOT}/DEBIAN/control" <<EOF

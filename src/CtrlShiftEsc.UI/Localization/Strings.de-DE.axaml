@@ -466,4 +466,20 @@
   <sys:String x:Key="Str.Availability.CollectionFailed.Label">Erfassung fehlgeschlagen</sys:String>
   <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">Die Erfassung dieser Metrik ist aufgrund eines unerwarteten Betriebssystem-Telemetriefehlers fehlgeschlagen.</sys:String>
 
+  <!-- Native Menu & About Dialog -->
+  <sys:String x:Key="Str.Menu.About">Über Task-Manager</sys:String>
+  <sys:String x:Key="Str.Menu.File">Datei</sys:String>
+  <sys:String x:Key="Str.Menu.View">Ansicht</sys:String>
+  <sys:String x:Key="Str.Menu.Window">Fenster</sys:String>
+  <sys:String x:Key="Str.Menu.Help">Hilfe</sys:String>
+  <sys:String x:Key="Str.Menu.ShowWindow">Task-Manager anzeigen</sys:String>
+  <sys:String x:Key="Str.Menu.CloseWindow">Fenster schließen</sys:String>
+  <sys:String x:Key="Str.Menu.Zoom">Zoomen</sys:String>
+  <sys:String x:Key="Str.Menu.Quit">Task-Manager beenden</sys:String>
+  <sys:String x:Key="Str.Menu.GitHubRepo">GitHub-Repository</sys:String>
+  <sys:String x:Key="Str.About.Description">Plattformübergreifender Windows 11 Task-Manager-Klon auf Basis einer nativen Rust-Telemetrie-Engine und Avalonia Fluent 2.</sys:String>
+  <sys:String x:Key="Str.About.Platform">Plattform</sys:String>
+  <sys:String x:Key="Str.About.Runtime">Laufzeit</sys:String>
+  <sys:String x:Key="Str.About.License">Lizenz</sys:String>
+
 </ResourceDictionary>

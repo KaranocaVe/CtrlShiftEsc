@@ -29,10 +29,13 @@ public static class TableScrollAnchorBehavior
     private sealed class AnchorState
     {
         public ITreeScrollAnchorSource? Source;
+        public ScrollViewer? CachedScrollViewer;
         public bool HasAnchor;
+        public bool IsExplicitAnchor;
         public object? AnchorItem;
         public object? FallbackNextItem;
         public object? FallbackPrevItem;
+        public int AnchorOldIndex;
         public double AnchorOldY;
         public double AnchorOldCumulativeY;
         public double AnchorOldOffsetY;
@@ -71,19 +74,37 @@ public static class TableScrollAnchorBehavior
         }
 
         listBox.DataContextChanged += (_, _) => BindSource(listBox.DataContext);
-        listBox.AttachedToVisualTree += (_, _) => BindSource(listBox.DataContext);
+        listBox.AttachedToVisualTree += (_, _) =>
+        {
+            state.CachedScrollViewer = null;
+            BindSource(listBox.DataContext);
+        };
         listBox.DetachedFromVisualTree += (_, _) =>
         {
             state.HasAnchor = false;
+            state.CachedScrollViewer = null;
             BindSource(null);
         };
 
         BindSource(listBox.DataContext);
     }
 
+    private static ScrollViewer? GetScrollViewer(ListBox listBox, AnchorState state)
+    {
+        if (state.CachedScrollViewer is { } cached && cached.IsAttachedToVisualTree())
+        {
+            return cached;
+        }
+
+        ScrollViewer? found = listBox.FindDescendantOfType<ScrollViewer>();
+        state.CachedScrollViewer = found;
+        return found;
+    }
+
     private static void CaptureAnchor(ListBox listBox, AnchorState state, object? explicitAnchorItem)
     {
         state.HasAnchor = false;
+        state.IsExplicitAnchor = false;
         state.AnchorItem = null;
         state.FallbackNextItem = null;
         state.FallbackPrevItem = null;
@@ -92,7 +113,7 @@ public static class TableScrollAnchorBehavior
             !listBox.IsVisible ||
             listBox.ItemsSource is not IList items ||
             items.Count == 0 ||
-            listBox.FindDescendantOfType<ScrollViewer>() is not { } sv)
+            GetScrollViewer(listBox, state) is not { } sv)
         {
             return;
         }
@@ -133,9 +154,11 @@ public static class TableScrollAnchorBehavior
         state.AnchorItem = items[anchorIdx];
         state.FallbackNextItem = anchorIdx + 1 < items.Count ? items[anchorIdx + 1] : null;
         state.FallbackPrevItem = anchorIdx - 1 >= 0 ? items[anchorIdx - 1] : null;
+        state.AnchorOldIndex = anchorIdx;
         state.AnchorOldY = anchorY;
         state.AnchorOldCumulativeY = ComputeCumulativeHeight(items, anchorIdx, source);
         state.AnchorOldOffsetY = sv.Offset.Y;
+        state.IsExplicitAnchor = explicitAnchorItem is not null;
         state.HasAnchor = true;
     }
 
@@ -147,6 +170,8 @@ public static class TableScrollAnchorBehavior
         }
 
         state.HasAnchor = false;
+        bool isExplicit = state.IsExplicitAnchor;
+        int oldIdx = state.AnchorOldIndex;
         object? anchorItem = state.AnchorItem;
         object? fallbackNext = state.FallbackNextItem;
         object? fallbackPrev = state.FallbackPrevItem;
@@ -158,12 +183,22 @@ public static class TableScrollAnchorBehavior
             !listBox.IsVisible ||
             listBox.ItemsSource is not IList items ||
             items.Count == 0 ||
-            listBox.FindDescendantOfType<ScrollViewer>() is not { } sv)
+            GetScrollViewer(listBox, state) is not { } sv)
         {
             return;
         }
 
-        int newIdx = anchorItem is not null ? FindReferenceIndex(items, anchorItem) : -1;
+        int newIdx = -1;
+        // O(1) fast path: check oldIdx first before linear scan.
+        if (anchorItem is not null && oldIdx >= 0 && oldIdx < items.Count && ReferenceEquals(items[oldIdx], anchorItem))
+        {
+            newIdx = oldIdx;
+        }
+        else if (anchorItem is not null)
+        {
+            newIdx = FindReferenceIndex(items, anchorItem);
+        }
+
         if (newIdx < 0 && fallbackNext is not null)
         {
             newIdx = FindReferenceIndex(items, fallbackNext);
@@ -179,13 +214,20 @@ public static class TableScrollAnchorBehavior
             return;
         }
 
-        // First flush layout so ScrollViewer.Extent reflects any newly inserted/removed rows.
-        listBox.UpdateLayout();
-
         double newCumulativeY = ComputeCumulativeHeight(items, newIdx, source);
         double heightDelta = newCumulativeY - state.AnchorOldCumulativeY;
-        double maxOffset = Math.Max(0.0, sv.Extent.Height - sv.Viewport.Height);
 
+        // Fast path for steady background ticks: if the anchor row stayed at the exact same index
+        // and cumulative height above it did not change, skip ALL synchronous UpdateLayout() passes!
+        if (!isExplicit && newIdx == oldIdx && Math.Abs(heightDelta) <= 0.25)
+        {
+            return;
+        }
+
+        // Only flush layout when an explicit expand/collapse or genuine above-viewport shift occurred.
+        listBox.UpdateLayout();
+
+        double maxOffset = Math.Max(0.0, sv.Extent.Height - sv.Viewport.Height);
         if (Math.Abs(heightDelta) > 0.25)
         {
             double targetOffset = Math.Clamp(state.AnchorOldOffsetY + heightDelta, 0.0, maxOffset);
@@ -196,7 +238,7 @@ public static class TableScrollAnchorBehavior
             }
         }
 
-        // Second pass: cancel any residual VirtualizingStackPanel height-estimation drift so
+        // Residual pass: cancel any VirtualizingStackPanel height-estimation drift so
         // the anchored row stays at its exact pre-update screen Y coordinate.
         if (listBox.ContainerFromIndex(newIdx) is Control realized)
         {

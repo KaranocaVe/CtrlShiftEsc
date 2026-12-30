@@ -321,8 +321,8 @@ public partial class PerformanceView : UserControl
             }
         }
 
-        // Refresh sidebar sparklines using cached visual list (skip completely when hidden)
-        if (!vm.HideSidebarGraphs && SidebarListBox is not null)
+        // Refresh sidebar sparklines using cached visual list (skip completely when hidden or in Graph Summary View)
+        if (!vm.HideSidebarGraphs && !vm.IsGraphSummaryView && SidebarListBox is not null)
         {
             if (_sidebarSparklinesDirty)
             {

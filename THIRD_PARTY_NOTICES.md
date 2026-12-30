@@ -40,7 +40,6 @@ This file documents the third-party open-source software, fonts, icon assets, an
 | `Avalonia.Desktop` | `12.2.2` | `MIT` | https://github.com/AvaloniaUI/Avalonia |
 | `Avalonia.Skia` *(includes `SkiaSharp`)* | `12.2.2` | `MIT` *(Skia: `BSD-3-Clause`)* | https://github.com/AvaloniaUI/Avalonia |
 | `Avalonia.Themes.Fluent2` | `12.2.2` | `MIT` | https://github.com/AvaloniaUI/Avalonia |
-| `Avalonia.Fonts.Inter` | `12.2.2` | `MIT` *(bundles Inter typeface under `OFL-1.1`)* | https://github.com/AvaloniaUI/Avalonia |
 | `CommunityToolkit.Mvvm` | `8.4.2` | `MIT` | https://github.com/CommunityToolkit/dotnet |
 | `Microsoft.Data.Sqlite` | `11.0.1` | `MIT` | https://github.com/dotnet/efcore |
 | `SQLitePCLRaw.lib.e_sqlite3` | `2.1.14` | `Apache-2.0` *(SQLite: Public Domain)* | https://github.com/ericsink/SQLitePCL.raw |
@@ -68,13 +67,6 @@ This file documents the third-party open-source software, fonts, icon assets, an
 - **Usage:** Embedded metric-compatible Segoe UI open-source twin (`selawkl.ttf`, `selawksl.ttf`, `selawk.ttf`, `selawksb.ttf`, `selawkb.ttf`) bundled in `src/CtrlShiftEsc.UI/Assets/Fonts/` so macOS and Linux render native Windows 11 typography metrics and visual density alongside `Segoe UI Variable` on Windows.
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **License:** SIL Open Font License 1.1 (`OFL-1.1`).
-
-### 3.3 Inter Typeface via `Avalonia.Fonts.Inter` (`MIT` / `OFL-1.1`)
-
-- **Package:** `Avalonia.Fonts.Inter 12.2.2` (`MIT` — Copyright (c) AvaloniaUI OÜ)
-- **Typeface:** Inter Font Family (https://rsms.me/inter/ — https://github.com/rsms/inter)
-- **Copyright:** Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter).
-- **License:** SIL Open Font License 1.1 (`OFL-1.1`), with no Reserved Font Name restrictions preventing redistribution as part of this software bundle.
 
 ---
 

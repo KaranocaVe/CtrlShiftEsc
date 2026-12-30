@@ -590,7 +590,7 @@ public sealed class PerformanceAndAnimationTests
             // Verify switching pages & Performance tiles never triggers slide-up or opacity fade.
             vm.NavigateToPage(NavPage.Performance);
             DispatcherPump.Flush();
-            PerformanceView perfView = window.FindControl<PerformanceView>("PerformancePageView")!;
+            PerformanceView perfView = window.GetVisualDescendants().OfType<PerformanceView>().First();
             Assert.Equal(1.0, perfView.Opacity);
             Assert.Null(perfView.RenderTransform);
 
@@ -682,5 +682,223 @@ public sealed class PerformanceAndAnimationTests
         }
 
         return false;
+    }
+
+    [Fact]
+    public void BulkObservableCollection_AndReconciler_UseSingleResetForBulkFillAndLargeUnpinnedResort()
+    {
+        var target = new BulkObservableCollection<Box>();
+        var events = new List<NotifyCollectionChangedAction>();
+        target.CollectionChanged += (_, e) => events.Add(e.Action);
+
+        // 1. Initial bulk fill emits ONE Reset instead of 200 Add notifications
+        var initial = Enumerable.Range(0, 200).Select(i => new Box(i)).ToList();
+        CollectionReconciler.Reconcile(target, initial);
+        Assert.Single(events);
+        Assert.Equal(NotifyCollectionChangedAction.Reset, events[0]);
+        Assert.Equal(200, target.Count);
+
+        // 2. Complete reversal without pinned selection (>65% churn) emits ONE Reset
+        events.Clear();
+        var reversed = initial.AsEnumerable().Reverse().ToList();
+        CollectionReconciler.Reconcile(target, reversed, preserveItem: null);
+        Assert.Single(events);
+        Assert.Equal(NotifyCollectionChangedAction.Reset, events[0]);
+        Assert.Same(reversed[0], target[0]);
+        Assert.Same(reversed[^1], target[^1]);
+
+        // 3. Reversal WITH pinned item keeps LIS incremental moves so selection/scroll anchor stays intact
+        events.Clear();
+        CollectionReconciler.Reconcile(target, initial, preserveItem: initial[42]);
+        Assert.DoesNotContain(NotifyCollectionChangedAction.Reset, events);
+        Assert.Equal(initial.Count, target.Count);
+        Assert.Same(initial[42], target[42]);
+    }
+
+    [Fact]
+    public void RingSeries_ContentVersion_AndCachedMaxValue_HandleIdleLinesAndPeakEviction()
+    {
+        var series = new RingSeries(capacity: 5);
+        ulong initialVer = series.ContentVersion;
+
+        // Fill with 5 zeros: ContentVersion advances while ring fills
+        for (int i = 0; i < 5; i++)
+        {
+            series.Push(0f);
+        }
+
+        ulong filledZeroVer = series.ContentVersion;
+        Assert.True(filledZeroVer > initialVer);
+        Assert.Equal(0f, series.MaxValue());
+
+        // Subsequent zeros on an already-full uniform-zero ring must NOT bump ContentVersion
+        series.Push(0f);
+        series.Push(0f);
+        Assert.Equal(filledZeroVer, series.ContentVersion);
+
+        // Pushing a spike bumps ContentVersion and updates cached MaxValue
+        series.Push(42.5f);
+        ulong spikeVer = series.ContentVersion;
+        Assert.True(spikeVer > filledZeroVer);
+        Assert.Equal(42.5f, series.MaxValue());
+
+        // Push a smaller peak and then shift 42.5f completely out of the 5-slot ring
+        series.Push(15.0f);
+        Assert.Equal(42.5f, series.MaxValue());
+        series.Push(0f);
+        series.Push(0f);
+        series.Push(0f);
+        Assert.Equal(42.5f, series.MaxValue()); // 42.5f is now the oldest slot (index 0 of 5)
+
+        series.Push(0f); // evicts 42.5f -> MaxValue must recompute to 15.0f
+        Assert.Equal(15.0f, series.MaxValue());
+
+        series.Push(0f); // evicts 15.0f -> MaxValue drops back to 0f
+        Assert.Equal(0f, series.MaxValue());
+
+        // Ring is now all zeros again (5 consecutive zeros); next zero must freeze ContentVersion
+        ulong steadyZeroVer = series.ContentVersion;
+        series.Push(0f);
+        Assert.Equal(steadyZeroVer, series.ContentVersion);
+    }
+
+    [Fact]
+    public void AppHistoryStore_LazyLoadsWithoutStartupFileIo_AndFlushesDirtyEntriesOnly()
+    {
+        using var temp = new TempTestDirectory("lazy-history");
+        string dbPath = temp.HistoryDbPath;
+
+        // Constructor must perform zero SQLite I/O on startup
+        using (var store = new AppHistoryStore(dbPath))
+        {
+            Assert.False(File.Exists(dbPath));
+
+            long v0 = store.MutationVersion;
+            store.AccumulateBatch(
+                [
+                    ("demo.app", "Demo App", "Demo Corp", true, 0.5, 2048L, 6144L, "/Applications/Demo.app/Contents/MacOS/Demo"),
+                ]);
+
+            Assert.True(store.MutationVersion > v0);
+            store.Flush();
+            Assert.True(File.Exists(dbPath));
+        }
+
+        // Reopen and verify persisted data + clean lazy load
+        using (var reopened = new AppHistoryStore(dbPath))
+        {
+            IReadOnlyList<AppHistoryRecord> rows = reopened.GetSnapshot(includeAllProcesses: false);
+            AppHistoryRecord rec = Assert.Single(rows);
+            Assert.Equal("Demo App", rec.DisplayName);
+            Assert.True(rec.CpuTimeSeconds >= 0.5);
+            Assert.Equal(6144, rec.DiskBytes);
+            Assert.Equal(2048, rec.NetworkBytes);
+        }
+    }
+
+    [Fact]
+    public void NativeIconProvider_MatchesUpdatedBatch_DeduplicatesMacAppBundles()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        const string helperExe = "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Helpers/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper";
+        const string mainExe = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+
+        var batch = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "/Applications/Google Chrome.app",
+        };
+
+        Assert.True(NativeIconProvider.MatchesUpdatedBatch(mainExe, batch));
+        Assert.True(NativeIconProvider.MatchesUpdatedBatch(helperExe, batch));
+        Assert.False(NativeIconProvider.MatchesUpdatedBatch("/Applications/Safari.app/Contents/MacOS/Safari", batch));
+    }
+
+    [AvaloniaFact]
+    public async Task MainWindowViewModel_SetWindowSuspended_FreezesTablesAndFlushesOnRestore()
+    {
+        var app = Assert.IsType<App>(Application.Current);
+        using var temp = new TempTestDirectory("suspend-throttle");
+        using var client = new AnimatedFixtureCoreClient(FixtureLocator.ResolveSyntheticDesktopPath());
+        SettingsService settings = temp.CreateSettingsService();
+        using AppHistoryStore history = temp.CreateAppHistoryStore();
+
+        MainWindow window = app.InitializeForHeadless(
+            client,
+            settings,
+            history,
+            new AppLaunchOptions(InitialPage: "processes", ThemeOverride: "dark", LanguageOverride: "en"));
+        MainWindowViewModel vm = Assert.IsType<MainWindowViewModel>(app.MainViewModel);
+
+        try
+        {
+            window.Show();
+            await vm.RequestImmediateRefreshAsync();
+            DispatcherPump.Flush();
+            Assert.NotEmpty(vm.ProcessesVm.Rows);
+
+            // Suspend (minimized / hidden to tray): ticks must NOT churn table Rows
+            vm.SetWindowSuspended(true);
+            Assert.True(vm.IsWindowSuspended);
+            string summaryBefore = vm.ProcessesVm.TotalCpuSummary;
+            string rowCpuBefore = vm.ProcessesVm.Rows.First(r => r.IsMetricRow).CpuText;
+
+            // Advance fixture snapshots while suspended
+            await vm.RequestImmediateRefreshAsync();
+            await vm.RequestImmediateRefreshAsync();
+            DispatcherPump.Flush();
+            Assert.Equal(summaryBefore, vm.ProcessesVm.TotalCpuSummary);
+            Assert.Equal(rowCpuBefore, vm.ProcessesVm.Rows.First(r => r.IsMetricRow).CpuText);
+
+            // Restore from tray / un-minimize: pending snapshot flushes immediately
+            vm.SetWindowSuspended(false);
+            Assert.False(vm.IsWindowSuspended);
+            DispatcherPump.Flush();
+            Assert.NotEmpty(vm.ProcessesVm.Rows);
+        }
+        finally
+        {
+            window.Close();
+            vm.Dispose();
+            DispatcherPump.Flush();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AboutDialog_RendersInDarkAndLight_WithValidMetadata()
+    {
+        var app = Assert.IsType<App>(Application.Current);
+        Assert.False(string.IsNullOrWhiteSpace(CtrlShiftEsc.UI.Views.Dialogs.AboutDialog.ResolveDisplayVersion()));
+
+        foreach (AppThemeOption theme in new[] { AppThemeOption.Dark, AppThemeOption.Light })
+        {
+            app.ApplyTheme(theme);
+            var dlg = new CtrlShiftEsc.UI.Views.Dialogs.AboutDialog("macOS Test Host (Arm64)", "Core ABI v1");
+            try
+            {
+                dlg.Show();
+                DispatcherPump.Flush();
+                dlg.UpdateLayout();
+                DispatcherPump.Flush();
+
+                TextBlock versionText = dlg.FindControl<TextBlock>("VersionLineText")!;
+                TextBlock platformText = dlg.FindControl<TextBlock>("PlatformLineText")!;
+                TextBlock runtimeText = dlg.FindControl<TextBlock>("RuntimeLineText")!;
+
+                Assert.Contains("Core ABI v1", versionText.Text, StringComparison.Ordinal);
+                Assert.Equal("macOS Test Host (Arm64)", platformText.Text);
+                Assert.Contains("Avalonia", runtimeText.Text, StringComparison.Ordinal);
+                Assert.True(dlg.Bounds.Width >= 400);
+                Assert.True(dlg.Bounds.Height >= 220);
+            }
+            finally
+            {
+                dlg.Close();
+                DispatcherPump.Flush();
+            }
+        }
     }
 }

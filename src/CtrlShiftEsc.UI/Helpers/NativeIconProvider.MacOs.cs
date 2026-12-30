@@ -9,13 +9,21 @@ public static partial class NativeIconProvider
 {
     private static Bitmap? ExtractMacOsAppIcon(string exePath)
     {
-        int appIdx = exePath.IndexOf(".app/", StringComparison.OrdinalIgnoreCase);
-        if (appIdx <= 0)
+        string appRoot;
+        if (exePath.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
         {
-            return null;
+            appRoot = exePath;
         }
+        else
+        {
+            int appIdx = exePath.IndexOf(".app/", StringComparison.OrdinalIgnoreCase);
+            if (appIdx <= 0)
+            {
+                return null;
+            }
 
-        string appRoot = exePath[..(appIdx + 4)];
+            appRoot = exePath[..(appIdx + 4)];
+        }
         string resourcesDir = Path.Combine(appRoot, "Contents", "Resources");
         if (!Directory.Exists(resourcesDir))
         {

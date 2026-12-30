@@ -53,6 +53,7 @@ public sealed class AppHistoryStore : IDisposable
         public long DiskBytes;
         public DateTimeOffset LastSeenUtc;
         public string ExePath;
+        public bool IsDirty;
 
         public AppHistoryRecord ToRecord() => new(
             AppKey,
@@ -71,6 +72,8 @@ public sealed class AppHistoryStore : IDisposable
     private readonly Lock _dbLock = new();
     private readonly Dictionary<string, MutableAppHistoryEntry> _cache = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset _trackingSinceUtc;
+    private long _mutationVersion;
+    private bool _loaded;
     private bool _dirty;
     private bool _disposed;
 
@@ -91,18 +94,48 @@ public sealed class AppHistoryStore : IDisposable
         }.ToString();
 
         _trackingSinceUtc = DateTimeOffset.UtcNow;
-        InitializeSchema();
-        LoadAllIntoCache();
+    }
+
+    public long MutationVersion
+    {
+        get
+        {
+            EnsureLoaded();
+            lock (_gate)
+            {
+                return _mutationVersion;
+            }
+        }
     }
 
     public DateTimeOffset TrackingSinceUtc
     {
         get
         {
+            EnsureLoaded();
             lock (_gate)
             {
                 return _trackingSinceUtc;
             }
+        }
+    }
+
+    private void EnsureLoaded()
+    {
+        if (Volatile.Read(ref _loaded))
+        {
+            return;
+        }
+
+        lock (_dbLock)
+        {
+            if (_loaded || _disposed)
+            {
+                return;
+            }
+
+            InitializeAndLoadSingleConnection();
+            Volatile.Write(ref _loaded, true);
         }
     }
 
@@ -119,6 +152,7 @@ public sealed class AppHistoryStore : IDisposable
 
     internal List<AppHistoryRecord> GetSnapshotUnsorted(bool includeAllProcesses)
     {
+        EnsureLoaded();
         lock (_gate)
         {
             var result = new List<AppHistoryRecord>(_cache.Count);
@@ -146,6 +180,7 @@ public sealed class AppHistoryStore : IDisposable
             return;
         }
 
+        EnsureLoaded();
         lock (_gate)
         {
             if (_disposed)
@@ -186,6 +221,7 @@ public sealed class AppHistoryStore : IDisposable
             return;
         }
 
+        EnsureLoaded();
         lock (_gate)
         {
             if (_disposed)
@@ -237,6 +273,7 @@ public sealed class AppHistoryStore : IDisposable
             existing.DiskBytes += safeDisk;
             existing.LastSeenUtc = now;
             if (!string.IsNullOrWhiteSpace(trimmedExe)) existing.ExePath = trimmedExe;
+            existing.IsDirty = true;
         }
         else
         {
@@ -249,14 +286,23 @@ public sealed class AppHistoryStore : IDisposable
                 safeNet,
                 safeDisk,
                 now,
-                trimmedExe);
+                trimmedExe)
+            {
+                IsDirty = true,
+            };
         }
 
         _dirty = true;
+        _mutationVersion++;
     }
 
     public void Flush()
     {
+        if (!Volatile.Read(ref _loaded))
+        {
+            return;
+        }
+
         lock (_dbLock)
         {
             List<AppHistoryRecord> items;
@@ -267,13 +313,22 @@ public sealed class AppHistoryStore : IDisposable
                     return;
                 }
 
-                items = new List<AppHistoryRecord>(_cache.Count);
+                items = new List<AppHistoryRecord>(Math.Min(_cache.Count, 64));
                 foreach (MutableAppHistoryEntry entry in _cache.Values)
                 {
-                    items.Add(entry.ToRecord());
+                    if (entry.IsDirty)
+                    {
+                        items.Add(entry.ToRecord());
+                        entry.IsDirty = false;
+                    }
                 }
 
                 _dirty = false;
+            }
+
+            if (items.Count == 0)
+            {
+                return;
             }
 
             using var conn = OpenConnection();
@@ -324,6 +379,7 @@ public sealed class AppHistoryStore : IDisposable
 
     public void ClearHistory()
     {
+        EnsureLoaded();
         lock (_dbLock)
         {
             DateTimeOffset since;
@@ -332,6 +388,7 @@ public sealed class AppHistoryStore : IDisposable
                 _cache.Clear();
                 _dirty = false;
                 _trackingSinceUtc = DateTimeOffset.UtcNow;
+                _mutationVersion++;
                 since = _trackingSinceUtc;
             }
 
@@ -357,10 +414,9 @@ public sealed class AppHistoryStore : IDisposable
         return conn;
     }
 
-    private void InitializeSchema()
+    private void InitializeAndLoadSingleConnection()
     {
-        using var conn = new SqliteConnection(_connectionString);
-        conn.Open();
+        using var conn = OpenConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             PRAGMA journal_mode = WAL;
@@ -382,43 +438,54 @@ public sealed class AppHistoryStore : IDisposable
             """;
         cmd.ExecuteNonQuery();
 
-        try
+        // Inspect PRAGMA table_info instead of throwing/catching SqliteException on every launch.
+        bool hasExePath = false;
+        using (var pragmaCmd = conn.CreateCommand())
+        {
+            pragmaCmd.CommandText = "PRAGMA table_info(app_history);";
+            using SqliteDataReader colReader = pragmaCmd.ExecuteReader();
+            while (colReader.Read())
+            {
+                if (string.Equals(colReader.GetString(1), "exe_path", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasExePath = true;
+                    break;
+                }
+            }
+        }
+
+        if (!hasExePath)
         {
             using var alter = conn.CreateCommand();
             alter.CommandText = "ALTER TABLE app_history ADD COLUMN exe_path TEXT NOT NULL DEFAULT '';";
             alter.ExecuteNonQuery();
         }
-        catch (SqliteException)
+
+        DateTimeOffset since;
+        using (var readSince = conn.CreateCommand())
         {
-            // Column already exists on fresh or previously migrated databases.
+            readSince.CommandText = "SELECT value FROM metadata WHERE key = 'tracking_since_utc';";
+            object? val = readSince.ExecuteScalar();
+            if (val is string s && DateTimeOffset.TryParse(s, out DateTimeOffset parsed))
+            {
+                since = parsed;
+            }
+            else
+            {
+                since = DateTimeOffset.UtcNow;
+                using var writeSince = conn.CreateCommand();
+                writeSince.CommandText = "INSERT OR REPLACE INTO metadata (key, value) VALUES ('tracking_since_utc', $since);";
+                writeSince.Parameters.AddWithValue("$since", since.ToString("O"));
+                writeSince.ExecuteNonQuery();
+            }
         }
 
-        using var readSince = conn.CreateCommand();
-        readSince.CommandText = "SELECT value FROM metadata WHERE key = 'tracking_since_utc';";
-        object? val = readSince.ExecuteScalar();
-        if (val is string s && DateTimeOffset.TryParse(s, out DateTimeOffset parsed))
-        {
-            _trackingSinceUtc = parsed;
-        }
-        else
-        {
-            _trackingSinceUtc = DateTimeOffset.UtcNow;
-            using var writeSince = conn.CreateCommand();
-            writeSince.CommandText = "INSERT OR REPLACE INTO metadata (key, value) VALUES ('tracking_since_utc', $since);";
-            writeSince.Parameters.AddWithValue("$since", _trackingSinceUtc.ToString("O"));
-            writeSince.ExecuteNonQuery();
-        }
-    }
-
-    private void LoadAllIntoCache()
-    {
-        using var conn = new SqliteConnection(_connectionString);
-        conn.Open();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT app_key, display_name, publisher, is_gui_app, cpu_time_sec, network_bytes, disk_bytes, last_seen_utc, exe_path FROM app_history;";
-        using SqliteDataReader reader = cmd.ExecuteReader();
+        using var loadCmd = conn.CreateCommand();
+        loadCmd.CommandText = "SELECT app_key, display_name, publisher, is_gui_app, cpu_time_sec, network_bytes, disk_bytes, last_seen_utc, exe_path FROM app_history;";
+        using SqliteDataReader reader = loadCmd.ExecuteReader();
         lock (_gate)
         {
+            _trackingSinceUtc = since;
             while (reader.Read())
             {
                 string key = reader.GetString(0);
@@ -434,6 +501,8 @@ public sealed class AppHistoryStore : IDisposable
                 string exePath = reader.IsDBNull(8) ? string.Empty : reader.GetString(8);
                 _cache[key] = new MutableAppHistoryEntry(key, name, pub, isGui, cpu, net, disk, seen, exePath);
             }
+
+            _mutationVersion++;
         }
     }
 

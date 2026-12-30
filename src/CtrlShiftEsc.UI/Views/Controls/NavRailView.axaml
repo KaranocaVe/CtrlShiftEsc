@@ -15,7 +15,8 @@
             HorizontalAlignment="Left"
             IsVisible="{Binding ShowHamburger, RelativeSource={RelativeSource AncestorType=controls:NavRailView}}"
             Command="{Binding ToggleNavPaneCommand}"
-            ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
+            ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}"
+            AutomationProperties.Name="{DynamicResource Str.App.ToggleNavigation}">
       <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="15" Height="10" />
     </Button>
 

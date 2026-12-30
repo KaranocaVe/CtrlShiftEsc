@@ -46,6 +46,7 @@
   </UserControl.Styles>
 
   <Border x:Name="BannerCard"
+          AutomationProperties.LiveSetting="Polite"
           Margin="{Binding BannerMargin, RelativeSource={RelativeSource AncestorType=controls:NotificationBanner}}"
           CornerRadius="4"
           BorderThickness="1"
@@ -71,7 +72,9 @@
       <Button Grid.Column="2"
               Classes="icon-btn"
               Width="24" Height="24"
-              Command="{Binding DismissNotificationCommand}">
+              Command="{Binding DismissNotificationCommand}"
+              ToolTip.Tip="{DynamicResource Str.Window.Close}"
+              AutomationProperties.Name="{DynamicResource Str.Window.Close}">
         <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="11" Height="11" />
       </Button>
     </Grid>

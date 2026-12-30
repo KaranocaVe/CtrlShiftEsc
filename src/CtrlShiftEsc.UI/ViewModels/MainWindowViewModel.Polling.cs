@@ -18,6 +18,28 @@ public sealed partial class MainWindowViewModel
         _pollingTask = RunPollingLoopAsync(_pollingCts.Token);
     }
 
+    public bool IsWindowSuspended => Volatile.Read(ref _windowSuspended);
+
+    /// <summary>
+    /// Suspends all Avalonia chart/table rendering and slows telemetry sampling when minimized
+    /// or hidden to the system tray, then resumes and flushes fresh data immediately on restore.
+    /// </summary>
+    public void SetWindowSuspended(bool suspended)
+    {
+        if (Volatile.Read(ref _windowSuspended) == suspended)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _windowSuspended, suspended);
+        PerformanceVm.SetPageActive(!suspended && SelectedPage == NavPage.Performance);
+        if (!suspended)
+        {
+            FlushPendingDataForPage(SelectedPage);
+            WakePollingLoop();
+        }
+    }
+
     public async Task RequestImmediateRefreshAsync()
     {
         if (_disposed)
@@ -44,8 +66,21 @@ public sealed partial class MainWindowViewModel
 
                 SamplingMask mask = ComputeSamplingMask(forceFullForActivePage: true);
                 SystemSnapshot snapshot = await _coreClient.SampleAsync(mask).ConfigureAwait(false);
+                if (mask.HasFlag(SamplingMask.Services) || mask.HasFlag(SamplingMask.StartupApps))
+                {
+                    Volatile.Write(ref _lastSlowTabSampleTickMs, Environment.TickCount64);
+                }
+
                 AccumulateAppHistoryOffUi(snapshot);
-                await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(snapshot, bypassCtrlFreeze: true));
+                long nowMs = Environment.TickCount64;
+                long prevPerfMs = Volatile.Read(ref _lastPerformanceSampleTickMs);
+                bool skipPerfHistory = _coreClient is NativeCoreClient && prevPerfMs > 0 && (nowMs - prevPerfMs) < 350;
+                if (!skipPerfHistory)
+                {
+                    Volatile.Write(ref _lastPerformanceSampleTickMs, nowMs);
+                }
+
+                await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(snapshot, bypassCtrlFreeze: true, skipPerformanceHistory: skipPerfHistory));
             }
             while (!_disposed && Interlocked.Exchange(ref _immediateRefreshPending, 0) == 1);
         }
@@ -85,28 +120,52 @@ public sealed partial class MainWindowViewModel
             SamplingMask.Memory |
             SamplingMask.Disks |
             SamplingMask.Networks |
-            SamplingMask.Gpus |
-            SamplingMask.Processes;
+            SamplingMask.Gpus;
 
-        switch (SelectedPage)
+        if (!forceFullForActivePage && Volatile.Read(ref _windowSuspended))
+        {
+            // While minimized / hidden to tray, skip heavy per-process/service/startup enumeration.
+            return mask;
+        }
+
+        long nowMs = Environment.TickCount64;
+        NavPage page = SelectedPage;
+
+        // On Performance & Settings tabs, sample Processes at a calm 2s cadence for AppHistory
+        // instead of re-enumerating 800+ processes at 2Hz (High update speed).
+        bool needProcesses = forceFullForActivePage ||
+                             page is not (NavPage.Performance or NavPage.Settings) ||
+                             (nowMs - Volatile.Read(ref _lastPerfProcessSampleTickMs)) >= 2000;
+        if (needProcesses)
+        {
+            mask |= SamplingMask.Processes;
+            Volatile.Write(ref _lastPerfProcessSampleTickMs, nowMs);
+        }
+
+        switch (page)
         {
             case NavPage.Details:
                 mask |= SamplingMask.ProcessDetails;
                 break;
             case NavPage.StartupApps:
-                mask |= SamplingMask.StartupApps;
+                if (forceFullForActivePage || !_startupLoadedOnce || (nowMs - Volatile.Read(ref _lastSlowTabSampleTickMs)) >= 4000)
+                {
+                    mask |= SamplingMask.StartupApps;
+                    Volatile.Write(ref _lastSlowTabSampleTickMs, nowMs);
+                }
+
                 break;
             case NavPage.Users:
                 mask |= SamplingMask.Users;
                 break;
             case NavPage.Services:
-                mask |= SamplingMask.Services;
-                break;
-        }
+                if (forceFullForActivePage || (nowMs - Volatile.Read(ref _lastSlowTabSampleTickMs)) >= 4000)
+                {
+                    mask |= SamplingMask.Services;
+                    Volatile.Write(ref _lastSlowTabSampleTickMs, nowMs);
+                }
 
-        if (forceFullForActivePage && !_startupLoadedOnce && SelectedPage == NavPage.StartupApps)
-        {
-            mask |= SamplingMask.StartupApps;
+                break;
         }
 
         return mask;
@@ -116,23 +175,24 @@ public sealed partial class MainWindowViewModel
     {
         try
         {
-            // Initial sample(s) immediately so UI is populated with live deltas on startup
+            // Initial sample immediately so UI populates names/RAM/PIDs and starts icon loading
+            // without blocking behind a 200ms blank warmup stall.
             bool isLiveNative = _coreClient is NativeCoreClient;
-            SamplingMask initialMask = ComputeSamplingMask(forceFullForActivePage: true) | SamplingMask.ProcessDetails;
+            SamplingMask initialMask = ComputeSamplingMask(forceFullForActivePage: true);
 
             SystemSnapshot first = await _coreClient.SampleAsync(initialMask, ct).ConfigureAwait(false);
+            Volatile.Write(ref _lastPerformanceSampleTickMs, Environment.TickCount64);
+            AccumulateAppHistoryOffUi(first);
+            await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(first, bypassCtrlFreeze: true));
+
             if (isLiveNative)
             {
                 // Establish CPU/Disk/Net monotonic delta baseline quickly (200ms) for live OS telemetry
                 await Task.Delay(200, ct).ConfigureAwait(false);
                 SystemSnapshot second = await _coreClient.SampleAsync(initialMask, ct).ConfigureAwait(false);
+                Volatile.Write(ref _lastPerformanceSampleTickMs, Environment.TickCount64);
                 AccumulateAppHistoryOffUi(second);
                 await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(second, bypassCtrlFreeze: true));
-            }
-            else
-            {
-                AccumulateAppHistoryOffUi(first);
-                await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(first, bypassCtrlFreeze: true));
             }
 
             while (!ct.IsCancellationRequested)
@@ -151,6 +211,11 @@ public sealed partial class MainWindowViewModel
                     _wasExplicitlyPaused = false;
                 }
 
+                if (Volatile.Read(ref _windowSuspended) && interval < TimeSpan.FromSeconds(4))
+                {
+                    interval = TimeSpan.FromSeconds(4);
+                }
+
                 Task delayTask = Task.Delay(interval, ct);
                 Task signalTask = _speedSignal.Task;
                 await Task.WhenAny(delayTask, signalTask).ConfigureAwait(false);
@@ -166,6 +231,7 @@ public sealed partial class MainWindowViewModel
 
                 SamplingMask mask = ComputeSamplingMask();
                 SystemSnapshot snap = await _coreClient.SampleAsync(mask, ct).ConfigureAwait(false);
+                Volatile.Write(ref _lastPerformanceSampleTickMs, Environment.TickCount64);
                 AccumulateAppHistoryOffUi(snap);
                 await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(snap, bypassCtrlFreeze: false));
             }
@@ -184,7 +250,7 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    private void ApplySnapshot(SystemSnapshot snapshot, bool bypassCtrlFreeze)
+    private void ApplySnapshot(SystemSnapshot snapshot, bool bypassCtrlFreeze, bool skipPerformanceHistory = false)
     {
         if (_disposed)
         {
@@ -198,11 +264,22 @@ public sealed partial class MainWindowViewModel
             _startupLoadedOnce = true;
         }
 
-        // Always update Performance 60s ring buffers even during momentary Ctrl-hold freeze
-        // (UI label & chart invalidation inside PerformanceVm is active-tab gated).
-        PerformanceVm.UpdateSnapshot(snapshot);
+        // Always update Performance 60s ring buffers on cadence even during momentary Ctrl-hold freeze
+        // (UI label & chart invalidation inside PerformanceVm is active-tab & visibility gated).
+        if (!skipPerformanceHistory)
+        {
+            PerformanceVm.UpdateSnapshot(snapshot);
+        }
 
-        if (IsCtrlFreezeActive && !bypassCtrlFreeze)
+        if (Volatile.Read(ref _windowSuspended))
+        {
+            if (snapshot.Processes.Count > 0)
+            {
+                _pendingProcessesSnapshot = snapshot;
+                _pendingDetailsSnapshot = snapshot;
+            }
+        }
+        else if (IsCtrlFreezeActive && !bypassCtrlFreeze)
         {
             _hasBufferedFrozenSnapshot = true;
         }
@@ -220,26 +297,31 @@ public sealed partial class MainWindowViewModel
 
     private void ApplyTableSnapshot(SystemSnapshot snapshot)
     {
+        bool hasProcesses = snapshot.IncludeMask.HasFlag(SamplingMask.Processes) || snapshot.Processes.Count > 0;
+
         // Active-tab gating: only rebuild the currently visible process table on every tick.
         // Hidden process tables cache the latest snapshot and flush synchronously on tab switch.
-        if (SelectedPage == NavPage.Processes)
+        if (hasProcesses)
         {
-            _pendingProcessesSnapshot = null;
-            ProcessesVm.UpdateSnapshot(snapshot);
-        }
-        else
-        {
-            _pendingProcessesSnapshot = snapshot;
-        }
+            if (SelectedPage == NavPage.Processes)
+            {
+                _pendingProcessesSnapshot = null;
+                ProcessesVm.UpdateSnapshot(snapshot);
+            }
+            else
+            {
+                _pendingProcessesSnapshot = snapshot;
+            }
 
-        if (SelectedPage == NavPage.Details)
-        {
-            _pendingDetailsSnapshot = null;
-            DetailsVm.UpdateSnapshot(snapshot);
-        }
-        else
-        {
-            _pendingDetailsSnapshot = snapshot;
+            if (SelectedPage == NavPage.Details)
+            {
+                _pendingDetailsSnapshot = null;
+                DetailsVm.UpdateSnapshot(snapshot);
+            }
+            else
+            {
+                _pendingDetailsSnapshot = snapshot;
+            }
         }
 
         if (SelectedPage == NavPage.StartupApps &&
@@ -262,7 +344,7 @@ public sealed partial class MainWindowViewModel
 
         if (SelectedPage == NavPage.AppHistory)
         {
-            AppHistoryVm.Refresh();
+            AppHistoryVm.RefreshIfChanged();
         }
     }
 
@@ -275,12 +357,22 @@ public sealed partial class MainWindowViewModel
                 {
                     _pendingProcessesSnapshot = null;
                     _dirtyProcessesIcons = false;
+                    _dirtyProcessesVisuals = false;
                     ProcessesVm.UpdateSnapshot(pSnap);
                 }
-                else if (_dirtyProcessesIcons)
+                else
                 {
-                    _dirtyProcessesIcons = false;
-                    ProcessesVm.RefreshIcons();
+                    if (_dirtyProcessesVisuals)
+                    {
+                        _dirtyProcessesVisuals = false;
+                        ProcessesVm.RefreshVisualThemeOrLocalization();
+                    }
+
+                    if (_dirtyProcessesIcons)
+                    {
+                        _dirtyProcessesIcons = false;
+                        ProcessesVm.RefreshIcons();
+                    }
                 }
 
                 break;
@@ -290,17 +382,33 @@ public sealed partial class MainWindowViewModel
                 {
                     _pendingDetailsSnapshot = null;
                     _dirtyDetailsIcons = false;
+                    _dirtyDetailsVisuals = false;
                     DetailsVm.UpdateSnapshot(dSnap);
                 }
-                else if (_dirtyDetailsIcons)
+                else
                 {
-                    _dirtyDetailsIcons = false;
-                    DetailsVm.RefreshIcons();
+                    if (_dirtyDetailsVisuals)
+                    {
+                        _dirtyDetailsVisuals = false;
+                        DetailsVm.RefreshLocalization();
+                    }
+
+                    if (_dirtyDetailsIcons)
+                    {
+                        _dirtyDetailsIcons = false;
+                        DetailsVm.RefreshIcons();
+                    }
                 }
 
                 break;
 
             case NavPage.StartupApps:
+                if (_dirtyStartupVisuals)
+                {
+                    _dirtyStartupVisuals = false;
+                    StartupAppsVm.RefreshLocalization();
+                }
+
                 if (_dirtyStartupIcons)
                 {
                     _dirtyStartupIcons = false;
@@ -310,6 +418,12 @@ public sealed partial class MainWindowViewModel
                 break;
 
             case NavPage.Users:
+                if (_dirtyUsersVisuals)
+                {
+                    _dirtyUsersVisuals = false;
+                    UsersVm.RefreshVisualThemeOrLocalization();
+                }
+
                 if (_dirtyUsersIcons)
                 {
                     _dirtyUsersIcons = false;
@@ -318,8 +432,23 @@ public sealed partial class MainWindowViewModel
 
                 break;
 
+            case NavPage.Services:
+                if (_dirtyServicesVisuals)
+                {
+                    _dirtyServicesVisuals = false;
+                    ServicesVm.RefreshLocalization();
+                }
+
+                break;
+
             case NavPage.AppHistory:
-                if (_dirtyAppHistoryIcons)
+                if (_dirtyAppHistoryVisuals)
+                {
+                    _dirtyAppHistoryVisuals = false;
+                    _dirtyAppHistoryIcons = false;
+                    AppHistoryVm.Refresh();
+                }
+                else if (_dirtyAppHistoryIcons)
                 {
                     _dirtyAppHistoryIcons = false;
                     AppHistoryVm.RefreshIcons();
@@ -348,13 +477,13 @@ public sealed partial class MainWindowViewModel
             uint logicalCores = Math.Max(1U, snapshot.Cpu.LogicalCores);
 
             _historyBatchScratch.Clear();
-            var activeKeys = new HashSet<(uint, ulong)>(snapshot.Processes.Count);
+            _activeKeysScratch.Clear();
 
             for (int i = 0; i < snapshot.Processes.Count; i++)
             {
                 ProcessInfo proc = snapshot.Processes[i];
                 var id = (proc.Pid, proc.StartTimeNs);
-                activeKeys.Add(id);
+                _activeKeysScratch.Add(id);
 
                 double deltaCpuSec = 0;
                 if (proc.CpuTimeMs.IsAvailable)
@@ -401,11 +530,11 @@ public sealed partial class MainWindowViewModel
             _appHistory.AccumulateBatch(_historyBatchScratch);
             _historyBatchScratch.Clear();
 
-            if (_prevProcessCpuMs.Count > activeKeys.Count * 2 + 128)
+            if (_prevProcessCpuMs.Count > _activeKeysScratch.Count * 2 + 128)
             {
                 foreach (var k in _prevProcessCpuMs.Keys.ToList())
                 {
-                    if (!activeKeys.Contains(k))
+                    if (!_activeKeysScratch.Contains(k))
                     {
                         _prevProcessCpuMs.Remove(k);
                     }

@@ -1,14 +1,18 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using CtrlShiftEsc.UI.Localization;
+using CtrlShiftEsc.UI.Views;
 
 namespace CtrlShiftEsc.UI.Helpers;
 
@@ -34,6 +38,19 @@ public static class WindowPlatformHelper
     {
         window.UseLayoutRounding = true;
         TextOptions.SetTextRenderingMode(window, TextRenderingMode.Antialias);
+        if (OperatingSystem.IsMacOS() && window is not MainWindow)
+        {
+            window.AddHandler(InputElement.KeyDownEvent, OnMacDialogKeyDown, RoutingStrategies.Tunnel);
+        }
+    }
+
+    private static void OnMacDialogKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is Window w && e.Key == Key.W && e.KeyModifiers == KeyModifiers.Meta)
+        {
+            w.Close();
+            e.Handled = true;
+        }
     }
 
     private const int GwlStyle = -16;
@@ -276,12 +293,15 @@ public static class WindowPlatformHelper
         };
         closeCanvas.Children.Add(closeCross);
 
+        string closeLabel = LocalizationService.Instance.GetString("Str.Window.Close", "Close");
         var closeBtn = new Button
         {
             Height = 32,
             MinHeight = 32,
             Content = closeCanvas,
         };
+        ToolTip.SetTip(closeBtn, closeLabel);
+        AutomationProperties.SetName(closeBtn, closeLabel);
         closeBtn.Classes.Add("caption-btn");
         closeBtn.Classes.Add("caption-close");
         closeCross.Bind(Shape.StrokeProperty, closeBtn.GetObservable(Button.ForegroundProperty));

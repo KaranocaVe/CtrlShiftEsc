@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
+using System.Threading.Channels;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -31,11 +32,21 @@ public static partial class NativeIconProvider
     private const string SmallIconKeyPrefix = "small|";
 
     private static readonly ConcurrentDictionary<string, CacheEntry> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, CacheEntry> SmallCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, long> NegativeCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, long> SmallNegativeCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, byte> InFlight = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, byte> SmallInFlight = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentQueue<string> PendingNotifications = new();
     private static readonly BlockingCollection<string> WindowsWorkQueue = new(boundedCapacity: 512);
+    private static readonly Channel<string> UnixWorkChannel = Channel.CreateBounded<string>(new BoundedChannelOptions(512)
+    {
+        FullMode = BoundedChannelFullMode.DropWrite,
+        SingleReader = false,
+        SingleWriter = false,
+    });
     private static int _windowsWorkerStarted;
+    private static int _unixWorkersStarted;
     private static int _flushScheduled;
     private static volatile bool _preferDarkTheme;
 
@@ -57,21 +68,32 @@ public static partial class NativeIconProvider
             return;
         }
 
-        foreach (string key in Cache.Keys.ToList())
+        InvalidateWindowsAppxEntries(Cache);
+        InvalidateWindowsAppxEntries(SmallCache);
+        InvalidateWindowsAppxNegEntries(NegativeCache);
+        InvalidateWindowsAppxNegEntries(SmallNegativeCache);
+    }
+
+    private static void InvalidateWindowsAppxEntries(ConcurrentDictionary<string, CacheEntry> dict)
+    {
+        foreach (string key in dict.Keys.ToList())
         {
             if (key.Contains(@"\SystemApps\", StringComparison.OrdinalIgnoreCase) ||
                 key.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase))
             {
-                Cache.TryRemove(key, out _);
+                dict.TryRemove(key, out _);
             }
         }
+    }
 
-        foreach (string key in NegativeCache.Keys.ToList())
+    private static void InvalidateWindowsAppxNegEntries(ConcurrentDictionary<string, long> dict)
+    {
+        foreach (string key in dict.Keys.ToList())
         {
             if (key.Contains(@"\SystemApps\", StringComparison.OrdinalIgnoreCase) ||
                 key.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase))
             {
-                NegativeCache.TryRemove(key, out _);
+                dict.TryRemove(key, out _);
             }
         }
     }
@@ -122,6 +144,35 @@ public static partial class NativeIconProvider
     public static Bitmap? TryGetSmallIcon(string? exePath) =>
         OperatingSystem.IsWindows() ? TryGetIconCore(exePath, preferSmall: true) : TryGetIconCore(exePath, preferSmall: false);
 
+    /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="exePath"/> matches any normalized path
+    /// in an <see cref="IconsBatchUpdated"/> notification batch (including macOS <c>.app</c> bundle
+    /// deduplication across helper processes).
+    /// </summary>
+    public static bool MatchesUpdatedBatch(string? exePath, IReadOnlySet<string> updatedPaths)
+    {
+        if (string.IsNullOrEmpty(exePath))
+        {
+            return false;
+        }
+
+        if (updatedPaths.Contains(exePath))
+        {
+            return true;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            int appIdx = exePath.IndexOf(".app/", StringComparison.OrdinalIgnoreCase);
+            if (appIdx > 0 && updatedPaths.Contains(exePath[..(appIdx + 4)]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static Bitmap? TryGetIconCore(string? exePath, bool preferSmall)
     {
         if (string.IsNullOrWhiteSpace(exePath))
@@ -129,11 +180,13 @@ public static partial class NativeIconProvider
             return null;
         }
 
+        ConcurrentDictionary<string, CacheEntry> cache = preferSmall ? SmallCache : Cache;
+        ConcurrentDictionary<string, long> negCache = preferSmall ? SmallNegativeCache : NegativeCache;
+        ConcurrentDictionary<string, byte> inFlight = preferSmall ? SmallInFlight : InFlight;
         long nowMs = Environment.TickCount64;
 
-        // Fast-path: exact raw path cache hit avoids Trim/IndexOf normalization on hot 1Hz ticks.
-        string rawKey = preferSmall ? SmallIconKeyPrefix + exePath : exePath;
-        if (Cache.TryGetValue(rawKey, out CacheEntry? directHit))
+        // Fast-path: zero-allocation raw path cache hit on hot 1Hz ticks.
+        if (cache.TryGetValue(exePath, out CacheEntry? directHit))
         {
             Volatile.Write(ref directHit.LastAccessMs, nowMs);
             return directHit.Bitmap;
@@ -145,45 +198,64 @@ public static partial class NativeIconProvider
             return null;
         }
 
-        string cacheKey = preferSmall ? SmallIconKeyPrefix + normalized : normalized;
-        if (!ReferenceEquals(cacheKey, rawKey) && Cache.TryGetValue(cacheKey, out CacheEntry? normHit))
+        if (!ReferenceEquals(normalized, exePath) && cache.TryGetValue(normalized, out CacheEntry? normHit))
         {
             Volatile.Write(ref normHit.LastAccessMs, nowMs);
             return normHit.Bitmap;
         }
 
-        if (NegativeCache.TryGetValue(cacheKey, out long negMs))
+        if (negCache.TryGetValue(normalized, out long negMs))
         {
             if (nowMs - negMs < NegativeCacheTtlMs)
             {
                 return null;
             }
 
-            NegativeCache.TryRemove(cacheKey, out _);
+            negCache.TryRemove(normalized, out _);
         }
 
-        if (Cache.Count >= MaxCacheEntries)
-        {
-            EvictLeastRecentlyUsed(128);
-        }
-
-        if (InFlight.TryAdd(cacheKey, 0))
+        if (inFlight.TryAdd(normalized, 0))
         {
             if (OperatingSystem.IsWindows())
             {
                 EnsureWindowsStaWorker();
-                if (!WindowsWorkQueue.TryAdd(cacheKey))
+                string workKey = preferSmall ? SmallIconKeyPrefix + normalized : normalized;
+                if (!WindowsWorkQueue.TryAdd(workKey))
                 {
-                    InFlight.TryRemove(cacheKey, out _);
+                    inFlight.TryRemove(normalized, out _);
                 }
             }
             else
             {
-                _ = Task.Run(() => ExtractAndCache(cacheKey));
+                EnsureUnixWorkers();
+                if (!UnixWorkChannel.Writer.TryWrite(normalized))
+                {
+                    inFlight.TryRemove(normalized, out _);
+                }
             }
         }
 
         return null;
+    }
+
+    private static void EnsureUnixWorkers()
+    {
+        if (Interlocked.CompareExchange(ref _unixWorkersStarted, 1, 0) != 0)
+        {
+            return;
+        }
+
+        const int workerCount = 3;
+        for (int i = 0; i < workerCount; i++)
+        {
+            _ = Task.Run(async () =>
+            {
+                await foreach (string key in UnixWorkChannel.Reader.ReadAllAsync().ConfigureAwait(false))
+                {
+                    ExtractAndCache(key);
+                }
+            });
+        }
     }
 
     internal static string NormalizePathKey(string rawPath)
@@ -194,7 +266,16 @@ public static partial class NativeIconProvider
             return string.Empty;
         }
 
-        if (OperatingSystem.IsWindows())
+        if (OperatingSystem.IsMacOS())
+        {
+            // Deduplicate all helper processes inside the same macOS .app bundle onto 1 cached icon.
+            int appIdx = trimmed.IndexOf(".app/", StringComparison.OrdinalIgnoreCase);
+            if (appIdx > 0)
+            {
+                return trimmed[..(appIdx + 4)];
+            }
+        }
+        else if (OperatingSystem.IsWindows())
         {
             if (trimmed.Contains('%'))
             {
@@ -224,10 +305,10 @@ public static partial class NativeIconProvider
         return trimmed;
     }
 
-    private static void EvictLeastRecentlyUsed(int count)
+    private static void EvictLeastRecentlyUsed(ConcurrentDictionary<string, CacheEntry> targetCache, int count)
     {
-        var candidates = new List<(string Key, long LastMs)>(Cache.Count);
-        foreach (KeyValuePair<string, CacheEntry> kv in Cache)
+        var candidates = new List<(string Key, long LastMs)>(targetCache.Count);
+        foreach (KeyValuePair<string, CacheEntry> kv in targetCache)
         {
             candidates.Add((kv.Key, Volatile.Read(ref kv.Value.LastAccessMs)));
         }
@@ -236,14 +317,18 @@ public static partial class NativeIconProvider
         int limit = Math.Min(count, candidates.Count);
         for (int i = 0; i < limit; i++)
         {
-            Cache.TryRemove(candidates[i].Key, out _);
+            targetCache.TryRemove(candidates[i].Key, out _);
         }
     }
 
-    private static void ExtractAndCache(string cacheKey)
+    private static void ExtractAndCache(string workKey)
     {
-        bool preferSmall = cacheKey.StartsWith(SmallIconKeyPrefix, StringComparison.Ordinal);
-        string path = preferSmall ? cacheKey[SmallIconKeyPrefix.Length..] : cacheKey;
+        bool preferSmall = workKey.StartsWith(SmallIconKeyPrefix, StringComparison.Ordinal);
+        string path = preferSmall ? workKey[SmallIconKeyPrefix.Length..] : workKey;
+        ConcurrentDictionary<string, CacheEntry> targetCache = preferSmall ? SmallCache : Cache;
+        ConcurrentDictionary<string, long> targetNeg = preferSmall ? SmallNegativeCache : NegativeCache;
+        ConcurrentDictionary<string, byte> targetInFlight = preferSmall ? SmallInFlight : InFlight;
+
         Bitmap? bitmap = null;
         try
         {
@@ -269,17 +354,22 @@ public static partial class NativeIconProvider
             long nowMs = Environment.TickCount64;
             if (bitmap is not null)
             {
-                Cache.TryAdd(cacheKey, new CacheEntry(bitmap, nowMs));
-                NegativeCache.TryRemove(cacheKey, out _);
+                if (targetCache.Count >= MaxCacheEntries)
+                {
+                    EvictLeastRecentlyUsed(targetCache, 128);
+                }
+
+                targetCache.TryAdd(path, new CacheEntry(bitmap, nowMs));
+                targetNeg.TryRemove(path, out _);
                 PendingNotifications.Enqueue(path);
                 ScheduleBatchNotification();
             }
-            else if (NegativeCache.Count < MaxNegativeCacheEntries)
+            else if (targetNeg.Count < MaxNegativeCacheEntries)
             {
-                NegativeCache[cacheKey] = nowMs;
+                targetNeg[path] = nowMs;
             }
 
-            InFlight.TryRemove(cacheKey, out _);
+            targetInFlight.TryRemove(path, out _);
         }
     }
 

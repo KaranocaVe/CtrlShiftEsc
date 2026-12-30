@@ -24,6 +24,7 @@ public partial class MainWindow : Window
 {
     private readonly TranslateTransform _drawerTranslate = new(-MainWindowViewModel.OpenPaneLength, 0.0);
     private readonly FrameAnimator _drawerAnimator = new();
+    private readonly Dictionary<NavPage, Control> _mountedPages = new();
     private MainWindowViewModel? _vm;
     private Action? _refreshResizeHandles;
     private PixelPoint _lastNormalPosition;
@@ -123,12 +124,35 @@ public partial class MainWindow : Window
     }
 
     private bool _pendingMaximizedRestore;
+    private WindowState _preMinimizeWindowState = WindowState.Normal;
+
+    public void RestoreFromTray()
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = _preMinimizeWindowState == WindowState.Maximized
+                ? WindowState.Maximized
+                : WindowState.Normal;
+        }
+
+        Activate();
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         if (change.Property == WindowStateProperty && _vm is not null)
         {
+            if (WindowState is WindowState.Normal or WindowState.Maximized)
+            {
+                _preMinimizeWindowState = WindowState;
+            }
+
             _vm.IsMaximized = WindowState == WindowState.Maximized;
             _refreshResizeHandles?.Invoke();
             if (WindowState == WindowState.Minimized &&
@@ -137,6 +161,12 @@ public partial class MainWindow : Window
             {
                 Hide();
             }
+
+            _vm.SetWindowSuspended(!IsVisible || WindowState == WindowState.Minimized);
+        }
+        else if (change.Property == IsVisibleProperty && _vm is not null)
+        {
+            _vm.SetWindowSuspended(!IsVisible || WindowState == WindowState.Minimized);
         }
         else if (change.Property == ActualTransparencyLevelProperty)
         {
@@ -227,7 +257,60 @@ public partial class MainWindow : Window
             double initWidth = Bounds.Width > 0 ? Bounds.Width : Width;
             vm.UpdateResponsiveLayout(initWidth);
             UpdateProportionalSearchBoxWidth(initWidth);
+            SyncActivePageView(vm.SelectedPage);
             vm.StartPolling();
+        }
+    }
+
+    private void SyncActivePageView(NavPage page)
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+
+        if (!_mountedPages.TryGetValue(page, out Control? view))
+        {
+            (Control created, string name, Panel host) = page switch
+            {
+                NavPage.Processes => ((Control)new ProcessesView { DataContext = _vm.ProcessesVm }, "ProcessesPageView", (Panel)DataPagesHost),
+                NavPage.Performance => (new PerformanceView { DataContext = _vm.PerformanceVm }, "PerformancePageView", DataPagesHost),
+                NavPage.AppHistory => (new AppHistoryView { DataContext = _vm.AppHistoryVm }, "AppHistoryPageView", DataPagesHost),
+                NavPage.StartupApps => (new StartupAppsView { DataContext = _vm.StartupAppsVm }, "StartupAppsPageView", DataPagesHost),
+                NavPage.Users => (new UsersView { DataContext = _vm.UsersVm }, "UsersPageView", DataPagesHost),
+                NavPage.Details => (new DetailsView { DataContext = _vm.DetailsVm }, "DetailsPageView", DataPagesHost),
+                NavPage.Services => (new ServicesView { DataContext = _vm.ServicesVm }, "ServicesPageView", DataPagesHost),
+                NavPage.Settings => (new SettingsView { DataContext = _vm.SettingsVm }, "SettingsPageView", SettingsPageHost),
+                _ => (new ProcessesView { DataContext = _vm.ProcessesVm }, "ProcessesPageView", DataPagesHost),
+            };
+            created.Name = name;
+            host.Children.Add(created);
+            _mountedPages[page] = created;
+            view = created;
+        }
+        else
+        {
+            // Keep DataContext updated in case MainWindow is re-bound in tests
+            view.DataContext = page switch
+            {
+                NavPage.Processes => _vm.ProcessesVm,
+                NavPage.Performance => _vm.PerformanceVm,
+                NavPage.AppHistory => _vm.AppHistoryVm,
+                NavPage.StartupApps => _vm.StartupAppsVm,
+                NavPage.Users => _vm.UsersVm,
+                NavPage.Details => _vm.DetailsVm,
+                NavPage.Services => _vm.ServicesVm,
+                NavPage.Settings => _vm.SettingsVm,
+                _ => _vm.ProcessesVm,
+            };
+        }
+
+        foreach (KeyValuePair<NavPage, Control> kvp in _mountedPages)
+        {
+            if (kvp.Key != NavPage.Settings)
+            {
+                kvp.Value.IsVisible = kvp.Key == page;
+            }
         }
     }
 
@@ -305,7 +388,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.PropertyName == nameof(MainWindowViewModel.IsNavMinimalMode))
+        if (e.PropertyName == nameof(MainWindowViewModel.SelectedPage))
+        {
+            SyncActivePageView(_vm.SelectedPage);
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.IsNavMinimalMode))
         {
             // Snap instantly when crossing the 0 <-> 48 Minimal breakpoint while preserving smooth 48 <-> 240 glide.
             PersistentNavRailBorder.Classes.Add("nav-rail-snap");
@@ -657,8 +744,11 @@ public partial class MainWindow : Window
 
         bool isMac = OperatingSystem.IsMacOS();
         KeyModifiers mods = e.KeyModifiers;
-        bool primaryMod = isMac ? mods.HasFlag(KeyModifiers.Meta) : mods.HasFlag(KeyModifiers.Control);
-        bool pureAlt = mods.HasFlag(KeyModifiers.Alt) && !mods.HasFlag(KeyModifiers.Control);
+        bool primaryOnly = isMac ? mods == KeyModifiers.Meta : mods == KeyModifiers.Control;
+        bool primaryShift = isMac
+            ? mods == (KeyModifiers.Meta | KeyModifiers.Shift)
+            : mods == (KeyModifiers.Control | KeyModifiers.Shift);
+        bool pureAlt = mods == KeyModifiers.Alt;
 
         // Pure Ctrl-hold momentary freeze (Avalonia may report None or Control on the initial LeftCtrl KeyDown).
         if ((e.Key == Key.LeftCtrl || e.Key == Key.RightCtrl) &&
@@ -674,8 +764,23 @@ public partial class MainWindow : Window
             _vm.SetCtrlFreeze(false);
         }
 
+        // macOS standard Close Window (Cmd+W) and Minimize (Cmd+M)
+        if (isMac && primaryOnly && e.Key == Key.W)
+        {
+            Close();
+            e.Handled = true;
+            return;
+        }
+
+        if (isMac && primaryOnly && e.Key == Key.M)
+        {
+            WindowState = WindowState.Minimized;
+            e.Handled = true;
+            return;
+        }
+
         // Focus Search: Alt+F / Cmd+F / Ctrl+F
-        if (e.Key == Key.F && (primaryMod || pureAlt))
+        if (e.Key == Key.F && (primaryOnly || pureAlt))
         {
             if (_vm.IsSearchEnabled)
             {
@@ -732,7 +837,7 @@ public partial class MainWindow : Window
         }
 
         // Refresh Now: F5 or Cmd+R
-        if (e.Key == Key.F5 || (isMac && primaryMod && e.Key == Key.R))
+        if (e.Key == Key.F5 || (isMac && primaryOnly && e.Key == Key.R))
         {
             _ = _vm.RequestImmediateRefreshAsync();
             e.Handled = true;
@@ -740,7 +845,7 @@ public partial class MainWindow : Window
         }
 
         // Run New Task: Alt+N / Cmd+N
-        if (e.Key == Key.N && (pureAlt || (isMac && primaryMod)))
+        if (e.Key == Key.N && (pureAlt || (isMac && primaryOnly)))
         {
             _vm.OpenRunNewTaskDialog();
             e.Handled = true;
@@ -748,7 +853,7 @@ public partial class MainWindow : Window
         }
 
         // Open Settings: Ctrl+, / Cmd+, / Alt+,
-        if (e.Key == Key.OemComma && (primaryMod || pureAlt))
+        if (e.Key == Key.OemComma && (primaryOnly || pureAlt))
         {
             _vm.NavigateToPage(NavPage.Settings);
             e.Handled = true;
@@ -756,7 +861,7 @@ public partial class MainWindow : Window
         }
 
         // Switch Pages 1..7: Alt+1..7 or Cmd+1..7
-        if (pureAlt || (isMac && primaryMod))
+        if (pureAlt || (isMac && primaryOnly))
         {
             NavPage? targetPage = e.Key switch
             {
@@ -786,7 +891,7 @@ public partial class MainWindow : Window
         }
 
         // Toggle Pause: Ctrl+P (Win/Linux) or Cmd+Shift+P (macOS)
-        if (e.Key == Key.P && ((!isMac && mods == KeyModifiers.Control) || (isMac && primaryMod && mods.HasFlag(KeyModifiers.Shift))))
+        if (e.Key == Key.P && ((!isMac && primaryOnly) || (isMac && primaryShift)))
         {
             _vm.TogglePauseCommand.Execute(null);
             e.Handled = true;
@@ -794,18 +899,72 @@ public partial class MainWindow : Window
         }
 
         // Toggle Always on Top: Ctrl+Shift+T / Cmd+Shift+T
-        if (e.Key == Key.T && primaryMod && mods.HasFlag(KeyModifiers.Shift))
+        if (e.Key == Key.T && primaryShift)
         {
             _vm.ToggleAlwaysOnTopCommand.Execute(null);
             e.Handled = true;
             return;
         }
 
+        // Copy Performance Summary / Selected Row: Ctrl+C / Cmd+C (when not editing search box)
+        if (!GlobalSearchBox.IsFocused && primaryOnly && e.Key == Key.C)
+        {
+            if (_vm.IsPerformanceSelected)
+            {
+                _ = _vm.PerformanceVm.CopySummaryCommand.ExecuteAsync(null);
+                e.Handled = true;
+                return;
+            }
+
+            if (_vm.IsProcessesSelected && _vm.ProcessesVm.HasSelectedProcess)
+            {
+                _ = _vm.ProcessesVm.CopySelectedRowCommand.ExecuteAsync(null);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        // Toggle Efficiency Mode: Alt+V (when not typing in search box)
+        if (!GlobalSearchBox.IsFocused && pureAlt && e.Key == Key.V)
+        {
+            if (_vm.IsProcessesSelected && _vm.ProcessesVm.CanToggleEfficiencyMode)
+            {
+                _ = _vm.ProcessesVm.ToggleEfficiencyModeCommand.ExecuteAsync(null);
+                e.Handled = true;
+                return;
+            }
+
+            if (_vm.IsDetailsSelected && _vm.DetailsVm.CanToggleEfficiencyMode)
+            {
+                _ = _vm.DetailsVm.ToggleEfficiencyModeCommand.ExecuteAsync(null);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        // End Process Tree: Shift+Delete (when not typing in search box)
+        if (!GlobalSearchBox.IsFocused && e.Key == Key.Delete && mods == KeyModifiers.Shift)
+        {
+            if (_vm.IsProcessesSelected && _vm.ProcessesVm.CanEndSelectedTask)
+            {
+                _ = _vm.ProcessesVm.EndProcessTreeCommand.ExecuteAsync(null);
+                e.Handled = true;
+                return;
+            }
+
+            if (_vm.IsDetailsSelected && _vm.DetailsVm.HasSelection)
+            {
+                _ = _vm.DetailsVm.EndProcessTreeCommand.ExecuteAsync(null);
+                e.Handled = true;
+                return;
+            }
+        }
+
         // End Task: Alt+E or Delete (when not typing in search box)
         if (!GlobalSearchBox.IsFocused &&
             ((e.Key == Key.E && pureAlt) ||
              (e.Key == Key.Delete && mods == KeyModifiers.None) ||
-             (isMac && e.Key == Key.Back && primaryMod)))
+             (isMac && e.Key == Key.Back && primaryOnly)))
         {
             if (_vm.IsProcessesSelected && _vm.ProcessesVm.CanEndSelectedTask)
             {
@@ -879,6 +1038,11 @@ public partial class MainWindow : Window
                 ConfirmButtonText: LocalizationService.Instance.GetString("Str.Dialog.Ok", "OK"),
                 IsDestructive: true,
                 ShowCancelButton: false));
+            if (Application.Current is App appForErr && appForErr.GetAppWindowIcon() is { } errIcon)
+            {
+                errDlg.Icon = errIcon;
+            }
+
             WindowPlatformHelper.ApplyDialogChrome(errDlg, _vm.UseCustomWin11Chrome);
             await errDlg.ShowDialog<ConfirmDialogResult?>(this);
 
@@ -895,6 +1059,11 @@ public partial class MainWindow : Window
         }
 
         var dlg = new ProcessPropertiesDialog(process, _vm.Capabilities.Platform);
+        if (Application.Current is App app && app.GetAppWindowIcon() is { } icon)
+        {
+            dlg.Icon = icon;
+        }
+
         WindowPlatformHelper.ApplyDialogChrome(dlg, _vm.UseCustomWin11Chrome);
         await dlg.ShowDialog(this);
     }
@@ -902,6 +1071,11 @@ public partial class MainWindow : Window
     private async Task<ConfirmDialogResult> OnConfirmDialogAsync(ConfirmDialogRequest request)
     {
         var dlg = new ConfirmActionDialog(request);
+        if (Application.Current is App app && app.GetAppWindowIcon() is { } icon)
+        {
+            dlg.Icon = icon;
+        }
+
         WindowPlatformHelper.ApplyDialogChrome(dlg, _vm?.UseCustomWin11Chrome ?? false);
         ConfirmDialogResult? result = await dlg.ShowDialog<ConfirmDialogResult?>(this);
         return result ?? new ConfirmDialogResult(false, false);

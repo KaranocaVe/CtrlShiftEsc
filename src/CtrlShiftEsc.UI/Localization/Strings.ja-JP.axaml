@@ -466,4 +466,20 @@
   <sys:String x:Key="Str.Availability.CollectionFailed.Label">収集に失敗</sys:String>
   <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">予期しない OS テレメトリ エラーにより、このメトリックの収集に失敗しました。</sys:String>
 
+  <!-- Native Menu & About Dialog -->
+  <sys:String x:Key="Str.Menu.About">タスク マネージャーについて</sys:String>
+  <sys:String x:Key="Str.Menu.File">ファイル</sys:String>
+  <sys:String x:Key="Str.Menu.View">表示</sys:String>
+  <sys:String x:Key="Str.Menu.Window">ウィンドウ</sys:String>
+  <sys:String x:Key="Str.Menu.Help">ヘルプ</sys:String>
+  <sys:String x:Key="Str.Menu.ShowWindow">タスク マネージャーを表示</sys:String>
+  <sys:String x:Key="Str.Menu.CloseWindow">ウィンドウを閉じる</sys:String>
+  <sys:String x:Key="Str.Menu.Zoom">拡大/縮小</sys:String>
+  <sys:String x:Key="Str.Menu.Quit">タスク マネージャーを終了</sys:String>
+  <sys:String x:Key="Str.Menu.GitHubRepo">GitHub リポジトリ</sys:String>
+  <sys:String x:Key="Str.About.Description">ネイティブ Rust テレメトリ エンジンと Avalonia Fluent 2 によるクロスプラットフォーム Windows 11 タスク マネージャー。</sys:String>
+  <sys:String x:Key="Str.About.Platform">プラットフォーム</sys:String>
+  <sys:String x:Key="Str.About.Runtime">ランタイム</sys:String>
+  <sys:String x:Key="Str.About.License">ライセンス</sys:String>
+
 </ResourceDictionary>

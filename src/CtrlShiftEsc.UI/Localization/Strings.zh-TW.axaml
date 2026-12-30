@@ -466,4 +466,20 @@
   <sys:String x:Key="Str.Availability.CollectionFailed.Label">收集失敗</sys:String>
   <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">因非預期的作業系統遙測錯誤，收集此指標失敗。</sys:String>
 
+  <!-- Native Menu & About Dialog -->
+  <sys:String x:Key="Str.Menu.About">關於工作管理員</sys:String>
+  <sys:String x:Key="Str.Menu.File">檔案</sys:String>
+  <sys:String x:Key="Str.Menu.View">檢視</sys:String>
+  <sys:String x:Key="Str.Menu.Window">視窗</sys:String>
+  <sys:String x:Key="Str.Menu.Help">說明</sys:String>
+  <sys:String x:Key="Str.Menu.ShowWindow">顯示工作管理員</sys:String>
+  <sys:String x:Key="Str.Menu.CloseWindow">關閉視窗</sys:String>
+  <sys:String x:Key="Str.Menu.Zoom">縮放</sys:String>
+  <sys:String x:Key="Str.Menu.Quit">結束工作管理員</sys:String>
+  <sys:String x:Key="Str.Menu.GitHubRepo">GitHub 存放庫</sys:String>
+  <sys:String x:Key="Str.About.Description">採用原生 Rust 系統遙測引擎與 Avalonia Fluent 2 打造的跨平台 Windows 11 工作管理員。</sys:String>
+  <sys:String x:Key="Str.About.Platform">平台</sys:String>
+  <sys:String x:Key="Str.About.Runtime">執行階段</sys:String>
+  <sys:String x:Key="Str.About.License">授權條款</sys:String>
+
 </ResourceDictionary>

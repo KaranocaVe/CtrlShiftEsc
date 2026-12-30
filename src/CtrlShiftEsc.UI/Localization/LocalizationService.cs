@@ -52,6 +52,8 @@ public sealed class LocalizationService
     private readonly Lock _sync = new();
     private IResourceProvider? _activeResourceProvider;
     private IResourceDictionary? _cachedDictionary;
+    private string[] _availabilityTooltips = BuildDefaultAvailabilityTooltips();
+    private string[] _availabilityLabels = BuildDefaultAvailabilityLabels();
 
     public static LocalizationService Instance { get; } = new();
 
@@ -59,7 +61,29 @@ public sealed class LocalizationService
 
     public string ResolvedLanguageCode { get; private set; } = EnglishLanguageCode;
 
+    public bool IsZhUi { get; private set; }
+
     public CultureInfo CurrentCulture { get; private set; } = CultureInfo.GetCultureInfo("en-US");
+
+    private static string[] BuildDefaultAvailabilityTooltips() =>
+    [
+        string.Empty,
+        "This metric is not supported by the current operating system or hardware.",
+        "Elevated privileges (Administrator / sudo) are required to read this metric.",
+        "This metric is temporarily unavailable (awaiting the next sampling interval or the target process exited).",
+        "This metric does not apply to this device, process, or system architecture.",
+        "Collecting this metric failed due to an unexpected OS telemetry error.",
+    ];
+
+    private static string[] BuildDefaultAvailabilityLabels() =>
+    [
+        string.Empty,
+        "Unsupported",
+        "Permission denied",
+        "Temporarily unavailable",
+        "Not applicable",
+        "Collection failed",
+    ];
 
     /// <summary>
     /// Raised whenever the active language or resolved culture changes at runtime.
@@ -83,12 +107,14 @@ public sealed class LocalizationService
         {
             LanguagePreference = normalizedPreference;
             ResolvedLanguageCode = resolvedCode;
+            IsZhUi = resolvedCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
             CurrentCulture = culture;
 
             CultureInfo.CurrentUICulture = culture;
             CultureInfo.DefaultThreadCurrentUICulture = culture;
 
-            SwapApplicationDictionary(entry.Factory);
+            SwapApplicationDictionary(resolvedCode, entry.Factory);
+            RefreshCachedAvailabilityStrings();
         }
 
         LanguageChanged?.Invoke(this, culture);
@@ -125,6 +151,7 @@ public sealed class LocalizationService
 
     /// <summary>
     /// Retrieves a localized string by resource key from the active dictionary or Application resources.
+    /// Lock-free read via <see cref="Volatile.Read{T}(ref readonly T)"/> for zero contention on hot UI ticks.
     /// </summary>
     public string GetString(string key, string? fallback = null)
     {
@@ -133,12 +160,7 @@ public sealed class LocalizationService
             return fallback ?? string.Empty;
         }
 
-        IResourceDictionary? cached;
-        lock (_sync)
-        {
-            cached = _cachedDictionary;
-        }
-
+        IResourceDictionary? cached = Volatile.Read(ref _cachedDictionary);
         if (cached is not null && cached.TryGetResource(key, null, out var localValue) && localValue is string localStr)
         {
             return localStr;
@@ -165,42 +187,58 @@ public sealed class LocalizationService
     /// <summary>
     /// Returns the localized explanatory tooltip for a non-Available <see cref="MetricAvailability"/> state.
     /// </summary>
-    public string GetAvailabilityTooltip(MetricAvailability availability) => availability switch
+    public string GetAvailabilityTooltip(MetricAvailability availability)
     {
-        MetricAvailability.Available => string.Empty,
-        MetricAvailability.Unsupported => GetString(
-            "Str.Availability.Unsupported.Tooltip",
-            "This metric is not supported by the current operating system or hardware."),
-        MetricAvailability.PermissionDenied => GetString(
-            "Str.Availability.PermissionDenied.Tooltip",
-            "Elevated privileges (Administrator / sudo) are required to read this metric."),
-        MetricAvailability.TemporarilyUnavailable => GetString(
-            "Str.Availability.TemporarilyUnavailable.Tooltip",
-            "This metric is temporarily unavailable (awaiting the next sampling interval or the target process exited)."),
-        MetricAvailability.NotApplicable => GetString(
-            "Str.Availability.NotApplicable.Tooltip",
-            "This metric does not apply to this device, process, or system architecture."),
-        MetricAvailability.CollectionFailed => GetString(
-            "Str.Availability.CollectionFailed.Tooltip",
-            "Collecting this metric failed due to an unexpected OS telemetry error."),
-        _ => GetString(
-            "Str.Availability.TemporarilyUnavailable.Tooltip",
-            "This metric is temporarily unavailable."),
-    };
+        string[] table = Volatile.Read(ref _availabilityTooltips);
+        return availability switch
+        {
+            MetricAvailability.Available => string.Empty,
+            MetricAvailability.Unsupported => table[1],
+            MetricAvailability.PermissionDenied => table[2],
+            MetricAvailability.TemporarilyUnavailable => table[3],
+            MetricAvailability.NotApplicable => table[4],
+            MetricAvailability.CollectionFailed => table[5],
+            _ => table[3],
+        };
+    }
 
     /// <summary>
     /// Returns the localized short status label for a non-Available <see cref="MetricAvailability"/> state.
     /// </summary>
-    public string GetAvailabilityLabel(MetricAvailability availability) => availability switch
+    public string GetAvailabilityLabel(MetricAvailability availability)
     {
-        MetricAvailability.Available => string.Empty,
-        MetricAvailability.Unsupported => GetString("Str.Availability.Unsupported.Label", "Unsupported"),
-        MetricAvailability.PermissionDenied => GetString("Str.Availability.PermissionDenied.Label", "Permission denied"),
-        MetricAvailability.TemporarilyUnavailable => GetString("Str.Availability.TemporarilyUnavailable.Label", "Temporarily unavailable"),
-        MetricAvailability.NotApplicable => GetString("Str.Availability.NotApplicable.Label", "Not applicable"),
-        MetricAvailability.CollectionFailed => GetString("Str.Availability.CollectionFailed.Label", "Collection failed"),
-        _ => GetString("Str.Availability.TemporarilyUnavailable.Label", "Temporarily unavailable"),
-    };
+        string[] table = Volatile.Read(ref _availabilityLabels);
+        return availability switch
+        {
+            MetricAvailability.Available => string.Empty,
+            MetricAvailability.Unsupported => table[1],
+            MetricAvailability.PermissionDenied => table[2],
+            MetricAvailability.TemporarilyUnavailable => table[3],
+            MetricAvailability.NotApplicable => table[4],
+            MetricAvailability.CollectionFailed => table[5],
+            _ => table[3],
+        };
+    }
+
+    private void RefreshCachedAvailabilityStrings()
+    {
+        Volatile.Write(ref _availabilityTooltips, [
+            string.Empty,
+            GetString("Str.Availability.Unsupported.Tooltip", "This metric is not supported by the current operating system or hardware."),
+            GetString("Str.Availability.PermissionDenied.Tooltip", "Elevated privileges (Administrator / sudo) are required to read this metric."),
+            GetString("Str.Availability.TemporarilyUnavailable.Tooltip", "This metric is temporarily unavailable (awaiting the next sampling interval or the target process exited)."),
+            GetString("Str.Availability.NotApplicable.Tooltip", "This metric does not apply to this device, process, or system architecture."),
+            GetString("Str.Availability.CollectionFailed.Tooltip", "Collecting this metric failed due to an unexpected OS telemetry error."),
+        ]);
+        Volatile.Write(ref _availabilityLabels, [
+            string.Empty,
+            GetString("Str.Availability.Unsupported.Label", "Unsupported"),
+            GetString("Str.Availability.PermissionDenied.Label", "Permission denied"),
+            GetString("Str.Availability.TemporarilyUnavailable.Label", "Temporarily unavailable"),
+            GetString("Str.Availability.NotApplicable.Label", "Not applicable"),
+            GetString("Str.Availability.CollectionFailed.Label", "Collection failed"),
+        ]);
+    }
 
     public static string NormalizePreference(string? languageCode)
     {
@@ -342,8 +380,30 @@ public sealed class LocalizationService
     private static string MatchSupportedLanguage(string tag) =>
         TryMatchSupportedLanguage(tag, out string matched) ? matched : EnglishLanguageCode;
 
-    private void SwapApplicationDictionary(Func<ResourceDictionary> factory)
+    private void SwapApplicationDictionary(string resolvedCode, Func<ResourceDictionary> factory)
     {
+        var app = Application.Current;
+
+        // Avoid instantiating and swapping a duplicate Strings.en.axaml on startup when App.axaml
+        // already merged the default English dictionary.
+        if (app is not null &&
+            _activeResourceProvider is null &&
+            string.Equals(resolvedCode, EnglishLanguageCode, StringComparison.OrdinalIgnoreCase))
+        {
+            var initialMerged = app.Resources.MergedDictionaries;
+            for (int i = 0; i < initialMerged.Count; i++)
+            {
+                if (initialMerged[i] is ResourceInclude include &&
+                    include.Source?.OriginalString.EndsWith("/Localization/Strings.en.axaml", StringComparison.OrdinalIgnoreCase) == true &&
+                    include.Loaded is IResourceDictionary preloadedEn)
+                {
+                    _activeResourceProvider = include;
+                    Volatile.Write(ref _cachedDictionary, preloadedEn);
+                    return;
+                }
+            }
+        }
+
         IResourceDictionary? loaded = null;
         try
         {
@@ -355,9 +415,8 @@ public sealed class LocalizationService
             loaded = null;
         }
 
-        _cachedDictionary = loaded;
+        Volatile.Write(ref _cachedDictionary, loaded);
 
-        var app = Application.Current;
         if (app is null || loaded is null)
         {
             return;

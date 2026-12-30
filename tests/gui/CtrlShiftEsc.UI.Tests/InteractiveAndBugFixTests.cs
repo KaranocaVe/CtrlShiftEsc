@@ -1350,7 +1350,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.Contains(searchShell.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("search-focus-bar"));
 
             // 5b. Processes table scrollbar arrows MUST stay hidden (Opacity=0) at rest despite AllowAutoHide=False (:expanded)
-            ProcessesView procView = window.FindControl<ProcessesView>("ProcessesPageView")!;
+            ProcessesView procView = window.GetVisualDescendants().OfType<ProcessesView>().First();
             ListBox procList = procView.FindControl<ListBox>("ProcessListBox")!;
             Avalonia.Controls.Primitives.ScrollBar? vBar = procList.GetVisualDescendants()
                 .OfType<Avalonia.Controls.Primitives.ScrollBar>()
@@ -1412,7 +1412,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             // 5f. Users command bar has TWO separators (Run new task | Disconnect + Manage user accounts | "...") matching Win11 25H2
             vm.NavigateToPage(NavPage.Users);
             Settle(window);
-            UsersView usersView = window.FindControl<UsersView>("UsersPageView")!;
+            UsersView usersView = window.GetVisualDescendants().OfType<UsersView>().First();
             Assert.Equal(2, usersView.GetVisualDescendants().OfType<Border>().Count(b => b.Classes.Contains("commandbar-sep")));
 
             // 5g. Details has synced HeaderScrollViewer + full-height ListBox scrollbar spanning the header row,
@@ -1422,7 +1422,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             Assert.False(vm.DetailsVm.ShowThreadsColumn);
             Assert.False(vm.DetailsVm.ShowHandlesColumn);
             Assert.False(vm.DetailsVm.ShowPriorityColumn);
-            DetailsView detailsView = window.FindControl<DetailsView>("DetailsPageView")!;
+            DetailsView detailsView = window.GetVisualDescendants().OfType<DetailsView>().First();
             Assert.NotNull(detailsView.FindControl<ScrollViewer>("HeaderScrollViewer"));
             ListBox detailsList = detailsView.FindControl<ListBox>("DetailsListBox")!;
             Assert.Equal(0, Grid.GetRow(detailsList));
@@ -1461,7 +1461,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
 
             vm.NavigateToPage(NavPage.Services);
             Settle(window);
-            ServicesView servicesView = window.FindControl<ServicesView>("ServicesPageView")!;
+            ServicesView servicesView = window.GetVisualDescendants().OfType<ServicesView>().First();
             ListBox servicesList = servicesView.FindControl<ListBox>("ServicesListBox")!;
             Assert.Equal(0, Grid.GetRow(servicesList));
             Assert.Equal(2, Grid.GetRowSpan(servicesList));
@@ -1593,7 +1593,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             // 5. SettingsView expanders collapse/expand synchronously in headless mode
             vm.NavigateToPage(NavPage.Settings);
             Settle(window);
-            SettingsView settingsView = window.FindControl<SettingsView>("SettingsPageView")!;
+            SettingsView settingsView = window.GetVisualDescendants().OfType<SettingsView>().First();
             Border winMgmtBody = settingsView.FindControl<Border>("WindowManagementBody")!;
             Assert.True(winMgmtBody.IsVisible);
             vm.SettingsVm.ToggleWindowManagementCommand.Execute(null);

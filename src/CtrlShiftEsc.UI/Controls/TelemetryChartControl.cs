@@ -114,6 +114,9 @@ public sealed class TelemetryChartControl : Control
     private int _lastHoverSlot = -1;
     private long _lastAutomationUpdateTimestamp;
     private double _effectiveMaxValue = 100.0;
+    private Color? _cachedThemeGridColor;
+    private ulong _lastSparklinePrimaryVersion = ulong.MaxValue;
+    private ulong _lastSparklineSecondaryVersion = ulong.MaxValue;
 
     static TelemetryChartControl()
     {
@@ -272,12 +275,28 @@ public sealed class TelemetryChartControl : Control
     /// </summary>
     public void NotifyDataUpdated()
     {
-        UpdateEffectiveMaxValue();
-        if (!IsVisible)
+        if (!IsEffectivelyVisible)
         {
             return;
         }
 
+        // Idle sidebar sparklines (no scrolling grid) with unchanged flat samples skip repaint completely.
+        if (IsSparkline && !ShowGrid)
+        {
+            ulong primaryVer = PrimarySeries?.ContentVersion ?? 0;
+            ulong secondaryVer = SecondaryStyle != ChartSecondaryStyle.None
+                ? (SecondarySeries?.ContentVersion ?? 0)
+                : 0;
+            if (primaryVer == _lastSparklinePrimaryVersion && secondaryVer == _lastSparklineSecondaryVersion)
+            {
+                return;
+            }
+
+            _lastSparklinePrimaryVersion = primaryVer;
+            _lastSparklineSecondaryVersion = secondaryVer;
+        }
+
+        UpdateEffectiveMaxValue();
         InvalidateVisual();
         if (IsFocused || _isPointerOver)
         {
@@ -325,6 +344,9 @@ public sealed class TelemetryChartControl : Control
     {
         base.OnAttachedToVisualTree(e);
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        _cachedThemeGridColor = null;
+        _lastSparklinePrimaryVersion = ulong.MaxValue;
+        _lastSparklineSecondaryVersion = ulong.MaxValue;
         UpdateEffectiveMaxValue();
         UpdateAutomationNameIfDue(force: true);
     }
@@ -332,6 +354,7 @@ public sealed class TelemetryChartControl : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ActualThemeVariantChanged -= OnActualThemeVariantChanged;
+        _cachedThemeGridColor = null;
         base.OnDetachedFromVisualTree(e);
 
         var res = Interlocked.Exchange(ref _resources, null);
@@ -345,8 +368,13 @@ public sealed class TelemetryChartControl : Control
         if (change.Property == PrimarySeriesProperty ||
             change.Property == SecondarySeriesProperty ||
             change.Property == MaxValueProperty ||
-            change.Property == AutoScaleProperty)
+            change.Property == AutoScaleProperty ||
+            change.Property == SecondaryStyleProperty ||
+            change.Property == IsSparklineProperty ||
+            change.Property == ShowGridProperty)
         {
+            _lastSparklinePrimaryVersion = ulong.MaxValue;
+            _lastSparklineSecondaryVersion = ulong.MaxValue;
             UpdateEffectiveMaxValue();
         }
 
@@ -414,7 +442,8 @@ public sealed class TelemetryChartControl : Control
         var effectiveMax = UpdateEffectiveMaxValue();
         var isDark = ActualThemeVariant == ThemeVariant.Dark;
         var effectiveBackground = ResolveBackgroundColor(isDark);
-        var effectiveGridColor = ResolveGridColor(isDark);
+        var showGrid = ShowGrid && !IsSparkline;
+        var effectiveGridColor = showGrid ? ResolveGridColor(isDark) : default;
 
         var effectiveColumns = !IsSet(GridColumnsProperty)
             ? Math.Clamp((int)Math.Round(bounds.Width / 42.0), 4, 24)
@@ -435,7 +464,7 @@ public sealed class TelemetryChartControl : Control
             ShowTopScaleLine && AutoScale && effectiveMax > configuredMax * 1.001,
             effectiveColumns,
             effectiveRows,
-            ShowGrid && !IsSparkline,
+            showGrid,
             IsSparkline,
             !IsSparkline && ShowHoverCrosshair && _isPointerOver,
             _hoverPoint,
@@ -470,16 +499,23 @@ public sealed class TelemetryChartControl : Control
             return GridColor;
         }
 
-        if (this.TryFindResource("CseChartGridColor", ActualThemeVariant, out var res) && res is Color tokenColor)
+        if (_cachedThemeGridColor is Color cached)
         {
-            return tokenColor;
+            return cached;
         }
 
-        return isDark ? DefaultDarkGridColor : DefaultLightGridColor;
+        Color resolved = this.TryFindResource("CseChartGridColor", ActualThemeVariant, out var res) && res is Color tokenColor
+            ? tokenColor
+            : (isDark ? DefaultDarkGridColor : DefaultLightGridColor);
+        _cachedThemeGridColor = resolved;
+        return resolved;
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
+        _cachedThemeGridColor = null;
+        _lastSparklinePrimaryVersion = ulong.MaxValue;
+        _lastSparklineSecondaryVersion = ulong.MaxValue;
         InvalidateVisual();
     }
 
@@ -607,6 +643,14 @@ public sealed class TelemetryChartControl : Control
 
         public float[] PrimaryScratch = new float[RingSeries.DefaultCapacity];
         public float[] SecondaryScratch = new float[RingSeries.DefaultCapacity];
+
+        // Cached scale-reference text & width (invalidated only when effectiveMax, UnitSuffix, or UI culture changes)
+        public double CachedScaleRefMax = double.NaN;
+        public string? CachedScaleRefUnit;
+        public CultureInfo? CachedScaleRefCulture;
+        public string CachedScaleRefLabel = string.Empty;
+        public float CachedScaleRefWidth;
+        public SKFont? CachedScaleRefFont;
 
         public bool IsDisposed { get; private set; }
 
@@ -906,10 +950,33 @@ public sealed class TelemetryChartControl : Control
                 // 3b. Top-right scale reference label (above the 90% line on tall charts like Network, below on short Disk transfer charts; no halo box)
                 if (drawTopScaleLine && !renderParams.IsSparkline && plotWidth > 120f && plotHeight >= 48f)
                 {
-                    var refValue = effectiveMax * 0.9;
-                    var refLabel = FormatScaleReferenceValue(refValue, renderParams.UnitSuffix);
-                    var refFont = SkiaChartPrimitives.SelectFont(refLabel, resources.ScaleRefFontLatin, resources.ScaleRefFontCjk);
-                    var labelWidth = refFont.MeasureText(refLabel);
+                    var culture = CultureInfo.CurrentUICulture;
+                    string refLabel;
+                    SKFont refFont;
+                    float labelWidth;
+                    if (resources.CachedScaleRefFont is not null &&
+                        resources.CachedScaleRefMax == effectiveMax &&
+                        string.Equals(resources.CachedScaleRefUnit, renderParams.UnitSuffix, StringComparison.Ordinal) &&
+                        Equals(resources.CachedScaleRefCulture, culture))
+                    {
+                        refLabel = resources.CachedScaleRefLabel;
+                        refFont = resources.CachedScaleRefFont;
+                        labelWidth = resources.CachedScaleRefWidth;
+                    }
+                    else
+                    {
+                        var refValue = effectiveMax * 0.9;
+                        refLabel = FormatScaleReferenceValue(refValue, renderParams.UnitSuffix);
+                        refFont = SkiaChartPrimitives.SelectFont(refLabel, resources.ScaleRefFontLatin, resources.ScaleRefFontCjk);
+                        labelWidth = refFont.MeasureText(refLabel);
+                        resources.CachedScaleRefMax = effectiveMax;
+                        resources.CachedScaleRefUnit = renderParams.UnitSuffix;
+                        resources.CachedScaleRefCulture = culture;
+                        resources.CachedScaleRefLabel = refLabel;
+                        resources.CachedScaleRefFont = refFont;
+                        resources.CachedScaleRefWidth = labelWidth;
+                    }
+
                     var fm = refFont.Metrics;
                     var labelHeight = fm.Descent - fm.Ascent;
                     var labelX = plotRight - labelWidth - 4.5f;

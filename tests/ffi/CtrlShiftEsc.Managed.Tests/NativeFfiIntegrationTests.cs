@@ -275,4 +275,37 @@ public sealed class NativeFfiIntegrationTests
         // Ensure managed heap stays tightly bounded across 150 iterations (no handle/array retention).
         Assert.True(memDeltaMiB < 32.0, $"Unexpected managed heap growth: {memDeltaMiB:F2} MiB");
     }
+
+    [Fact]
+    public void ArenaReader_CrossTickStringInterning_ReusesStringInstancesAcrossTicks()
+    {
+        using var client = new NativeCoreClient();
+        using var raw1 = client.SampleRaw(SamplingMask.Processes);
+        using var raw2 = client.SampleRaw(SamplingMask.Processes);
+
+        var snap1 = ArenaReader.Parse(raw1);
+        var snap2 = ArenaReader.Parse(raw2);
+
+        var namesByPid1 = snap1.Processes
+            .GroupBy(p => p.Pid)
+            .ToDictionary(g => g.Key, g => g.First().Name);
+
+        int compared = 0;
+        int referenceHits = 0;
+        foreach (var p2 in snap2.Processes)
+        {
+            if (namesByPid1.TryGetValue(p2.Pid, out var name1) && string.Equals(name1, p2.Name, StringComparison.Ordinal))
+            {
+                compared++;
+                if (ReferenceEquals(name1, p2.Name))
+                {
+                    referenceHits++;
+                }
+            }
+        }
+
+        Assert.True(compared > 0, "Expected overlapping processes across consecutive ticks.");
+        double hitRate = referenceHits / (double)compared;
+        Assert.True(hitRate >= 0.85, $"Expected >= 85% string intern reference reuse across ticks, got {hitRate:P1} ({referenceHits}/{compared}).");
+    }
 }

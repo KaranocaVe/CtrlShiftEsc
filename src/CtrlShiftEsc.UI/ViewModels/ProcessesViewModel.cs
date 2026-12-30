@@ -20,6 +20,7 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
 
     private readonly IUiInteractionHost _host;
     private readonly Dictionary<string, ProcessRowViewModel> _rowCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<(uint Pid, ulong StartTimeNs), ProcessRowViewModel> _singleProcessRowCache = new();
     private readonly HashSet<string> _expandedKeys = new(StringComparer.Ordinal)
     {
         "tier:App",
@@ -53,7 +54,7 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
         _showPowerColumn = false;
     }
 
-    public ObservableCollection<ProcessRowViewModel> Rows { get; } = [];
+    public ObservableCollection<ProcessRowViewModel> Rows { get; } = new BulkObservableCollection<ProcessRowViewModel>();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedProcess))]
@@ -362,7 +363,7 @@ public sealed partial class ProcessesViewModel : ObservableObject, ITreeScrollAn
         {
             if (row.IsMetricRow && !string.IsNullOrEmpty(row.IconExePath))
             {
-                if (updatedPaths is not null && !updatedPaths.Contains(row.IconExePath))
+                if (updatedPaths is not null && !NativeIconProvider.MatchesUpdatedBatch(row.IconExePath, updatedPaths))
                 {
                     continue;
                 }

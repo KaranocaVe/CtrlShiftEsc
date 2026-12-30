@@ -89,8 +89,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             ConfirmEfficiencyMode = s.ConfirmEfficiencyMode;
             SelectedLogLevel = LogLevelChoices.Contains(s.LogLevel) ? s.LogLevel : "Warn";
 
-            Version? ver = Assembly.GetExecutingAssembly().GetName().Version;
-            VersionText = $"CtrlShiftEsc {(ver is not null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "0.1.0")}";
+            VersionText = $"CtrlShiftEsc {Views.Dialogs.AboutDialog.ResolveDisplayVersion()}";
             uint abi = _host.CoreClient.AbiVersion;
             AbiVersionText = $"Core ABI v{abi >> 16}.{abi & 0xFFFF}";
             PlatformSummaryText = FormatPlatformSummary(_host.Capabilities);

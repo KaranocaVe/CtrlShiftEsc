@@ -11,7 +11,10 @@
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <Authors>CtrlShiftEsc Contributors</Authors>
+    <Company>CtrlShiftEsc Contributors</Company>
     <Product>CtrlShiftEsc</Product>
+    <Description>Cross-platform Windows 11 Task Manager clone powered by Rust and Avalonia Fluent 2</Description>
+    <Copyright>Copyright © 2026 CtrlShiftEsc Contributors</Copyright>
     <RepositoryUrl>https://github.com/KaranocaVe/CtrlShiftEsc</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Version>0.13.4</Version> <!-- x-release-please-version -->

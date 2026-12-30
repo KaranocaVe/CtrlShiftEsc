@@ -738,6 +738,7 @@
       <ControlTemplate>
         <Panel>
           <Border x:Name="PART_Border"
+                  Width="{TemplateBinding helpers:TableLayoutHelper.RowOverlayWidth}"
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}">
@@ -750,6 +751,7 @@
           </Border>
           <!-- Non-interactive hover/selection overlay drawn ABOVE opaque heatmap cells -->
           <Border x:Name="PART_SelectionOverlay"
+                  Width="{TemplateBinding helpers:TableLayoutHelper.RowOverlayWidth}"
                   Background="Transparent"
                   BorderBrush="Transparent"
                   BorderThickness="0"
@@ -826,12 +828,10 @@
 
   <Style Selector="ListBox.cse-table.clipped-row-overlay ListBoxItem /template/ Border#PART_Border">
     <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="Width" Value="{Binding Path=(helpers:TableLayoutHelper.RowOverlayWidth), RelativeSource={RelativeSource AncestorType=ListBox}}" />
   </Style>
 
   <Style Selector="ListBox.cse-table.clipped-row-overlay ListBoxItem /template/ Border#PART_SelectionOverlay">
     <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="Width" Value="{Binding Path=(helpers:TableLayoutHelper.RowOverlayWidth), RelativeSource={RelativeSource AncestorType=ListBox}}" />
   </Style>
 
   <Style Selector="ListBox.cse-table ListBoxItem.tier-header:pointerover /template/ Border#PART_Border, ListBox.cse-table ListBoxItem.tier-header:selected /template/ Border#PART_Border, ListBox.cse-table ListBoxItem.tier-header:selected:pointerover /template/ Border#PART_Border">

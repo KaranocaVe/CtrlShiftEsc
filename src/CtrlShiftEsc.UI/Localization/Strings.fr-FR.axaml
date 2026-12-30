@@ -466,4 +466,20 @@
   <sys:String x:Key="Str.Availability.CollectionFailed.Label">Échec de la collecte</sys:String>
   <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">La collecte de cette métrique a échoué en raison d'une erreur inattendue de télémétrie du système d'exploitation.</sys:String>
 
+  <!-- Native Menu & About Dialog -->
+  <sys:String x:Key="Str.Menu.About">À propos du Gestionnaire des tâches</sys:String>
+  <sys:String x:Key="Str.Menu.File">Fichier</sys:String>
+  <sys:String x:Key="Str.Menu.View">Affichage</sys:String>
+  <sys:String x:Key="Str.Menu.Window">Fenêtre</sys:String>
+  <sys:String x:Key="Str.Menu.Help">Aide</sys:String>
+  <sys:String x:Key="Str.Menu.ShowWindow">Afficher le Gestionnaire des tâches</sys:String>
+  <sys:String x:Key="Str.Menu.CloseWindow">Fermer la fenêtre</sys:String>
+  <sys:String x:Key="Str.Menu.Zoom">Zoom</sys:String>
+  <sys:String x:Key="Str.Menu.Quit">Quitter le Gestionnaire des tâches</sys:String>
+  <sys:String x:Key="Str.Menu.GitHubRepo">Dépôt GitHub</sys:String>
+  <sys:String x:Key="Str.About.Description">Clone multiplateforme du Gestionnaire des tâches Windows 11 propulsé par un moteur natif Rust et Avalonia Fluent 2.</sys:String>
+  <sys:String x:Key="Str.About.Platform">Plateforme</sys:String>
+  <sys:String x:Key="Str.About.Runtime">Environnement</sys:String>
+  <sys:String x:Key="Str.About.License">Licence</sys:String>
+
 </ResourceDictionary>

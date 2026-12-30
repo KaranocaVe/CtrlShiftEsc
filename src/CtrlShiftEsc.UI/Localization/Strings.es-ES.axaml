@@ -466,4 +466,20 @@
   <sys:String x:Key="Str.Availability.CollectionFailed.Label">Error de recopilación</sys:String>
   <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">La recopilación de esta métrica falló debido a un error inesperado de telemetría del sistema operativo.</sys:String>
 
+  <!-- Native Menu & About Dialog -->
+  <sys:String x:Key="Str.Menu.About">Acerca del Administrador de tareas</sys:String>
+  <sys:String x:Key="Str.Menu.File">Archivo</sys:String>
+  <sys:String x:Key="Str.Menu.View">Ver</sys:String>
+  <sys:String x:Key="Str.Menu.Window">Ventana</sys:String>
+  <sys:String x:Key="Str.Menu.Help">Ayuda</sys:String>
+  <sys:String x:Key="Str.Menu.ShowWindow">Mostrar Administrador de tareas</sys:String>
+  <sys:String x:Key="Str.Menu.CloseWindow">Cerrar ventana</sys:String>
+  <sys:String x:Key="Str.Menu.Zoom">Zoom</sys:String>
+  <sys:String x:Key="Str.Menu.Quit">Salir del Administrador de tareas</sys:String>
+  <sys:String x:Key="Str.Menu.GitHubRepo">Repositorio en GitHub</sys:String>
+  <sys:String x:Key="Str.About.Description">Clon multiplataforma del Administrador de tareas de Windows 11 con motor de telemetría nativo en Rust y Avalonia Fluent 2.</sys:String>
+  <sys:String x:Key="Str.About.Platform">Plataforma</sys:String>
+  <sys:String x:Key="Str.About.Runtime">Entorno</sys:String>
+  <sys:String x:Key="Str.About.License">Licencia</sys:String>
+
 </ResourceDictionary>

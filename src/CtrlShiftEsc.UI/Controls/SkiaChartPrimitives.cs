@@ -86,12 +86,16 @@ internal static class SkiaChartPrimitives
         bool snapY = false,
         float scaleY = 1f,
         float invScaleY = 1f,
-        float transY = 0f)
+        float transY = 0f,
+        bool rewind = true)
     {
-        linePath.Rewind();
-        if (buildFill)
+        if (rewind)
         {
-            fillPath?.Rewind();
+            linePath.Rewind();
+            if (buildFill)
+            {
+                fillPath?.Rewind();
+            }
         }
 
         int intervals = Math.Max(1, capacity - 1);

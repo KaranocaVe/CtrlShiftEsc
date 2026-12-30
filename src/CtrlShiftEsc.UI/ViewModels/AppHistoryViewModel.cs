@@ -71,6 +71,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
     private readonly Dictionary<string, AppHistoryRowViewModel> _cache = new(StringComparer.OrdinalIgnoreCase);
     private EventHandler? _themeChangedHandler;
     private string _searchQuery = string.Empty;
+    private long _lastRenderedMutationVersion = -1;
     private bool _suppressScrollAnchor;
     private bool _disposed;
 
@@ -88,10 +89,9 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
         _showAllProcesses = host.Settings.Current.ShowHistoryForAllProcesses;
         _host.Settings.SettingsChanged += OnSettingsChanged;
         SubscribeToThemeChanges();
-        Refresh();
     }
 
-    public ObservableCollection<AppHistoryRowViewModel> Rows { get; } = [];
+    public ObservableCollection<AppHistoryRowViewModel> Rows { get; } = new BulkObservableCollection<AppHistoryRowViewModel>();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
@@ -175,7 +175,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
         {
             if (!string.IsNullOrEmpty(row.IconExePath))
             {
-                if (updatedPaths is not null && !updatedPaths.Contains(row.IconExePath))
+                if (updatedPaths is not null && !NativeIconProvider.MatchesUpdatedBatch(row.IconExePath, updatedPaths))
                 {
                     continue;
                 }
@@ -189,8 +189,20 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
         }
     }
 
+    public void RefreshIfChanged()
+    {
+        long currentVersion = _host.AppHistory.MutationVersion;
+        if (currentVersion == _lastRenderedMutationVersion && Rows.Count > 0)
+        {
+            return;
+        }
+
+        Refresh();
+    }
+
     public void Refresh()
     {
+        _lastRenderedMutationVersion = _host.AppHistory.MutationVersion;
         var loc = LocalizationService.Instance;
         string sinceDate = _host.AppHistory.TrackingSinceUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", loc.CurrentCulture);
         ProvenanceBannerText = loc.FormatString("Str.AppHistory.BannerLocal", sinceDate);

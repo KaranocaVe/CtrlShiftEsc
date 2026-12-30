@@ -28,6 +28,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     private readonly Lock _historyGate = new();
     private readonly Dictionary<(uint Pid, ulong StartTimeNs), ulong> _prevProcessCpuMs = new();
+    private readonly HashSet<(uint Pid, ulong StartTimeNs)> _activeKeysScratch = new(256);
     private readonly List<(string AppKey, string DisplayName, string Publisher, bool IsGuiApp, double DeltaCpuSeconds, long DeltaNetworkBytes, long DeltaDiskBytes, string? ExePath)> _historyBatchScratch = new(256);
     private readonly SemaphoreSlim _immediateRefreshLock = new(1, 1);
 
@@ -37,6 +38,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private CancellationTokenSource? _searchDebounceCts;
     private CancellationTokenSource? _notificationAutoDismissCts;
     private DateTimeOffset _lastHistoryFlushUtc = DateTimeOffset.UtcNow;
+    private long _lastPerformanceSampleTickMs;
+    private long _lastSlowTabSampleTickMs;
+    private long _lastPerfProcessSampleTickMs;
     private SystemSnapshot? _latestSnapshot;
     private SystemSnapshot? _pendingProcessesSnapshot;
     private SystemSnapshot? _pendingDetailsSnapshot;
@@ -47,6 +51,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private UpdateSpeedOption _lastUpdateSpeed;
     private WindowChromeStyleOption _lastWindowChromeStyle;
     private int _immediateRefreshPending;
+    private bool _windowSuspended;
     private bool _hasBufferedFrozenSnapshot;
     private bool _wasExplicitlyPaused;
     private bool _firstSnapshotFired;
@@ -57,6 +62,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private bool _dirtyStartupIcons;
     private bool _dirtyUsersIcons;
     private bool _dirtyAppHistoryIcons;
+    private bool _dirtyProcessesVisuals;
+    private bool _dirtyDetailsVisuals;
+    private bool _dirtyUsersVisuals;
+    private bool _dirtyServicesVisuals;
+    private bool _dirtyStartupVisuals;
+    private bool _dirtyAppHistoryVisuals;
     private bool _disposed;
 
     public MainWindowViewModel(
@@ -111,6 +122,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         NavPage startPage = initialPageOverride ?? ParsePageName(settings.Current.DefaultStartPage);
         SelectedPage = startPage;
         PerformanceVm.SetPageActive(startPage == NavPage.Performance);
+        if (startPage == NavPage.AppHistory)
+        {
+            AppHistoryVm.Refresh();
+        }
+
         SyncNavigationSelection();
         UpdateSearchAvailability();
         UpdatePauseState();
@@ -720,18 +736,53 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
             ThemeChangeRequested?.Invoke(effectiveTheme);
         }
 
-        ProcessesVm.RefreshVisualThemeOrLocalization();
-        UsersVm.RefreshVisualThemeOrLocalization();
-        DetailsVm.RefreshLocalization();
+        RefreshActivePageVisualsOrMarkDirty();
         PerformanceVm.UpdateThemeColors();
         AppHistoryVm.ShowAllProcesses = s.ShowHistoryForAllProcesses;
         SettingsVm.LoadFromSettings();
 
         // Wake polling loop immediately so new interval takes effect
+        WakePollingLoop();
+    }
+
+    private void WakePollingLoop()
+    {
         TaskCompletionSource<bool> prev = Interlocked.Exchange(
             ref _speedSignal,
             new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously));
         prev.TrySetResult(true);
+    }
+
+    private void RefreshActivePageVisualsOrMarkDirty(bool includeLocalization = false)
+    {
+        _dirtyProcessesVisuals = SelectedPage != NavPage.Processes;
+        _dirtyUsersVisuals = SelectedPage != NavPage.Users;
+        _dirtyDetailsVisuals = SelectedPage != NavPage.Details;
+        _dirtyServicesVisuals = includeLocalization && SelectedPage != NavPage.Services;
+        _dirtyStartupVisuals = includeLocalization && SelectedPage != NavPage.StartupApps;
+        _dirtyAppHistoryVisuals = includeLocalization && SelectedPage != NavPage.AppHistory;
+
+        switch (SelectedPage)
+        {
+            case NavPage.Processes:
+                ProcessesVm.RefreshVisualThemeOrLocalization();
+                break;
+            case NavPage.Users:
+                UsersVm.RefreshVisualThemeOrLocalization();
+                break;
+            case NavPage.Details:
+                DetailsVm.RefreshLocalization();
+                break;
+            case NavPage.Services when includeLocalization:
+                ServicesVm.RefreshLocalization();
+                break;
+            case NavPage.StartupApps when includeLocalization:
+                StartupAppsVm.RefreshLocalization();
+                break;
+            case NavPage.AppHistory when includeLocalization:
+                AppHistoryVm.Refresh();
+                break;
+        }
     }
 
     public static NavPage ParsePageName(string? name) => (name ?? string.Empty).Trim().ToLowerInvariant() switch
@@ -824,13 +875,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
             UpdateSearchAvailability();
             UpdatePauseState();
 
-            ProcessesVm.RefreshVisualThemeOrLocalization();
+            RefreshActivePageVisualsOrMarkDirty(includeLocalization: true);
             PerformanceVm.RefreshLocalization();
-            AppHistoryVm.Refresh();
-            StartupAppsVm.RefreshLocalization();
-            UsersVm.RefreshVisualThemeOrLocalization();
-            DetailsVm.RefreshLocalization();
-            ServicesVm.RefreshLocalization();
             SettingsVm.RefreshLocalizedChoices();
         });
     }

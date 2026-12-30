@@ -5,6 +5,20 @@
              x:Class="CtrlShiftEsc.UI.Views.StartupAppsView"
              x:DataType="vm:StartupAppsViewModel">
 
+  <UserControl.Styles>
+    <Style Selector="ListBox#StartupListBox Border.startup-cell">
+      <Setter Property="BorderBrush" Value="{DynamicResource CseSubtleRowDividerBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+    </Style>
+    <Style Selector="ListBox#StartupListBox TextBlock.startup-text">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="LineHeight" Value="16" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
   <Grid RowDefinitions="Auto,48,*">
 
     <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
@@ -180,27 +194,12 @@
           <DataTemplate x:DataType="vm:StartupAppRowViewModel">
             <Grid ColumnDefinitions="215,150,100,100,*"
                   Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RowHeight, FallbackValue=28}"
-                  Background="Transparent">
-              <ToolTip.Tip>
-                <StackPanel Spacing="2" MaxWidth="420">
-                  <StackPanel Orientation="Horizontal"
-                              Spacing="4"
-                              IsVisible="{Binding SourceText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}">
-                    <TextBlock Text="{DynamicResource Str.Col.StartupType}"
-                               FontWeight="SemiBold" />
-                    <TextBlock Text=":" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding SourceText}" />
-                  </StackPanel>
-                  <TextBlock Text="{Binding CommandText}"
-                             TextWrapping="Wrap"
-                             IsVisible="{Binding CommandText, Converter={x:Static helpers:UiConverters.StringNotEmpty}}" />
-                </StackPanel>
-              </ToolTip.Tip>
+                  Background="Transparent"
+                  ToolTip.Tip="{Binding TooltipText}">
               <!-- Name + 16x16 Native AppIcon (Win11 36 DIP icon indent) -->
               <Border Grid.Column="0"
+                      Classes="startup-cell"
                       Padding="36,0,8,0"
-                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                      BorderThickness="0,0,1,0"
                       ClipToBounds="True">
                 <Grid ColumnDefinitions="16,*" ColumnSpacing="6">
                   <Panel Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
@@ -215,58 +214,32 @@
                   </Panel>
                   <TextBlock Grid.Column="1"
                              Text="{Binding Name}"
-                             FontFamily="{DynamicResource CseUiFontFamily}"
-                             FontSize="12"
-                             FontWeight="Normal"
-                             LineHeight="16"
-                             Foreground="{DynamicResource CseTitleTextForegroundBrush}"
-                             VerticalAlignment="Center"
+                             Classes="startup-text"
                              TextTrimming="CharacterEllipsis" />
                 </Grid>
               </Border>
               <!-- Publisher (primary foreground matching Win11) -->
               <Border Grid.Column="1"
-                      Padding="6,0"
-                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      Classes="startup-cell"
+                      Padding="6,0">
                 <TextBlock Text="{Binding Publisher}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           LineHeight="16"
-                           Foreground="{DynamicResource CseTitleTextForegroundBrush}"
-                           VerticalAlignment="Center"
+                           Classes="startup-text"
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Status (clean plain 12px Regular text, NO dot) -->
               <Border Grid.Column="2"
-                      Padding="6,0"
-                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      Classes="startup-cell"
+                      Padding="6,0">
                 <TextBlock Text="{Binding StatusText}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           LineHeight="16"
-                           Foreground="{DynamicResource CseTitleTextForegroundBrush}"
-                           VerticalAlignment="Center"
+                           Classes="startup-text"
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- Startup impact -->
               <Border Grid.Column="3"
-                      Padding="6,0"
-                      BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
-                      BorderThickness="0,0,1,0"
-                      ClipToBounds="True">
+                      Classes="startup-cell"
+                      Padding="6,0">
                 <TextBlock Text="{Binding ImpactText}"
-                           FontFamily="{DynamicResource CseUiFontFamily}"
-                           FontSize="12"
-                           FontWeight="Normal"
-                           LineHeight="16"
-                           Foreground="{DynamicResource CseTitleTextForegroundBrush}"
-                           VerticalAlignment="Center"
+                           Classes="startup-text"
                            TextTrimming="CharacterEllipsis" />
               </Border>
             </Grid>

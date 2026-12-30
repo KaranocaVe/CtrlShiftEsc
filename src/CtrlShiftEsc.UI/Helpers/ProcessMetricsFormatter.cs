@@ -108,13 +108,13 @@ internal static class ProcessMetricsFormatter
             return "0%";
         }
 
-        return string.Format(CultureInfo.CurrentUICulture, "{0:F1}%", percent);
+        return string.Format(LocalizationService.Instance.CurrentCulture, "{0:F1}%", percent);
     }
 
     public static string FormatMemoryMb(ulong bytes)
     {
         double mb = bytes / (1024.0 * 1024.0);
-        return string.Format(CultureInfo.CurrentUICulture, "{0:N1} MB", mb);
+        return string.Format(LocalizationService.Instance.CurrentCulture, "{0:N1} MB", mb);
     }
 
     public static string FormatDiskMbPerSec(double bytesPerSec)
@@ -124,15 +124,15 @@ internal static class ProcessMetricsFormatter
             return MetricFormatter.UnavailableDash;
         }
 
-        bool isZh = LocalizationService.Instance.ResolvedLanguageCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
-        string unit = isZh ? "MB/秒" : "MB/s";
+        bool isZh = LocalizationService.Instance.IsZhUi;
         double mbPerSec = bytesPerSec / (1024.0 * 1024.0);
         if (mbPerSec < 0.05)
         {
             return isZh ? "0 MB/秒" : "0 MB/s";
         }
 
-        return string.Format(CultureInfo.CurrentUICulture, "{0:F1} {1}", mbPerSec, unit);
+        string unit = isZh ? "MB/秒" : "MB/s";
+        return string.Format(LocalizationService.Instance.CurrentCulture, "{0:F1} {1}", mbPerSec, unit);
     }
 
     public static string FormatNetMbps(double bytesPerSec)
@@ -148,6 +148,6 @@ internal static class ProcessMetricsFormatter
             return "0 Mbps";
         }
 
-        return string.Format(CultureInfo.CurrentUICulture, "{0:F1} Mbps", mbps);
+        return string.Format(LocalizationService.Instance.CurrentCulture, "{0:F1} Mbps", mbps);
     }
 }

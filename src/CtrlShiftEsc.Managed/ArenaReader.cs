@@ -15,6 +15,79 @@ public static unsafe class ArenaReader
     [ThreadStatic]
     private static Dictionary<ulong, string>? s_stringCache;
 
+    private const int InternSlotCount = 4096;
+    private const int InternSlotMask = InternSlotCount - 1;
+    private const int MaxInternUtf8Bytes = 512;
+
+    private struct InternSlot
+    {
+        public ulong Hash;
+        public byte[]? Utf8;
+        public string? Value;
+    }
+
+    [ThreadStatic]
+    private static InternSlot[]? s_internTable;
+
+    private static string DecodeInternedUtf8(ReadOnlySpan<byte> span)
+    {
+        if (span.IsEmpty)
+        {
+            return string.Empty;
+        }
+
+        if (span.Length > MaxInternUtf8Bytes)
+        {
+            return Encoding.UTF8.GetString(span);
+        }
+
+        InternSlot[]? table = s_internTable;
+        if (table is null)
+        {
+            table = new InternSlot[InternSlotCount];
+            s_internTable = table;
+        }
+
+        // 64-bit FNV-1a over raw UTF-8 bytes with 2-way set-associative lookup
+        ulong hash = 14695981039346656037UL;
+        for (int i = 0; i < span.Length; i++)
+        {
+            hash ^= span[i];
+            hash *= 1099511628211UL;
+        }
+
+        int idx1 = (int)(hash & InternSlotMask);
+        ref InternSlot s1 = ref table[idx1];
+        if (s1.Hash == hash && s1.Utf8 is { } b1 && span.SequenceEqual(b1))
+        {
+            return s1.Value!;
+        }
+
+        int idx2 = (int)((hash >> 12) & InternSlotMask);
+        ref InternSlot s2 = ref table[idx2];
+        if (s2.Hash == hash && s2.Utf8 is { } b2 && span.SequenceEqual(b2))
+        {
+            return s2.Value!;
+        }
+
+        string decoded = Encoding.UTF8.GetString(span);
+        byte[] copy = span.ToArray();
+        if (s1.Utf8 is null)
+        {
+            s1.Hash = hash;
+            s1.Utf8 = copy;
+            s1.Value = decoded;
+        }
+        else
+        {
+            s2.Hash = hash;
+            s2.Utf8 = copy;
+            s2.Value = decoded;
+        }
+
+        return decoded;
+    }
+
     /// <summary>
     /// Validates and decodes a live native <see cref="SnapshotSafeHandle"/> into a managed <see cref="SystemSnapshot"/>.
     /// </summary>
@@ -542,7 +615,7 @@ public static unsafe class ArenaReader
         }
 
         var span = SliceStrRef(pool, strRef);
-        var decoded = Encoding.UTF8.GetString(span);
+        var decoded = DecodeInternedUtf8(span);
         cache.Add(key, decoded);
         return decoded;
     }
@@ -567,8 +640,52 @@ public static unsafe class ArenaReader
             return Array.Empty<string>();
         }
 
-        var decoded = Encoding.UTF8.GetString(SliceStrRef(pool, strRef));
-        return decoded.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        ReadOnlySpan<byte> span = SliceStrRef(pool, strRef);
+        int count = 0;
+        int pos = 0;
+        while (pos < span.Length)
+        {
+            int next = span[pos..].IndexOf((byte)0);
+            int segLen = next < 0 ? span.Length - pos : next;
+            if (segLen > 0)
+            {
+                count++;
+            }
+
+            if (next < 0)
+            {
+                break;
+            }
+
+            pos += segLen + 1;
+        }
+
+        if (count == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        var result = new string[count];
+        int outIdx = 0;
+        pos = 0;
+        while (pos < span.Length)
+        {
+            int next = span[pos..].IndexOf((byte)0);
+            int segLen = next < 0 ? span.Length - pos : next;
+            if (segLen > 0)
+            {
+                result[outIdx++] = DecodeInternedUtf8(span.Slice(pos, segLen));
+            }
+
+            if (next < 0)
+            {
+                break;
+            }
+
+            pos += segLen + 1;
+        }
+
+        return result;
     }
 
     private static ReadOnlySpan<byte> SliceStrRef(ReadOnlySpan<byte> pool, CseStrRef strRef)

@@ -172,6 +172,43 @@ public static class ShellLauncher
         }
     }
 
+    public static (bool Ok, string Message) OpenUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return (false, "Invalid HTTP/HTTPS URL.");
+        }
+
+        string safeUrl = uri.AbsoluteUri;
+        try
+        {
+            if (OperatingSystem.IsMacOS())
+            {
+                var psi = new ProcessStartInfo("open") { UseShellExecute = false };
+                psi.ArgumentList.Add(safeUrl);
+                Process.Start(psi);
+                return (true, safeUrl);
+            }
+
+            if (OperatingSystem.IsWindows())
+            {
+                Process.Start(new ProcessStartInfo(safeUrl) { UseShellExecute = true });
+                return (true, safeUrl);
+            }
+
+            var linuxPsi = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+            linuxPsi.ArgumentList.Add(safeUrl);
+            Process.Start(linuxPsi);
+            return (true, safeUrl);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
     public static (bool Ok, string Message) SearchOnline(string query)
     {
         if (string.IsNullOrWhiteSpace(query))
@@ -179,32 +216,7 @@ public static class ShellLauncher
             return (false, "Empty query.");
         }
 
-        string url = $"https://www.bing.com/search?q={Uri.EscapeDataString(query)}";
-        try
-        {
-            if (OperatingSystem.IsMacOS())
-            {
-                var psi = new ProcessStartInfo("open") { UseShellExecute = false };
-                psi.ArgumentList.Add(url);
-                Process.Start(psi);
-                return (true, url);
-            }
-
-            if (OperatingSystem.IsWindows())
-            {
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-                return (true, url);
-            }
-
-            var linuxPsi = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
-            linuxPsi.ArgumentList.Add(url);
-            Process.Start(linuxPsi);
-            return (true, url);
-        }
-        catch (Exception ex)
-        {
-            return (false, ex.Message);
-        }
+        return OpenUrl($"https://www.bing.com/search?q={Uri.EscapeDataString(query)}");
     }
 
     public static (bool Ok, string Message) OpenManageUserAccounts()

@@ -93,7 +93,7 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
         _host = host;
     }
 
-    public ObservableCollection<UserTreeRowViewModel> Rows { get; } = [];
+    public ObservableCollection<UserTreeRowViewModel> Rows { get; } = new BulkObservableCollection<UserTreeRowViewModel>();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
@@ -189,7 +189,7 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
         {
             if (row.IsProcessRow && !string.IsNullOrEmpty(row.IconExePath))
             {
-                if (updatedPaths is not null && !updatedPaths.Contains(row.IconExePath))
+                if (updatedPaths is not null && !NativeIconProvider.MatchesUpdatedBatch(row.IconExePath, updatedPaths))
                 {
                     continue;
                 }
@@ -395,27 +395,65 @@ public sealed partial class UsersViewModel : ObservableObject, ITreeScrollAnchor
         var sortedUsers = snap.Users.ToList();
         SortUserList(sortedUsers);
 
-        foreach (UserSessionInfo user in sortedUsers)
+        // Single-pass O(P) user bucketing instead of O(U * P) LINQ scans per user.
+        var procsByUserIdx = new List<ProcessInfo>[sortedUsers.Count];
+        for (int u = 0; u < sortedUsers.Count; u++)
         {
-            var userProcs = snap.Processes
-                .Where(p => MatchesUser(p, user))
-                .ToList();
-            SortProcessList(userProcs);
+            procsByUserIdx[u] = [];
+        }
 
-            var filteredProcs = hasSearch
-                ? userProcs.Where(p =>
-                    p.DisplayName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    p.Name.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    user.Username.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)).ToList()
-                : userProcs;
-
-            if (hasSearch && !user.Username.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) && filteredProcs.Count == 0)
+        for (int pi = 0; pi < snap.Processes.Count; pi++)
+        {
+            ProcessInfo proc = snap.Processes[pi];
+            for (int u = 0; u < sortedUsers.Count; u++)
             {
-                continue;
+                if (MatchesUser(proc, sortedUsers[u]))
+                {
+                    procsByUserIdx[u].Add(proc);
+                    break;
+                }
             }
+        }
+
+        for (int u = 0; u < sortedUsers.Count; u++)
+        {
+            UserSessionInfo user = sortedUsers[u];
+            List<ProcessInfo> userProcs = procsByUserIdx[u];
 
             string userKey = $"user:{user.SessionId}:{user.Username}";
             bool isExpanded = hasSearch || _expandedUserKeys.Contains(userKey);
+
+            List<ProcessInfo> filteredProcs;
+            if (hasSearch)
+            {
+                filteredProcs = new List<ProcessInfo>(userProcs.Count);
+                bool userNameMatches = user.Username.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase);
+                for (int i = 0; i < userProcs.Count; i++)
+                {
+                    ProcessInfo p = userProcs[i];
+                    if (userNameMatches ||
+                        p.DisplayName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                        p.Name.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase))
+                    {
+                        filteredProcs.Add(p);
+                    }
+                }
+
+                if (!userNameMatches && filteredProcs.Count == 0)
+                {
+                    continue;
+                }
+            }
+            else
+            {
+                filteredProcs = userProcs;
+            }
+
+            // Skip sorting child processes when the user session node is collapsed.
+            if (isExpanded && filteredProcs.Count > 1)
+            {
+                SortProcessList(filteredProcs);
+            }
 
             UserTreeRowViewModel uRow = GetOrCreate(userKey, isUserSession: true);
             uRow.Depth = 0;

@@ -62,7 +62,7 @@ public sealed partial class ServicesViewModel : ObservableObject, ITreeScrollAnc
         UpdatePlatformHeaders();
     }
 
-    public ObservableCollection<ServiceRowViewModel> Rows { get; } = [];
+    public ObservableCollection<ServiceRowViewModel> Rows { get; } = new BulkObservableCollection<ServiceRowViewModel>();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]

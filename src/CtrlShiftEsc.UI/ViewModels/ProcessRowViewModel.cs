@@ -164,4 +164,13 @@ public sealed partial class ProcessRowViewModel : ObservableObject
     public double SortNetworkBytesPerSec { get; set; }
     public double SortGpu { get; set; }
     public double SortPowerScore { get; set; }
+
+    // Quantized display-value caches to skip string.Format & tooltip allocations when values are unchanged
+    internal int CachedFormatGen = -1;
+    internal int CachedCpuTenths = int.MinValue;
+    internal long CachedMemTenthsMb = long.MinValue;
+    internal int CachedMemPctTenths = int.MinValue;
+    internal long CachedDiskTenths = long.MinValue;
+    internal long CachedNetTenths = long.MinValue;
+    internal int CachedGpuTenths = int.MinValue;
 }

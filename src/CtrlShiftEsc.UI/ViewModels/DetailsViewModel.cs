@@ -51,12 +51,24 @@ public sealed partial class DetailRowViewModel : ObservableObject
     public ulong SortMemory { get; set; }
     public uint SortThreads { get; set; }
     public uint SortHandles { get; set; }
+
+    // Quantized formatting caches to avoid re-allocating unchanged strings on 1Hz ticks
+    internal bool StaticInitialized;
+    internal bool CachedFullAccountName;
+    internal string? CachedLangCode;
+    internal int CachedCpuInt = int.MinValue;
+    internal long CachedMemKb = long.MinValue;
+    internal long CachedThreads = long.MinValue;
+    internal long CachedHandles = long.MinValue;
+    internal string? CachedRawCommandLine;
+    internal string? CachedRawDisplayName;
 }
 
 public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnchorSource
 {
     private readonly IUiInteractionHost _host;
-    private readonly Dictionary<string, DetailRowViewModel> _cache = new(StringComparer.Ordinal);
+    private readonly Dictionary<(uint Pid, ulong StartTimeNs), DetailRowViewModel> _cache = new();
+    private readonly HashSet<(uint Pid, ulong StartTimeNs)> _activeKeysScratch = new();
     private SystemSnapshot? _lastSnapshot;
     private string _searchQuery = string.Empty;
     private uint? _pendingSelectPid;
@@ -78,7 +90,7 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         UpdatePlatformHeaders();
     }
 
-    public ObservableCollection<DetailRowViewModel> Rows { get; } = [];
+    public ObservableCollection<DetailRowViewModel> Rows { get; } = new BulkObservableCollection<DetailRowViewModel>();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
@@ -366,7 +378,7 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         {
             if (row.Raw is { } proc && !string.IsNullOrWhiteSpace(proc.ExePath))
             {
-                if (updatedPaths is not null && !updatedPaths.Contains(proc.ExePath))
+                if (updatedPaths is not null && !NativeIconProvider.MatchesUpdatedBatch(proc.ExePath, updatedPaths))
                 {
                     continue;
                 }
@@ -804,12 +816,16 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
         uint prevPid = _pendingSelectPid ?? SelectedRow?.Pid ?? 0;
         ulong prevStart = _pendingSelectPid.HasValue ? 0 : SelectedRow?.StartTimeNs ?? 0;
 
+        bool showFullAccount = _host.Settings.Current.ShowFullAccountName;
+        string langCode = LocalizationService.Instance.ResolvedLanguageCode;
+        CultureInfo culture = LocalizationService.Instance.CurrentCulture;
         var desired = new List<DetailRowViewModel>(snap.Processes.Count);
-        var activeKeys = new HashSet<string>(snap.Processes.Count, StringComparer.Ordinal);
-        foreach (ProcessInfo proc in snap.Processes)
+        _activeKeysScratch.Clear();
+        for (int i = 0; i < snap.Processes.Count; i++)
         {
-            string key = $"{proc.Pid}:{proc.StartTimeNs}";
-            activeKeys.Add(key);
+            ProcessInfo proc = snap.Processes[i];
+            var key = (proc.Pid, proc.StartTimeNs);
+            _activeKeysScratch.Add(key);
 
             if (hasSearch && !MatchesSearch(proc, _searchQuery, parsedPidQuery))
             {
@@ -818,49 +834,99 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
 
             if (!_cache.TryGetValue(key, out DetailRowViewModel? row))
             {
-                row = new DetailRowViewModel(key);
+                row = new DetailRowViewModel($"{proc.Pid}:{proc.StartTimeNs}");
                 _cache[key] = row;
             }
 
+            bool localeOrAccountChanged = !string.Equals(row.CachedLangCode, langCode, StringComparison.Ordinal) ||
+                                          row.CachedFullAccountName != showFullAccount;
+            if (!row.StaticInitialized || localeOrAccountChanged)
+            {
+                row.Pid = proc.Pid;
+                row.StartTimeNs = proc.StartTimeNs;
+                row.Name = proc.Name;
+                if (!row.StaticInitialized)
+                {
+                    row.PidText = proc.Pid.ToString(CultureInfo.InvariantCulture);
+                    row.IsCritical = PlatformFormatter.IsCriticalProcess(proc);
+                }
+
+                row.UserName = FormatUserName(proc.User, snap.Host.Platform, snap.Host.Hostname, showFullAccount);
+                row.ArchText = PlatformFormatter.FormatArchitecture(proc.Arch);
+                row.CachedFullAccountName = showFullAccount;
+                row.CachedLangCode = langCode;
+                row.CachedMemKb = long.MinValue;
+                row.CachedThreads = long.MinValue;
+                row.CachedHandles = long.MinValue;
+                row.StaticInitialized = true;
+            }
+
             row.Raw = proc;
-            row.Pid = proc.Pid;
-            row.StartTimeNs = proc.StartTimeNs;
-            row.Name = proc.Name;
-            row.PidText = proc.Pid.ToString(CultureInfo.CurrentUICulture);
             row.StatusText = PlatformFormatter.FormatProcessStatus(proc.Status);
-            row.UserName = FormatUserName(proc.User, snap.Host.Platform, snap.Host.Hostname, _host.Settings.Current.ShowFullAccountName);
-            row.CpuText = proc.CpuPct.IsAvailable && double.IsFinite(proc.CpuPct.Value)
-                ? Math.Clamp((int)Math.Round(proc.CpuPct.Value), 0, 100).ToString("D2", CultureInfo.InvariantCulture)
-                : MetricFormatter.UnavailableDash;
-            row.MemoryText = proc.MemoryWorkingBytes.IsAvailable
-                ? string.Format(CultureInfo.CurrentUICulture, "{0:N0} K", proc.MemoryWorkingBytes.Value / 1024UL)
-                : MetricFormatter.UnavailableDash;
-            row.ThreadsText = proc.ThreadCount.IsAvailable
-                ? proc.ThreadCount.Value.ToString(CultureInfo.CurrentUICulture)
-                : MetricFormatter.UnavailableDash;
-            (row.HandlesText, row.HandlesTooltip) = PlatformFormatter.FormatMetricCount(proc.HandleOrFdCount);
+
+            int cpuInt = proc.CpuPct.IsAvailable && double.IsFinite(proc.CpuPct.Value)
+                ? Math.Clamp((int)Math.Round(proc.CpuPct.Value), 0, 100)
+                : -1;
+            if (row.CachedCpuInt != cpuInt)
+            {
+                row.CachedCpuInt = cpuInt;
+                row.CpuText = cpuInt >= 0
+                    ? cpuInt.ToString("D2", CultureInfo.InvariantCulture)
+                    : MetricFormatter.UnavailableDash;
+            }
+
+            long memKb = proc.MemoryWorkingBytes.IsAvailable ? (long)(proc.MemoryWorkingBytes.Value / 1024UL) : -1L;
+            if (row.CachedMemKb != memKb)
+            {
+                row.CachedMemKb = memKb;
+                row.MemoryText = memKb >= 0
+                    ? string.Format(culture, "{0:N0} K", memKb)
+                    : MetricFormatter.UnavailableDash;
+            }
+
+            long threadsVal = proc.ThreadCount.IsAvailable ? proc.ThreadCount.Value : -1L;
+            if (row.CachedThreads != threadsVal)
+            {
+                row.CachedThreads = threadsVal;
+                row.ThreadsText = threadsVal >= 0
+                    ? threadsVal.ToString(culture)
+                    : MetricFormatter.UnavailableDash;
+            }
+
+            long handlesVal = proc.HandleOrFdCount.IsAvailable ? proc.HandleOrFdCount.Value : -(long)proc.HandleOrFdCount.Availability - 1;
+            if (row.CachedHandles != handlesVal)
+            {
+                row.CachedHandles = handlesVal;
+                (row.HandlesText, row.HandlesTooltip) = PlatformFormatter.FormatMetricCount(proc.HandleOrFdCount);
+            }
+
             row.PriorityText = PlatformFormatter.FormatPriority(proc.PriorityRaw, snap.Host.Platform);
-            row.ArchText = PlatformFormatter.FormatArchitecture(proc.Arch);
             row.UacText = FormatUacVirtualization(proc.UacVirtualization);
-            row.CommandLine = !string.IsNullOrWhiteSpace(proc.CommandLine)
-                ? proc.CommandLine
-                : proc.ExePath ?? string.Empty;
-            row.Description = !string.IsNullOrWhiteSpace(proc.DisplayName) &&
-                              !string.Equals(proc.DisplayName, proc.Name, StringComparison.OrdinalIgnoreCase)
-                ? proc.DisplayName
-                : string.Empty;
-            row.DescriptionTooltip = !string.IsNullOrWhiteSpace(row.Description) &&
-                                     !string.IsNullOrWhiteSpace(row.CommandLine) &&
-                                     !string.Equals(row.Description, row.CommandLine, StringComparison.Ordinal)
-                ? $"{row.Description}\n{row.CommandLine}"
-                : !string.IsNullOrWhiteSpace(row.CommandLine)
-                    ? row.CommandLine
-                    : !string.IsNullOrWhiteSpace(row.Description)
-                        ? row.Description
-                        : null;
+
+            string rawCmd = !string.IsNullOrWhiteSpace(proc.CommandLine) ? proc.CommandLine : proc.ExePath ?? string.Empty;
+            if (!ReferenceEquals(row.CachedRawCommandLine, rawCmd) ||
+                !ReferenceEquals(row.CachedRawDisplayName, proc.DisplayName))
+            {
+                row.CachedRawCommandLine = rawCmd;
+                row.CachedRawDisplayName = proc.DisplayName;
+                row.CommandLine = rawCmd;
+                row.Description = !string.IsNullOrWhiteSpace(proc.DisplayName) &&
+                                  !string.Equals(proc.DisplayName, proc.Name, StringComparison.OrdinalIgnoreCase)
+                    ? proc.DisplayName
+                    : string.Empty;
+                row.DescriptionTooltip = !string.IsNullOrWhiteSpace(row.Description) &&
+                                         !string.IsNullOrWhiteSpace(row.CommandLine) &&
+                                         !string.Equals(row.Description, row.CommandLine, StringComparison.Ordinal)
+                    ? $"{row.Description}\n{row.CommandLine}"
+                    : !string.IsNullOrWhiteSpace(row.CommandLine)
+                        ? row.CommandLine
+                        : !string.IsNullOrWhiteSpace(row.Description)
+                            ? row.Description
+                            : null;
+            }
+
             row.IsSuspended = proc.Status is ProcessStatus.Suspended or ProcessStatus.Stopped;
             row.IsEfficiencyMode = proc.EfficiencyMode.IsAvailable && proc.EfficiencyMode.Value;
-            row.IsCritical = PlatformFormatter.IsCriticalProcess(proc);
             row.AppIcon = NativeIconProvider.TryGetSmallIcon(proc.ExePath);
 
             row.SortCpu = proc.CpuPct.IsAvailable ? proc.CpuPct.Value : -1;
@@ -870,11 +936,11 @@ public sealed partial class DetailsViewModel : ObservableObject, ITreeScrollAnch
             desired.Add(row);
         }
 
-        if (_cache.Count > activeKeys.Count)
+        if (_cache.Count > _activeKeysScratch.Count)
         {
-            foreach (string key in _cache.Keys.ToList())
+            foreach (var key in _cache.Keys.ToList())
             {
-                if (!activeKeys.Contains(key))
+                if (!_activeKeysScratch.Contains(key))
                 {
                     _cache.Remove(key);
                 }

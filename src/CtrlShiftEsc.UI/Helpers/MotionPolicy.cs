@@ -69,6 +69,7 @@ public static class MotionPolicy
     }
 
     private const uint SpiGetClientAreaAnimation = 0x1042;
+    private const uint KfCFStringEncodingUtf8 = 0x08000100;
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -77,6 +78,25 @@ public static class MotionPolicy
         uint uiParam,
         [MarshalAs(UnmanagedType.Bool)] out bool pvParam,
         uint fWinIni);
+
+    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static extern nint CFStringCreateWithCString(nint alloc, string cStr, uint encoding);
+
+    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static extern nint CFPreferencesCopyAppValue(nint key, nint applicationId);
+
+    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static extern bool CFBooleanGetValue(nint boolean);
+
+    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static extern nint CFBooleanGetTypeID();
+
+    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static extern nint CFGetTypeID(nint cf);
+
+    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static extern void CFRelease(nint cf);
 
     private static bool QueryOsReducedMotion()
     {
@@ -99,6 +119,35 @@ public static class MotionPolicy
             catch
             {
                 // Ignore if P/Invoke unavailable
+            }
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            nint key = nint.Zero;
+            nint appId = nint.Zero;
+            nint val = nint.Zero;
+            try
+            {
+                key = CFStringCreateWithCString(nint.Zero, "reduceMotion", KfCFStringEncodingUtf8);
+                appId = CFStringCreateWithCString(nint.Zero, "com.apple.universalaccess", KfCFStringEncodingUtf8);
+                if (key != nint.Zero && appId != nint.Zero)
+                {
+                    val = CFPreferencesCopyAppValue(key, appId);
+                    if (val != nint.Zero && CFGetTypeID(val) == CFBooleanGetTypeID())
+                    {
+                        return CFBooleanGetValue(val);
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore if CoreFoundation lookup fails
+            }
+            finally
+            {
+                if (val != nint.Zero) CFRelease(val);
+                if (appId != nint.Zero) CFRelease(appId);
+                if (key != nint.Zero) CFRelease(key);
             }
         }
         else if (OperatingSystem.IsLinux())

@@ -73,7 +73,8 @@
                   Opacity="{Binding TitleTextOpacity}"
                   IsVisible="{Binding IsNavMinimalMode}"
                   Command="{Binding ToggleNavPaneCommand}"
-                  ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}">
+                  ToolTip.Tip="{DynamicResource Str.App.ToggleNavigation}"
+                  AutomationProperties.Name="{DynamicResource Str.App.ToggleNavigation}">
             <PathIcon Data="{DynamicResource Icon.Navigation.Regular}" Width="15" Height="10" />
           </Button>
 
@@ -129,6 +130,7 @@
                        Classes="search-input"
                        Text="{Binding SearchQuery, Mode=TwoWay}"
                        PlaceholderText="{Binding SearchPlaceholder}"
+                       AutomationProperties.Name="{Binding SearchPlaceholder}"
                        IsEnabled="{Binding IsSearchEnabled}" />
 
               <Button Grid.Column="2"
@@ -141,7 +143,8 @@
                       VerticalAlignment="Center"
                       Click="OnClearSearchClick"
                       IsVisible="{Binding HasSearchTextOrPreedit}"
-                      ToolTip.Tip="{DynamicResource Str.App.ClearSearch}">
+                      ToolTip.Tip="{DynamicResource Str.App.ClearSearch}"
+                      AutomationProperties.Name="{DynamicResource Str.App.ClearSearch}">
                 <Canvas Width="9" Height="9" UseLayoutRounding="True" IsHitTestVisible="False">
                   <Path Data="M 0.5,0.5 L 8.5,8.5 M 8.5,0.5 L 0.5,8.5"
                         Stroke="{Binding $parent[Button].Foreground}"
@@ -181,7 +184,8 @@
             <!-- Minimize -->
             <Button Classes="caption-btn"
                     Click="OnMinimizeClick"
-                    ToolTip.Tip="{DynamicResource Str.Window.Minimize}">
+                    ToolTip.Tip="{DynamicResource Str.Window.Minimize}"
+                    AutomationProperties.Name="{DynamicResource Str.Window.Minimize}">
               <Canvas Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
                 <Line StartPoint="0,5" EndPoint="10,5"
                       Stroke="{Binding $parent[Button].Foreground}"
@@ -192,7 +196,8 @@
             <!-- Maximize / Restore -->
             <Button Classes="caption-btn"
                     Click="OnMaximizeRestoreClick"
-                    ToolTip.Tip="{Binding MaximizeRestoreTooltip}">
+                    ToolTip.Tip="{Binding MaximizeRestoreTooltip}"
+                    AutomationProperties.Name="{Binding MaximizeRestoreTooltip}">
               <Panel Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
                 <Rectangle Width="10" Height="10"
                            RadiusX="1" RadiusY="1"
@@ -216,7 +221,8 @@
             <!-- Close -->
             <Button Classes="caption-btn caption-close"
                     Click="OnCloseClick"
-                    ToolTip.Tip="{DynamicResource Str.Window.Close}">
+                    ToolTip.Tip="{DynamicResource Str.Window.Close}"
+                    AutomationProperties.Name="{DynamicResource Str.Window.Close}">
               <Canvas Width="10" Height="10" UseLayoutRounding="True" IsHitTestVisible="False">
                 <Path Data="M 0.35,0.35 L 9.65,9.65 M 9.65,0.35 L 0.35,9.65"
                       Stroke="{Binding $parent[Button].Foreground}"
@@ -257,16 +263,8 @@
             <!-- Dismissible Inline Fluent InfoBar Banner -->
             <controls:NotificationBanner Grid.Row="0" BannerMargin="12,10,12,0" />
 
-            <!-- Active Data Page Host -->
-            <Panel Grid.Row="1">
-              <views:ProcessesView x:Name="ProcessesPageView" DataContext="{Binding ProcessesVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsProcessesSelected}" />
-              <views:PerformanceView x:Name="PerformancePageView" DataContext="{Binding PerformanceVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPerformanceSelected}" />
-              <views:AppHistoryView x:Name="AppHistoryPageView" DataContext="{Binding AppHistoryVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsAppHistorySelected}" />
-              <views:StartupAppsView x:Name="StartupAppsPageView" DataContext="{Binding StartupAppsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsStartupAppsSelected}" />
-              <views:UsersView x:Name="UsersPageView" DataContext="{Binding UsersVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsUsersSelected}" />
-              <views:DetailsView x:Name="DetailsPageView" DataContext="{Binding DetailsVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsDetailsSelected}" />
-              <views:ServicesView x:Name="ServicesPageView" DataContext="{Binding ServicesVm}" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsServicesSelected}" />
-            </Panel>
+            <!-- Active Data Page Host (pages instantiated lazily on first visit for fast cold startup) -->
+            <Panel x:Name="DataPagesHost" Grid.Row="1" />
           </Grid>
         </Border>
 
@@ -275,7 +273,7 @@
               RowDefinitions="Auto,*"
               IsVisible="{Binding IsSettingsSelected}">
           <controls:NotificationBanner Grid.Row="0" BannerMargin="24,10,24,0" />
-          <views:SettingsView x:Name="SettingsPageView" Grid.Row="1" DataContext="{Binding SettingsVm}" />
+          <Panel x:Name="SettingsPageHost" Grid.Row="1" />
         </Grid>
       </Panel>
 

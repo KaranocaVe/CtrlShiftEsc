@@ -1,16 +1,49 @@
+using System.Buffers;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 
 namespace CtrlShiftEsc.UI.Helpers;
 
 /// <summary>
+/// <see cref="ObservableCollection{T}"/> subclass supporting single-notification bulk resets
+/// (<see cref="ResetRange"/>) so initial population, search filter clears, and major sort-order
+/// switches emit 1 <see cref="NotifyCollectionChangedAction.Reset"/> instead of hundreds of
+/// individual <c>Add</c>/<c>RemoveAt</c> notifications.
+/// </summary>
+public sealed class BulkObservableCollection<T> : ObservableCollection<T>
+{
+    private static readonly PropertyChangedEventArgs CountPropertyChanged = new(nameof(Count));
+    private static readonly PropertyChangedEventArgs IndexerPropertyChanged = new("Item[]");
+    private static readonly NotifyCollectionChangedEventArgs ResetChanged = new(NotifyCollectionChangedAction.Reset);
+
+    public void ResetRange(IList<T> items)
+    {
+        CheckReentrancy();
+        Items.Clear();
+        if (Items is List<T> backingList && backingList.Capacity < items.Count)
+        {
+            backingList.Capacity = items.Count;
+        }
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            Items.Add(items[i]);
+        }
+
+        OnPropertyChanged(CountPropertyChanged);
+        OnPropertyChanged(IndexerPropertyChanged);
+        OnCollectionChanged(ResetChanged);
+    }
+}
+
+/// <summary>
 /// Reconciles an <see cref="ObservableCollection{T}"/> to match <paramref name="desired"/> using
-/// an O(N log N) Longest Increasing Subsequence (LIS) anchor set to emit the theoretical minimum
-/// number of <c>RemoveAt</c>, <c>Move</c>, and <c>Insert</c> operations instead of in-place
-/// <c>Replace</c> (<c>list[i] = item</c>). When <paramref name="preserveItem"/> is supplied and
-/// present in both collections, it is forced into the stationary anchor set so it is never itself
-/// removed or passed as the source of a <c>Move</c>—guaranteeing Avalonia's <c>SelectionModel</c>
-/// keeps <c>SelectedItem</c> and keyboard focus intact with zero null-flicker across arbitrary
-/// live-sort permutations.
+/// an O(N log N) Longest Increasing Subsequence (LIS) anchor set with pooled scratch buffers to
+/// emit the theoretical minimum number of <c>RemoveAt</c>, <c>Move</c>, and <c>Insert</c>
+/// operations. When <paramref name="preserveItem"/> is supplied and present in both collections,
+/// it is forced into the stationary anchor set so Avalonia's <c>SelectionModel</c> keeps
+/// <c>SelectedItem</c> and keyboard focus intact with zero null-flicker across live updates.
 /// </summary>
 public static class CollectionReconciler
 {
@@ -50,10 +83,43 @@ public static class CollectionReconciler
             }
         }
 
+        // Initial bulk population (empty target -> single Reset event instead of N Add events).
+        if (target.Count == 0 && target is BulkObservableCollection<T> emptyBulk && desiredCount > 8)
+        {
+            emptyBulk.ResetRange(desired);
+            return;
+        }
+
         var desiredIndex = new Dictionary<T, int>(desiredCount, ReferenceEqualityComparer.Instance);
         for (int i = 0; i < desiredCount; i++)
         {
             desiredIndex[desired[i]] = i;
+        }
+
+        // If target is a BulkObservableCollection and no preserveItem survives (e.g. search filter wipe
+        // or full dataset swap), count survivors first so we can issue 1 Reset instead of N RemoveAt + M Add.
+        if (target is BulkObservableCollection<T> bulkTarget && target.Count > 16)
+        {
+            int potentialSurvivors = 0;
+            bool preserveSurvives = false;
+            for (int i = 0; i < target.Count; i++)
+            {
+                T existing = target[i];
+                if (desiredIndex.ContainsKey(existing))
+                {
+                    potentialSurvivors++;
+                    if (preserveItem is not null && ReferenceEquals(existing, preserveItem))
+                    {
+                        preserveSurvives = true;
+                    }
+                }
+            }
+
+            if (potentialSurvivors == 0 || (!preserveSurvives && preserveItem is null && potentialSurvivors * 4 < desiredCount))
+            {
+                bulkTarget.ResetRange(desired);
+                return;
+            }
         }
 
         // 1. Remove items no longer in desired (back-to-front to avoid shifting).
@@ -68,6 +134,12 @@ public static class CollectionReconciler
         int survivingCount = target.Count;
         if (survivingCount == 0)
         {
+            if (target is BulkObservableCollection<T> bulkAfterRemove && desiredCount > 8)
+            {
+                bulkAfterRemove.ResetRange(desired);
+                return;
+            }
+
             for (int i = 0; i < desiredCount; i++)
             {
                 target.Add(desired[i]);
@@ -77,101 +149,122 @@ public static class CollectionReconciler
         }
 
         // 2. Map surviving target elements to their desired indices and locate optional preserveItem.
-        var survivingDesiredIdx = new int[survivingCount];
-        var inTarget = new bool[desiredCount];
-        int pinCurrentIdx = -1;
-        int pinDesiredIdx = -1;
+        int[] survivingDesiredIdx = ArrayPool<int>.Shared.Rent(survivingCount);
+        bool[] inTarget = ArrayPool<bool>.Shared.Rent(desiredCount);
+        bool[] isStationaryDesired = ArrayPool<bool>.Shared.Rent(desiredCount);
+        Array.Clear(inTarget, 0, desiredCount);
+        Array.Clear(isStationaryDesired, 0, desiredCount);
 
-        for (int i = 0; i < survivingCount; i++)
+        try
         {
-            T item = target[i];
-            int dIdx = desiredIndex[item];
-            survivingDesiredIdx[i] = dIdx;
-            inTarget[dIdx] = true;
-            if (preserveItem is not null && ReferenceEquals(item, preserveItem))
+            int pinCurrentIdx = -1;
+            int pinDesiredIdx = -1;
+
+            for (int i = 0; i < survivingCount; i++)
             {
-                pinCurrentIdx = i;
-                pinDesiredIdx = dIdx;
-            }
-        }
-
-        // 3. Compute the stationary anchor set (strictly increasing in both target and desired order).
-        //    When preserveItem survives in both collections, compute LIS before and after the pin
-        //    so preserveItem is unconditionally stationary and never moved.
-        var isStationaryDesired = new bool[desiredCount];
-        if (pinCurrentIdx >= 0)
-        {
-            MarkLis(survivingDesiredIdx, 0, pinCurrentIdx, int.MinValue, pinDesiredIdx, isStationaryDesired);
-            isStationaryDesired[pinDesiredIdx] = true;
-            MarkLis(survivingDesiredIdx, pinCurrentIdx + 1, survivingCount, pinDesiredIdx, int.MaxValue, isStationaryDesired);
-        }
-        else
-        {
-            MarkLis(survivingDesiredIdx, 0, survivingCount, int.MinValue, int.MaxValue, isStationaryDesired);
-        }
-
-        // 4. Right-to-left reconciliation around stationary anchors:
-        //    - Stationary items are never moved; rightAnchor snaps left to each stationary item's position.
-        //    - Misplaced existing items are moved directly before rightAnchor (skipping no-op moves).
-        //    - Brand-new items are inserted directly at rightAnchor.
-        int rightAnchor = target.Count;
-        for (int d = desiredCount - 1; d >= 0; d--)
-        {
-            T item = desired[d];
-            if (isStationaryDesired[d])
-            {
-                int pos = FindBackward(target, item, rightAnchor - 1);
-                if (pos >= 0)
+                T item = target[i];
+                int dIdx = desiredIndex[item];
+                survivingDesiredIdx[i] = dIdx;
+                inTarget[dIdx] = true;
+                if (preserveItem is not null && ReferenceEquals(item, preserveItem))
                 {
-                    rightAnchor = pos;
+                    pinCurrentIdx = i;
+                    pinDesiredIdx = dIdx;
                 }
-
-                continue;
             }
 
-            if (inTarget[d])
+            // 3. Compute stationary anchor set (O(K log K) LIS with pooled arrays).
+            int stationaryCount;
+            if (pinCurrentIdx >= 0)
             {
-                int oldIdx = FindReference(target, item);
-                if (oldIdx < 0)
-                {
-                    target.Insert(rightAnchor, item);
-                }
-                else if (oldIdx < rightAnchor)
-                {
-                    int newIdx = rightAnchor - 1;
-                    if (oldIdx != newIdx)
-                    {
-                        target.Move(oldIdx, newIdx);
-                    }
-
-                    rightAnchor = newIdx;
-                }
-                else
-                {
-                    if (oldIdx != rightAnchor)
-                    {
-                        target.Move(oldIdx, rightAnchor);
-                    }
-                }
+                int leftLen = MarkLis(survivingDesiredIdx, 0, pinCurrentIdx, int.MinValue, pinDesiredIdx, isStationaryDesired);
+                isStationaryDesired[pinDesiredIdx] = true;
+                int rightLen = MarkLis(survivingDesiredIdx, pinCurrentIdx + 1, survivingCount, pinDesiredIdx, int.MaxValue, isStationaryDesired);
+                stationaryCount = leftLen + 1 + rightLen;
             }
             else
             {
-                target.Insert(rightAnchor, item);
+                stationaryCount = MarkLis(survivingDesiredIdx, 0, survivingCount, int.MinValue, int.MaxValue, isStationaryDesired);
+            }
+
+            // If no selection needs pinning and >65% of a large table would be individually moved/inserted
+            // (e.g. changing sort column on 800 processes), a single Reset beats 600 Move events.
+            if (pinCurrentIdx < 0 &&
+                preserveItem is null &&
+                target is BulkObservableCollection<T> bulkResort &&
+                desiredCount > 64 &&
+                (desiredCount - stationaryCount) * 3 > desiredCount * 2)
+            {
+                bulkResort.ResetRange(desired);
+                return;
+            }
+
+            // 4. Right-to-left reconciliation around stationary anchors:
+            int rightAnchor = target.Count;
+            for (int d = desiredCount - 1; d >= 0; d--)
+            {
+                T item = desired[d];
+                if (isStationaryDesired[d])
+                {
+                    int pos = FindBackward(target, item, rightAnchor - 1);
+                    if (pos >= 0)
+                    {
+                        rightAnchor = pos;
+                    }
+
+                    continue;
+                }
+
+                if (inTarget[d])
+                {
+                    int oldIdx = FindReference(target, item);
+                    if (oldIdx < 0)
+                    {
+                        target.Insert(rightAnchor, item);
+                    }
+                    else if (oldIdx < rightAnchor)
+                    {
+                        int newIdx = rightAnchor - 1;
+                        if (oldIdx != newIdx)
+                        {
+                            target.Move(oldIdx, newIdx);
+                        }
+
+                        rightAnchor = newIdx;
+                    }
+                    else
+                    {
+                        if (oldIdx != rightAnchor)
+                        {
+                            target.Move(oldIdx, rightAnchor);
+                        }
+                    }
+                }
+                else
+                {
+                    target.Insert(rightAnchor, item);
+                }
+            }
+
+            while (target.Count > desiredCount)
+            {
+                target.RemoveAt(target.Count - 1);
             }
         }
-
-        while (target.Count > desiredCount)
+        finally
         {
-            target.RemoveAt(target.Count - 1);
+            ArrayPool<int>.Shared.Return(survivingDesiredIdx);
+            ArrayPool<bool>.Shared.Return(inTarget);
+            ArrayPool<bool>.Shared.Return(isStationaryDesired);
         }
     }
 
     /// <summary>
     /// Marks the Longest Increasing Subsequence (LIS) of <paramref name="seq"/> within
     /// <c>[start .. end)</c> whose values lie strictly inside <c>(minVal, maxVal)</c>.
-    /// Runs in O(K log K) time.
+    /// Runs in O(K log K) time with pooled scratch buffers.
     /// </summary>
-    private static void MarkLis(
+    private static int MarkLis(
         int[] seq,
         int start,
         int end,
@@ -182,57 +275,68 @@ public static class CollectionReconciler
         int len = end - start;
         if (len <= 0)
         {
-            return;
+            return 0;
         }
 
-        var tailValues = new int[len];
-        var tailSeqIdx = new int[len];
-        var prevSeqIdx = new int[len];
-        int lisLen = 0;
-
-        for (int i = start; i < end; i++)
+        int[] tailValues = ArrayPool<int>.Shared.Rent(len);
+        int[] tailSeqIdx = ArrayPool<int>.Shared.Rent(len);
+        int[] prevSeqIdx = ArrayPool<int>.Shared.Rent(len);
+        try
         {
-            int val = seq[i];
-            if (val <= minVal || val >= maxVal)
-            {
-                continue;
-            }
+            int lisLen = 0;
 
-            int lo = 0;
-            int hi = lisLen;
-            while (lo < hi)
+            for (int i = start; i < end; i++)
             {
-                int mid = lo + ((hi - lo) >> 1);
-                if (tailValues[mid] < val)
+                int val = seq[i];
+                if (val <= minVal || val >= maxVal)
                 {
-                    lo = mid + 1;
+                    continue;
                 }
-                else
+
+                int lo = 0;
+                int hi = lisLen;
+                while (lo < hi)
                 {
-                    hi = mid;
+                    int mid = lo + ((hi - lo) >> 1);
+                    if (tailValues[mid] < val)
+                    {
+                        lo = mid + 1;
+                    }
+                    else
+                    {
+                        hi = mid;
+                    }
+                }
+
+                int local = i - start;
+                prevSeqIdx[local] = lo > 0 ? tailSeqIdx[lo - 1] : -1;
+                tailValues[lo] = val;
+                tailSeqIdx[lo] = i;
+                if (lo == lisLen)
+                {
+                    lisLen++;
                 }
             }
 
-            int local = i - start;
-            prevSeqIdx[local] = lo > 0 ? tailSeqIdx[lo - 1] : -1;
-            tailValues[lo] = val;
-            tailSeqIdx[lo] = i;
-            if (lo == lisLen)
+            if (lisLen == 0)
             {
-                lisLen++;
+                return 0;
             }
-        }
 
-        if (lisLen == 0)
-        {
-            return;
-        }
+            int cur = tailSeqIdx[lisLen - 1];
+            while (cur >= 0)
+            {
+                isStationaryDesired[seq[cur]] = true;
+                cur = prevSeqIdx[cur - start];
+            }
 
-        int cur = tailSeqIdx[lisLen - 1];
-        while (cur >= 0)
+            return lisLen;
+        }
+        finally
         {
-            isStationaryDesired[seq[cur]] = true;
-            cur = prevSeqIdx[cur - start];
+            ArrayPool<int>.Shared.Return(tailValues);
+            ArrayPool<int>.Shared.Return(tailSeqIdx);
+            ArrayPool<int>.Shared.Return(prevSeqIdx);
         }
     }
 

@@ -1,0 +1,113 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CtrlShiftEsc.UI.Views.Dialogs.AboutDialog"
+        Title="{DynamicResource Str.Menu.About}"
+        Width="440"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CseDialogSurfaceBackgroundBrush}">
+
+  <Border Classes="winui-dialog-shell">
+    <Grid RowDefinitions="*,Auto">
+      <Border Grid.Row="0" Classes="winui-dialog-body" Padding="24,22,24,20">
+        <StackPanel Spacing="16">
+          <!-- Brand Header -->
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+            <Image Grid.Column="0"
+                   Source="{DynamicResource CseAppIconImage}"
+                   Width="44"
+                   Height="36"
+                   Stretch="Uniform"
+                   VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="CtrlShiftEsc"
+                         FontFamily="{DynamicResource CseDisplayFontFamily}"
+                         FontSize="20"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource CseTitleTextForegroundBrush}" />
+              <TextBlock x:Name="VersionLineText"
+                         FontSize="12.5"
+                         Foreground="{DynamicResource CseTextSecondaryBrush}" />
+            </StackPanel>
+          </Grid>
+
+          <Border Height="{DynamicResource CseHairlineHeight}"
+                  Background="{DynamicResource CseCardStrokeBrush}" />
+
+          <TextBlock Text="{DynamicResource Str.About.Description}"
+                     TextWrapping="Wrap"
+                     FontSize="13"
+                     LineHeight="19"
+                     Foreground="{DynamicResource CseTextPrimaryBrush}" />
+
+          <!-- Technical Environment Summary -->
+          <Border Background="{DynamicResource CseCardBackgroundBrush}"
+                  BorderBrush="{DynamicResource CseCardStrokeBrush}"
+                  BorderThickness="{DynamicResource CseHairlineThickness}"
+                  CornerRadius="4"
+                  Padding="12,10">
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="5">
+              <TextBlock Grid.Row="0" Grid.Column="0"
+                         Text="{DynamicResource Str.About.Platform}"
+                         FontSize="12"
+                         Foreground="{DynamicResource CseTextSecondaryBrush}" />
+              <TextBlock x:Name="PlatformLineText"
+                         Grid.Row="0" Grid.Column="1"
+                         FontSize="12"
+                         Foreground="{DynamicResource CseTextPrimaryBrush}"
+                         TextTrimming="CharacterEllipsis" />
+
+              <TextBlock Grid.Row="1" Grid.Column="0"
+                         Text="{DynamicResource Str.About.Runtime}"
+                         FontSize="12"
+                         Foreground="{DynamicResource CseTextSecondaryBrush}" />
+              <TextBlock x:Name="RuntimeLineText"
+                         Grid.Row="1" Grid.Column="1"
+                         FontSize="12"
+                         Foreground="{DynamicResource CseTextPrimaryBrush}"
+                         TextTrimming="CharacterEllipsis" />
+
+              <TextBlock Grid.Row="2" Grid.Column="0"
+                         Text="{DynamicResource Str.About.License}"
+                         FontSize="12"
+                         Foreground="{DynamicResource CseTextSecondaryBrush}" />
+              <TextBlock Grid.Row="2" Grid.Column="1"
+                         Text="MIT License · © 2026 CtrlShiftEsc Contributors"
+                         FontSize="12"
+                         Foreground="{DynamicResource CseTextPrimaryBrush}"
+                         TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- Footer -->
+      <Border Grid.Row="1" Classes="winui-dialog-footer" BorderThickness="0" Padding="24,14,24,16">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button Grid.Column="0"
+                  Classes="inline-link"
+                  VerticalAlignment="Center"
+                  Click="OnGitHubClick">
+            <Border Classes="inline-link-underline">
+              <TextBlock Text="{DynamicResource Str.Menu.GitHubRepo}"
+                         Classes="link-text"
+                         FontSize="12.5" />
+            </Border>
+          </Button>
+          <Button Grid.Column="2"
+                  x:Name="OkButton"
+                  Classes="accent"
+                  Content="{DynamicResource Str.Dialog.Ok}"
+                  MinWidth="88"
+                  MinHeight="30"
+                  Height="30"
+                  FontSize="13"
+                  IsDefault="True"
+                  IsCancel="True"
+                  Click="OnOkClick" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

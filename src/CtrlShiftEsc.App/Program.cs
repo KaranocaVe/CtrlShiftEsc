@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Media;
 using CtrlShiftEsc.Managed;
 using CtrlShiftEsc.UI;
 using CtrlShiftEsc.UI.Services;
@@ -12,33 +13,100 @@ internal static class Program
     public static int Main(string[] args)
     {
         AppLaunchOptions options = ParseArgs(args);
+        bool isAutomation = !string.IsNullOrWhiteSpace(options.ScreenshotPath) ||
+                            (options.SmokeExitMs is int ms && ms > 0) ||
+                            !string.IsNullOrWhiteSpace(options.FixturePath);
 
+        SingleInstanceGuard? singleInstance = null;
+        if (!isAutomation)
+        {
+            singleInstance = SingleInstanceGuard.TryAcquireOrSignalExisting();
+            if (singleInstance is null)
+            {
+                return 0;
+            }
+        }
+
+        // Pre-warm native Rust collector in parallel with Avalonia/Skia/XAML startup
+        // so OS telemetry initialization (~100-300 ms) overlaps completely with UI boot.
+        Task<ICoreClient> clientTask = Task.Run<ICoreClient>(() =>
+            !string.IsNullOrWhiteSpace(options.FixturePath)
+                ? FixtureCoreClient.FromFile(options.FixturePath)
+                : new NativeCoreClient());
+
+        CtrlShiftEsc.UI.App.SingleInstanceGuardInstance = singleInstance;
         CtrlShiftEsc.UI.App.BootstrapFactory = _ =>
         {
             var settings = new SettingsService();
             var history = new AppHistoryStore();
-            ICoreClient client = !string.IsNullOrWhiteSpace(options.FixturePath)
-                ? FixtureCoreClient.FromFile(options.FixturePath)
-                : new NativeCoreClient();
+            ICoreClient client = clientTask.GetAwaiter().GetResult();
             return (client, settings, history, options);
         };
 
-        return BuildAvaloniaApp()
-            .StartWithClassicDesktopLifetime(args);
+        try
+        {
+            return BuildAvaloniaApp()
+                .StartWithClassicDesktopLifetime(args);
+        }
+        finally
+        {
+            singleInstance?.Dispose();
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp()
     {
+        string defaultFontFamily = OperatingSystem.IsWindows()
+            ? "Segoe UI"
+            : "avares://CtrlShiftEsc.UI/Assets/Fonts#Selawik";
+
         AppBuilder builder = AppBuilder.Configure<CtrlShiftEsc.UI.App>()
             .UsePlatformDetect()
-            .WithInterFont()
-            .LogToTrace();
+            .With(new FontManagerOptions
+            {
+                DefaultFamilyName = defaultFontFamily,
+            })
+            .With(new SkiaOptions
+            {
+                // 64 MiB GPU resource cache prevents texture thrashing on 4K/5K HiDPI displays
+                // with multi-core Skia charts and cached native application icons.
+                MaxGpuResourceSizeBytes = 64L * 1024L * 1024L,
+            });
+
+#if DEBUG
+        builder = builder.LogToTrace();
+#endif
 
         if (OperatingSystem.IsMacOS())
         {
-            builder = builder.With(new MacOSPlatformOptions
+            builder = builder
+                .With(new MacOSPlatformOptions
+                {
+                    ShowInDock = true,
+                })
+                .With(new AvaloniaNativePlatformOptions
+                {
+                    AppSandboxEnabled = false,
+                    RenderingMode =
+                    [
+                        AvaloniaNativeRenderingMode.Metal,
+                        AvaloniaNativeRenderingMode.OpenGl,
+                        AvaloniaNativeRenderingMode.Software,
+                    ],
+                });
+        }
+        else if (OperatingSystem.IsLinux())
+        {
+            builder = builder.With(new X11PlatformOptions
             {
-                ShowInDock = true,
+                WmClass = "CtrlShiftEsc",
+                UseXShmFramebuffer = true,
+                RenderingMode =
+                [
+                    X11RenderingMode.Glx,
+                    X11RenderingMode.Egl,
+                    X11RenderingMode.Software,
+                ],
             });
         }
 

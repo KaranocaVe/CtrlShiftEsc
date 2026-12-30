@@ -466,4 +466,20 @@
   <sys:String x:Key="Str.Availability.CollectionFailed.Label">수집 실패</sys:String>
   <sys:String x:Key="Str.Availability.CollectionFailed.Tooltip">예기치 않은 OS 원격 분석 오류로 인해 이 메트릭을 수집하지 못했습니다.</sys:String>
 
+  <!-- Native Menu & About Dialog -->
+  <sys:String x:Key="Str.Menu.About">작업 관리자 정보</sys:String>
+  <sys:String x:Key="Str.Menu.File">파일</sys:String>
+  <sys:String x:Key="Str.Menu.View">보기</sys:String>
+  <sys:String x:Key="Str.Menu.Window">창</sys:String>
+  <sys:String x:Key="Str.Menu.Help">도움말</sys:String>
+  <sys:String x:Key="Str.Menu.ShowWindow">작업 관리자 표시</sys:String>
+  <sys:String x:Key="Str.Menu.CloseWindow">창 닫기</sys:String>
+  <sys:String x:Key="Str.Menu.Zoom">확대/축소</sys:String>
+  <sys:String x:Key="Str.Menu.Quit">작업 관리자 종료</sys:String>
+  <sys:String x:Key="Str.Menu.GitHubRepo">GitHub 리포지토리</sys:String>
+  <sys:String x:Key="Str.About.Description">네이티브 Rust 원격 분석 엔진과 Avalonia Fluent 2로 구축된 크로스 플랫폼 Windows 11 작업 관리자입니다.</sys:String>
+  <sys:String x:Key="Str.About.Platform">플랫폼</sys:String>
+  <sys:String x:Key="Str.About.Runtime">런타임</sys:String>
+  <sys:String x:Key="Str.About.License">라이선스</sys:String>
+
 </ResourceDictionary>

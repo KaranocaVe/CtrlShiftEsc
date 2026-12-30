@@ -424,48 +424,103 @@ public sealed partial class PerformanceViewModel
 
     private static List<NetworkInfo> SelectDisplayNetworks(IReadOnlyList<NetworkInfo> networks)
     {
-        var physicalActive = networks
-            .Where(n => !IsVirtualOrTunnelInterface(n) &&
-                        n.OperState == NetworkOperState.Up &&
-                        (n.Ipv4Addresses.Count > 0 || n.RxTotalBytes > 0 || n.TxTotalBytes > 0))
-            .OrderByDescending(n => n.InterfaceType is NetworkInterfaceType.Wifi or NetworkInterfaceType.Ethernet)
-            .ThenByDescending(n => n.Ipv4Addresses.Count > 0)
-            .ThenByDescending(n => n.RxTotalBytes + n.TxTotalBytes)
-            .Take(2)
-            .ToList();
-
-        if (physicalActive.Count > 0)
+        int count = networks.Count;
+        if (count == 0)
         {
-            return physicalActive;
+            return [];
         }
 
-        var physicalFallback = networks
-            .Where(n => !IsVirtualOrTunnelInterface(n))
-            .OrderByDescending(n => n.OperState == NetworkOperState.Up)
-            .ThenByDescending(n => n.InterfaceType is NetworkInterfaceType.Wifi or NetworkInterfaceType.Ethernet)
-            .ThenByDescending(n => n.Ipv4Addresses.Count > 0)
-            .ThenByDescending(n => n.RxTotalBytes + n.TxTotalBytes)
-            .Take(1)
-            .ToList();
+        // Single allocation-free scan across all interfaces (replaces 3 multi-pass LINQ pipelines/tick).
+        NetworkInfo? active1 = null;
+        NetworkInfo? active2 = null;
+        NetworkInfo? bestPhysical = null;
+        NetworkInfo? bestNonLoopback = null;
 
-        if (physicalFallback.Count > 0)
+        for (int i = 0; i < count; i++)
         {
-            return physicalFallback;
+            NetworkInfo n = networks[i];
+            bool isVirtual = IsVirtualOrTunnelInterface(n);
+            if (!isVirtual)
+            {
+                if (n.OperState == NetworkOperState.Up &&
+                    (n.Ipv4Addresses.Count > 0 || n.RxTotalBytes > 0 || n.TxTotalBytes > 0))
+                {
+                    if (active1 is null || CompareActivePhysical(n, active1) > 0)
+                    {
+                        active2 = active1;
+                        active1 = n;
+                    }
+                    else if (active2 is null || CompareActivePhysical(n, active2) > 0)
+                    {
+                        active2 = n;
+                    }
+                }
+
+                if (bestPhysical is null || CompareFallbackPhysical(n, bestPhysical) > 0)
+                {
+                    bestPhysical = n;
+                }
+            }
+
+            if (n.InterfaceType != NetworkInterfaceType.Loopback && !IsLoopbackName(n.Name))
+            {
+                if (bestNonLoopback is null || CompareFallbackVirtual(n, bestNonLoopback) > 0)
+                {
+                    bestNonLoopback = n;
+                }
+            }
         }
 
-        var virtualFallback = networks
-            .Where(n => n.InterfaceType != NetworkInterfaceType.Loopback && !IsLoopbackName(n.Name))
-            .OrderByDescending(n => n.OperState == NetworkOperState.Up)
-            .ThenByDescending(n => n.Ipv4Addresses.Count > 0)
-            .ThenByDescending(n => n.RxTotalBytes + n.TxTotalBytes)
-            .Take(1)
-            .ToList();
-
-        if (virtualFallback.Count > 0)
+        if (active1 is not null)
         {
-            return virtualFallback;
+            return active2 is not null ? [active1, active2] : [active1];
         }
 
-        return networks.Count > 0 ? [networks[0]] : [];
+        if (bestPhysical is not null)
+        {
+            return [bestPhysical];
+        }
+
+        if (bestNonLoopback is not null)
+        {
+            return [bestNonLoopback];
+        }
+
+        return [networks[0]];
+    }
+
+    private static int CompareActivePhysical(NetworkInfo a, NetworkInfo b)
+    {
+        int aType = a.InterfaceType is NetworkInterfaceType.Wifi or NetworkInterfaceType.Ethernet ? 1 : 0;
+        int bType = b.InterfaceType is NetworkInterfaceType.Wifi or NetworkInterfaceType.Ethernet ? 1 : 0;
+        if (aType != bType) return aType.CompareTo(bType);
+
+        int aIp = a.Ipv4Addresses.Count > 0 ? 1 : 0;
+        int bIp = b.Ipv4Addresses.Count > 0 ? 1 : 0;
+        if (aIp != bIp) return aIp.CompareTo(bIp);
+
+        return (a.RxTotalBytes + a.TxTotalBytes).CompareTo(b.RxTotalBytes + b.TxTotalBytes);
+    }
+
+    private static int CompareFallbackPhysical(NetworkInfo a, NetworkInfo b)
+    {
+        int aUp = a.OperState == NetworkOperState.Up ? 1 : 0;
+        int bUp = b.OperState == NetworkOperState.Up ? 1 : 0;
+        if (aUp != bUp) return aUp.CompareTo(bUp);
+
+        return CompareActivePhysical(a, b);
+    }
+
+    private static int CompareFallbackVirtual(NetworkInfo a, NetworkInfo b)
+    {
+        int aUp = a.OperState == NetworkOperState.Up ? 1 : 0;
+        int bUp = b.OperState == NetworkOperState.Up ? 1 : 0;
+        if (aUp != bUp) return aUp.CompareTo(bUp);
+
+        int aIp = a.Ipv4Addresses.Count > 0 ? 1 : 0;
+        int bIp = b.Ipv4Addresses.Count > 0 ? 1 : 0;
+        if (aIp != bIp) return aIp.CompareTo(bIp);
+
+        return (a.RxTotalBytes + a.TxTotalBytes).CompareTo(b.RxTotalBytes + b.TxTotalBytes);
     }
 }
