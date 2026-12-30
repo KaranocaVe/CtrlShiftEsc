@@ -45,6 +45,7 @@ public interface IUiInteractionHost
     AppHistoryStore AppHistory { get; }
     PlatformCapabilities Capabilities { get; }
     bool IsDarkTheme { get; }
+    bool IsProcessNetworkTelemetryAvailable => Capabilities.ProcessNetwork;
     AppThemeOption? ActiveThemeOverride => null;
     string? ActiveLanguageOverride => null;
 
@@ -65,6 +66,11 @@ public interface IUiInteractionHost
     void ClearLanguageOverride() { }
     void NotifyRestoreDefaults() { }
     void NotifyAppHistoryCleared() { }
+    async Task ClearAppHistoryAsync()
+    {
+        await AppHistory.ClearHistoryAsync();
+        NotifyAppHistoryCleared();
+    }
     void NotifyMinimizeOnUse() { }
     Task ExportDiagnosticsAsync() => Task.CompletedTask;
 }

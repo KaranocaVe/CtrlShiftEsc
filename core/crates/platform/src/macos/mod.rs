@@ -1,6 +1,7 @@
 mod ecosystem;
 mod iokit_storage;
 mod proc_mach;
+mod proc_net;
 
 use std::collections::{HashMap, HashSet};
 use std::process::Command;
@@ -29,6 +30,7 @@ use self::proc_mach::{
 };
 #[cfg(test)]
 use self::proc_mach::{classify_macos_process, is_plist_flag_truthy};
+use self::proc_net::MacProcessNetSampler;
 
 #[derive(Debug, Clone, Copy, Default)]
 struct PrevProcCounters {
@@ -155,6 +157,8 @@ pub struct MacOsProvider {
     os_version: String,
     static_host_info: HostInfo,
     prev_proc_counters: HashMap<ProcessIdentity, PrevProcCounters>,
+    last_proc_monotonic_ns: Option<u64>,
+    proc_net: MacProcessNetSampler,
     proc_meta_cache: HashMap<ProcessIdentity, CachedMacProcMeta>,
     /// Tracks PIDs whose `proc_pid_rusage` returned `EPERM`, keyed to their fallback start time ns.
     rusage_denied: HashMap<u32, u64>,
@@ -233,6 +237,8 @@ impl MacOsProvider {
             os_version,
             static_host_info,
             prev_proc_counters: HashMap::new(),
+            last_proc_monotonic_ns: None,
+            proc_net: MacProcessNetSampler::new(),
             proc_meta_cache: HashMap::new(),
             rusage_denied: HashMap::new(),
             prev_disk_counters: HashMap::new(),
@@ -866,6 +872,19 @@ impl MacOsProvider {
         let logical_cores = self.base.logical_cores();
         let include_details = mask.contains(SamplingMask::PROCESS_DETAILS);
 
+        // Compute true elapsed seconds since the previous process enumeration (may be 2s on
+        // Performance/Settings tabs even when SystemSummary ticks at 1s).
+        let proc_dt = if ctx.gap_detected {
+            None
+        } else {
+            self.last_proc_monotonic_ns.and_then(|prev_ns| {
+                let delta_ns = ctx.monotonic_ns.checked_sub(prev_ns)?;
+                let dt = delta_ns as f64 / 1_000_000_000.0;
+                (dt > 0.0 && dt <= 15.0).then_some(dt)
+            })
+        };
+        let proc_net_rates = self.proc_net.snapshot();
+
         let proc_count = self.base.system.processes().len();
         let mut processes = Vec::with_capacity(proc_count);
         let mut next_prev = HashMap::with_capacity(proc_count);
@@ -980,8 +999,8 @@ impl MacOsProvider {
                 let prev = self.prev_proc_counters.get(&identity).copied();
                 next_prev.insert(identity, curr);
 
-                match (prev, ctx.elapsed_secs) {
-                    (Some(p), Some(dt)) if !ctx.gap_detected => {
+                match (prev, proc_dt) {
+                    (Some(p), Some(dt)) => {
                         let rb = safe_counter_rate(p.disk_read_bytes, curr.disk_read_bytes, dt)
                             .map_or_else(
                                 MetricValue::temporarily_unavailable,
@@ -1038,6 +1057,18 @@ impl MacOsProvider {
                 MetricValue::available(b.pbi_nice)
             });
 
+            let (net_rx_bps, net_tx_bps) = match &proc_net_rates {
+                Some(rates) => {
+                    let (rx, tx) = rates.get(&pid_u32).copied().unwrap_or((0.0, 0.0));
+                    (MetricValue::available(rx), MetricValue::available(tx))
+                }
+                None if self.proc_net.is_available() => (
+                    MetricValue::temporarily_unavailable(),
+                    MetricValue::temporarily_unavailable(),
+                ),
+                None => (MetricValue::unsupported(), MetricValue::unsupported()),
+            };
+
             processes.push(ProcessSnapshot {
                 identity,
                 parent_pid: proc_info.parent().map(|p| p.as_u32()),
@@ -1059,8 +1090,8 @@ impl MacOsProvider {
                 memory_virtual_bytes: MetricValue::available(proc_info.virtual_memory()),
                 disk_read_bytes_per_sec: disk_r_bps,
                 disk_write_bytes_per_sec: disk_w_bps,
-                net_rx_bytes_per_sec: MetricValue::unsupported(),
-                net_tx_bytes_per_sec: MetricValue::unsupported(),
+                net_rx_bytes_per_sec: net_rx_bps,
+                net_tx_bytes_per_sec: net_tx_bps,
                 gpu_pct: MetricValue::unsupported(),
                 gpu_memory_bytes: MetricValue::unsupported(),
                 gpu_engine: MetricValue::unsupported(),
@@ -1077,6 +1108,7 @@ impl MacOsProvider {
         }
 
         self.prev_proc_counters = next_prev;
+        self.last_proc_monotonic_ns = Some(ctx.monotonic_ns);
         self.rusage_denied = next_rusage_denied;
         self.proc_meta_cache
             .retain(|k, _| live_identities.contains(k));
@@ -1156,7 +1188,7 @@ impl PlatformProvider for MacOsProvider {
             gpu_temperature: apple_si,
             gpu_power: apple_si,
             process_gpu: false,
-            process_network: false,
+            process_network: self.proc_net.is_available(),
             process_threads: true,
             process_handles: true,
             process_priority: true,

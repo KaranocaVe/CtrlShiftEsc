@@ -29,8 +29,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     private readonly Lock _historyGate = new();
     private readonly Dictionary<(uint Pid, ulong StartTimeNs), ulong> _prevProcessCpuMs = new();
     private readonly HashSet<(uint Pid, ulong StartTimeNs)> _activeKeysScratch = new(256);
+    private readonly Dictionary<string, HistoryGroupAggregate> _historyGroupScratch = new(128, StringComparer.OrdinalIgnoreCase);
     private readonly List<(string AppKey, string DisplayName, string Publisher, bool IsGuiApp, double DeltaCpuSeconds, long DeltaNetworkBytes, long DeltaDiskBytes, string? ExePath)> _historyBatchScratch = new(256);
     private readonly SemaphoreSlim _immediateRefreshLock = new(1, 1);
+
+    private long _historyClearEpoch;
+    private long _pendingHistoryElapsedMs;
+    private bool _observedProcessNetworkAvailable;
+
+    private sealed class HistoryGroupAggregate
+    {
+        public string AppKey = string.Empty;
+        public string DisplayName = string.Empty;
+        public string Publisher = string.Empty;
+        public string? ExePath;
+        public bool IsGuiApp;
+        public double DeltaCpuSeconds;
+        public double DeltaNetworkBytes;
+        public double DeltaDiskBytes;
+        public int BestMetaScore = int.MinValue;
+        public uint BestMetaPid = uint.MaxValue;
+        public HashSet<uint> MemberPids = new();
+    }
 
     private CancellationTokenSource? _pollingCts;
     private Task? _pollingTask;
@@ -148,6 +168,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public SettingsService Settings => _settings;
     public AppHistoryStore AppHistory => _appHistory;
     public PlatformCapabilities Capabilities => _capabilities;
+    public bool IsProcessNetworkTelemetryAvailable =>
+        _capabilities.ProcessNetwork || Volatile.Read(ref _observedProcessNetworkAvailable);
     public AppThemeOption? ActiveThemeOverride { get; private set; }
     public string? ActiveLanguageOverride { get; private set; }
 
@@ -584,6 +606,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public void ClearThemeOverride() => ActiveThemeOverride = null;
     public void ClearLanguageOverride() => ActiveLanguageOverride = null;
     public void NotifyAppHistoryCleared() => AppHistoryVm.ClearAndRefresh();
+
+    public async Task ClearAppHistoryAsync()
+    {
+        Interlocked.Increment(ref _historyClearEpoch);
+        lock (_historyGate)
+        {
+            _pendingHistoryElapsedMs = 0;
+        }
+
+        await _appHistory.ClearHistoryAsync();
+        AppHistoryVm.ClearAndRefresh();
+    }
     public void NotifyMinimizeOnUse() => MinimizeOnUseRequested?.Invoke();
 
     public void NotifyRestoreDefaults()
@@ -715,7 +749,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
         RefreshActivePageVisualsOrMarkDirty();
         PerformanceVm.UpdateThemeColors();
-        AppHistoryVm.ShowAllProcesses = s.ShowHistoryForAllProcesses;
+        AppHistoryVm.SyncShowAllProcessesFromSettings(s.ShowHistoryForAllProcesses);
         SettingsVm.LoadFromSettings();
 
         // Wake polling loop immediately so new interval takes effect

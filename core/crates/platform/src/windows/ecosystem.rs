@@ -211,6 +211,12 @@ pub(super) fn classify_windows_process_tier(
         };
     }
 
+    if name.eq_ignore_ascii_case("ApplicationFrameHost.exe") {
+        // UWP frame host belongs under Background processes in Win11 Task Manager;
+        // actual hosted UWP apps are already promoted via `visible_windows.uwp_hosted`.
+        return ProcessTier::Background;
+    }
+
     let is_app_window =
         visible_windows.titled.contains(&pid) || visible_windows.uwp_hosted.contains(&pid);
     if is_app_window {

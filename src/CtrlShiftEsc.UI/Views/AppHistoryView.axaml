@@ -35,8 +35,7 @@
               <MenuFlyout Placement="BottomEdgeAlignedRight" HorizontalOffset="3" VerticalOffset="1">
                 <MenuItem Header="{DynamicResource Str.Cmd.ShowAllProcessesHistory}"
                           ToggleType="CheckBox"
-                          IsChecked="{Binding ShowAllProcesses, Mode=OneWay}"
-                          Command="{Binding ToggleShowAllProcessesCommand}" />
+                          IsChecked="{Binding ShowAllProcesses, Mode=TwoWay}" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Str.Cmd.DeleteUsageHistory}"
                           Command="{Binding DeleteUsageHistoryCommand}" />
@@ -136,8 +135,12 @@
             <MenuItem Header="{DynamicResource Str.Cmd.OpenApp}"
                       Command="{Binding OpenAppCommand}"
                       IsEnabled="{Binding CanOpenApp}" />
+            <MenuItem Header="{DynamicResource Str.Cmd.OpenFileLocation}"
+                      Command="{Binding OpenFileLocationCommand}"
+                      IsEnabled="{Binding CanOpenFileLocation}" />
             <Separator />
             <MenuItem Header="{DynamicResource Str.Cmd.Copy}"
+                      InputGesture="Ctrl+C"
                       Command="{Binding CopySelectedNameCommand}"
                       IsEnabled="{Binding HasSelection}" />
           </ContextMenu>
@@ -189,7 +192,8 @@
               <Border Background="{Binding NetworkHeatBrush}"
                       BackgroundSizing="OuterBorderEdge"
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
-                      BorderThickness="0,0,1,0">
+                      BorderThickness="0,0,1,0"
+                      ToolTip.Tip="{Binding NetworkTooltip}">
                 <TextBlock Text="{Binding NetworkText}"
                            Classes="metric"
                            Foreground="{Binding NetworkForegroundBrush}"

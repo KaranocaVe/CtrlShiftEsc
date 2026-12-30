@@ -40,9 +40,11 @@ public sealed partial class AppHistoryRowViewModel : ObservableObject
 
     [ObservableProperty] private string _cpuTimeText = "0:00:00";
     [ObservableProperty] private string _networkText = "0 MB";
+    [ObservableProperty] private string? _networkTooltip;
     [ObservableProperty] private string _diskText = "0 MB";
     [ObservableProperty] private string _lastSeenText = string.Empty;
     [ObservableProperty] private bool _isGuiApp;
+    public bool HasNetworkTelemetry { get; set; }
 
     public string RowTooltip =>
         string.IsNullOrWhiteSpace(Publisher) || Publisher == MetricFormatter.UnavailableDash
@@ -73,6 +75,8 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
     private HeatmapPaletteOption _lastAppliedPalette;
     private string _searchQuery = string.Empty;
     private long _lastRenderedMutationVersion = -1;
+    private bool _lastRenderedNetTelemetryAvailable;
+    private bool _syncingFromSettings;
     private bool _suppressScrollAnchor;
     private bool _disposed;
 
@@ -98,10 +102,12 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
     [NotifyPropertyChangedFor(nameof(CanOpenApp))]
+    [NotifyPropertyChangedFor(nameof(CanOpenFileLocation))]
     private AppHistoryRowViewModel? _selectedRow;
 
     public bool HasSelection => SelectedRow is not null;
     public bool CanOpenApp => !string.IsNullOrWhiteSpace(SelectedRow?.IconExePath);
+    public bool CanOpenFileLocation => !string.IsNullOrWhiteSpace(SelectedRow?.IconExePath);
 
     [ObservableProperty]
     private bool _showAllProcesses;
@@ -137,9 +143,32 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
 
     partial void OnShowAllProcessesChanged(bool value)
     {
-        _host.Settings.Current.ShowHistoryForAllProcesses = value;
-        _host.Settings.Save();
-        Refresh();
+        if (!_syncingFromSettings && _host.Settings.Current.ShowHistoryForAllProcesses != value)
+        {
+            _host.Settings.Current.ShowHistoryForAllProcesses = value;
+            _host.Settings.Save();
+            _host.NotifySettingsApplied();
+        }
+
+        RefreshWithoutScrollAnchor();
+    }
+
+    public void SyncShowAllProcessesFromSettings(bool value)
+    {
+        if (ShowAllProcesses == value)
+        {
+            return;
+        }
+
+        _syncingFromSettings = true;
+        try
+        {
+            ShowAllProcesses = value;
+        }
+        finally
+        {
+            _syncingFromSettings = false;
+        }
     }
 
     public void SetSearchQuery(string query)
@@ -197,7 +226,9 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
     public void RefreshIfChanged()
     {
         long currentVersion = _host.AppHistory.MutationVersion;
-        if (currentVersion == _lastRenderedMutationVersion && Rows.Count > 0)
+        bool netAvail = _host.IsProcessNetworkTelemetryAvailable;
+        if (currentVersion == _lastRenderedMutationVersion &&
+            netAvail == _lastRenderedNetTelemetryAvailable)
         {
             return;
         }
@@ -208,6 +239,8 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
     public void Refresh()
     {
         _lastRenderedMutationVersion = _host.AppHistory.MutationVersion;
+        bool netTelemetryAvailable = _host.IsProcessNetworkTelemetryAvailable;
+        _lastRenderedNetTelemetryAvailable = netTelemetryAvailable;
         var loc = LocalizationService.Instance;
         string sinceDate = _host.AppHistory.TrackingSinceUtc.ToLocalTime().ToString("d", loc.CurrentCulture);
         ProvenanceBannerText = loc.FormatString("Str.AppHistory.BannerSystem", sinceDate);
@@ -217,6 +250,9 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
         bool hasSearch = !string.IsNullOrWhiteSpace(_searchQuery);
         HeatmapPaletteOption palette = _host.Settings.Current.HeatmapPalette;
         bool isDark = _host.IsDarkTheme;
+        string? netUnsupportedTooltip = netTelemetryAvailable
+            ? null
+            : MetricFormatter.FormatAvailabilityTooltip(Managed.Models.MetricAvailability.Unsupported);
 
         var list = new List<AppHistoryRowViewModel>(records.Count);
         foreach (AppHistoryRecord rec in records)
@@ -240,12 +276,15 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
             row.IconExePath = rec.ExePath;
             row.AppIcon = NativeIconProvider.TryGetIcon(rec.ExePath);
             row.CpuTimeText = PlatformFormatter.FormatCpuTimeSeconds(rec.CpuTimeSeconds);
-            row.NetworkText = FormatHistoryBytes(rec.NetworkBytes);
+            bool rowHasNet = netTelemetryAvailable || rec.NetworkBytes > 0;
+            row.HasNetworkTelemetry = rowHasNet;
+            row.NetworkText = rowHasNet ? FormatHistoryBytes(rec.NetworkBytes) : MetricFormatter.UnavailableDash;
+            row.NetworkTooltip = rowHasNet ? null : netUnsupportedTooltip;
             row.DiskText = FormatHistoryBytes(rec.DiskBytes);
             row.LastSeenText = rec.LastSeenUtc.ToLocalTime().ToString("HH:mm:ss", loc.CurrentCulture);
             row.IsGuiApp = rec.IsGuiApp;
             row.SortCpuSeconds = rec.CpuTimeSeconds;
-            row.SortNetworkBytes = rec.NetworkBytes;
+            row.SortNetworkBytes = rowHasNet ? rec.NetworkBytes : -1L;
             row.SortDiskBytes = rec.DiskBytes;
             ApplyHeatmapBrushes(row, palette, isDark);
             list.Add(row);
@@ -272,6 +311,8 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
             SelectedRow = Rows.FirstOrDefault(r => string.Equals(r.AppKey, selectedKey, StringComparison.OrdinalIgnoreCase));
         }
 
+        OnPropertyChanged(nameof(CanOpenApp));
+        OnPropertyChanged(nameof(CanOpenFileLocation));
         IsEmptyState = Rows.Count == 0;
         OnPropertyChanged(nameof(IsEmptySearchResult));
         OnPropertyChanged(nameof(IsEmptyNoData));
@@ -338,10 +379,29 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
             return;
         }
 
-        (bool ok, string msg) = ShellLauncher.RunNewTask(exePath, runElevated: false);
+        (bool ok, string msg) = ShellLauncher.OpenApplication(exePath);
         if (!ok)
         {
             _ = _host.ShowMessageDialogAsync(LocalizationService.Instance.GetString("Str.Cmd.OpenApp", "Open app"), msg);
+        }
+        else
+        {
+            _host.NotifyMinimizeOnUse();
+        }
+    }
+
+    [RelayCommand]
+    private void OpenFileLocation()
+    {
+        if (SelectedRow is not { IconExePath: { Length: > 0 } exePath })
+        {
+            return;
+        }
+
+        (bool ok, string msg) = ShellLauncher.OpenFileLocation(exePath);
+        if (!ok)
+        {
+            _ = _host.ShowMessageDialogAsync(LocalizationService.Instance.GetString("Str.Cmd.OpenFileLocation", "Open file location"), msg);
         }
         else
         {
@@ -354,7 +414,8 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
     {
         if (SelectedRow is { } row && !string.IsNullOrWhiteSpace(row.Name))
         {
-            await _host.CopyToClipboardAsync(row.Name);
+            string line = $"{row.Name}\t{row.CpuTimeText}\t{row.NetworkText}\t{row.DiskText}";
+            await _host.CopyToClipboardAsync(line);
         }
     }
 
@@ -392,9 +453,7 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
             return;
         }
 
-        await _host.AppHistory.ClearHistoryAsync();
-        _cache.Clear();
-        Refresh();
+        await _host.ClearAppHistoryAsync();
     }
 
     private void SubscribeToThemeChanges()
@@ -443,11 +502,20 @@ public sealed partial class AppHistoryViewModel : ObservableObject, ITreeScrollA
         row.CpuTimeHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(cpuTier, palette, isDark);
         row.CpuTimeForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(cpuTier, palette, isDark);
 
-        ulong safeNetBytes = row.SortNetworkBytes > 0 ? (ulong)row.SortNetworkBytes : 0UL;
-        int netTier = HeatmapHelper.ComputeCumulativeBytesTier(safeNetBytes);
-        row.NetworkHeatTier = netTier;
-        row.NetworkHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(netTier, palette, isDark);
-        row.NetworkForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(netTier, palette, isDark);
+        if (row.HasNetworkTelemetry)
+        {
+            ulong safeNetBytes = row.SortNetworkBytes > 0 ? (ulong)row.SortNetworkBytes : 0UL;
+            int netTier = HeatmapHelper.ComputeCumulativeBytesTier(safeNetBytes);
+            row.NetworkHeatTier = netTier;
+            row.NetworkHeatBrush = HeatmapHelper.GetDataCellBackgroundBrush(netTier, palette, isDark);
+            row.NetworkForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(netTier, palette, isDark);
+        }
+        else
+        {
+            row.NetworkHeatTier = 0;
+            row.NetworkHeatBrush = Brushes.Transparent;
+            row.NetworkForegroundBrush = HeatmapHelper.GetDataCellForegroundBrush(0, palette, isDark);
+        }
 
         ulong safeDiskBytes = row.SortDiskBytes > 0 ? (ulong)row.SortDiskBytes : 0UL;
         int diskTier = HeatmapHelper.ComputeCumulativeBytesTier(safeDiskBytes);

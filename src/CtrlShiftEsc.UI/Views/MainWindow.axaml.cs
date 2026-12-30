@@ -617,6 +617,7 @@ public partial class MainWindow : Window
             {
                 _vm.Settings.Save();
                 _vm.Settings.Flush();
+                _vm.AppHistory.Flush();
             }
             catch (Exception)
             {
@@ -925,6 +926,13 @@ public partial class MainWindow : Window
             if (_vm.IsProcessesSelected && _vm.ProcessesVm.HasSelectedProcess)
             {
                 _ = _vm.ProcessesVm.CopySelectedRowCommand.ExecuteAsync(null);
+                e.Handled = true;
+                return;
+            }
+
+            if (_vm.IsAppHistorySelected && _vm.AppHistoryVm.HasSelection)
+            {
+                _ = _vm.AppHistoryVm.CopySelectedNameCommand.ExecuteAsync(null);
                 e.Handled = true;
                 return;
             }

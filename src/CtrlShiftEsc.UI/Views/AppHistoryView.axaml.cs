@@ -25,6 +25,7 @@ public partial class AppHistoryView : UserControl
         TableHeaderSyncHelper.Attach(AppHistoryListBox, AppHistoryHeaderGrid);
         TableRightClickHelper.Attach(AppHistoryListBox);
         TableScrollAnchorBehavior.Attach(AppHistoryListBox);
+        AppHistoryListBox.DoubleTapped += OnRowDoubleTapped;
         DataContextChanged += (_, _) => RebindViewModel();
         AttachedToVisualTree += (_, _) => RebindViewModel();
         DetachedFromVisualTree += (_, _) => UnbindViewModel();
@@ -78,6 +79,18 @@ public partial class AppHistoryView : UserControl
     private void OnContextMenuClosed(object? sender, RoutedEventArgs e)
     {
         AppHistoryListBox.Classes.Remove("context-menu-open");
+    }
+
+    private void OnRowDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (e.Source is Avalonia.Visual source &&
+            source.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>(includeSelf: true) is null &&
+            source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null &&
+            DataContext is AppHistoryViewModel vm &&
+            vm.CanOpenApp)
+        {
+            vm.OpenAppCommand.Execute(null);
+        }
     }
 
     private void OnClearSearchClick(object? sender, RoutedEventArgs e)

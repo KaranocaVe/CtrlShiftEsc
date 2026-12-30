@@ -25,8 +25,9 @@ use sysinfo::System;
 use crate::common::{SysinfoBase, collect_descendants_bottom_up, map_process_status};
 
 use self::ecosystem::{
-    classify_linux_process, collect_linux_users, collect_systemd_services, collect_xdg_autostart,
-    set_desktop_entry_enabled, xdg_autostart_user_dir,
+    classify_linux_process, collect_desktop_app_binaries, collect_linux_users,
+    collect_systemd_services, collect_xdg_autostart, set_desktop_entry_enabled,
+    xdg_autostart_user_dir,
 };
 use self::hwmon_drm::{
     collect_linux_gpus, has_awake_nvidia_pci_device, has_drm_gpu_card, read_linux_cpu_temperature,
@@ -69,6 +70,8 @@ pub struct LinuxProvider {
     prev_cpu_stat: Option<ProcStatSnapshot>,
     prev_disks: HashMap<String, PrevDiskStat>,
     prev_proc_io: HashMap<ProcessIdentity, PrevProcIo>,
+    last_proc_monotonic_ns: Option<u64>,
+    desktop_app_bins: HashSet<String>,
     proc_meta_cache: HashMap<ProcessIdentity, CachedLinuxProcMeta>,
     last_process_count: Option<u32>,
     last_thread_count: Option<u32>,
@@ -122,6 +125,7 @@ impl LinuxProvider {
             None
         };
 
+        let desktop_app_bins = collect_desktop_app_binaries();
         Ok(Self {
             base,
             cache_sizes,
@@ -143,6 +147,8 @@ impl LinuxProvider {
             prev_cpu_stat,
             prev_disks: HashMap::new(),
             prev_proc_io: HashMap::new(),
+            last_proc_monotonic_ns: None,
+            desktop_app_bins,
             proc_meta_cache: HashMap::new(),
             last_process_count: None,
             last_thread_count: None,
@@ -471,6 +477,16 @@ impl LinuxProvider {
         let logical_cores = self.base.logical_cores();
         let include_details = mask.contains(SamplingMask::PROCESS_DETAILS);
 
+        let proc_dt = if ctx.gap_detected {
+            None
+        } else {
+            self.last_proc_monotonic_ns.and_then(|prev_ns| {
+                let delta_ns = ctx.monotonic_ns.checked_sub(prev_ns)?;
+                let dt = delta_ns as f64 / 1_000_000_000.0;
+                (dt > 0.0 && dt <= 15.0).then_some(dt)
+            })
+        };
+
         let proc_count = self.base.system.processes().len();
         let mut out = Vec::with_capacity(proc_count);
         let mut next_prev = HashMap::with_capacity(proc_count);
@@ -505,7 +521,13 @@ impl LinuxProvider {
                         .collect();
                     (!parts.is_empty()).then(|| parts.join(" "))
                 };
-                let tier = classify_linux_process(pid_u32, uid, exe_path.as_deref());
+                let tier = classify_linux_process(
+                    pid_u32,
+                    uid,
+                    exe_path.as_deref(),
+                    &name,
+                    &self.desktop_app_bins,
+                );
                 CachedLinuxProcMeta {
                     exe_path,
                     command_line,
@@ -527,8 +549,8 @@ impl LinuxProvider {
                     Ok(io) => {
                         let prev = self.prev_proc_io.get(&identity).copied();
                         next_prev.insert(identity, io);
-                        match (prev, ctx.elapsed_secs) {
-                            (Some(p), Some(dt)) if !ctx.gap_detected => (
+                        match (prev, proc_dt) {
+                            (Some(p), Some(dt)) => (
                                 safe_counter_rate(p.read_bytes, io.read_bytes, dt).map_or_else(
                                     MetricValue::temporarily_unavailable,
                                     MetricValue::available,
@@ -632,6 +654,7 @@ impl LinuxProvider {
         }
 
         self.prev_proc_io = next_prev;
+        self.last_proc_monotonic_ns = Some(ctx.monotonic_ns);
         self.proc_meta_cache
             .retain(|k, _| live_identities.contains(k));
         (out, total_threads)

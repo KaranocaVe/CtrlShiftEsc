@@ -21,6 +21,7 @@ using CtrlShiftEsc.UI.ViewModels;
 using CtrlShiftEsc.UI.Views;
 using CtrlShiftEsc.UI.Views.Controls;
 using CtrlShiftEsc.UI.Views.Dialogs;
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 namespace CtrlShiftEsc.UI.Tests;
@@ -1883,6 +1884,324 @@ public sealed class InteractiveAndBugFixTests : IDisposable
             mainWin.Close();
             DispatcherPump.Flush();
         }
+    }
+
+    [Fact]
+    public async Task AppHistoryStore_RepairsLegacyHelperRows_PrunesZeroUsage_AndClearBeforeLoadNeverResurrects()
+    {
+        string dbPath = Path.Combine(_temp.DirectoryPath, "repair-clear", "app_history.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
+
+        // Seed a legacy SQLite DB containing helper-hijacked names/paths and a 0-usage zombie row.
+        using (var conn = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath }.ToString()))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE app_history (
+                    app_key TEXT PRIMARY KEY,
+                    display_name TEXT NOT NULL,
+                    publisher TEXT NOT NULL,
+                    is_gui_app INTEGER NOT NULL,
+                    cpu_time_sec REAL NOT NULL,
+                    network_bytes INTEGER NOT NULL,
+                    disk_bytes INTEGER NOT NULL,
+                    last_seen_utc TEXT NOT NULL,
+                    exe_path TEXT NOT NULL DEFAULT ''
+                );
+                INSERT INTO metadata VALUES ('tracking_since_utc', '2026-01-01T00:00:00.0000000+00:00');
+                INSERT INTO app_history VALUES (
+                    'Microsoft Edge.app',
+                    'Microsoft Edge Helper (Aperitif Renderer)',
+                    'Microsoft',
+                    1,
+                    120.5,
+                    0,
+                    5000000,
+                    '2026-01-02T00:00:00.0000000+00:00',
+                    '/Applications/Microsoft Edge.app/Contents/Frameworks/Microsoft Edge Framework.framework/Helpers/Microsoft Edge Helper (Aperitif Renderer).app/Contents/MacOS/Microsoft Edge Helper (Aperitif Renderer)'
+                );
+                INSERT INTO app_history VALUES (
+                    'ChatGPT.app',
+                    'codex-code-mode-host',
+                    'OpenAI',
+                    1,
+                    15.0,
+                    0,
+                    1200000,
+                    '2026-01-02T00:00:00.0000000+00:00',
+                    '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex-code-mode-host'
+                );
+                INSERT INTO app_history VALUES (
+                    'IdleApp.app',
+                    'IdleApp',
+                    '',
+                    1,
+                    0.0,
+                    0,
+                    0,
+                    '2026-01-02T00:00:00.0000000+00:00',
+                    '/Applications/IdleApp.app/Contents/MacOS/IdleApp'
+                );
+                """;
+            cmd.ExecuteNonQuery();
+        }
+
+        // Opening and reading auto-repairs helper names/paths and prunes zero-usage zombie rows.
+        using (var store = new AppHistoryStore(dbPath))
+        {
+            IReadOnlyList<AppHistoryRecord> rows = store.GetSnapshot(includeAllProcesses: false);
+            Assert.Equal(2, rows.Count);
+
+            AppHistoryRecord edge = Assert.Single(rows, r => r.AppKey == "Microsoft Edge.app");
+            Assert.Equal("Microsoft Edge", edge.DisplayName);
+            Assert.Equal("/Applications/Microsoft Edge.app", edge.ExePath);
+
+            AppHistoryRecord chat = Assert.Single(rows, r => r.AppKey == "ChatGPT.app");
+            Assert.Equal("ChatGPT", chat.DisplayName);
+            Assert.Equal("/Applications/ChatGPT.app", chat.ExePath);
+
+            Assert.DoesNotContain(rows, r => r.AppKey == "IdleApp.app");
+            store.Flush();
+        }
+
+        // Calling ClearHistoryAsync() BEFORE any read on a fresh unloaded store must NOT reload old rows.
+        using (var unloadedStore = new AppHistoryStore(dbPath))
+        {
+            await unloadedStore.ClearHistoryAsync();
+            Assert.Empty(unloadedStore.GetSnapshot(includeAllProcesses: true));
+            Assert.True(unloadedStore.TrackingSinceUtc.Year >= 2026);
+        }
+
+        using (var afterClear = new AppHistoryStore(dbPath))
+        {
+            Assert.Empty(afterClear.GetSnapshot(includeAllProcesses: true));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AppHistory_CanonicalGrouping_GapReseed_EmptyTickPreservation_HonestNetwork_AndTwoWaySync()
+    {
+        LocalizationService.Instance.SetLanguage("en");
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+        SystemSnapshot baseSnap = await fixture.SampleAsync(SamplingMask.All, TestContext.Current.CancellationToken);
+
+        // Construct a realistic multi-process app (main + helper renderer) + an idle app + a background daemon,
+        // with ProcessNetwork = false (matching unprivileged Windows / Linux) to test honest "—" rendering.
+        ProcessInfo template = baseSnap.Processes[0];
+
+        ProcessInfo MakeEdgeMain(ulong cpuMs, double diskBps) => template with
+        {
+            Pid = 100,
+            ParentPid = 1,
+            StartTimeNs = 1000,
+            Name = "Microsoft Edge",
+            DisplayName = "Microsoft Edge",
+            GroupKey = "Microsoft Edge.app",
+            ExePath = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            Publisher = "Microsoft",
+            Tier = ProcessTier.App,
+            CpuPct = MetricValue<double>.Available(0),
+            CpuTimeMs = MetricValue<ulong>.Available(cpuMs),
+            DiskReadBytesPerSec = MetricValue<double>.Available(diskBps),
+            DiskWriteBytesPerSec = MetricValue<double>.Available(0),
+            NetRxBytesPerSec = MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            NetTxBytesPerSec = MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+        };
+
+        ProcessInfo MakeEdgeHelper(ulong cpuMs) => template with
+        {
+            Pid = 200,
+            ParentPid = 100,
+            StartTimeNs = 2000,
+            Name = "Microsoft Edge Helper (Renderer)",
+            DisplayName = "Microsoft Edge Helper (Renderer)",
+            GroupKey = "Microsoft Edge.app",
+            ExePath = "/Applications/Microsoft Edge.app/Contents/Frameworks/Microsoft Edge Framework.framework/Helpers/Microsoft Edge Helper (Renderer).app/Contents/MacOS/Microsoft Edge Helper (Renderer)",
+            Publisher = "",
+            Tier = ProcessTier.App,
+            CpuPct = MetricValue<double>.Available(0),
+            CpuTimeMs = MetricValue<ulong>.Available(cpuMs),
+            DiskReadBytesPerSec = MetricValue<double>.Available(0),
+            DiskWriteBytesPerSec = MetricValue<double>.Available(0),
+            NetRxBytesPerSec = MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            NetTxBytesPerSec = MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+        };
+
+        ProcessInfo MakeIdleApp(ulong cpuMs) => template with
+        {
+            Pid = 300,
+            ParentPid = 1,
+            StartTimeNs = 3000,
+            Name = "IdleApp",
+            DisplayName = "IdleApp",
+            GroupKey = "IdleApp.app",
+            ExePath = "/Applications/IdleApp.app/Contents/MacOS/IdleApp",
+            Publisher = "",
+            Tier = ProcessTier.App,
+            CpuPct = MetricValue<double>.Available(0),
+            CpuTimeMs = MetricValue<ulong>.Available(cpuMs),
+            DiskReadBytesPerSec = MetricValue<double>.Available(0),
+            DiskWriteBytesPerSec = MetricValue<double>.Available(0),
+            NetRxBytesPerSec = MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            NetTxBytesPerSec = MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+        };
+
+        ProcessInfo MakeBgDaemon(ulong cpuMs) => template with
+        {
+            Pid = 400,
+            ParentPid = 1,
+            StartTimeNs = 4000,
+            Name = "bgd",
+            DisplayName = "bgd",
+            GroupKey = "bgd",
+            ExePath = "/usr/libexec/bgd",
+            Publisher = "",
+            Tier = ProcessTier.Background,
+            CpuPct = MetricValue<double>.Available(0),
+            CpuTimeMs = MetricValue<ulong>.Available(cpuMs),
+            DiskReadBytesPerSec = MetricValue<double>.Available(0),
+            DiskWriteBytesPerSec = MetricValue<double>.Available(0),
+            NetRxBytesPerSec = MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            NetTxBytesPerSec = MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+        };
+
+        PlatformCapabilities noNetCaps = baseSnap.Capabilities with { ProcessNetwork = false };
+
+        using var client = new SteppingSnapshotClient(noNetCaps, (tick, mask) => tick switch
+        {
+            // Tick 0: Initial baseline (ElapsedMs = 0) -> seeds _prevProcessCpuMs, accumulates nothing
+            0 => baseSnap with
+            {
+                Capabilities = noNetCaps,
+                Sequence = 1,
+                IncludeMask = mask,
+                ElapsedMs = 0,
+                GapDetected = false,
+                Processes = [MakeEdgeMain(10_000, 0), MakeEdgeHelper(20_000), MakeIdleApp(5_000), MakeBgDaemon(1_000)],
+            },
+            // Tick 1: Empty-process tick (simulating Performance/Settings alternating 1s SystemSummary tick)
+            1 => baseSnap with
+            {
+                Capabilities = noNetCaps,
+                Sequence = 2,
+                IncludeMask = mask & ~SamplingMask.Processes,
+                ElapsedMs = 1000,
+                GapDetected = false,
+                Processes = [],
+            },
+            // Tick 2: Processes return after 2.0s total (1s + 1s):
+            //   Edge main +1000ms CPU + 1000 B/s disk (* 2s = 2000 B); Edge helper +2000ms CPU;
+            //   IdleApp +0ms; bgd +500ms CPU.
+            2 => baseSnap with
+            {
+                Capabilities = noNetCaps,
+                Sequence = 3,
+                IncludeMask = mask,
+                ElapsedMs = 1000,
+                GapDetected = false,
+                Processes = [MakeEdgeMain(11_000, 1000.0), MakeEdgeHelper(22_000), MakeIdleApp(5_000), MakeBgDaemon(1_500)],
+            },
+            // Tick 3: Sleep/wake gap -> must re-seed baselines (jump +60_000ms during sleep) and accumulate nothing
+            3 => baseSnap with
+            {
+                Capabilities = noNetCaps,
+                Sequence = 4,
+                IncludeMask = mask,
+                ElapsedMs = 60_000,
+                GapDetected = true,
+                Processes = [MakeEdgeMain(71_000, 0), MakeEdgeHelper(82_000), MakeIdleApp(5_000), MakeBgDaemon(1_500)],
+            },
+            // Tick 4: Normal tick right after sleep (+500ms on Edge main only; NO 60s sleep spike!)
+            4 => baseSnap with
+            {
+                Capabilities = noNetCaps,
+                Sequence = 5,
+                IncludeMask = mask,
+                ElapsedMs = 1000,
+                GapDetected = false,
+                Processes = [MakeEdgeMain(71_500, 0), MakeEdgeHelper(82_000), MakeIdleApp(5_000), MakeBgDaemon(1_500)],
+            },
+            // Tick 5+: All processes completely idle -> must NOT resurrect deleted apps after ClearAppHistoryAsync()!
+            _ => baseSnap with
+            {
+                Capabilities = noNetCaps,
+                Sequence = (ulong)(tick + 1),
+                IncludeMask = mask,
+                ElapsedMs = 1000,
+                GapDetected = false,
+                Processes = [MakeEdgeMain(71_500, 0), MakeEdgeHelper(82_000), MakeIdleApp(5_000), MakeBgDaemon(1_500)],
+            },
+        });
+
+        SettingsService settings = _temp.CreateSettingsService();
+        using AppHistoryStore history = _temp.CreateAppHistoryStore();
+        using var vm = new MainWindowViewModel(client, settings, history, NavPage.AppHistory);
+
+        string? copied = null;
+        vm.ClipboardCopyHandler += text =>
+        {
+            copied = text;
+            return Task.CompletedTask;
+        };
+
+        // Tick 0 + Tick 1 + Tick 2
+        await vm.RequestImmediateRefreshAsync();
+        await vm.RequestImmediateRefreshAsync();
+        await vm.RequestImmediateRefreshAsync();
+        DispatcherPump.Flush();
+
+        // Only Microsoft Edge (GUI) should appear by default; IdleApp (0 usage) must NOT appear,
+        // helper process must NOT hijack display name or exe path, and 2s disk accumulation must equal 2000 B!
+        AppHistoryRowViewModel edgeRow = Assert.Single(vm.AppHistoryVm.Rows);
+        Assert.Equal("Microsoft Edge", edgeRow.Name);
+        Assert.Equal("/Applications/Microsoft Edge.app", edgeRow.IconExePath);
+        Assert.Equal(3.0, edgeRow.SortCpuSeconds, precision: 2);
+        Assert.Equal(2000L, edgeRow.SortDiskBytes);
+
+        // Honest Network column when ProcessNetwork == false: "—" with tooltip and neutral transparent cell!
+        Assert.Equal(MetricFormatter.UnavailableDash, edgeRow.NetworkText);
+        Assert.False(string.IsNullOrWhiteSpace(edgeRow.NetworkTooltip));
+        Assert.Equal(0, edgeRow.NetworkHeatTier);
+        Assert.Equal(Brushes.Transparent, edgeRow.NetworkHeatBrush);
+
+        // Copy row formats full tab-separated metrics
+        vm.AppHistoryVm.SelectedRow = edgeRow;
+        await vm.AppHistoryVm.CopySelectedNameCommand.ExecuteAsync(null);
+        Assert.NotNull(copied);
+        Assert.Contains("Microsoft Edge\t", copied, StringComparison.Ordinal);
+
+        // Tick 3 (sleep gap) + Tick 4 (post-sleep +0.5s): total CPU must be 3.5s, NOT 63.5s!
+        await vm.RequestImmediateRefreshAsync();
+        await vm.RequestImmediateRefreshAsync();
+        DispatcherPump.Flush();
+        Assert.Equal(3.5, vm.AppHistoryVm.Rows[0].SortCpuSeconds, precision: 2);
+
+        // Two-way ShowAllProcesses sync between AppHistoryVm and SettingsVm
+        vm.AppHistoryVm.ShowAllProcesses = true;
+        Assert.True(vm.SettingsVm.ShowHistoryForAllProcesses);
+        Assert.True(settings.Current.ShowHistoryForAllProcesses);
+        Assert.Equal(2, vm.AppHistoryVm.Rows.Count); // Microsoft Edge + bgd
+
+        vm.SettingsVm.ShowHistoryForAllProcesses = false;
+        Assert.False(vm.AppHistoryVm.ShowAllProcesses);
+        Assert.Single(vm.AppHistoryVm.Rows);
+
+        // ClearAppHistoryAsync + subsequent idle tick must keep table empty (no instant resurrection!)
+        await vm.ClearAppHistoryAsync();
+        DispatcherPump.Flush();
+        Assert.Empty(vm.AppHistoryVm.Rows);
+        Assert.True(vm.AppHistoryVm.IsEmptyNoData);
+
+        await vm.RequestImmediateRefreshAsync(); // Tick 5: all processes idle
+        DispatcherPump.Flush();
+        Assert.Empty(vm.AppHistoryVm.Rows);
+
+        // ShellLauncher.OpenApplication cleanly reports missing path without throwing
+        (bool ok, string msg) = ShellLauncher.OpenApplication("/nonexistent/App With Spaces.app/Contents/MacOS/App With Spaces");
+        Assert.False(ok);
+        Assert.False(string.IsNullOrWhiteSpace(msg));
     }
 
     private static void Settle(Window window)

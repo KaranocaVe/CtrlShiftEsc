@@ -248,6 +248,97 @@ public static class ShellLauncher
         }
     }
 
+    /// <summary>
+    /// Launches or activates an application directly by its executable or bundle path
+    /// without shell word-splitting, properly handling paths containing spaces and macOS <c>.app</c> bundles.
+    /// </summary>
+    public static (bool Ok, string Message) OpenApplication(string? rawPath)
+    {
+        var loc = LocalizationService.Instance;
+        if (string.IsNullOrWhiteSpace(rawPath))
+        {
+            return (false, loc.GetString("Str.Error.PathUnavailable", "File path is not available for this process."));
+        }
+
+        string target = StripOuterQuotes(rawPath.Trim());
+        if (OperatingSystem.IsMacOS())
+        {
+            int appIdx = target.IndexOf(".app/", StringComparison.OrdinalIgnoreCase);
+            if (appIdx > 0)
+            {
+                target = target[..(appIdx + 4)];
+            }
+        }
+
+        if (!File.Exists(target) && !Directory.Exists(target))
+        {
+            return (false, loc.FormatString("Str.Error.PathNotFound", target));
+        }
+
+        try
+        {
+            if (OperatingSystem.IsMacOS())
+            {
+                if (target.EndsWith(".app", StringComparison.OrdinalIgnoreCase) || Directory.Exists(target) || !IsUnixExecutable(target))
+                {
+                    var openPsi = new ProcessStartInfo("open")
+                    {
+                        UseShellExecute = false,
+                        RedirectStandardError = true,
+                    };
+                    openPsi.ArgumentList.Add(target);
+                    using Process? proc = Process.Start(openPsi);
+                    if (proc is not null && proc.WaitForExit(3000) && proc.ExitCode != 0)
+                    {
+                        string err = proc.StandardError.ReadToEnd().Trim();
+                        return (false, string.IsNullOrEmpty(err) ? loc.FormatString("Str.Error.OpenFailed", target) : err);
+                    }
+
+                    return (true, string.Empty);
+                }
+
+                var binPsi = new ProcessStartInfo(target)
+                {
+                    UseShellExecute = false,
+                    WorkingDirectory = Path.GetDirectoryName(target) ?? string.Empty,
+                };
+                Process.Start(binPsi);
+                return (true, string.Empty);
+            }
+
+            if (OperatingSystem.IsWindows())
+            {
+                var winPsi = new ProcessStartInfo(target)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Directory.Exists(target) ? target : (Path.GetDirectoryName(target) ?? string.Empty),
+                };
+                Process.Start(winPsi);
+                return (true, string.Empty);
+            }
+
+            if (Directory.Exists(target) || target.EndsWith(".desktop", StringComparison.OrdinalIgnoreCase) || !IsUnixExecutable(target))
+            {
+                var xdgPsi = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+                xdgPsi.ArgumentList.Add(target);
+                Process.Start(xdgPsi);
+                return (true, string.Empty);
+            }
+
+            var linuxPsi = new ProcessStartInfo(target)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(target) ?? string.Empty,
+            };
+            Process.Start(linuxPsi);
+            return (true, string.Empty);
+        }
+        catch (Exception ex)
+        {
+            return (false, loc.FormatString("Str.Error.StartFailed", target, ex.Message));
+        }
+    }
+
     public static (bool Ok, string Message) RunNewTask(string commandLine, bool runElevated)
     {
         var loc = LocalizationService.Instance;

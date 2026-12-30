@@ -280,8 +280,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
-        _host.AppHistory.ClearHistory();
-        _host.NotifyAppHistoryCleared();
+        await _host.ClearAppHistoryAsync();
     }
 
     [RelayCommand]

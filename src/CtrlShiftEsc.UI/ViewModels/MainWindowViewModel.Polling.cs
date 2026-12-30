@@ -460,25 +460,82 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>
     /// Runs off the UI thread (on the background polling / refresh worker) to compute process
-    /// CPU/Disk/Network deltas and commit them to <see cref="AppHistoryStore"/> under a single lock.
+    /// CPU/Disk/Network deltas and commit canonical per-app aggregates to <see cref="AppHistoryStore"/>.
     /// </summary>
     private void AccumulateAppHistoryOffUi(SystemSnapshot snapshot)
     {
-        // Never fabricate usage on the initial baseline tick or across sleep/pause discontinuities.
-        if (snapshot.ElapsedMs == 0 || snapshot.GapDetected)
-        {
-            return;
-        }
-
+        long clearEpoch = Volatile.Read(ref _historyClearEpoch);
         bool shouldFlush = false;
+
         lock (_historyGate)
         {
-            double elapsedSec = Math.Min(30.0, snapshot.ElapsedMs / 1000.0);
-            uint logicalCores = Math.Max(1U, snapshot.Cpu.LogicalCores);
+            // On tick 0 (ElapsedMs == 0) or across sleep/pause discontinuities (GapDetected),
+            // never fabricate usage — but DO re-seed CPU baselines so the next normal tick
+            // produces an exact delta instead of charging sleep-time spikes.
+            if (snapshot.ElapsedMs == 0 || snapshot.GapDetected)
+            {
+                _pendingHistoryElapsedMs = 0;
+                if (snapshot.Processes.Count > 0)
+                {
+                    _activeKeysScratch.Clear();
+                    for (int i = 0; i < snapshot.Processes.Count; i++)
+                    {
+                        ProcessInfo proc = snapshot.Processes[i];
+                        var id = (proc.Pid, proc.StartTimeNs);
+                        _activeKeysScratch.Add(id);
+                        if (proc.CpuTimeMs.IsAvailable)
+                        {
+                            _prevProcessCpuMs[id] = proc.CpuTimeMs.Value;
+                        }
+                    }
 
+                    PruneExitedProcessBaselinesUnlocked();
+                }
+
+                return;
+            }
+
+            _pendingHistoryElapsedMs = Math.Min(30_000L, _pendingHistoryElapsedMs + (long)snapshot.ElapsedMs);
+
+            // Preserve _prevProcessCpuMs and _pendingHistoryElapsedMs across ticks where
+            // SamplingMask.Processes was intentionally skipped (Performance/Settings tabs, minimized).
+            if (snapshot.Processes.Count == 0)
+            {
+                return;
+            }
+
+            double elapsedSec = Math.Clamp(_pendingHistoryElapsedMs / 1000.0, 0.001, 30.0);
+            _pendingHistoryElapsedMs = 0;
+            uint logicalCores = Math.Max(1U, snapshot.Cpu.LogicalCores);
+            double maxPlausibleCpuDelta = elapsedSec * logicalCores * 1.25;
+
+            _historyGroupScratch.Clear();
             _historyBatchScratch.Clear();
             _activeKeysScratch.Clear();
 
+            // First pass: collect member PIDs per canonical appKey so we can distinguish root
+            // processes from helper/renderer children cleanly across all platforms.
+            for (int i = 0; i < snapshot.Processes.Count; i++)
+            {
+                ProcessInfo proc = snapshot.Processes[i];
+                string appKey = !string.IsNullOrWhiteSpace(proc.GroupKey) ? proc.GroupKey : proc.Name;
+                if (string.IsNullOrWhiteSpace(appKey))
+                {
+                    continue;
+                }
+
+                if (!_historyGroupScratch.TryGetValue(appKey, out HistoryGroupAggregate? agg))
+                {
+                    agg = new HistoryGroupAggregate { AppKey = appKey };
+                    _historyGroupScratch[appKey] = agg;
+                }
+
+                agg.MemberPids.Add(proc.Pid);
+            }
+
+            bool sawNetworkTelemetry = false;
+
+            // Second pass: compute per-process deltas and fold into canonical app groups.
             for (int i = 0; i < snapshot.Processes.Count; i++)
             {
                 ProcessInfo proc = snapshot.Processes[i];
@@ -489,57 +546,131 @@ public sealed partial class MainWindowViewModel
                 if (proc.CpuTimeMs.IsAvailable)
                 {
                     ulong curMs = proc.CpuTimeMs.Value;
-                    if (_prevProcessCpuMs.TryGetValue(id, out ulong prevMs) && curMs >= prevMs)
+                    if (_prevProcessCpuMs.TryGetValue(id, out ulong prevMs))
                     {
-                        deltaCpuSec = (curMs - prevMs) / 1000.0;
+                        if (curMs > prevMs)
+                        {
+                            deltaCpuSec = Math.Min((curMs - prevMs) / 1000.0, maxPlausibleCpuDelta);
+                        }
                     }
                     else if (proc.CpuPct.IsAvailable && proc.CpuPct.Value > 0)
                     {
-                        deltaCpuSec = (proc.CpuPct.Value / 100.0) * elapsedSec * logicalCores;
+                        deltaCpuSec = Math.Min((proc.CpuPct.Value / 100.0) * elapsedSec * logicalCores, maxPlausibleCpuDelta);
                     }
 
                     _prevProcessCpuMs[id] = curMs;
                 }
                 else if (proc.CpuPct.IsAvailable && proc.CpuPct.Value > 0)
                 {
-                    deltaCpuSec = (proc.CpuPct.Value / 100.0) * elapsedSec * logicalCores;
+                    deltaCpuSec = Math.Min((proc.CpuPct.Value / 100.0) * elapsedSec * logicalCores, maxPlausibleCpuDelta);
                 }
 
-                long deltaDisk = 0;
-                if (proc.DiskReadBytesPerSec.IsAvailable) deltaDisk += (long)(proc.DiskReadBytesPerSec.Value * elapsedSec);
-                if (proc.DiskWriteBytesPerSec.IsAvailable) deltaDisk += (long)(proc.DiskWriteBytesPerSec.Value * elapsedSec);
-
-                long deltaNet = 0;
-                if (proc.NetRxBytesPerSec.IsAvailable) deltaNet += (long)(proc.NetRxBytesPerSec.Value * elapsedSec);
-                if (proc.NetTxBytesPerSec.IsAvailable) deltaNet += (long)(proc.NetTxBytesPerSec.Value * elapsedSec);
-
-                string appKey = !string.IsNullOrWhiteSpace(proc.GroupKey) ? proc.GroupKey : proc.Name;
-                string displayName = !string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.DisplayName : proc.Name;
-
-                _historyBatchScratch.Add((
-                    appKey,
-                    displayName,
-                    proc.Publisher ?? string.Empty,
-                    proc.Tier == ProcessTier.App,
-                    deltaCpuSec,
-                    deltaNet,
-                    deltaDisk,
-                    proc.ExePath));
-            }
-
-            _appHistory.AccumulateBatch(_historyBatchScratch);
-            _historyBatchScratch.Clear();
-
-            if (_prevProcessCpuMs.Count > _activeKeysScratch.Count * 2 + 128)
-            {
-                foreach (var k in _prevProcessCpuMs.Keys.ToList())
+                double deltaDisk = 0;
+                if (proc.DiskReadBytesPerSec.IsAvailable && proc.DiskReadBytesPerSec.Value > 0)
                 {
-                    if (!_activeKeysScratch.Contains(k))
+                    deltaDisk += proc.DiskReadBytesPerSec.Value * elapsedSec;
+                }
+
+                if (proc.DiskWriteBytesPerSec.IsAvailable && proc.DiskWriteBytesPerSec.Value > 0)
+                {
+                    deltaDisk += proc.DiskWriteBytesPerSec.Value * elapsedSec;
+                }
+
+                double deltaNet = 0;
+                if (proc.NetRxBytesPerSec.IsAvailable)
+                {
+                    sawNetworkTelemetry = true;
+                    if (proc.NetRxBytesPerSec.Value > 0)
                     {
-                        _prevProcessCpuMs.Remove(k);
+                        deltaNet += proc.NetRxBytesPerSec.Value * elapsedSec;
                     }
                 }
+
+                if (proc.NetTxBytesPerSec.IsAvailable)
+                {
+                    sawNetworkTelemetry = true;
+                    if (proc.NetTxBytesPerSec.Value > 0)
+                    {
+                        deltaNet += proc.NetTxBytesPerSec.Value * elapsedSec;
+                    }
+                }
+
+                string appKey = !string.IsNullOrWhiteSpace(proc.GroupKey) ? proc.GroupKey : proc.Name;
+                if (string.IsNullOrWhiteSpace(appKey) || !_historyGroupScratch.TryGetValue(appKey, out HistoryGroupAggregate? agg))
+                {
+                    continue;
+                }
+
+                agg.IsGuiApp |= proc.Tier == ProcessTier.App;
+                agg.DeltaCpuSeconds += deltaCpuSec;
+                agg.DeltaDiskBytes += deltaDisk;
+                agg.DeltaNetworkBytes += deltaNet;
+
+                if (string.IsNullOrWhiteSpace(agg.Publisher) && !string.IsNullOrWhiteSpace(proc.Publisher))
+                {
+                    agg.Publisher = proc.Publisher;
+                }
+
+                string candidateName = !string.IsNullOrWhiteSpace(proc.DisplayName) ? proc.DisplayName : proc.Name;
+                int metaScore = ComputeHistoryMetadataScore(appKey, proc, candidateName, agg.MemberPids);
+                if (metaScore > agg.BestMetaScore ||
+                    (metaScore == agg.BestMetaScore && proc.Pid < agg.BestMetaPid))
+                {
+                    agg.BestMetaScore = metaScore;
+                    agg.BestMetaPid = proc.Pid;
+                    agg.DisplayName = candidateName;
+                    if (!string.IsNullOrWhiteSpace(proc.ExePath))
+                    {
+                        agg.ExePath = proc.ExePath;
+                    }
+                }
+                else if (string.IsNullOrWhiteSpace(agg.ExePath) && !string.IsNullOrWhiteSpace(proc.ExePath))
+                {
+                    agg.ExePath = proc.ExePath;
+                }
             }
+
+            if (sawNetworkTelemetry)
+            {
+                Volatile.Write(ref _observedProcessNetworkAvailable, true);
+            }
+
+            foreach (HistoryGroupAggregate agg in _historyGroupScratch.Values)
+            {
+                long netBytes = (long)Math.Round(Math.Max(0.0, agg.DeltaNetworkBytes));
+                long diskBytes = (long)Math.Round(Math.Max(0.0, agg.DeltaDiskBytes));
+                bool hasUsage = agg.DeltaCpuSeconds > 0.0005 || netBytes > 0 || diskBytes > 0;
+                if (!hasUsage)
+                {
+                    continue;
+                }
+
+                (string normName, string normExe, _) = AppHistoryStore.NormalizeMetadata(
+                    agg.AppKey,
+                    agg.DisplayName,
+                    agg.ExePath);
+
+                _historyBatchScratch.Add((
+                    agg.AppKey,
+                    string.IsNullOrWhiteSpace(normName) ? agg.AppKey : normName,
+                    agg.Publisher,
+                    agg.IsGuiApp,
+                    agg.DeltaCpuSeconds,
+                    netBytes,
+                    diskBytes,
+                    normExe));
+            }
+
+            _historyGroupScratch.Clear();
+
+            // Discard stale pre-clear batch if ClearAppHistoryAsync ran concurrently.
+            if (Volatile.Read(ref _historyClearEpoch) == clearEpoch && _historyBatchScratch.Count > 0)
+            {
+                _appHistory.AccumulateBatch(_historyBatchScratch);
+            }
+
+            _historyBatchScratch.Clear();
+            PruneExitedProcessBaselinesUnlocked();
 
             DateTimeOffset now = DateTimeOffset.UtcNow;
             if (now - _lastHistoryFlushUtc >= TimeSpan.FromSeconds(30))
@@ -563,6 +694,42 @@ public sealed partial class MainWindowViewModel
                 }
             });
         }
+    }
+
+    private void PruneExitedProcessBaselinesUnlocked()
+    {
+        if (_prevProcessCpuMs.Count > _activeKeysScratch.Count * 2 + 128)
+        {
+            foreach (var k in _prevProcessCpuMs.Keys.ToList())
+            {
+                if (!_activeKeysScratch.Contains(k))
+                {
+                    _prevProcessCpuMs.Remove(k);
+                }
+            }
+        }
+    }
+
+    private static int ComputeHistoryMetadataScore(
+        string appKey,
+        ProcessInfo proc,
+        string candidateName,
+        HashSet<uint> groupPids)
+    {
+        int score = 0;
+        if (proc.Tier == ProcessTier.App) score += 100;
+        if (!proc.ParentPid.HasValue || !groupPids.Contains(proc.ParentPid.Value)) score += 40;
+        if (!string.IsNullOrWhiteSpace(proc.ExePath)) score += 20;
+        if (!string.IsNullOrWhiteSpace(proc.Publisher)) score += 10;
+        if (!AppHistoryStore.IsSubprocessHelperPath(appKey, proc.ExePath)) score += 50;
+        if (!AppHistoryStore.IsHelperLikeName(candidateName)) score += 30;
+        if (appKey.EndsWith(".app", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(candidateName, appKey[..^4], StringComparison.OrdinalIgnoreCase))
+        {
+            score += 60;
+        }
+
+        return score;
     }
 
     private void OnNativeIconsBatchUpdated(IReadOnlySet<string> updatedPaths)
