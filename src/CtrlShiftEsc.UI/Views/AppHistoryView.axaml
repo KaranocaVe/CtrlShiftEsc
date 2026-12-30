@@ -9,11 +9,12 @@
   <Grid RowDefinitions="Auto,Auto,*">
 
     <!-- ===================== WIN11 25H2 COMMAND BAR (52 DIP) ===================== -->
-    <Border Grid.Row="0" Classes="page-commandbar">
+    <Border Grid.Row="0" Theme="{StaticResource CsePageCommandBarTheme}" Classes="page-commandbar">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <TextBlock Grid.Column="0"
                    MinWidth="112"
                    Text="{DynamicResource Str.Nav.AppHistory}"
+                   Theme="{StaticResource CsePageTitleTextTheme}"
                    Classes="page-title" />
 
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -26,7 +27,7 @@
             </StackPanel>
           </Button>
 
-          <Border Classes="commandbar-sep" />
+          <Border Theme="{StaticResource CseCommandBarSepTheme}" Classes="commandbar-sep" />
 
           <Button Classes="command-more-btn"
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
@@ -63,10 +64,8 @@
         <Button Classes="inline-link"
                 Margin="0,1,0,0"
                 Command="{Binding DeleteUsageHistoryCommand}">
-          <Border Classes="inline-link-underline">
-            <TextBlock Text="{DynamicResource Str.Cmd.DeleteUsageHistory}"
-                       Classes="link-text" />
-          </Border>
+          <TextBlock Text="{DynamicResource Str.Cmd.DeleteUsageHistory}"
+                     Theme="{StaticResource CseLinkTextTheme}" />
         </Button>
       </StackPanel>
     </Border>
@@ -75,7 +74,7 @@
     <Panel Grid.Row="2">
       <Grid RowDefinitions="33,*">
         <!-- ===================== COLUMN HEADERS (33 DIP, EXACT WIN11 4-COLUMN FIXED WIDTHS) ===================== -->
-        <Border Grid.Row="0" Classes="table-header-bar" ClipToBounds="True">
+        <Border Grid.Row="0" Theme="{StaticResource CseTableHeaderBarTheme}" ClipToBounds="True">
       <Grid x:Name="AppHistoryHeaderGrid" HorizontalAlignment="Left" ColumnDefinitions="198,107,107,107">
         <Button Grid.Column="0" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Name" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0,0,0,3.5">
           <Panel>
@@ -83,7 +82,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8.5" Height="5" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8.5" Height="5" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{DynamicResource Str.Col.Name}" Classes="col-label" Margin="15,0,6,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{DynamicResource Str.Col.Name}" Theme="{StaticResource CseColLabelTextTheme}" Classes="col-label" Margin="15,0,6,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Button Grid.Column="1" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="CpuTime" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0,0,0,3.5">
@@ -92,7 +91,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8.5" Height="5" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8.5" Height="5" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{DynamicResource Str.Col.CpuTime}" Classes="col-label" Margin="6,0,5,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{DynamicResource Str.Col.CpuTime}" Theme="{StaticResource CseColLabelTextTheme}" Classes="col-label" Margin="6,0,5,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Button Grid.Column="2" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Network" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0,0,0,3.5">
@@ -101,7 +100,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8.5" Height="5" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8.5" Height="5" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{DynamicResource Str.Col.Network}" Classes="col-label" Margin="6,0,5,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{DynamicResource Str.Col.Network}" Theme="{StaticResource CseColLabelTextTheme}" Classes="col-label" Margin="6,0,5,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Button Grid.Column="3" Classes="col-header" Command="{Binding SortByCommand}" CommandParameter="Disk" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Padding="0,0,0,3.5">
@@ -110,7 +109,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="8.5" Height="5" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="8.5" Height="5" Foreground="{DynamicResource CseColumnHeaderTextBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{DynamicResource Str.Col.DiskIo}" Classes="col-label" Margin="6,0,5,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{DynamicResource Str.Col.DiskIo}" Theme="{StaticResource CseColLabelTextTheme}" Classes="col-label" Margin="6,0,5,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
       </Grid>
@@ -172,7 +171,7 @@
                   </Panel>
                   <TextBlock Grid.Column="1"
                              Text="{Binding Name}"
-                             Classes="metric"
+                             Theme="{StaticResource CseMetricTextTheme}"
                              TextTrimming="CharacterEllipsis" />
                 </Grid>
               </Border>
@@ -182,7 +181,7 @@
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding CpuTimeText}"
-                           Classes="metric"
+                           Theme="{StaticResource CseMetricTextTheme}"
                            Foreground="{Binding CpuTimeForegroundBrush}"
                            TextTrimming="CharacterEllipsis"
                            HorizontalAlignment="Right"
@@ -195,7 +194,7 @@
                       BorderThickness="0,0,1,0"
                       ToolTip.Tip="{Binding NetworkTooltip}">
                 <TextBlock Text="{Binding NetworkText}"
-                           Classes="metric"
+                           Theme="{StaticResource CseMetricTextTheme}"
                            Foreground="{Binding NetworkForegroundBrush}"
                            TextTrimming="CharacterEllipsis"
                            HorizontalAlignment="Right"
@@ -207,7 +206,7 @@
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding DiskText}"
-                           Classes="metric"
+                           Theme="{StaticResource CseMetricTextTheme}"
                            Foreground="{Binding DiskIoForegroundBrush}"
                            TextTrimming="CharacterEllipsis"
                            HorizontalAlignment="Right"
@@ -220,7 +219,7 @@
       </Grid>
 
       <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
-                 Classes="caption"
+                 Theme="{StaticResource CseCaptionTextTheme}"
                  Margin="0,34,0,0"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
@@ -232,13 +231,11 @@
                   Margin="0,34,0,0"
                   Spacing="0">
         <TextBlock Text="{DynamicResource Str.App.NoFilterResults}"
-                   FontFamily="{DynamicResource CseUiFontFamily}"
                    FontSize="14"
                    LineHeight="18"
                    Foreground="{DynamicResource CseTextPrimaryBrush}"
                    HorizontalAlignment="Center" />
         <TextBlock Text="{DynamicResource Str.App.NoFilterResultsHint}"
-                   FontFamily="{DynamicResource CseUiFontFamily}"
                    FontSize="14"
                    LineHeight="18"
                    Foreground="{DynamicResource CseTextSecondaryBrush}"
@@ -247,12 +244,10 @@
         <Button Classes="inline-link"
                 HorizontalAlignment="Center"
                 Click="OnClearSearchClick">
-          <Border Classes="inline-link-underline">
-            <TextBlock Text="{DynamicResource Str.App.ResetFilter}"
-                       Classes="link-text"
-                       FontSize="14"
-                       LineHeight="20" />
-          </Border>
+          <TextBlock Text="{DynamicResource Str.App.ResetFilter}"
+                     Theme="{StaticResource CseLinkTextTheme}"
+                     FontSize="14"
+                     LineHeight="20" />
         </Button>
       </StackPanel>
     </Panel>

@@ -8,9 +8,9 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource CseDialogSurfaceBackgroundBrush}">
 
-  <Border Classes="winui-dialog-shell">
+  <Border Theme="{StaticResource CseDialogShellTheme}" Classes="winui-dialog-shell">
     <Grid RowDefinitions="*,Auto">
-      <Border Grid.Row="0" Classes="winui-dialog-body" Padding="24,22,24,20">
+      <Border Grid.Row="0" Theme="{StaticResource CseDialogBodyTheme}" Padding="24,22,24,20">
         <StackPanel Spacing="16">
           <!-- Brand Header -->
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
@@ -83,17 +83,15 @@
       </Border>
 
       <!-- Footer -->
-      <Border Grid.Row="1" Classes="winui-dialog-footer" BorderThickness="0" Padding="24,14,24,16">
+      <Border Grid.Row="1" Theme="{StaticResource CseDialogFooterTheme}" BorderThickness="0" Padding="24,14,24,16">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <Button Grid.Column="0"
                   Classes="inline-link"
                   VerticalAlignment="Center"
                   Click="OnGitHubClick">
-            <Border Classes="inline-link-underline">
-              <TextBlock Text="{DynamicResource Str.Menu.GitHubRepo}"
-                         Classes="link-text"
-                         FontSize="12.5" />
-            </Border>
+            <TextBlock Text="{DynamicResource Str.Menu.GitHubRepo}"
+                       Theme="{StaticResource CseLinkTextTheme}"
+                       FontSize="12.5" />
           </Button>
           <Button Grid.Column="2"
                   x:Name="OkButton"

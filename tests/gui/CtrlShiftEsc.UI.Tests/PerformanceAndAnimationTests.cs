@@ -1074,25 +1074,19 @@ public sealed class PerformanceAndAnimationTests
         Assert.StartsWith("Segoe UI Variable Small", enUsWin.Small, StringComparison.Ordinal);
         Assert.StartsWith("Cascadia Mono", enUsWin.Mono, StringComparison.Ordinal);
 
-        // On Windows, ALL installed Windows system fonts (including Segoe UI + other Windows CJK)
-        // must precede embedded bundled fonts, while bundled fonts remain at the tail as fallback.
-        Assert.True(
-            zhCnWin.Ui.IndexOf("Malgun Gothic", StringComparison.Ordinal) < zhCnWin.Ui.IndexOf("fonts:CtrlShiftEsc#CseUiSC", StringComparison.Ordinal),
-            $"Expected Windows system fonts before bundled fallback on Windows zh-CN: {zhCnWin.Ui}");
-        Assert.True(
-            enUsWin.Ui.IndexOf("Malgun Gothic", StringComparison.Ordinal) < enUsWin.Ui.IndexOf("fonts:CtrlShiftEsc#Selawik", StringComparison.Ordinal),
-            $"Expected Windows system fonts before bundled fallback on Windows en: {enUsWin.Ui}");
-        Assert.Contains("fonts:CtrlShiftEsc#Selawik", enUsWin.Ui, StringComparison.Ordinal);
-        Assert.Contains("fonts:CtrlShiftEsc#CseUiSC", enUsWin.Ui, StringComparison.Ordinal);
-        Assert.Contains("fonts:CtrlShiftEsc#CseUiSC", zhCnWin.Ui, StringComparison.Ordinal);
-        Assert.Contains("fonts:CtrlShiftEsc#CseUiTC", zhTwWin.Ui, StringComparison.Ordinal);
-        Assert.Contains("fonts:CtrlShiftEsc#CseUiJP", jaJpWin.Ui, StringComparison.Ordinal);
-        Assert.Contains("fonts:CtrlShiftEsc#CseUiKR", koKrWin.Ui, StringComparison.Ordinal);
+        // On standard Windows where authentic Windows 11 system fonts are installed, bundled font
+        // packs MUST be omitted completely so zero Brotli decompression ever happens even on
+        // unmapped-glyph fallback scans.
+        Assert.DoesNotContain("fonts:CtrlShiftEsc#", enUsWin.Ui, StringComparison.Ordinal);
+        Assert.DoesNotContain("fonts:CtrlShiftEsc#", zhCnWin.Ui, StringComparison.Ordinal);
+        Assert.DoesNotContain("fonts:CtrlShiftEsc#", zhTwWin.Ui, StringComparison.Ordinal);
+        Assert.DoesNotContain("fonts:CtrlShiftEsc#", jaJpWin.Ui, StringComparison.Ordinal);
+        Assert.DoesNotContain("fonts:CtrlShiftEsc#", koKrWin.Ui, StringComparison.Ordinal);
 
         // 1b. Windows 11 exposing typographic "Segoe UI Variable" without separate optical sub-families,
         //     and missing optional Japanese/Korean language font packs:
-        //     - Western uses native "Segoe UI Variable" before "Segoe UI" and bundled Selawik;
-        //     - Missing CJK locale falls back to its matching bundled regional pack ahead of other-region CJK.
+        //     - Western uses native "Segoe UI Variable" + "Segoe UI" without bundled packs;
+        //     - Missing CJK locale falls back to ONLY its matching bundled regional pack ahead of other-region CJK.
         var enOnlyWinCatalog = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Segoe UI Variable",
@@ -1103,15 +1097,18 @@ public sealed class PerformanceAndAnimationTests
         var jaMissingPackWin = App.ResolvePlatformFontStacks("ja-JP", enOnlyWinCatalog, isWindowsOverride: true);
         Assert.StartsWith("Segoe UI Variable, Segoe UI", enVarWin.Ui, StringComparison.Ordinal);
         Assert.StartsWith("Segoe UI Variable, Segoe UI", enVarWin.Display, StringComparison.Ordinal);
+        Assert.DoesNotContain("fonts:CtrlShiftEsc#", enVarWin.Ui, StringComparison.Ordinal);
         Assert.StartsWith("fonts:CtrlShiftEsc#CseUiJP", jaMissingPackWin.Ui, StringComparison.Ordinal);
+        Assert.DoesNotContain("fonts:CtrlShiftEsc#Selawik", jaMissingPackWin.Ui, StringComparison.Ordinal);
         Assert.True(
             jaMissingPackWin.Ui.IndexOf("fonts:CtrlShiftEsc#CseUiJP", StringComparison.Ordinal) <
             jaMissingPackWin.Ui.IndexOf("Microsoft YaHei UI", StringComparison.Ordinal),
             $"Expected bundled CseUiJP fallback before mismatched YaHei on Windows without JP font pack: {jaMissingPackWin.Ui}");
 
-        // 1c. Stripped Windows environment missing Segoe UI still falls back cleanly to bundled Selawik.
+        // 1c. Stripped Windows environment missing Segoe UI and CJK still falls back cleanly to bundled Selawik + CseUiSC.
         var strippedWin = App.ResolvePlatformFontStacks("en", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Arial" }, isWindowsOverride: true);
         Assert.StartsWith("fonts:CtrlShiftEsc#Selawik", strippedWin.Ui, StringComparison.Ordinal);
+        Assert.Contains("fonts:CtrlShiftEsc#CseUiSC", strippedWin.Ui, StringComparison.Ordinal);
 
         // 2. Stock non-Windows machine WITHOUT proprietary Microsoft fonts installed:
         //    Western locales promote bundled Selawik (Segoe UI twin) + native Latin/Cyrillic fallback before CJK;
@@ -1181,6 +1178,87 @@ public sealed class PerformanceAndAnimationTests
         Assert.NotNull(skCjk);
         Assert.NotEqual(0, skLatin!.GetGlyph('A'));
         Assert.NotEqual(0, skCjk!.GetGlyph('进'));
+    }
+
+    [Fact]
+    public void BundledFontCollection_PerRegionIsolation_DecompressesOnlyRequestedPack_AndSurvivesCompactingGc()
+    {
+        BundledFontCollection.ResetDecompressedPacksTrackingForTest();
+
+        using SKTypeface? jp = BundledFontCollection.TryCreateSkTypefaceStatic("CseUiJP-Regular.otf");
+        Assert.NotNull(jp);
+        Assert.NotEqual(0, jp!.GetGlyph('プ'));
+
+        IReadOnlyCollection<string> loaded = BundledFontCollection.GetDecompressedPacksSnapshot();
+        Assert.Contains(BundledFontCollection.CjkJpPackFileName, loaded);
+        Assert.DoesNotContain(BundledFontCollection.CjkScPackFileName, loaded);
+        Assert.DoesNotContain(BundledFontCollection.CjkTcPackFileName, loaded);
+        Assert.DoesNotContain(BundledFontCollection.CjkKrPackFileName, loaded);
+        Assert.DoesNotContain(BundledFontCollection.LatinPackFileName, loaded);
+
+        // Force full compacting LOH GC to verify native Skia stream copy owns its bytes independently.
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+
+        Assert.NotEqual(0, jp.GetGlyph('タ'));
+        Assert.NotEqual(0, jp.GetGlyph('0'));
+    }
+
+    [Fact]
+    public async Task BackgroundMemoryTrimmer_DebounceCancelCooldownAndDispose_WorkDeterministically()
+    {
+        long nowMs = 1_000;
+        int trimCount = 0;
+        var firstTrimDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondTrimDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using var trimmer = new BackgroundMemoryTrimmer(
+            debounceDelay: TimeSpan.FromMilliseconds(40),
+            cooldown: TimeSpan.FromSeconds(30),
+            customTrimAction: _ =>
+            {
+                int n = Interlocked.Increment(ref trimCount);
+                if (n == 1) firstTrimDone.TrySetResult(true);
+                else if (n == 2) secondTrimDone.TrySetResult(true);
+            },
+            clockMsProvider: () => Volatile.Read(ref nowMs));
+
+        // 1. Quick minimize + restore before debounce elapses -> ZERO trims (zero wake jank).
+        trimmer.NotifySuspended(true);
+        trimmer.NotifySuspended(false);
+        await Task.Delay(90, TestContext.Current.CancellationToken);
+        Assert.Equal(0, Volatile.Read(ref trimCount));
+
+        // 2. Sustained suspension -> fires exactly once after debounce.
+        trimmer.NotifySuspended(true);
+        Task completed = await Task.WhenAny(firstTrimDone.Task, Task.Delay(2_000, TestContext.Current.CancellationToken));
+        Assert.Same(firstTrimDone.Task, completed);
+        Assert.Equal(1, Volatile.Read(ref trimCount));
+
+        // 3. Second suspend inside cooldown window -> suppressed.
+        trimmer.NotifySuspended(false);
+        Volatile.Write(ref nowMs, 10_000);
+        trimmer.NotifySuspended(true);
+        await Task.Delay(90, TestContext.Current.CancellationToken);
+        Assert.Equal(1, Volatile.Read(ref trimCount));
+
+        // 4. Advance synthetic clock past 30s cooldown -> fires a second time.
+        trimmer.NotifySuspended(false);
+        Volatile.Write(ref nowMs, 40_000);
+        trimmer.NotifySuspended(true);
+        Task completed2 = await Task.WhenAny(secondTrimDone.Task, Task.Delay(2_000, TestContext.Current.CancellationToken));
+        Assert.Same(secondTrimDone.Task, completed2);
+        Assert.Equal(2, Volatile.Read(ref trimCount));
+
+        // 5. Dispose cancels any pending trim cleanly.
+        trimmer.NotifySuspended(false);
+        Volatile.Write(ref nowMs, 90_000);
+        trimmer.NotifySuspended(true);
+        trimmer.Dispose();
+        await Task.Delay(90, TestContext.Current.CancellationToken);
+        Assert.Equal(2, Volatile.Read(ref trimCount));
     }
 
     [AvaloniaFact]

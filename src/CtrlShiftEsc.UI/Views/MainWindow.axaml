@@ -20,17 +20,19 @@
         ExtendClientAreaTitleBarHeightHint="52">
 
   <Window.Styles>
-    <Style Selector="Border.window-frame">
+    <!-- Name-qualified (#WindowFrameBorder / #ContentLayerBorder) so Avalonia returns NeverThisInstance
+         on every other Border in the visual tree instead of attaching StyleInstances to table cells. -->
+    <Style Selector="Border#WindowFrameBorder.window-frame">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
-    <Style Selector="Border.window-frame.win-mica-scrim">
+    <Style Selector="Border#WindowFrameBorder.window-frame.win-mica-scrim">
       <Setter Property="Background" Value="{DynamicResource CseWindowsMicaScrimBrush}" />
     </Style>
-    <Style Selector="Window.inactive Border.window-frame.win-mica-scrim">
+    <Style Selector="Window.inactive Border#WindowFrameBorder.window-frame.win-mica-scrim">
       <Setter Property="Background" Value="{DynamicResource CseWindowsInactiveMicaBrush}" />
     </Style>
-    <Style Selector="Border.window-frame.win11-chrome">
+    <Style Selector="Border#WindowFrameBorder.window-frame.win11-chrome">
       <Setter Property="Background" Value="{DynamicResource CseMicaBackdropBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource CseWindowBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
@@ -38,11 +40,27 @@
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="ClipToBounds" Value="True" />
     </Style>
-    <Style Selector="Border.window-frame.win11-chrome.maximized">
+    <Style Selector="Border#WindowFrameBorder.window-frame.win11-chrome.maximized">
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
     </Style>
-    <Style Selector="Border.window-frame.win11-chrome.no-alpha-corner">
+    <Style Selector="Border#WindowFrameBorder.window-frame.win11-chrome.no-alpha-corner">
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Border#ContentLayerBorder.content-layer">
+      <Setter Property="Background" Value="{DynamicResource CseLayerBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CseLayerBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1,1,0,0" />
+      <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
+      <Setter Property="CornerRadius" Value="8,0,0,0" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border#ContentLayerBorder.content-layer.minimal">
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Border#ContentLayerBorder.content-layer.graph-summary">
+      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
     </Style>
   </Window.Styles>
@@ -115,6 +133,99 @@
                   HorizontalAlignment="Stretch"
                   VerticalAlignment="Center"
                   Margin="8.5,0,35.5,0">
+            <Border.Styles>
+              <Style Selector="Border.search-shell">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="ClipToBounds" Value="True" />
+              </Style>
+              <Style Selector="Border.search-shell Border.search-frame">
+                <Setter Property="Background" Value="{DynamicResource CseSearchBoxFillBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource CseSearchBoxBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
+                <Setter Property="CornerRadius" Value="4" />
+              </Style>
+              <Style Selector="Border.search-shell:pointerover Border.search-frame">
+                <Setter Property="Background" Value="{DynamicResource CseSearchBoxHoverFillBrush}" />
+              </Style>
+              <Style Selector="Border.search-shell:focus-within Border.search-frame">
+                <Setter Property="Background" Value="{DynamicResource CseControlInputActiveBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource CseSearchBoxBorderBrush}" />
+              </Style>
+              <Style Selector="Border.search-shell Border.search-rest-underline">
+                <Setter Property="Height" Value="1" />
+                <Setter Property="VerticalAlignment" Value="Bottom" />
+                <Setter Property="Background" Value="{DynamicResource CseSearchBoxBottomBorderBrush}" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+                <Setter Property="Opacity" Value="1" />
+              </Style>
+              <Style Selector="Border.search-shell:focus-within Border.search-rest-underline">
+                <Setter Property="Opacity" Value="0" />
+              </Style>
+              <Style Selector="Border.search-shell Border.search-focus-bar">
+                <Setter Property="Height" Value="2" />
+                <Setter Property="VerticalAlignment" Value="Bottom" />
+                <Setter Property="Background" Value="{DynamicResource CseAccentBrush}" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+                <Setter Property="Opacity" Value="0" />
+              </Style>
+              <Style Selector="Border.search-shell:focus-within Border.search-focus-bar">
+                <Setter Property="Opacity" Value="1" />
+              </Style>
+              <Style Selector="TextBox.search-input">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="FontFamily" Value="{DynamicResource CseWinUiFontFamily}" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="LineHeight" Value="20" />
+                <Setter Property="Padding" Value="0,3,4,6" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+                <Setter Property="CaretBrush" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+                <Setter Property="PlaceholderForeground" Value="{DynamicResource CseSearchPlaceholderBrush}" />
+              </Style>
+              <Style Selector="TextBox.search-input:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+                <Setter Property="PlaceholderForeground" Value="{DynamicResource CseSearchPlaceholderBrush}" />
+              </Style>
+              <Style Selector="TextBox.search-input:focus">
+                <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+                <Setter Property="PlaceholderForeground" Value="{DynamicResource CseSearchPlaceholderBrush}" />
+              </Style>
+              <Style Selector="TextBox.search-input /template/ TextBlock#PART_Placeholder">
+                <Setter Property="Foreground" Value="{DynamicResource CseSearchPlaceholderBrush}" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                <Setter Property="Opacity" Value="1" />
+              </Style>
+              <Style Selector="TextBox.search-input /template/ TextBlock#PART_Watermark">
+                <Setter Property="Foreground" Value="{DynamicResource CseSearchPlaceholderBrush}" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                <Setter Property="Opacity" Value="1" />
+              </Style>
+              <Style Selector="TextBox.search-input /template/ Border">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+              </Style>
+              <Style Selector="TextBox.search-input:pointerover /template/ Border">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+              </Style>
+              <Style Selector="TextBox.search-input:focus /template/ Border">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+              </Style>
+              <Style Selector="TextBox.search-input:disabled /template/ Border">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+              </Style>
+            </Border.Styles>
           <Panel>
             <!-- Outer 1px border & fill behind the bottom accent underline so focused 2px bar cleanly covers the bottom edge -->
             <Border Classes="search-frame" IsHitTestVisible="False" />
@@ -249,7 +360,8 @@
       <Panel Grid.Column="1">
 
         <!-- Standard 7 Data Pages inside Opaque Top-Left Rounded Content Layer (#FFFFFF Light / #191919 Dark) -->
-        <Border Classes="content-layer"
+        <Border x:Name="ContentLayerBorder"
+                Classes="content-layer"
                 Classes.minimal="{Binding IsNavMinimalMode}"
                 Classes.graph-summary="{Binding IsGraphSummaryView}"
                 IsVisible="{Binding !IsSettingsSelected}">

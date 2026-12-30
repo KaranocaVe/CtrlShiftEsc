@@ -8,7 +8,7 @@ namespace CtrlShiftEsc.UI.Helpers;
 /// Cross-platform OS shell integration helpers (open file location, launch new task,
 /// open folders, search online, and open user account settings).
 /// </summary>
-public static class ShellLauncher
+public static partial class ShellLauncher
 {
     public static (bool Ok, string Message) OpenFileProperties(string? filePath)
     {
@@ -27,15 +27,25 @@ public static class ShellLauncher
         {
             if (OperatingSystem.IsWindows())
             {
-                var info = new ShellExecuteInfoW
+                bool launched;
+                unsafe
                 {
-                    cbSize = Marshal.SizeOf<ShellExecuteInfoW>(),
-                    fMask = SeeMaskInvokeIdList,
-                    lpVerb = "properties",
-                    lpFile = filePath,
-                    nShow = SwShow,
-                };
-                if (ShellExecuteExW(ref info))
+                    fixed (char* pVerb = "properties")
+                    fixed (char* pFile = filePath)
+                    {
+                        var info = new ShellExecuteInfoW
+                        {
+                            cbSize = sizeof(ShellExecuteInfoW),
+                            fMask = SeeMaskInvokeIdList,
+                            lpVerb = pVerb,
+                            lpFile = pFile,
+                            nShow = SwShow,
+                        };
+                        launched = ShellExecuteExW(ref info);
+                    }
+                }
+
+                if (launched)
                 {
                     return (true, string.Empty);
                 }
@@ -66,34 +76,29 @@ public static class ShellLauncher
     private const uint SeeMaskInvokeIdList = 0x0000000C;
     private const int SwShow = 5;
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct ShellExecuteInfoW
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct ShellExecuteInfoW
     {
         public int cbSize;
         public uint fMask;
         public nint hwnd;
-        [MarshalAs(UnmanagedType.LPWStr)]
-        public string? lpVerb;
-        [MarshalAs(UnmanagedType.LPWStr)]
-        public string? lpFile;
-        [MarshalAs(UnmanagedType.LPWStr)]
-        public string? lpParameters;
-        [MarshalAs(UnmanagedType.LPWStr)]
-        public string? lpDirectory;
+        public char* lpVerb;
+        public char* lpFile;
+        public char* lpParameters;
+        public char* lpDirectory;
         public int nShow;
         public nint hInstApp;
         public nint lpIDList;
-        [MarshalAs(UnmanagedType.LPWStr)]
-        public string? lpClass;
+        public char* lpClass;
         public nint hkeyClass;
         public uint dwHotKey;
         public nint hIcon;
         public nint hProcess;
     }
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [LibraryImport("shell32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ShellExecuteExW(ref ShellExecuteInfoW lpExecInfo);
+    private static unsafe partial bool ShellExecuteExW(ref ShellExecuteInfoW lpExecInfo);
 
     public static (bool Ok, string Message) OpenFileLocation(string? filePath)
     {

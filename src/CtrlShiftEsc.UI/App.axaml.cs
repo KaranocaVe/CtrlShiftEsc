@@ -343,10 +343,12 @@ public partial class App : Application
 
             if (isWindows && !forceBundled)
             {
-                // On Windows, directly use native Explorer / WinUI 3 system fonts first (zero
-                // bundled-pack decompression on standard Windows), keeping embedded Selawik +
-                // CseUiSC at the very tail strictly as fallback for stripped OS / missing FOD packs.
+                // On standard Windows, use native Explorer / WinUI 3 system fonts exclusively so
+                // bundled Brotli packs are never decompressed even on unmapped-glyph fallback scans;
+                // only append bundled Selawik / CseUiSC on stripped Windows installs lacking OS fonts.
                 AppendPresent(chain, installed, hasCatalog, variableOpticalName, "Segoe UI Variable", "Segoe UI");
+                bool hasWinLatin = chain.Count > 0;
+                int beforeCjk = chain.Count;
                 AppendPresent(
                     chain,
                     installed,
@@ -358,8 +360,17 @@ public partial class App : Application
                     "Yu Gothic UI",
                     "Yu Gothic",
                     "Malgun Gothic");
-                AppendUnique(chain, BundledSelawikUri);
-                AppendUnique(chain, BundledCjkScUri);
+                bool hasWinCjk = chain.Count > beforeCjk;
+                if (!hasWinLatin)
+                {
+                    AppendUnique(chain, BundledSelawikUri);
+                }
+
+                if (!hasWinCjk)
+                {
+                    AppendUnique(chain, BundledCjkScUri);
+                }
+
                 return string.Join(", ", chain);
             }
 
@@ -422,11 +433,11 @@ public partial class App : Application
             {
                 // On Windows, prefer native Explorer / WinUI 3 system fonts across the full chain
                 // (locale CJK -> Segoe UI Variable / Segoe UI -> other installed Windows CJK) and
-                // keep embedded fonts strictly at the tail as fallback (never decompressing the CJK
-                // pack unless a font/glyph is missing). If this Windows install lacks the active
-                // locale's optional language font pack (e.g. English Windows switched to ja-JP/ko-KR),
-                // promote the matching embedded regional pack before other-region CJK fonts so glyphs
-                // render in the right regional forms instead of tofu or mismatched Kanji.
+                // omit bundled entries whenever authentic Windows fonts are installed so zero
+                // bundled packs ever decompress on standard Windows. If this Windows install lacks
+                // the active locale's optional language font pack (e.g. English Windows switched to
+                // ja-JP/ko-KR), promote ONLY the matching embedded regional pack before other-region
+                // CJK fonts so glyphs render in the right regional forms instead of tofu.
                 AppendPresent(chain, installed, hasCatalog, winAuthentic);
                 bool hasAuthenticWinCjk = chain.Count > 0;
                 if (!hasAuthenticWinCjk)
@@ -434,10 +445,15 @@ public partial class App : Application
                     AppendUnique(chain, bundledRegionUri);
                 }
 
+                int beforeLatin = chain.Count;
                 AppendPresent(chain, installed, hasCatalog, "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI");
+                bool hasWinLatin = chain.Count > beforeLatin;
                 AppendPresent(chain, installed, hasCatalog, otherWinCjk);
-                AppendUnique(chain, bundledRegionUri);
-                AppendUnique(chain, BundledSelawikUri);
+                if (!hasWinLatin)
+                {
+                    AppendUnique(chain, BundledSelawikUri);
+                }
+
                 return string.Join(", ", chain);
             }
 

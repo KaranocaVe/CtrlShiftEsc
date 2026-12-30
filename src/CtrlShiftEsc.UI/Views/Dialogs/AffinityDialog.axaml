@@ -10,10 +10,10 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource CseDialogSurfaceBackgroundBrush}">
 
-  <Border Classes="winui-dialog-shell">
+  <Border Theme="{StaticResource CseDialogShellTheme}" Classes="winui-dialog-shell">
     <Grid RowDefinitions="*,Auto">
       <!-- Top Surface: Win11 Compact Processor Affinity Checklist -->
-      <Border Grid.Row="0" Classes="winui-dialog-body" Padding="14,14,14,12">
+      <Border Grid.Row="0" Theme="{StaticResource CseDialogBodyTheme}" Padding="14,14,14,12">
         <Grid RowDefinitions="Auto,*">
           <TextBlock Grid.Row="0"
                      x:Name="HeaderText"
@@ -46,7 +46,7 @@
       </Border>
 
       <!-- Bottom Surface: Win11 Win32 Footer -->
-      <Border Grid.Row="1" Classes="winui-dialog-footer" Padding="14,12">
+      <Border Grid.Row="1" Theme="{StaticResource CseDialogFooterTheme}" Padding="14,12">
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
           <Button x:Name="OkButton"
                   Classes="dialog-win32-btn"

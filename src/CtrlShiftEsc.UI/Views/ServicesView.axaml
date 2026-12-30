@@ -5,41 +5,42 @@
              x:Class="CtrlShiftEsc.UI.Views.ServicesView"
              x:DataType="vm:ServicesViewModel">
 
+  <UserControl.Resources>
+    <ControlTheme x:Key="SvcCellBorderTheme" TargetType="Border">
+      <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsBodyDividerBrush}" />
+      <Setter Property="BorderThickness" Value="{DynamicResource CseHairlineRightThickness}" />
+    </ControlTheme>
+    <ControlTheme x:Key="SvcTextTheme" TargetType="TextBlock">
+      <Setter Property="LineHeight" Value="17" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </ControlTheme>
+    <ControlTheme x:Key="SvcMetricTheme" TargetType="TextBlock">
+      <Setter Property="LineHeight" Value="17" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </ControlTheme>
+  </UserControl.Resources>
+
   <UserControl.Styles>
     <Style Selector="ListBox.cse-table ListBoxItem">
       <Setter Property="MinHeight" Value="18" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
     </Style>
     <Style Selector="ListBox.cse-table.classic-grid /template/ ScrollViewer#PART_ScrollViewer /template/ ScrollContentPresenter#PART_ContentPresenter">
       <Setter Property="Margin" Value="0,22,0,0" />
-    </Style>
-    <Style Selector="Border.svc-cell">
-      <Setter Property="BorderBrush" Value="{DynamicResource CseDetailsBodyDividerBrush}" />
-      <Setter Property="BorderThickness" Value="{DynamicResource CseHairlineRightThickness}" />
-    </Style>
-    <Style Selector="TextBlock.svc-text">
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="Normal" />
-      <Setter Property="LineHeight" Value="17" />
-      <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="TextBlock.svc-metric">
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="Normal" />
-      <Setter Property="LineHeight" Value="17" />
-      <Setter Property="FontFeatures" Value="+tnum" />
-      <Setter Property="Foreground" Value="{DynamicResource CseDetailsHeaderTextBrush}" />
-      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,*">
 
     <!-- ===================== WIN11 25H2 COMMAND BAR (50 DIP) ===================== -->
-    <Border Grid.Row="0" Classes="page-commandbar">
+    <Border Grid.Row="0" Theme="{StaticResource CsePageCommandBarTheme}" Classes="page-commandbar">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <StackPanel Grid.Column="0" MinWidth="112" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource Str.Nav.Services}"
+                     Theme="{StaticResource CsePageTitleTextTheme}"
                      Classes="page-title" />
           <Button Classes="command-btn active"
                   Height="26"
@@ -49,7 +50,7 @@
                   Command="{Binding ClearPidFilterCommand}"
                   ToolTip.Tip="{DynamicResource Str.App.ClearSearch}">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Text="{Binding ActivePidFilterText}" Classes="caption" FontFeatures="+tnum" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding ActivePidFilterText}" Theme="{StaticResource CseCaptionTextTheme}" FontFeatures="+tnum" VerticalAlignment="Center" />
               <PathIcon Data="{DynamicResource Icon.Dismiss.Regular}" Width="9" Height="9" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -65,7 +66,7 @@
             </StackPanel>
           </Button>
 
-          <Border Classes="commandbar-sep" />
+          <Border Theme="{StaticResource CseCommandBarSepTheme}" Classes="commandbar-sep" />
 
           <Button Classes="command-btn"
                   Command="{Binding StartServiceCommand}"
@@ -101,7 +102,7 @@
             </StackPanel>
           </Button>
 
-          <Border Classes="commandbar-sep" IsVisible="{Binding ShowOpenServicesButton}" />
+          <Border Theme="{StaticResource CseCommandBarSepTheme}" Classes="commandbar-sep" IsVisible="{Binding ShowOpenServicesButton}" />
 
           <Button Classes="command-btn"
                   Command="{Binding OpenServicesAppCommand}"
@@ -182,7 +183,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{Binding NameColumnHeader}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding NameColumnHeader}" Theme="{StaticResource CseDetailsColLabelTextTheme}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Thumb Grid.Column="0" Classes="col-resizer" Tag="Name" ZIndex="2" />
@@ -201,7 +202,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{DynamicResource Str.Col.Pid}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{DynamicResource Str.Col.Pid}" Theme="{StaticResource CseDetailsColLabelTextTheme}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Thumb Grid.Column="1" Classes="col-resizer" Tag="Pid" ZIndex="2" />
@@ -220,7 +221,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{DynamicResource Str.Col.Description}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{DynamicResource Str.Col.Description}" Theme="{StaticResource CseDetailsColLabelTextTheme}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Thumb Grid.Column="2" Classes="col-resizer" Tag="Description" ZIndex="2" />
@@ -239,7 +240,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{DynamicResource Str.Col.Status}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{DynamicResource Str.Col.Status}" Theme="{StaticResource CseDetailsColLabelTextTheme}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Thumb Grid.Column="3" Classes="col-resizer" Tag="Status" ZIndex="2" />
@@ -258,7 +259,7 @@
               <PathIcon Data="{DynamicResource Icon.ChevronDown.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding SortDescending}" />
               <PathIcon Data="{DynamicResource Icon.ChevronUp.Regular}" Width="5" Height="3" Foreground="{DynamicResource CseTextSecondaryBrush}" IsVisible="{Binding !SortDescending}" />
             </Panel>
-            <TextBlock Text="{Binding GroupColumnHeader}" Classes="col-label" Foreground="{DynamicResource CseDetailsHeaderTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding GroupColumnHeader}" Theme="{StaticResource CseDetailsColLabelTextTheme}" Classes="col-label" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,4,2" TextTrimming="CharacterEllipsis" />
           </Panel>
         </Button>
         <Thumb Grid.Column="4" Classes="col-resizer" Tag="Group" ZIndex="2" />
@@ -297,7 +298,7 @@
           <DataTemplate x:DataType="vm:ServiceRowViewModel">
             <controls:FixedColumnsRowPanel Background="Transparent" ToolTip.Tip="{Binding ReadOnlyTooltip}">
               <!-- 0: Name + double-gear icon -->
-              <Border Classes="svc-cell" Padding="4,0,2,0" ClipToBounds="True">
+              <Border Theme="{StaticResource SvcCellBorderTheme}" Padding="4,0,2,0" ClipToBounds="True">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="3">
                   <Image Grid.Column="0"
                          Source="{DynamicResource CseServiceGearIcon}"
@@ -307,32 +308,32 @@
                          VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1"
                              Text="{Binding Name}"
-                             Classes="svc-text"
+                             Theme="{StaticResource SvcTextTheme}"
                              TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding NameTooltip}" />
                 </Grid>
               </Border>
               <!-- 1: PID -->
-              <Border Classes="svc-cell" Padding="4,0,4,0">
-                <TextBlock Text="{Binding PidText}" Classes="svc-metric" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+              <Border Theme="{StaticResource SvcCellBorderTheme}" Padding="4,0,4,0">
+                <TextBlock Text="{Binding PidText}" Theme="{StaticResource SvcMetricTheme}" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- 2: Description -->
-              <Border Classes="svc-cell" Padding="4,0,4,0">
+              <Border Theme="{StaticResource SvcCellBorderTheme}" Padding="4,0,4,0">
                 <TextBlock Text="{Binding Description}"
-                           Classes="svc-text"
+                           Theme="{StaticResource SvcTextTheme}"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding DescriptionTooltip}" />
               </Border>
               <!-- 3: Status -->
-              <Border Classes="svc-cell" Padding="4,0,4,0">
+              <Border Theme="{StaticResource SvcCellBorderTheme}" Padding="4,0,4,0">
                 <TextBlock Text="{Binding StatusText}"
-                           Classes="svc-text"
+                           Theme="{StaticResource SvcTextTheme}"
                            TextTrimming="CharacterEllipsis" />
               </Border>
               <!-- 4: Group -->
               <Border BorderThickness="0" Padding="4,0,4,0">
                 <TextBlock Text="{Binding GroupText}"
-                           Classes="svc-text"
+                           Theme="{StaticResource SvcTextTheme}"
                            TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding GroupTooltip}" />
               </Border>
@@ -343,7 +344,7 @@
       </Grid>
 
       <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
-                 Classes="caption"
+                 Theme="{StaticResource CseCaptionTextTheme}"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
                  IsVisible="{Binding IsEmptyNoData}" />
@@ -354,13 +355,11 @@
                   Margin="0,24,0,0"
                   Spacing="0">
         <TextBlock Text="{DynamicResource Str.App.NoFilterResults}"
-                   FontFamily="{DynamicResource CseUiFontFamily}"
                    FontSize="14"
                    LineHeight="18"
                    Foreground="{DynamicResource CseTextPrimaryBrush}"
                    HorizontalAlignment="Center" />
         <TextBlock Text="{DynamicResource Str.App.NoFilterResultsHint}"
-                   FontFamily="{DynamicResource CseUiFontFamily}"
                    FontSize="14"
                    LineHeight="18"
                    Foreground="{DynamicResource CseTextSecondaryBrush}"
@@ -369,12 +368,10 @@
         <Button Classes="inline-link"
                 HorizontalAlignment="Center"
                 Click="OnClearSearchClick">
-          <Border Classes="inline-link-underline">
-            <TextBlock Text="{DynamicResource Str.App.ResetFilter}"
-                       Classes="link-text"
-                       FontSize="14"
-                       LineHeight="20" />
-          </Border>
+          <TextBlock Text="{DynamicResource Str.App.ResetFilter}"
+                     Theme="{StaticResource CseLinkTextTheme}"
+                     FontSize="14"
+                     LineHeight="20" />
         </Button>
       </StackPanel>
     </Panel>

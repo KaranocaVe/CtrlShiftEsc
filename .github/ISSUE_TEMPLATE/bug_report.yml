@@ -37,7 +37,7 @@ body:
       options:
         - Homebrew Cask (macOS)
         - GitHub Release DMG (macOS)
-        - GitHub Release standalone .exe (Windows)
+        - GitHub Release portable .zip (Windows)
         - GitHub Release .deb (Debian / Ubuntu)
         - GitHub Release .tar.gz (Linux)
         - Built from source

@@ -14,15 +14,163 @@
     <Style Selector="Border.perf-detail-viewport.graph-summary">
       <Setter Property="Padding" Value="19,18,24,20" />
     </Style>
+    <!-- Performance-only typography, GPU dropdown, and sidebar tile styles (scoped here so table pages never match them) -->
+    <Style Selector="TextBlock.perf-title">
+      <Setter Property="FontFamily" Value="{DynamicResource CseDisplayFontFamily}" />
+      <Setter Property="FontSize" Value="28" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="LineHeight" Value="37" />
+      <Setter Property="Margin" Value="0,0,0,-5" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+    </Style>
+    <Style Selector="TextBlock.perf-subtitle">
+      <Setter Property="FontFamily" Value="{DynamicResource CseDisplayFontFamily}" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="LineHeight" Value="22" />
+      <Setter Property="Margin" Value="0,0,0,-2" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+    </Style>
+    <Style Selector="TextBlock.kpi-value">
+      <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="LineHeight" Value="27" />
+      <Setter Property="Margin" Value="0,-1.5,0,-4" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+    </Style>
+    <Style Selector="TextBlock.kpi-label">
+      <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="LineHeight" Value="17" />
+      <Setter Property="Foreground" Value="{DynamicResource CseChartTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.perf-meta-value">
+      <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="LineHeight" Value="17" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.chart-axis">
+      <Setter Property="FontFamily" Value="{DynamicResource CseSmallFontFamily}" />
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="LineHeight" Value="14" />
+      <Setter Property="Foreground" Value="{DynamicResource CseChartTextBrush}" />
+    </Style>
+    <Style Selector="Button.gpu-engine-dropdown">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="3,1,6,1" />
+      <Setter Property="Margin" Value="-3,0,0,0" />
+      <Setter Property="MinHeight" Value="18" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource CseChartTextBrush}" />
+      <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.gpu-engine-dropdown /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource CseChartTextBrush}" />
+    </Style>
+    <Style Selector="Button.gpu-engine-dropdown:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+    </Style>
+    <Style Selector="Button.gpu-engine-dropdown.flyout-open /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+    </Style>
+    <Style Selector="Button.gpu-engine-dropdown:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTitleTextForegroundBrush}" />
+    </Style>
+    <Style Selector="Button.gpu-engine-dropdown:pressed">
+      <Setter Property="RenderTransform" Value="none" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="3,8,0,0" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="ScrollViewer.IsScrollInertiaEnabled" Value="False" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="PART_TileBorder"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{TemplateBinding CornerRadius}">
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Background="Transparent"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Content="{TemplateBinding Content}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:pointerover /template/ Border#PART_TileBorder">
+      <Setter Property="Background" Value="{DynamicResource CsePerfHoverTileBrush}" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:pressed /template/ Border#PART_TileBorder">
+      <Setter Property="Background" Value="{DynamicResource CsePerfPressedTileBrush}" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:selected /template/ Border#PART_TileBorder">
+      <Setter Property="Background" Value="{DynamicResource CsePerfSelectedTileBrush}" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:pointerover /template/ Border#PART_TileBorder">
+      <Setter Property="Background" Value="{DynamicResource CsePerfSelectedTileBrush}" />
+    </Style>
+    <Style Selector="ListBox.perf-sidebar ListBoxItem:selected:pressed /template/ Border#PART_TileBorder">
+      <Setter Property="Background" Value="{DynamicResource CsePerfPressedTileBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,*">
 
     <!-- ===================== WIN11 25H2 PAGE COMMAND BAR (51 DIP, hidden in Graph Summary View) ===================== -->
-    <Border Grid.Row="0" Classes="page-commandbar" IsVisible="{Binding !IsGraphSummaryView}">
+    <Border Grid.Row="0" Theme="{StaticResource CsePageCommandBarTheme}" Classes="page-commandbar" IsVisible="{Binding !IsGraphSummaryView}">
       <Grid ColumnDefinitions="Auto,*">
         <TextBlock Grid.Column="0"
                    Text="{DynamicResource Str.Nav.Performance}"
+                   Theme="{StaticResource CsePageTitleTextTheme}"
                    Classes="page-title"
                    MinWidth="112" />
 
@@ -52,7 +200,7 @@
             </StackPanel>
           </Button>
 
-          <Border Classes="commandbar-sep" />
+          <Border Theme="{StaticResource CseCommandBarSepTheme}" Classes="commandbar-sep" />
 
           <!-- Secondary overflow (•••) -->
           <Button Classes="command-more-btn"

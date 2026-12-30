@@ -1,8 +1,6 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
-using Avalonia.Markup.Xaml.Styling;
 using CtrlShiftEsc.Managed.Models;
 
 namespace CtrlShiftEsc.UI.Localization;
@@ -386,7 +384,7 @@ public sealed class LocalizationService
         var app = Application.Current;
 
         // Avoid instantiating and swapping a duplicate Strings.en.axaml on startup when App.axaml
-        // already merged the default English dictionary.
+        // already merged the default compiled StringsEn dictionary.
         if (app is not null &&
             _activeResourceProvider is null &&
             string.Equals(resolvedCode, EnglishLanguageCode, StringComparison.OrdinalIgnoreCase))
@@ -394,11 +392,9 @@ public sealed class LocalizationService
             var initialMerged = app.Resources.MergedDictionaries;
             for (int i = 0; i < initialMerged.Count; i++)
             {
-                if (initialMerged[i] is ResourceInclude include &&
-                    include.Source?.OriginalString.EndsWith("/Localization/Strings.en.axaml", StringComparison.OrdinalIgnoreCase) == true &&
-                    include.Loaded is IResourceDictionary preloadedEn)
+                if (initialMerged[i] is StringsEn preloadedEn)
                 {
-                    _activeResourceProvider = include;
+                    _activeResourceProvider = preloadedEn;
                     Volatile.Write(ref _cachedDictionary, preloadedEn);
                     return;
                 }
@@ -455,25 +451,8 @@ public sealed class LocalizationService
         _activeResourceProvider = loaded;
     }
 
-    private static bool IsLocalizationDictionary(IResourceProvider provider)
-    {
-        if (provider is ResourceInclude include && include.Source is { } source)
-        {
-            var path = source.OriginalString;
-            if (path.Contains("/Localization/Strings.", StringComparison.OrdinalIgnoreCase) &&
-                path.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        if (provider is IResourceDictionary dict && dict.ContainsKey("Str.App.Title"))
-        {
-            return true;
-        }
-
-        return false;
-    }
+    private static bool IsLocalizationDictionary(IResourceProvider provider) =>
+        provider is IResourceDictionary dict && dict.ContainsKey("Str.App.Title");
 }
 
 /// <summary>

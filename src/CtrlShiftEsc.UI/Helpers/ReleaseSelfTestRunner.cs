@@ -214,7 +214,7 @@ public static class ReleaseSelfTestRunner
                 await Dispatcher.UIThread.InvokeAsync(() => vm.SearchQuery = string.Empty);
                 await Task.Delay(150).ConfigureAwait(false);
 
-                // 2. Performance page (let live chart ticks populate curves)
+                // 2. Performance page (let live chart ticks populate curves & verify all detail sub-views)
                 await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Performance));
                 await Task.Delay(2000).ConfigureAwait(false);
                 await Dispatcher.UIThread.InvokeAsync(() => perfTiles = vm.PerformanceVm.Tiles.Count);
@@ -223,15 +223,50 @@ public static class ReleaseSelfTestRunner
                     RecordError($"Performance sidebar rendered only {perfTiles} tiles (expected >= 2).");
                 }
 
-                await CapturePageAsync("Performance", "02-performance.png", isDark: true).ConfigureAwait(false);
-
-                // 3. App History page + SQLite clear verification (isolated temp DB)
+                // Cycle through each available Performance subsystem view (Memory, Disk, Network, GPU)
+                // to verify every compiled DetailView XAML & Skia chart renders cleanly under NativeAOT,
+                // then return to CPU for the canonical screenshot.
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
+                    var tiles = vm.PerformanceVm.Tiles;
+                    for (int i = 1; i < tiles.Count; i++)
+                    {
+                        vm.PerformanceVm.SelectedTile = tiles[i];
+                        window.UpdateLayout();
+                    }
+
+                    if (tiles.Count > 0)
+                    {
+                        vm.PerformanceVm.SelectedTile = tiles[0];
+                        window.UpdateLayout();
+                    }
+                });
+                await Task.Delay(150).ConfigureAwait(false);
+
+                await CapturePageAsync("Performance", "02-performance.png", isDark: true).ConfigureAwait(false);
+
+                // 3. App History page + SQLite native write/flush/reload/clear verification (isolated temp DB)
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.AppHistory.AccumulateSample(
+                        "ctrlshiftesc.selftest",
+                        "CtrlShiftEsc SelfTest",
+                        "CtrlShiftEsc Contributors",
+                        isGuiApp: true,
+                        deltaCpuSeconds: 1.25,
+                        deltaNetworkBytes: 4096,
+                        deltaDiskBytes: 8192);
+                    vm.AppHistory.Flush();
                     vm.NavigateToPage(NavPage.AppHistory);
                     vm.AppHistoryVm.Refresh();
                 });
                 await Task.Delay(250).ConfigureAwait(false);
+                int rowsBeforeClear = await Dispatcher.UIThread.InvokeAsync(() => vm.AppHistoryVm.Rows.Count);
+                if (rowsBeforeClear == 0)
+                {
+                    RecordError("AppHistory SQLite write/read verification produced 0 rows (expected >= 1).");
+                }
+
                 await CapturePageAsync("AppHistory", "03-apphistory.png", isDark: true).ConfigureAwait(false);
 
                 await Dispatcher.UIThread.InvokeAsync(() => vm.ClearAppHistoryAsync());
@@ -273,7 +308,50 @@ public static class ReleaseSelfTestRunner
                 await Task.Delay(250).ConfigureAwait(false);
                 await CapturePageAsync("Settings", "08-settings.png", isDark: true).ConfigureAwait(false);
 
-                // 9. Settings page (Light / zh-CN) — validates live theme swap + bundled Brotli CJK font pack
+                // 9. NativeAOT JSON & XAML dialog smoke verification (zero reflection serialization + dialog templates)
+                try
+                {
+                    vm.Settings.Save();
+                    vm.Settings.Flush();
+                    var reloaded = new SettingsService(Path.GetDirectoryName(vm.Settings.SettingsPath));
+                    if (reloaded.Current.UpdateSpeed != vm.Settings.Current.UpdateSpeed)
+                    {
+                        RecordError("SettingsService source-gen JSON save/reload round-trip mismatch.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    RecordError($"SettingsService JSON round-trip failed under NativeAOT: {ex.Message}");
+                }
+
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    try
+                    {
+                        var aboutDlg = new AboutDialog();
+                        aboutDlg.Measure(new Size(480, 320));
+                        var runDlg = new RunNewTaskDialog();
+                        runDlg.Measure(new Size(460, 260));
+                        var confirmDlg = new ConfirmActionDialog(new ConfirmDialogRequest(
+                            "Self-test",
+                            "Verify NativeAOT dialog template compilation.",
+                            "OK"));
+                        confirmDlg.Measure(new Size(420, 220));
+                    }
+                    catch (Exception ex)
+                    {
+                        RecordError($"XAML dialog instantiation failed under NativeAOT: {ex.Message}");
+                    }
+                });
+
+                // 10. Multi-region CJK font pack verification (ja-JP + Light / zh-CN Settings & Performance)
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    LocalizationService.Instance.SetLanguage(LocalizationService.JapaneseLanguageCode);
+                    window.UpdateLayout();
+                });
+                await Task.Delay(150).ConfigureAwait(false);
+
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (Application.Current is App app)
@@ -286,11 +364,16 @@ public static class ReleaseSelfTestRunner
                 await Task.Delay(350).ConfigureAwait(false);
                 await CapturePageAsync("SettingsLightZh", "09-settings-light-zh.png", isDark: false).ConfigureAwait(false);
 
+                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Performance));
+                await Task.Delay(300).ConfigureAwait(false);
+                await CapturePageAsync("PerformanceLightZh", "10-performance-light-zh.png", isDark: false).ConfigureAwait(false);
+
                 // Cross-page visual distinctness check (guards against stuck navigation/router)
                 VerifyPairwiseDiff(thumbs, "Processes", "Performance", RecordError);
                 VerifyPairwiseDiff(thumbs, "Processes", "Settings", RecordError);
                 VerifyPairwiseDiff(thumbs, "Performance", "Details", RecordError);
                 VerifyPairwiseDiff(thumbs, "Settings", "SettingsLightZh", RecordError);
+                VerifyPairwiseDiff(thumbs, "Performance", "PerformanceLightZh", RecordError);
             }
             catch (Exception ex)
             {
@@ -302,9 +385,10 @@ public static class ReleaseSelfTestRunner
                 TaskScheduler.UnobservedTaskException -= onUnobserved;
 
                 // Collect steady-state memory after releasing temporary screenshot buffers
-                GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
                 GC.WaitForPendingFinalizers();
-                GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+                GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
                 double workingSetMb = 0;
                 double privateMemMb = 0;
                 try
@@ -355,7 +439,7 @@ public static class ReleaseSelfTestRunner
                 }
 
                 bool passed = finalErrors.Count == 0 &&
-                              screenshots.Count >= 9 &&
+                              screenshots.Count >= 10 &&
                               screenshots.TrueForAll(static s => s.Valid);
 
                 uint abi = client.AbiVersion;

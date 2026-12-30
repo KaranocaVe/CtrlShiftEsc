@@ -9,10 +9,11 @@
   <Grid RowDefinitions="Auto,*">
 
     <!-- ===================== WIN11 25H2 PAGE COMMAND BAR (51 DIP) ===================== -->
-    <Border Grid.Row="0" Classes="page-commandbar">
+    <Border Grid.Row="0" Theme="{StaticResource CsePageCommandBarTheme}" Classes="page-commandbar">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <TextBlock Grid.Column="0"
                    Text="{DynamicResource Str.Nav.Users}"
+                   Theme="{StaticResource CsePageTitleTextTheme}"
                    Classes="page-title"
                    MinWidth="112" />
 
@@ -26,7 +27,7 @@
             </StackPanel>
           </Button>
 
-          <Border Classes="commandbar-sep" />
+          <Border Theme="{StaticResource CseCommandBarSepTheme}" Classes="commandbar-sep" />
 
           <Button Classes="command-btn"
                   Command="{Binding DisconnectSessionCommand}"
@@ -47,7 +48,7 @@
             </StackPanel>
           </Button>
 
-          <Border Classes="commandbar-sep" />
+          <Border Theme="{StaticResource CseCommandBarSepTheme}" Classes="commandbar-sep" />
 
           <Button Classes="command-more-btn"
                   ToolTip.Tip="{DynamicResource Str.Cmd.SeeMore}">
@@ -75,7 +76,7 @@
     <Panel Grid.Row="1">
       <Grid RowDefinitions="49,*">
         <!-- ===================== TWO-LINE SUMMARY HEADER BAR (49 DIP) ===================== -->
-        <Border Grid.Row="0" Classes="table-header-bar" ClipToBounds="True">
+        <Border Grid.Row="0" Theme="{StaticResource CseTableHeaderBarTheme}" ClipToBounds="True">
       <Grid x:Name="UsersHeaderGrid" HorizontalAlignment="Left" ColumnDefinitions="215,120,73,84,73,73">
         <!-- User (215 DIP) -->
         <Button Grid.Column="0"
@@ -100,7 +101,7 @@
                         IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Text="{DynamicResource Str.Col.User}"
-                       Classes="col-label"
+                       Theme="{StaticResource CseColLabelTextTheme}" Classes="col-label"
                        Margin="9,0,0,0"
                        TextTrimming="CharacterEllipsis"
                        VerticalAlignment="Bottom" />
@@ -130,7 +131,7 @@
                         IsVisible="{Binding !SortDescending}" />
             </Panel>
             <TextBlock Text="{DynamicResource Str.Col.Status}"
-                       Classes="col-label"
+                       Theme="{StaticResource CseColLabelTextTheme}" Classes="col-label"
                        TextTrimming="CharacterEllipsis"
                        VerticalAlignment="Bottom" />
           </Panel>
@@ -161,13 +162,13 @@
             <Grid RowDefinitions="Auto,*">
               <TextBlock Grid.Row="0"
                          Text="{Binding TotalCpuSummary}"
-                         Classes="header-summary"
+                         Theme="{StaticResource CseHeaderSummaryTextTheme}" Classes="header-summary"
                          Margin="0,4,0,0"
                          HorizontalAlignment="Right"
                          VerticalAlignment="Top" />
               <TextBlock Grid.Row="1"
                          Text="{DynamicResource Str.Col.Cpu}"
-                         Classes="col-label"
+                         Theme="{StaticResource CseColLabelTextTheme}" Classes="col-label"
                          TextTrimming="CharacterEllipsis"
                          HorizontalAlignment="Right"
                          VerticalAlignment="Bottom" />
@@ -200,13 +201,13 @@
             <Grid RowDefinitions="Auto,*">
               <TextBlock Grid.Row="0"
                          Text="{Binding TotalMemorySummary}"
-                         Classes="header-summary"
+                         Theme="{StaticResource CseHeaderSummaryTextTheme}" Classes="header-summary"
                          Margin="0,4,0,0"
                          HorizontalAlignment="Right"
                          VerticalAlignment="Top" />
               <TextBlock Grid.Row="1"
                          Text="{DynamicResource Str.Col.Memory}"
-                         Classes="col-label"
+                         Theme="{StaticResource CseColLabelTextTheme}" Classes="col-label"
                          TextTrimming="CharacterEllipsis"
                          HorizontalAlignment="Right"
                          VerticalAlignment="Bottom" />
@@ -239,13 +240,13 @@
             <Grid RowDefinitions="Auto,*">
               <TextBlock Grid.Row="0"
                          Text="{Binding TotalDiskSummary}"
-                         Classes="header-summary"
+                         Theme="{StaticResource CseHeaderSummaryTextTheme}" Classes="header-summary"
                          Margin="0,4,0,0"
                          HorizontalAlignment="Right"
                          VerticalAlignment="Top" />
               <TextBlock Grid.Row="1"
                          Text="{DynamicResource Str.Col.Disk}"
-                         Classes="col-label"
+                         Theme="{StaticResource CseColLabelTextTheme}" Classes="col-label"
                          TextTrimming="CharacterEllipsis"
                          HorizontalAlignment="Right"
                          VerticalAlignment="Bottom" />
@@ -278,13 +279,13 @@
             <Grid RowDefinitions="Auto,*">
               <TextBlock Grid.Row="0"
                          Text="{Binding TotalNetworkSummary}"
-                         Classes="header-summary"
+                         Theme="{StaticResource CseHeaderSummaryTextTheme}" Classes="header-summary"
                          Margin="0,4,0,0"
                          HorizontalAlignment="Right"
                          VerticalAlignment="Top" />
               <TextBlock Grid.Row="1"
                          Text="{DynamicResource Str.Col.Network}"
-                         Classes="col-label"
+                         Theme="{StaticResource CseColLabelTextTheme}" Classes="col-label"
                          TextTrimming="CharacterEllipsis"
                          HorizontalAlignment="Right"
                          VerticalAlignment="Bottom" />
@@ -389,12 +390,12 @@
                         VerticalAlignment="Center">
                     <TextBlock Grid.Column="0"
                                Text="{Binding Name}"
-                               Classes="metric"
+                               Theme="{StaticResource CseMetricTextTheme}"
                                TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding Name}" />
                     <TextBlock Grid.Column="1"
                                Text="{Binding CountBadge}"
-                               Classes="metric"
+                               Theme="{StaticResource CseMetricTextTheme}"
                                Margin="4,0,0,0"
                                IsVisible="{Binding HasCountBadge}" />
                   </Grid>
@@ -406,7 +407,7 @@
                       BorderBrush="{DynamicResource CseSubtleRowDividerBrush}"
                       BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding StatusText}"
-                           Classes="metric"
+                           Theme="{StaticResource CseMetricTextTheme}"
                            TextTrimming="CharacterEllipsis" />
               </Border>
 
@@ -416,7 +417,7 @@
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding CpuText}"
-                           Classes="metric"
+                           Theme="{StaticResource CseMetricTextTheme}"
                            Foreground="{Binding CpuForegroundBrush}"
                            TextTrimming="CharacterEllipsis"
                            HorizontalAlignment="Right"
@@ -429,7 +430,7 @@
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding MemoryText}"
-                           Classes="metric"
+                           Theme="{StaticResource CseMetricTextTheme}"
                            Foreground="{Binding MemoryForegroundBrush}"
                            TextTrimming="CharacterEllipsis"
                            HorizontalAlignment="Right"
@@ -442,7 +443,7 @@
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding DiskText}"
-                           Classes="metric"
+                           Theme="{StaticResource CseMetricTextTheme}"
                            Foreground="{Binding DiskForegroundBrush}"
                            TextTrimming="CharacterEllipsis"
                            HorizontalAlignment="Right"
@@ -455,7 +456,7 @@
                       BorderBrush="{DynamicResource CseHeatmapColDividerBrush}"
                       BorderThickness="0,0,1,0">
                 <TextBlock Text="{Binding NetworkText}"
-                           Classes="metric"
+                           Theme="{StaticResource CseMetricTextTheme}"
                            Foreground="{Binding NetworkForegroundBrush}"
                            TextTrimming="CharacterEllipsis"
                            HorizontalAlignment="Right"
@@ -468,7 +469,7 @@
       </Grid>
 
       <TextBlock Text="{DynamicResource Str.App.NoMatchingItems}"
-                 Classes="caption"
+                 Theme="{StaticResource CseCaptionTextTheme}"
                  Margin="0,48,0,0"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
@@ -480,13 +481,11 @@
                   Margin="0,48,0,0"
                   Spacing="0">
         <TextBlock Text="{DynamicResource Str.App.NoFilterResults}"
-                   FontFamily="{DynamicResource CseUiFontFamily}"
                    FontSize="14"
                    LineHeight="18"
                    Foreground="{DynamicResource CseTextPrimaryBrush}"
                    HorizontalAlignment="Center" />
         <TextBlock Text="{DynamicResource Str.App.NoFilterResultsHint}"
-                   FontFamily="{DynamicResource CseUiFontFamily}"
                    FontSize="14"
                    LineHeight="18"
                    Foreground="{DynamicResource CseTextSecondaryBrush}"
@@ -495,12 +494,10 @@
         <Button Classes="inline-link"
                 HorizontalAlignment="Center"
                 Click="OnClearSearchClick">
-          <Border Classes="inline-link-underline">
-            <TextBlock Text="{DynamicResource Str.App.ResetFilter}"
-                       Classes="link-text"
-                       FontSize="14"
-                       LineHeight="20" />
-          </Border>
+          <TextBlock Text="{DynamicResource Str.App.ResetFilter}"
+                     Theme="{StaticResource CseLinkTextTheme}"
+                     FontSize="14"
+                     LineHeight="20" />
         </Button>
       </StackPanel>
     </Panel>

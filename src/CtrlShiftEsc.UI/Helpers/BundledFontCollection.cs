@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO.Compression;
@@ -13,24 +15,28 @@ namespace CtrlShiftEsc.UI.Helpers;
 /// <summary>
 /// Lazy, zero-dependency Brotli-compressed embedded font collection registered under
 /// <c>fonts:CtrlShiftEsc</c>. Stores all 5 Microsoft Selawik (OFL-1.1) Latin faces in
-/// <c>cse-fonts-latin.pack.br</c> (~75 KB) and all 8 Noto Sans CJK v2.004 derivative
-/// (<c>CseUiSC</c>, <c>CseUiTC</c>, <c>CseUiJP</c>, <c>CseUiKR</c> full Regular + Bold, OFL-1.1)
-/// faces in a solid Brotli-11 pack <c>cse-fonts-cjk.pack.br</c> (~3.33 MB), decompressing each
-/// pack once per process on demand only when a bundled family is actually requested.
+/// <c>cse-fonts-latin.pack.br</c> (~75 KB) and each regional Noto Sans CJK v2.004 derivative
+/// (<c>CseUiSC</c>, <c>CseUiTC</c>, <c>CseUiJP</c>, <c>CseUiKR</c> Regular + Bold, OFL-1.1)
+/// in its own per-language Brotli-11 pack (<c>cse-fonts-cjk-{sc,tc,jp,kr}.pack.br</c>).
+/// Each pack is streamed directly into Skia's native memory on demand without retaining
+/// managed <c>byte[]</c> copies or touching the Large Object Heap.
 /// </summary>
 public sealed class BundledFontCollection : FontCollectionBase
 {
     public const string SchemePrefix = "fonts:CtrlShiftEsc#";
     public static readonly Uri CollectionKey = new("fonts:CtrlShiftEsc");
 
-    private const string LatinPackResourceName = "CtrlShiftEsc.UI.Assets.Fonts.cse-fonts-latin.pack.br";
-    private const string CjkPackResourceName = "CtrlShiftEsc.UI.Assets.Fonts.cse-fonts-cjk.pack.br";
+    private const string ResourcePrefix = "CtrlShiftEsc.UI.Assets.Fonts.";
+    internal const string LatinPackFileName = "cse-fonts-latin.pack.br";
+    internal const string CjkScPackFileName = "cse-fonts-cjk-sc.pack.br";
+    internal const string CjkTcPackFileName = "cse-fonts-cjk-tc.pack.br";
+    internal const string CjkJpPackFileName = "cse-fonts-cjk-jp.pack.br";
+    internal const string CjkKrPackFileName = "cse-fonts-cjk-kr.pack.br";
+
     private static readonly ReadOnlyMemory<byte> PackMagic = "CSEF"u8.ToArray();
 
-    // Process-wide decompressed byte cache (shared across FontManager lifetimes / headless tests).
-    private static readonly Lock PackLock = new();
-    private static Dictionary<string, byte[]>? _latinEntries;
-    private static Dictionary<string, byte[]>? _cjkEntries;
+    // Diagnostics set tracking which embedded packs have been decompressed in this process (for tests).
+    private static readonly ConcurrentDictionary<string, byte> DecompressedPacks = new(StringComparer.OrdinalIgnoreCase);
 
     // Track one BundledFontCollection per FontManager so FontManager.Dispose() never leaves a stale singleton.
     private static readonly Lock RegistrationLock = new();
@@ -51,6 +57,12 @@ public sealed class BundledFontCollection : FontCollectionBase
     public static BundledFontCollection Instance => EnsureRegisteredAndGet();
 
     public override Uri Key => CollectionKey;
+
+    internal static IReadOnlyCollection<string> GetDecompressedPacksSnapshot() =>
+        DecompressedPacks.Keys.ToArray();
+
+    internal static void ResetDecompressedPacksTrackingForTest() =>
+        DecompressedPacks.Clear();
 
     /// <summary>
     /// Idempotently registers a <see cref="BundledFontCollection"/> on <see cref="FontManager.Current"/>.
@@ -123,6 +135,76 @@ public sealed class BundledFontCollection : FontCollectionBase
         _ => null,
     };
 
+    internal static string? ResolvePackFileNameForFamily(string? familyName)
+    {
+        if (string.IsNullOrWhiteSpace(familyName))
+        {
+            return null;
+        }
+
+        if (string.Equals(familyName, "Selawik", StringComparison.OrdinalIgnoreCase))
+        {
+            return LatinPackFileName;
+        }
+
+        if (string.Equals(familyName, "CseUiSC", StringComparison.OrdinalIgnoreCase))
+        {
+            return CjkScPackFileName;
+        }
+
+        if (string.Equals(familyName, "CseUiTC", StringComparison.OrdinalIgnoreCase))
+        {
+            return CjkTcPackFileName;
+        }
+
+        if (string.Equals(familyName, "CseUiJP", StringComparison.OrdinalIgnoreCase))
+        {
+            return CjkJpPackFileName;
+        }
+
+        if (string.Equals(familyName, "CseUiKR", StringComparison.OrdinalIgnoreCase))
+        {
+            return CjkKrPackFileName;
+        }
+
+        return null;
+    }
+
+    internal static string? ResolvePackFileNameForEntry(string? entryName)
+    {
+        if (string.IsNullOrWhiteSpace(entryName))
+        {
+            return null;
+        }
+
+        if (entryName.StartsWith("selawk", StringComparison.OrdinalIgnoreCase))
+        {
+            return LatinPackFileName;
+        }
+
+        if (entryName.StartsWith("CseUiSC-", StringComparison.OrdinalIgnoreCase))
+        {
+            return CjkScPackFileName;
+        }
+
+        if (entryName.StartsWith("CseUiTC-", StringComparison.OrdinalIgnoreCase))
+        {
+            return CjkTcPackFileName;
+        }
+
+        if (entryName.StartsWith("CseUiJP-", StringComparison.OrdinalIgnoreCase))
+        {
+            return CjkJpPackFileName;
+        }
+
+        if (entryName.StartsWith("CseUiKR-", StringComparison.OrdinalIgnoreCase))
+        {
+            return CjkKrPackFileName;
+        }
+
+        return null;
+    }
+
     public override bool TryGetGlyphTypeface(
         string familyName,
         FontStyle style,
@@ -156,47 +238,69 @@ public sealed class BundledFontCollection : FontCollectionBase
     }
 
     /// <summary>
-    /// Returns raw decompressed font bytes for <paramref name="entryName"/> (e.g. <c>selawk.ttf</c>
-    /// or <c>CseUiSC-Regular.otf</c>) from the appropriate lazy Brotli pack.
+    /// Decompresses and returns raw font bytes for <paramref name="entryName"/> (e.g. <c>selawk.ttf</c>
+    /// or <c>CseUiSC-Regular.otf</c>) from its per-region Brotli pack without retaining a global copy.
     /// </summary>
     public byte[]? TryGetRawFontBytes(string entryName) => TryGetRawFontBytesStatic(entryName);
 
     /// <summary>
-    /// Static helper returning raw decompressed font bytes without requiring an active <see cref="FontManager"/>.
+    /// Static helper decompressing raw font bytes for <paramref name="entryName"/> on demand
+    /// without retaining any process-wide managed <c>byte[]</c> cache.
     /// </summary>
     public static byte[]? TryGetRawFontBytesStatic(string entryName)
     {
-        if (string.IsNullOrWhiteSpace(entryName))
+        string? packFile = ResolvePackFileNameForEntry(entryName);
+        if (packFile is null)
         {
             return null;
         }
 
-        if (entryName.StartsWith("selawk", StringComparison.OrdinalIgnoreCase))
+        byte[]? found = null;
+        StreamPackEntries(packFile, (name, entryStream, dataLen) =>
         {
-            Dictionary<string, byte[]> latin = EnsureLatinEntries();
-            return latin.TryGetValue(entryName, out byte[]? bytes) ? bytes : null;
-        }
+            if (!string.Equals(name, entryName, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
 
-        Dictionary<string, byte[]> cjk = EnsureCjkEntries();
-        return cjk.TryGetValue(entryName, out byte[]? cjkBytes) ? cjkBytes : null;
+            byte[] buffer = new byte[dataLen];
+            entryStream.ReadExactly(buffer);
+            found = buffer;
+            return false; // Stop immediately once the target face is extracted.
+        });
+
+        return found;
     }
 
     /// <summary>
-    /// Creates an <see cref="SKTypeface"/> directly from the cached decompressed bytes of
-    /// <paramref name="entryName"/> for Skia chart rendering with zero duplicate disk assets.
+    /// Creates an <see cref="SKTypeface"/> by streaming directly from the per-region Brotli pack
+    /// into Skia's native memory with zero managed LOH allocation and zero retained managed copies.
     /// </summary>
     public SKTypeface? TryCreateSkTypeface(string entryName) => TryCreateSkTypefaceStatic(entryName);
 
     public static SKTypeface? TryCreateSkTypefaceStatic(string entryName)
     {
-        byte[]? bytes = TryGetRawFontBytesStatic(entryName);
-        if (bytes is null || bytes.Length == 0)
+        string? packFile = ResolvePackFileNameForEntry(entryName);
+        if (packFile is null)
         {
             return null;
         }
 
-        using var data = SKData.CreateCopy(bytes);
-        return SKTypeface.FromData(data);
+        SKTypeface? typeface = null;
+        StreamPackEntries(packFile, (name, entryStream, _) =>
+        {
+            if (!string.Equals(name, entryName, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            // SKTypeface.FromStream copies from the non-seekable BoundedReadStream into native
+            // SkMemoryStream in 80 KB SOH chunks and immediately releases the managed wrapper.
+            typeface = SKTypeface.FromStream(entryStream);
+            return false;
+        });
+
+        return typeface;
     }
 
     /// <summary>
@@ -235,19 +339,32 @@ public sealed class BundledFontCollection : FontCollectionBase
                 return;
             }
 
-            Dictionary<string, byte[]> entries = EnsureLatinEntries();
-            foreach (byte[] bytes in entries.Values)
+            bool loadedAny = false;
+            StreamPackEntries(LatinPackFileName, (_, entryStream, _) =>
             {
-                using var ms = new MemoryStream(bytes, writable: false);
-                TryAddGlyphTypeface(ms, out _);
-            }
+                if (TryAddGlyphTypeface(entryStream, out _))
+                {
+                    loadedAny = true;
+                }
 
-            _latinFacesRegistered = true;
+                return true;
+            });
+
+            if (loadedAny)
+            {
+                _latinFacesRegistered = true;
+            }
         }
     }
 
     private void EnsureCjkFamilyRegistered(string familyName)
     {
+        string? packFile = ResolvePackFileNameForFamily(familyName);
+        if (packFile is null)
+        {
+            return;
+        }
+
         lock (_instanceLock)
         {
             if (_registeredCjkFamilies.Contains(familyName))
@@ -255,20 +372,18 @@ public sealed class BundledFontCollection : FontCollectionBase
                 return;
             }
 
-            Dictionary<string, byte[]> entries = EnsureCjkEntries();
             string prefix = familyName + "-";
             bool loadedAny = false;
-            foreach (KeyValuePair<string, byte[]> kv in entries)
+            StreamPackEntries(packFile, (entryName, entryStream, _) =>
             {
-                if (kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                if (entryName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                    TryAddGlyphTypeface(entryStream, out GlyphTypeface? _))
                 {
-                    using var ms = new MemoryStream(kv.Value, writable: false);
-                    if (TryAddGlyphTypeface(ms, out _))
-                    {
-                        loadedAny = true;
-                    }
+                    loadedAny = true;
                 }
-            }
+
+                return true;
+            });
 
             if (loadedAny)
             {
@@ -277,112 +392,178 @@ public sealed class BundledFontCollection : FontCollectionBase
         }
     }
 
-    private static Dictionary<string, byte[]> EnsureLatinEntries()
+    /// <summary>
+    /// Streams entries sequentially from a CSEF v1 Brotli-compressed embedded resource without
+    /// buffering the entire decompressed pack in memory. Returning <see langword="false"/> from
+    /// <paramref name="onEntry"/> stops decompression immediately.
+    /// </summary>
+    private static void StreamPackEntries(string packFileName, Func<string, Stream, int, bool> onEntry)
     {
-        if (_latinEntries is { Count: > 0 } cached)
-        {
-            return cached;
-        }
-
-        lock (PackLock)
-        {
-            if (_latinEntries is { Count: > 0 } existing)
-            {
-                return existing;
-            }
-
-            Dictionary<string, byte[]> loaded = LoadPack(LatinPackResourceName);
-            if (loaded.Count > 0)
-            {
-                _latinEntries = loaded;
-            }
-
-            return loaded;
-        }
-    }
-
-    private static Dictionary<string, byte[]> EnsureCjkEntries()
-    {
-        if (_cjkEntries is { Count: > 0 } cached)
-        {
-            return cached;
-        }
-
-        lock (PackLock)
-        {
-            if (_cjkEntries is { Count: > 0 } existing)
-            {
-                return existing;
-            }
-
-            Dictionary<string, byte[]> loaded = LoadPack(CjkPackResourceName);
-            if (loaded.Count > 0)
-            {
-                _cjkEntries = loaded;
-            }
-
-            return loaded;
-        }
-    }
-
-    private static Dictionary<string, byte[]> LoadPack(string resourceName)
-    {
-        var result = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        string resourceName = ResourcePrefix + packFileName;
         try
         {
             using Stream? compressed = typeof(BundledFontCollection).Assembly.GetManifestResourceStream(resourceName);
             if (compressed is null)
             {
-                return result;
+                return;
             }
+
+            DecompressedPacks.TryAdd(packFileName, 0);
 
             using var brotli = new BrotliStream(compressed, CompressionMode.Decompress);
-            using var decompressed = new MemoryStream();
-            brotli.CopyTo(decompressed);
 
-            ReadOnlySpan<byte> buf = decompressed.GetBuffer().AsSpan(0, (int)decompressed.Length);
-            if (buf.Length < 12 || !buf[..4].SequenceEqual(PackMagic.Span))
+            Span<byte> header = stackalloc byte[12];
+            if (!TryReadExact(brotli, header) || !header[..4].SequenceEqual(PackMagic.Span))
             {
-                return result;
+                return;
             }
 
-            uint version = BinaryPrimitives.ReadUInt32LittleEndian(buf.Slice(4, 4));
+            uint version = BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(4, 4));
             if (version != 1)
             {
-                return result;
+                return;
             }
 
-            uint count = BinaryPrimitives.ReadUInt32LittleEndian(buf.Slice(8, 4));
-            int offset = 12;
+            uint count = BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(8, 4));
+            Span<byte> entryHeader = stackalloc byte[6];
+
             for (uint i = 0; i < count; i++)
             {
-                if (offset + 6 > buf.Length)
+                if (!TryReadExact(brotli, entryHeader))
                 {
                     break;
                 }
 
-                ushort nameLen = BinaryPrimitives.ReadUInt16LittleEndian(buf.Slice(offset, 2));
-                uint dataLen = BinaryPrimitives.ReadUInt32LittleEndian(buf.Slice(offset + 2, 4));
-                offset += 6;
-
-                if (offset + nameLen + dataLen > buf.Length)
+                ushort nameLen = BinaryPrimitives.ReadUInt16LittleEndian(entryHeader[..2]);
+                uint dataLenU32 = BinaryPrimitives.ReadUInt32LittleEndian(entryHeader.Slice(2, 4));
+                if (dataLenU32 > int.MaxValue)
                 {
                     break;
                 }
 
-                string name = Encoding.UTF8.GetString(buf.Slice(offset, nameLen));
-                offset += nameLen;
+                int dataLen = (int)dataLenU32;
+                byte[] rentedName = ArrayPool<byte>.Shared.Rent(nameLen);
+                string entryName;
+                try
+                {
+                    Span<byte> nameSpan = rentedName.AsSpan(0, nameLen);
+                    if (!TryReadExact(brotli, nameSpan))
+                    {
+                        break;
+                    }
 
-                byte[] payload = buf.Slice(offset, (int)dataLen).ToArray();
-                offset += (int)dataLen;
-                result[name] = payload;
+                    entryName = Encoding.UTF8.GetString(nameSpan);
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(rentedName);
+                }
+
+                using var bounded = new BoundedReadStream(brotli, dataLen);
+                bool shouldContinue = onEntry(entryName, bounded, dataLen);
+                if (!shouldContinue)
+                {
+                    break;
+                }
+
+                // If the consumer skipped or only partially read this entry, advance to the next header.
+                if (!bounded.DrainRemaining())
+                {
+                    break;
+                }
             }
         }
         catch (Exception)
         {
-            // Fall back gracefully if AssetLoader is unavailable in isolated unit tests.
+            // Fall back gracefully if embedded resources or Skia native libraries are unavailable.
+        }
+    }
+
+    private static bool TryReadExact(Stream stream, Span<byte> destination)
+    {
+        int totalRead = 0;
+        while (totalRead < destination.Length)
+        {
+            int n = stream.Read(destination[totalRead..]);
+            if (n <= 0)
+            {
+                return false;
+            }
+
+            totalRead += n;
         }
 
-        return result;
+        return true;
+    }
+
+    /// <summary>
+    /// Non-seekable read-only window over an underlying sequential <see cref="Stream"/> that exposes
+    /// exactly <c>length</c> bytes without buffering or closing the inner stream.
+    /// </summary>
+    private sealed class BoundedReadStream(Stream inner, int length) : Stream
+    {
+        private readonly Stream _inner = inner;
+        private int _remaining = length;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            if (_remaining <= 0 || buffer.IsEmpty)
+            {
+                return 0;
+            }
+
+            int toRead = Math.Min(buffer.Length, _remaining);
+            int read = _inner.Read(buffer[..toRead]);
+            _remaining -= read;
+            return read;
+        }
+
+        public bool DrainRemaining()
+        {
+            if (_remaining <= 0)
+            {
+                return true;
+            }
+
+            byte[] scratch = ArrayPool<byte>.Shared.Rent(Math.Min(_remaining, 16 * 1024));
+            try
+            {
+                while (_remaining > 0)
+                {
+                    int toRead = Math.Min(scratch.Length, _remaining);
+                    int read = _inner.Read(scratch, 0, toRead);
+                    if (read <= 0)
+                    {
+                        return false;
+                    }
+
+                    _remaining -= read;
+                }
+
+                return true;
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(scratch);
+            }
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

@@ -12,8 +12,9 @@
          and OS reduced-motion mode).
        ========================================================================= -->
 
-  <!-- Persistent NavigationView Rail expand/collapse width (48 <-> 240 DIP, 120ms; snapped across Minimal 0px boundary via .nav-rail-snap) -->
-  <Style Selector="Window.motion-enabled Border.nav-rail-persistent:not(.nav-rail-snap)">
+  <!-- Persistent NavigationView Rail expand/collapse width (48 <-> 240 DIP, 120ms; snapped across Minimal 0px boundary via .nav-rail-snap;
+       #PersistentNavRailBorder name guard prevents matching every Border across all tables) -->
+  <Style Selector="Window.motion-enabled Border#PersistentNavRailBorder.nav-rail-persistent:not(.nav-rail-snap)">
     <Setter Property="Transitions">
       <Transitions>
         <DoubleTransition Property="Width" Duration="0:0:0.12" Easing="0.1,0.9,0.2,1.0" />

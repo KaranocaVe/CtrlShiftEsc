@@ -11,7 +11,7 @@ namespace CtrlShiftEsc.UI.Helpers;
 /// XAML design mode, or OS accessibility "Reduce motion" settings so layout and visual state
 /// snap deterministically on the first frame.
 /// </summary>
-public static class MotionPolicy
+public static partial class MotionPolicy
 {
     private static readonly Lazy<bool> CachedOsReducedMotion = new(QueryOsReducedMotion);
 
@@ -71,32 +71,32 @@ public static class MotionPolicy
     private const uint SpiGetClientAreaAnimation = 0x1042;
     private const uint KfCFStringEncodingUtf8 = 0x08000100;
 
-    [DllImport("user32.dll", SetLastError = true)]
+    [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SystemParametersInfoW(
+    private static partial bool SystemParametersInfoW(
         uint uiAction,
         uint uiParam,
-        [MarshalAs(UnmanagedType.Bool)] out bool pvParam,
+        out int pvParam,
         uint fWinIni);
 
-    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
-    private static extern nint CFStringCreateWithCString(nint alloc, string cStr, uint encoding);
+    [LibraryImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint CFStringCreateWithCString(nint alloc, string cStr, uint encoding);
 
-    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
-    private static extern nint CFPreferencesCopyAppValue(nint key, nint applicationId);
+    [LibraryImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static partial nint CFPreferencesCopyAppValue(nint key, nint applicationId);
 
-    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    [LibraryImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
     [return: MarshalAs(UnmanagedType.U1)]
-    private static extern bool CFBooleanGetValue(nint boolean);
+    private static partial bool CFBooleanGetValue(nint boolean);
 
-    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
-    private static extern nint CFBooleanGetTypeID();
+    [LibraryImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static partial nint CFBooleanGetTypeID();
 
-    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
-    private static extern nint CFGetTypeID(nint cf);
+    [LibraryImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static partial nint CFGetTypeID(nint cf);
 
-    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
-    private static extern void CFRelease(nint cf);
+    [LibraryImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static partial void CFRelease(nint cf);
 
     private static bool QueryOsReducedMotion()
     {
@@ -111,9 +111,9 @@ public static class MotionPolicy
         {
             try
             {
-                if (SystemParametersInfoW(SpiGetClientAreaAnimation, 0, out bool clientAnimEnabled, 0))
+                if (SystemParametersInfoW(SpiGetClientAreaAnimation, 0, out int clientAnimEnabled, 0))
                 {
-                    return !clientAnimEnabled;
+                    return clientAnimEnabled == 0;
                 }
             }
             catch

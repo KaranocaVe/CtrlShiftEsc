@@ -146,12 +146,12 @@ sync-cargo-lock:
 [group('lint')]
 lint: restore-dotnet fmt-check clippy-host deny audit-dotnet lint-workflows
 
-# Install Linux build and Avalonia runtime system libraries (Debian/Ubuntu)
+# Install Linux build, NativeAOT linker, and Avalonia runtime system libraries (Debian/Ubuntu)
 [group('setup')]
 [linux]
 install-linux-deps:
     sudo apt-get update -qq
-    sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libdbus-1-dev libx11-6 libice6 libsm6 libfontconfig1 libfreetype6
+    sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libdbus-1-dev clang lld zlib1g-dev libx11-6 libice6 libsm6 libfontconfig1 libfreetype6
 
 # Build release Rust FFI library and cse-cli for a target triple
 [group('build')]
@@ -385,17 +385,17 @@ verify-version tag:
     fi
     echo "Version metadata verified cleanly for ${TAG}."
 
-# Publish self-contained, trimmed, ReadyToRun .NET desktop app for a Unix target RID
+# Publish self-contained .NET 10 NativeAOT desktop binary for a Unix target RID
 [group('release')]
 [unix]
 publish version rid=default_rid out_dir="":
-    {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} --self-contained true -p:PublishSingleFile=false -p:PublishReadyToRun=true -p:PublishTrimmed=true -p:TrimMode=partial -p:Version={{ version }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
+    {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} -p:PublishAot=true -p:StripSymbols=true -p:CopyOutputSymbolsToPublishDirectory=false -p:InvariantGlobalization=false -p:Version={{ version }} {{ if os() == "linux" { "-p:LinkerFlavor=lld" } else { "" } }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
 
-# Publish single-file, trimmed, ReadyToRun Windows .exe (uncompressed for OS mmap cold-start speed)
+# Publish self-contained .NET 10 NativeAOT desktop binary for a Windows target RID
 [group('release')]
 [windows]
 publish version rid=default_rid out_dir="":
-    {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -p:PublishTrimmed=true -p:TrimMode=partial -p:Version={{ version }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
+    {{ dotnet }} publish src/CtrlShiftEsc.App/CtrlShiftEsc.App.csproj -c {{ config }} -r {{ rid }} -p:PublishAot=true -p:StripSymbols=true -p:CopyOutputSymbolsToPublishDirectory=false -p:InvariantGlobalization=false -p:Version={{ version }} -o "{{ if out_dir == "" { "dist/publish-" + rid } else { out_dir } }}"
 
 # Compile macOS Liquid Glass icon bundle (assets/icons/CtrlShiftEsc.icon) with Xcode actool
 [group('dev')]
@@ -440,18 +440,31 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources" "${OUT_DIR}"
 
     cp -a "${PUBLISH_DIR}/." "${APP_DIR}/Contents/MacOS/"
+    if [ -d "${APP_DIR}/Contents/MacOS/runtimes" ]; then
+      find "${APP_DIR}/Contents/MacOS/runtimes" -type f -name "*.dylib" -exec mv -f {} "${APP_DIR}/Contents/MacOS/" \;
+      rm -rf "${APP_DIR}/Contents/MacOS/runtimes"
+    fi
     if [ -f "${REPO_ROOT}/src/CtrlShiftEsc.App/Assets/CtrlShiftEsc.icns" ]; then
       cp "${REPO_ROOT}/src/CtrlShiftEsc.App/Assets/CtrlShiftEsc.icns" "${APP_DIR}/Contents/Resources/CtrlShiftEsc.icns"
     fi
     if [ -f "${REPO_ROOT}/src/CtrlShiftEsc.App/Assets/Assets.car" ]; then
       cp "${REPO_ROOT}/src/CtrlShiftEsc.App/Assets/Assets.car" "${APP_DIR}/Contents/Resources/Assets.car"
     fi
-    find "${APP_DIR}/Contents/MacOS" -type f -name "*.pdb" -delete
+    find "${APP_DIR}/Contents/MacOS" -type f \( -name "*.pdb" -o -name "*.dbg" \) -delete
+    find "${APP_DIR}/Contents/MacOS" -name "*.dSYM" -exec rm -rf {} +
 
     if [ -f "${APP_DIR}/Contents/MacOS/CtrlShiftEsc.App" ] && [ ! -f "${APP_DIR}/Contents/MacOS/CtrlShiftEsc" ]; then
       mv "${APP_DIR}/Contents/MacOS/CtrlShiftEsc.App" "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
     fi
     chmod +x "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
+
+    for req_lib in libctrlshiftesc_core.dylib libAvaloniaNative.dylib libSkiaSharp.dylib libHarfBuzzSharp.dylib libe_sqlite3.dylib; do
+      if [ ! -f "${APP_DIR}/Contents/MacOS/${req_lib}" ]; then
+        echo "ERROR: Missing required macOS native library '${req_lib}' in ${APP_DIR}/Contents/MacOS" >&2
+        ls -la "${APP_DIR}/Contents/MacOS" >&2
+        exit 1
+      fi
+    done
 
     CF_BUNDLE_VER="${VERSION%%-*}"
 
@@ -514,10 +527,9 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     xattr -cr "${APP_DIR}" 2>/dev/null || true
 
     # Bottom-up signing (never codesign --deep): macOS requires every file in Contents/MacOS/
-    # to be signed before sealing the outer .app bundle; Mach-O binaries get Hardened Runtime
-    # and the main executable + .app get CoreCLR JIT entitlements when Developer ID signed.
+    # to be signed before sealing the outer .app bundle; NativeAOT needs zero JIT entitlements
+    # under Hardened Runtime (--options runtime).
     SIGN_ID="${CODESIGN_IDENTITY:--}"
-    ENTITLEMENTS="${REPO_ROOT}/packaging/macos/entitlements.plist"
     if [ "${SIGN_ID}" = "-" ]; then
       echo "INFO: CODESIGN_IDENTITY not set — applying ad-hoc signature (not notarized for Gatekeeper)."
       while IFS= read -r -d '' f; do
@@ -534,8 +546,8 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
           codesign --force --timestamp --sign "${SIGN_ID}" "$f"
         fi
       done < <(find "${APP_DIR}/Contents/MacOS" -type f ! -name "CtrlShiftEsc" -print0)
-      codesign --force --options runtime --entitlements "${ENTITLEMENTS}" --timestamp --sign "${SIGN_ID}" "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
-      codesign --force --options runtime --entitlements "${ENTITLEMENTS}" --timestamp --sign "${SIGN_ID}" "${APP_DIR}"
+      codesign --force --options runtime --timestamp --sign "${SIGN_ID}" "${APP_DIR}/Contents/MacOS/CtrlShiftEsc"
+      codesign --force --options runtime --timestamp --sign "${SIGN_ID}" "${APP_DIR}"
     fi
 
     DMG_STAGE="${STAGE_DIR}/dmg-root"
@@ -599,13 +611,26 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     PKG_DIR="${STAGE}/CtrlShiftEsc-${RID}"
     mkdir -p "${PKG_DIR}"
     cp -a "${PUBLISH_DIR}/." "${PKG_DIR}/"
+    if [ -d "${PKG_DIR}/runtimes" ]; then
+      find "${PKG_DIR}/runtimes" -type f -name "*.so*" -exec mv -f {} "${PKG_DIR}/" \;
+      rm -rf "${PKG_DIR}/runtimes"
+    fi
     find "${PKG_DIR}" -type f \( -name '*.pdb' -o -name '*.dbg' \) -delete
+    find "${PKG_DIR}" -name '*.dSYM' -exec rm -rf {} +
     if [ -f "${PKG_DIR}/CtrlShiftEsc" ] && [ ! -f "${PKG_DIR}/ctrlshiftesc" ]; then
       ln -sf CtrlShiftEsc "${PKG_DIR}/ctrlshiftesc"
     elif [ -f "${PKG_DIR}/CtrlShiftEsc.App" ] && [ ! -f "${PKG_DIR}/ctrlshiftesc" ]; then
       mv "${PKG_DIR}/CtrlShiftEsc.App" "${PKG_DIR}/ctrlshiftesc"
     fi
     chmod +x "${PKG_DIR}/CtrlShiftEsc" "${PKG_DIR}/ctrlshiftesc" 2>/dev/null || true
+
+    for req_lib in libctrlshiftesc_core.so libSkiaSharp.so libHarfBuzzSharp.so libe_sqlite3.so; do
+      if [ ! -f "${PKG_DIR}/${req_lib}" ]; then
+        echo "ERROR: Missing required Linux native library '${req_lib}' in ${PKG_DIR}" >&2
+        ls -la "${PKG_DIR}" >&2
+        exit 1
+      fi
+    done
 
     tar --sort=name --mtime="@${SOURCE_DATE_EPOCH}" --owner=0 --group=0 --numeric-owner \
       -C "${STAGE}" -cf - "CtrlShiftEsc-${RID}" | gzip -n -9 > "${OUT_DIR}/CtrlShiftEsc-${RID}.tar.gz"
@@ -688,7 +713,7 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
     Architecture: ${DEB_ARCH}
     Installed-Size: ${INSTALLED_KB}
     Homepage: https://github.com/KaranocaVe/CtrlShiftEsc
-    Depends: libx11-6, libice6, libsm6, libfontconfig1, libfreetype6, libicu80 | libicu79 | libicu78 | libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66
+    Depends: zlib1g, libx11-6, libice6, libsm6, libfontconfig1, libfreetype6, libicu80 | libicu79 | libicu78 | libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66
     Recommends: libgl1 | libegl1
     Maintainer: CtrlShiftEsc Contributors <noreply@github.com>
     Description: Modern cross-platform desktop task manager
@@ -702,41 +727,76 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
 
     ls -lh "${OUT_DIR}"
 
-# Package Windows release artifact (single standalone self-contained .exe, with optional Authenticode signing)
+# Package Windows release artifact (NativeAOT portable .zip, stripped of PDBs, with optional Authenticode signing)
 [extension('.ps1')]
 [group('release')]
 [windows]
 package version rid=default_rid publish_dir="" out_dir="dist/release":
     #!/usr/bin/env pwsh
     $ErrorActionPreference = "Stop"
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
     $Rid = "{{ rid }}"
-    $PublishDir = "{{ if publish_dir == "" { "dist/publish-" + rid } else { publish_dir } }}"
-    $OutDir = "{{ out_dir }}"
+    $PublishDir = [System.IO.Path]::GetFullPath("{{ if publish_dir == "" { "dist/publish-" + rid } else { publish_dir } }}")
+    $OutDir = [System.IO.Path]::GetFullPath("{{ out_dir }}")
 
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-    $SrcExe = Join-Path $PublishDir "CtrlShiftEsc.exe"
-    if (-not (Test-Path $SrcExe)) {
-        throw "Expected single-file binary not found at $SrcExe"
-    }
-    $OutExe = Join-Path $OutDir "CtrlShiftEsc-$Rid.exe"
-    Copy-Item -Path $SrcExe -Destination $OutExe -Force
+    $StageRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("cse-pkg-" + [System.Guid]::NewGuid().ToString("N"))
+    $PkgDir = Join-Path $StageRoot "CtrlShiftEsc-$Rid"
+    try {
+        New-Item -ItemType Directory -Force -Path $PkgDir | Out-Null
+        Copy-Item -Path (Join-Path $PublishDir "*") -Destination $PkgDir -Recurse -Force
 
-    if ($env:WINDOWS_SIGN_PFX_PATH -and (Test-Path $env:WINDOWS_SIGN_PFX_PATH)) {
-        $SignTool = Get-Command signtool.exe -ErrorAction SilentlyContinue
-        if (-not $SignTool) {
-            $SignTool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+        # Flatten runtimes/<rid>/native/*.dll into package root so layout is 100% flat
+        $RuntimesDir = Join-Path $PkgDir "runtimes"
+        if (Test-Path $RuntimesDir) {
+            Get-ChildItem -Path $RuntimesDir -Recurse -File -Filter "*.dll" | ForEach-Object {
+                Move-Item -Path $_.FullName -Destination (Join-Path $PkgDir $_.Name) -Force
+            }
+            Remove-Item -Path $RuntimesDir -Recurse -Force
         }
-        if (-not $SignTool) { throw "WINDOWS_SIGN_PFX_PATH set, but signtool.exe not found." }
-        $TsUrl = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { "http://timestamp.digicert.com" }
-        $ArgsList = @("sign", "/fd", "SHA256", "/tr", $TsUrl, "/td", "SHA256", "/f", $env:WINDOWS_SIGN_PFX_PATH)
-        if ($env:WINDOWS_SIGN_PFX_PASSWORD) { $ArgsList += @("/p", $env:WINDOWS_SIGN_PFX_PASSWORD) }
-        $ArgsList += $OutExe
-        & $SignTool.FullName @ArgsList
-        if ($LASTEXITCODE -ne 0) { throw "signtool.exe failed with exit code $LASTEXITCODE" }
-    }
 
-    Write-Host "Built Windows single-file binary: $OutExe"
-    Get-Item $OutExe | Format-Table Name, Length
+        # Strip all debug symbols (~100 MB libSkiaSharp.pdb + libHarfBuzzSharp.pdb + managed PDBs)
+        Get-ChildItem -Path $PkgDir -Recurse -File | Where-Object { $_.Extension -in @(".pdb", ".dbg", ".xml") } | Remove-Item -Force
+
+        foreach ($req in @("CtrlShiftEsc.exe", "ctrlshiftesc_core.dll", "libSkiaSharp.dll", "libHarfBuzzSharp.dll", "av_libglesv2.dll", "e_sqlite3.dll")) {
+            if (-not (Test-Path (Join-Path $PkgDir $req))) {
+                Get-ChildItem -Path $PkgDir | Format-Table Name, Length
+                throw "Missing required Windows NativeAOT payload file '$req' in $PkgDir"
+            }
+        }
+
+        $ExePath = Join-Path $PkgDir "CtrlShiftEsc.exe"
+        $CoreDllPath = Join-Path $PkgDir "ctrlshiftesc_core.dll"
+        if ($env:WINDOWS_SIGN_PFX_PATH -and (Test-Path $env:WINDOWS_SIGN_PFX_PATH)) {
+            $SignTool = Get-Command signtool.exe -ErrorAction SilentlyContinue
+            if (-not $SignTool) {
+                $SignTool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+            }
+            if (-not $SignTool) { throw "WINDOWS_SIGN_PFX_PATH set, but signtool.exe not found." }
+            $TsUrl = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { "http://timestamp.digicert.com" }
+            foreach ($targetBin in @($ExePath, $CoreDllPath)) {
+                $ArgsList = @("sign", "/fd", "SHA256", "/tr", $TsUrl, "/td", "SHA256", "/f", $env:WINDOWS_SIGN_PFX_PATH)
+                if ($env:WINDOWS_SIGN_PFX_PASSWORD) { $ArgsList += @("/p", $env:WINDOWS_SIGN_PFX_PASSWORD) }
+                $ArgsList += $targetBin
+                & $SignTool.FullName @ArgsList
+                if ($LASTEXITCODE -ne 0) { throw "signtool.exe failed for $targetBin with exit code $LASTEXITCODE" }
+            }
+        }
+
+        $OutZip = Join-Path $OutDir "CtrlShiftEsc-$Rid.zip"
+        if (Test-Path $OutZip) { Remove-Item -Force $OutZip }
+        [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            $PkgDir,
+            $OutZip,
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $true)
+
+        Write-Host "Built Windows NativeAOT portable archive: $OutZip"
+        Get-ChildItem -Path $PkgDir | Format-Table Name, Length
+        Get-Item $OutZip | Format-Table Name, Length
+    } finally {
+        if (Test-Path $StageRoot) { Remove-Item -Recurse -Force $StageRoot }
+    }
 
 # Update Homebrew Tap cask (KaranocaVe/homebrew-tap) with SHA-256, syntax, and live URL validation
 [group('release')]
@@ -970,18 +1030,18 @@ verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify
     out_dir, rid, artifact, size_bytes, sha_ok, app_exit, new_crashes = sys.argv[1:]
     app_exit, new_crashes = int(app_exit), int(new_crashes)
     size_mb = round(int(size_bytes) / (1024 * 1024), 1)
-    size_ok = size_mb <= 90.0
+    size_ok = size_mb <= 60.0
     meta = {
         "rid": rid,
         "artifact": artifact,
         "packageSizeMb": size_mb,
         "checksumStatus": sha_ok,
-        "installerCheck": "dmg-verify + codesign-strict + assets-car",
+        "installerCheck": "nativeaot-dmg + codesign-strict + assets-car",
         "exitCode": app_exit if (new_crashes == 0 and size_ok) else (app_exit or 1),
         "crashReports": new_crashes,
     }
     if not size_ok:
-        meta["installerError"] = f"DMG size {size_mb} MB exceeded 90.0 MB budget"
+        meta["installerError"] = f"DMG size {size_mb} MB exceeded 60.0 MB NativeAOT budget"
     with open(os.path.join(out_dir, "package-meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
     report_path = os.path.join(out_dir, "report.json")
@@ -1107,7 +1167,7 @@ verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify
     deb_exit, tar_exit = int(deb_exit), int(tar_exit)
     tar_mb = round(int(tar_bytes) / (1024 * 1024), 1)
     deb_mb = round(int(deb_bytes) / (1024 * 1024), 1)
-    size_ok = tar_mb <= 90.0 and deb_mb <= 90.0
+    size_ok = tar_mb <= 60.0 and deb_mb <= 60.0
     all_ok = (deb_ok in ("true", "skipped")) and (tar_ok == "true") and size_ok
     meta = {
         "rid": rid,
@@ -1121,7 +1181,7 @@ verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify
     if install_err:
         meta["installerError"] = install_err
     elif not size_ok:
-        meta["installerError"] = f"Package size exceeded 90.0 MB budget (tar.gz={tar_mb} MB, deb={deb_mb} MB)"
+        meta["installerError"] = f"Package size exceeded 60.0 MB NativeAOT budget (tar.gz={tar_mb} MB, deb={deb_mb} MB)"
     with open(os.path.join(out_dir, "package-meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
     report_path = os.path.join(out_dir, "report.json")
@@ -1136,112 +1196,139 @@ verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify
     print(f"Verified {artifact} cleanly (tar={tar_mb} MB, deb={deb_mb} MB, start={rep['coldStartToFirstFrameMs']}ms, ws={rep['workingSetMb']}MB).")
     PYEOF
 
-# End-to-end verification of packaged Windows standalone .exe (checksum, PE arch/metadata/signature, live --self-test)
+# End-to-end verification of packaged Windows NativeAOT portable .zip (checksum, extract, payload/PE arch/metadata/signature, live --self-test)
 [extension('.ps1')]
 [group('release')]
 [windows]
 verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify":
     #!/usr/bin/env pwsh
     $ErrorActionPreference = "Stop"
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
     $Rid = "{{ rid }}"
     $ArtDir = [System.IO.Path]::GetFullPath("{{ artifacts_dir }}")
     $OutDir = [System.IO.Path]::GetFullPath("{{ out_dir }}")
-    $ExeName = "CtrlShiftEsc-$Rid.exe"
-    $ExePath = Join-Path $ArtDir $ExeName
+    $ZipName = "CtrlShiftEsc-$Rid.zip"
+    $ZipPath = Join-Path $ArtDir $ZipName
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-    if (-not (Test-Path $ExePath)) {
-        throw "Missing Windows release artifact: $ExePath"
+    if (-not (Test-Path $ZipPath)) {
+        throw "Missing Windows release artifact: $ZipPath"
     }
 
     $ShaStatus = "skipped"
     $SumsPath = Join-Path $ArtDir "SHA256SUMS.txt"
     if (Test-Path $SumsPath) {
-        $Line = Get-Content $SumsPath | Where-Object { $_ -match "\s+$([regex]::Escape($ExeName))$" } | Select-Object -First 1
-        if (-not $Line) { throw "SHA256SUMS.txt missing entry for $ExeName" }
+        $Line = Get-Content $SumsPath | Where-Object { $_ -match "\s+$([regex]::Escape($ZipName))$" } | Select-Object -First 1
+        if (-not $Line) { throw "SHA256SUMS.txt missing entry for $ZipName" }
         $Expected = ($Line -split '\s+')[0].ToLowerInvariant()
-        $Actual = (Get-FileHash -Algorithm SHA256 -Path $ExePath).Hash.ToLowerInvariant()
+        $Actual = (Get-FileHash -Algorithm SHA256 -Path $ZipPath).Hash.ToLowerInvariant()
         if ($Expected -ne $Actual) {
-            throw "SHA-256 mismatch for $ExeName (expected=$Expected, actual=$Actual)"
+            throw "SHA-256 mismatch for $ZipName (expected=$Expected, actual=$Actual)"
         }
         $ShaStatus = "verified"
     }
 
-    # Verify PE machine architecture (0x8664 = AMD64, 0xAA64 = ARM64)
-    $fs = [System.IO.File]::OpenRead($ExePath)
+    $ZipInfo = Get-Item $ZipPath
+    $SizeMb = [Math]::Round($ZipInfo.Length / 1MB, 1)
+    if ($SizeMb -gt 60.0) {
+        throw "Windows NativeAOT portable archive size $SizeMb MB exceeded 60.0 MB budget"
+    }
+
+    $TmpWork = Join-Path ([System.IO.Path]::GetTempPath()) ("cse-verify-" + [System.Guid]::NewGuid().ToString("N"))
     try {
-        $br = [System.IO.BinaryReader]::new($fs)
-        $fs.Seek(0x3C, [System.IO.SeekOrigin]::Begin) | Out-Null
-        $peOffset = $br.ReadInt32()
-        $fs.Seek($peOffset, [System.IO.SeekOrigin]::Begin) | Out-Null
-        $peSig = $br.ReadUInt32()
-        if ($peSig -ne 0x00004550) { throw "Invalid PE signature in $ExeName" }
-        $machine = $br.ReadUInt16()
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($ZipPath, $TmpWork)
+        $AppDir = Join-Path $TmpWork "CtrlShiftEsc-$Rid"
+        if (-not (Test-Path $AppDir)) {
+            $AppDir = $TmpWork
+        }
+
+        $LeftoverPdbs = @(Get-ChildItem -Path $TmpWork -Recurse -File -Filter "*.pdb")
+        if ($LeftoverPdbs.Count -gt 0) {
+            throw "Unexpected PDB file(s) found inside $ZipName`: $(($LeftoverPdbs | ForEach-Object Name) -join ', ')"
+        }
+
+        foreach ($req in @("CtrlShiftEsc.exe", "ctrlshiftesc_core.dll", "libSkiaSharp.dll", "libHarfBuzzSharp.dll", "av_libglesv2.dll", "e_sqlite3.dll")) {
+            if (-not (Test-Path (Join-Path $AppDir $req))) {
+                throw "Missing required NativeAOT payload file '$req' after extracting $ZipName"
+            }
+        }
+
+        $ExePath = Join-Path $AppDir "CtrlShiftEsc.exe"
+
+        # Verify PE machine architecture (0x8664 = AMD64, 0xAA64 = ARM64)
+        $fs = [System.IO.File]::OpenRead($ExePath)
+        try {
+            $br = [System.IO.BinaryReader]::new($fs)
+            $fs.Seek(0x3C, [System.IO.SeekOrigin]::Begin) | Out-Null
+            $peOffset = $br.ReadInt32()
+            $fs.Seek($peOffset, [System.IO.SeekOrigin]::Begin) | Out-Null
+            $peSig = $br.ReadUInt32()
+            if ($peSig -ne 0x00004550) { throw "Invalid PE signature in CtrlShiftEsc.exe" }
+            $machine = $br.ReadUInt16()
+        } finally {
+            $fs.Dispose()
+        }
+        $ExpectedMachine = if ($Rid -eq "win-arm64") { [uint16]0xAA64 } else { [uint16]0x8664 }
+        if ($machine -ne $ExpectedMachine) {
+            throw ("PE architecture mismatch in CtrlShiftEsc.exe: expected 0x{0:X4}, got 0x{1:X4}" -f $ExpectedMachine, $machine)
+        }
+
+        # Verify PE VersionInfo & Authenticode signature status
+        $FileInfo = Get-Item $ExePath
+        $VerInfo = $FileInfo.VersionInfo
+        if ($VerInfo.ProductName -ne "CtrlShiftEsc") {
+            throw "Unexpected PE ProductName '$($VerInfo.ProductName)' in CtrlShiftEsc.exe (expected 'CtrlShiftEsc')"
+        }
+        $AuthSig = Get-AuthenticodeSignature -FilePath $ExePath
+        $SigStatus = "$($AuthSig.Status)"
+        if ($AuthSig.Status -notin @("Valid", "NotSigned")) {
+            throw "Corrupt/invalid Authenticode signature on CtrlShiftEsc.exe: $($AuthSig.Status) ($($AuthSig.StatusMessage))"
+        }
+
+        Write-Host ("Launching packaged Windows NativeAOT binary: {0} (zip={1} MB, exe={2} MB, PE=0x{3:X4}, v={4}, sig={5})" -f $ExePath, $SizeMb, [Math]::Round($FileInfo.Length / 1MB, 1), $machine, $VerInfo.ProductVersion, $SigStatus)
+
+        $StdoutLog = Join-Path $OutDir "stdout.log"
+        $StderrLog = Join-Path $OutDir "stderr.log"
+        $Proc = Start-Process -FilePath $ExePath -WorkingDirectory $AppDir -ArgumentList @("--self-test", $OutDir) -PassThru -NoNewWindow -RedirectStandardOutput $StdoutLog -RedirectStandardError $StderrLog
+        $null = $Proc.Handle
+        $Finished = $Proc.WaitForExit(90000)
+        $ExitCode = -1
+        if (-not $Finished) {
+            try { $Proc.Kill($true) } catch {}
+            $ExitCode = 124
+            Write-Warning "Packaged Windows binary timed out after 90s during --self-test"
+        } else {
+            $Proc.WaitForExit()
+            $ExitCode = $Proc.ExitCode
+        }
+
+        if (Test-Path $StdoutLog) { Get-Content $StdoutLog | ForEach-Object { Write-Host $_ } }
+        if (Test-Path $StderrLog) { Get-Content $StderrLog | ForEach-Object { Write-Host "[stderr] $_" } }
+
+        $Meta = @{
+            rid = $Rid
+            artifact = $ZipName
+            packageSizeMb = $SizeMb
+            checksumStatus = $ShaStatus
+            authenticodeStatus = $SigStatus
+            productVersion = $VerInfo.ProductVersion
+            installerCheck = ("nativeaot-zip + pe-0x{0:X4} + sig={1}" -f $machine, $SigStatus)
+            exitCode = $ExitCode
+        }
+        $Meta | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $OutDir "package-meta.json")
+
+        $ReportPath = Join-Path $OutDir "report.json"
+        if ($ExitCode -ne 0 -or -not (Test-Path $ReportPath)) {
+            throw "Windows self-test failed (exit=$ExitCode, report_exists=$(Test-Path $ReportPath))"
+        }
+        $Report = Get-Content -Raw $ReportPath | ConvertFrom-Json
+        if (-not $Report.passed) {
+            throw "report.json indicates passed=false: $($Report.errors -join '; ')"
+        }
+        Write-Host "Verified $ZipName cleanly ($SizeMb MB, start=$($Report.coldStartToFirstFrameMs)ms, ws=$($Report.workingSetMb)MB)."
     } finally {
-        $fs.Dispose()
+        if (Test-Path $TmpWork) { Remove-Item -Recurse -Force $TmpWork }
     }
-    $ExpectedMachine = if ($Rid -eq "win-arm64") { [uint16]0xAA64 } else { [uint16]0x8664 }
-    if ($machine -ne $ExpectedMachine) {
-        throw ("PE architecture mismatch in {0}: expected 0x{1:X4}, got 0x{2:X4}" -f $ExeName, $ExpectedMachine, $machine)
-    }
-
-    # Verify PE VersionInfo & Authenticode signature status
-    $FileInfo = Get-Item $ExePath
-    $VerInfo = $FileInfo.VersionInfo
-    if ($VerInfo.ProductName -ne "CtrlShiftEsc") {
-        throw "Unexpected PE ProductName '$($VerInfo.ProductName)' in $ExeName (expected 'CtrlShiftEsc')"
-    }
-    $AuthSig = Get-AuthenticodeSignature -FilePath $ExePath
-    $SigStatus = "$($AuthSig.Status)"
-    if ($AuthSig.Status -notin @("Valid", "NotSigned")) {
-        throw "Corrupt/invalid Authenticode signature on $ExeName`: $($AuthSig.Status) ($($AuthSig.StatusMessage))"
-    }
-
-    $SizeMb = [Math]::Round($FileInfo.Length / 1MB, 1)
-    if ($SizeMb -gt 140.0) {
-        throw "Windows single-file binary size $SizeMb MB exceeded 140.0 MB budget"
-    }
-    Write-Host ("Launching packaged Windows single-file binary: {0} ({1} MB, PE=0x{2:X4}, v={3}, sig={4})" -f $ExePath, $SizeMb, $machine, $VerInfo.ProductVersion, $SigStatus)
-
-    $StdoutLog = Join-Path $OutDir "stdout.log"
-    $StderrLog = Join-Path $OutDir "stderr.log"
-    $Proc = Start-Process -FilePath $ExePath -ArgumentList @("--self-test", $OutDir) -PassThru -NoNewWindow -RedirectStandardOutput $StdoutLog -RedirectStandardError $StderrLog
-    $null = $Proc.Handle
-    $Finished = $Proc.WaitForExit(90000)
-    $ExitCode = -1
-    if (-not $Finished) {
-        try { $Proc.Kill($true) } catch {}
-        $ExitCode = 124
-        Write-Warning "Packaged Windows binary timed out after 90s during --self-test"
-    } else {
-        $Proc.WaitForExit()
-        $ExitCode = $Proc.ExitCode
-    }
-
-    if (Test-Path $StdoutLog) { Get-Content $StdoutLog | ForEach-Object { Write-Host $_ } }
-    if (Test-Path $StderrLog) { Get-Content $StderrLog | ForEach-Object { Write-Host "[stderr] $_" } }
-
-    $Meta = @{
-        rid = $Rid
-        artifact = $ExeName
-        packageSizeMb = $SizeMb
-        checksumStatus = $ShaStatus
-        authenticodeStatus = $SigStatus
-        productVersion = $VerInfo.ProductVersion
-        installerCheck = ("standalone-exe + pe-0x{0:X4} + sig={1}" -f $machine, $SigStatus)
-        exitCode = $ExitCode
-    }
-    $Meta | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $OutDir "package-meta.json")
-
-    $ReportPath = Join-Path $OutDir "report.json"
-    if ($ExitCode -ne 0 -or -not (Test-Path $ReportPath)) {
-        throw "Windows self-test failed (exit=$ExitCode, report_exists=$(Test-Path $ReportPath))"
-    }
-    $Report = Get-Content -Raw $ReportPath | ConvertFrom-Json
-    if (-not $Report.passed) {
-        throw "report.json indicates passed=false: $($Report.errors -join '; ')"
-    }
-    Write-Host "Verified $ExeName cleanly ($SizeMb MB, start=$($Report.coldStartToFirstFrameMs)ms, ws=$($Report.workingSetMb)MB)."
 
 # Aggregate per-platform verification reports into Markdown summary, summary.json (with perf deltas), and visual contact-sheet.png
 [group('release')]

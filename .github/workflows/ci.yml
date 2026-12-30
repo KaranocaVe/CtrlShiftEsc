@@ -190,7 +190,7 @@ jobs:
             rid: win-arm64
             lib_name: ctrlshiftesc_core.dll
             run_tests: true
-            smoke_package: false
+            smoke_package: true
           - name: Linux x64
             os: ubuntu-24.04
             rust_target: x86_64-unknown-linux-gnu
@@ -204,7 +204,7 @@ jobs:
             rid: linux-arm64
             lib_name: libctrlshiftesc_core.so
             run_tests: true
-            smoke_package: false
+            smoke_package: true
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -293,7 +293,7 @@ jobs:
         if: matrix.smoke_package && github.event_name == 'pull_request' && runner.os == 'Linux'
         run: sudo apt-get install -y --no-install-recommends xvfb xauth desktop-file-utils appstream
 
-      - name: PR Smoke Check — Trimmed/R2R Publish, Package & Live --self-test
+      - name: PR Smoke Check — NativeAOT Publish, Package & Live --self-test
         if: matrix.smoke_package && github.event_name == 'pull_request'
         env:
           TARGET_RID: ${{ matrix.rid }}

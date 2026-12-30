@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-arm64.dmg"><img src="https://img.shields.io/badge/macOS_Apple_Silicon-Download_.dmg-0078D4?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS Apple Silicon" /></a>
   <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-x64.dmg"><img src="https://img.shields.io/badge/macOS_Intel-Download_.dmg-555555?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS Intel" /></a>
-  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.exe"><img src="https://img.shields.io/badge/Windows_x64-Single_.exe-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows x64" /></a>
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-Portable_.zip-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows x64" /></a>
   <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-amd64.deb"><img src="https://img.shields.io/badge/Linux_x64-Download_.deb-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Download for Linux x64" /></a>
 </p>
 
@@ -66,7 +66,7 @@ Switches live between **English**, **简体中文**, **繁體中文**, **日本�
 - **All 7 classic pages:** Processes (3-tier grouping, expandable app trees, heatmaps, `Ctrl`-hold pause), Performance (CPU, per-core grid, Memory, Disk, Network, GPU), App history, Startup apps, Users, Details, and Services.
 - **No fabricated numbers:** Missing OS sensors display `—` with a clear tooltip instead of fake zeros.
 - **Blends into your macOS Dock:** Crafted in Apple's **Icon Composer** with Liquid Glass layers (`Assets.car` + squircle `.icns`) — innocent in your Dock until someone clicks it.
-- **Lean, fast, zero bloat:** ReadyToRun AOT startup + partial trimming, single-file `.exe` on Windows, zero telemetry, 100% MIT open source.
+- **NativeAOT, instant startup, minimal RAM:** Compiled ahead-of-time to native machine code (`.NET 10 NativeAOT` + Rust core) across all 6 platforms with zero JIT overhead, zero telemetry, and 100% MIT open source.
 
 ---
 
@@ -84,8 +84,8 @@ brew install --cask karanocave/tap/ctrlshiftesc
 |---|---|---|---|
 | **macOS** | Apple Silicon (`arm64`) | [**Download `CtrlShiftEsc-osx-arm64.dmg`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-arm64.dmg) | `.dmg` *(ad-hoc signed; right-click → Open or `xattr -cr` on first run)* |
 | **macOS** | Intel (`x86_64`) | [**Download `CtrlShiftEsc-osx-x64.dmg`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-x64.dmg) | `.dmg` |
-| **Windows** | x64 (`x86_64`) | [**Download `CtrlShiftEsc-win-x64.exe`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.exe) | Single standalone `.exe` *(no install, no loose DLLs)* |
-| **Windows** | ARM64 (`aarch64`) | [**Download `CtrlShiftEsc-win-arm64.exe`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-arm64.exe) | Single standalone `.exe` |
+| **Windows** | x64 (`x86_64`) | [**Download `CtrlShiftEsc-win-x64.zip`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.zip) | NativeAOT portable `.zip` *(extract & run, zero install)* |
+| **Windows** | ARM64 (`aarch64`) | [**Download `CtrlShiftEsc-win-arm64.zip`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-arm64.zip) | NativeAOT portable `.zip` |
 | **Linux** | x64 (`amd64`) | [**`.deb`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-amd64.deb) · [**`.tar.gz`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-linux-x64.tar.gz) | Debian/Ubuntu package or portable archive |
 | **Linux** | ARM64 (`arm64`) | [**`.deb`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-arm64.deb) · [**`.tar.gz`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-linux-arm64.tar.gz) | Debian/Ubuntu package or portable archive |
 

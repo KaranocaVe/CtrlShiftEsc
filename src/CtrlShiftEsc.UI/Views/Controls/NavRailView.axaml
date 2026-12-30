@@ -6,6 +6,69 @@
              x:DataType="vm:MainWindowViewModel"
              ClipToBounds="True">
 
+  <UserControl.Styles>
+    <Style Selector="Button.nav-item">
+      <Setter Property="Height" Value="36" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Margin" Value="4,2" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="FontFamily" Value="{DynamicResource CseUiFontFamily}" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Button.nav-item:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.nav-item:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.nav-item.selected">
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+
+    <Style Selector="Button.nav-item.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CseSubtleHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.nav-item.selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CseControlHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.nav-item.selected:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CseSubtlePressedBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTextSecondaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.nav-item:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTextDisabledBrush}" />
+    </Style>
+
+    <!-- Keep labels opaque so the 240 <-> 48 NavigationView width clip reveals/hides them smoothly without Frame-0 vanish -->
+    <Style Selector="TextBlock.nav-item-label">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <Style Selector="TextBlock.nav-item-label.hidden">
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
+
   <Grid RowDefinitions="Auto,*,Auto">
 
     <!-- Hamburger Toggle Button at TOP of NavigationView Rail -->

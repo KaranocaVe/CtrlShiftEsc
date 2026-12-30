@@ -71,11 +71,11 @@ jobs:
           - name: Windows x64
             os: windows-latest
             rid: win-x64
-            asset_patterns: CtrlShiftEsc-win-x64.exe
+            asset_patterns: CtrlShiftEsc-win-x64.zip
           - name: Windows ARM64
             os: windows-11-arm
             rid: win-arm64
-            asset_patterns: CtrlShiftEsc-win-arm64.exe
+            asset_patterns: CtrlShiftEsc-win-arm64.zip
           - name: Linux x64
             os: ubuntu-latest
             rid: linux-x64
@@ -122,7 +122,7 @@ jobs:
           gh release download "${RELEASE_TAG}" "${ARGS[@]}"
           ls -lh dist/download
 
-      - name: Verify packaged binary (checksum, install, live telemetry & 9-page screenshots)
+      - name: Verify packaged NativeAOT binary (checksum, install, live telemetry & 10-page screenshots)
         shell: bash
         env:
           TARGET_RID: ${{ matrix.rid }}

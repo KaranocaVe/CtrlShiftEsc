@@ -648,9 +648,9 @@ public sealed class TelemetryChartControl : Control
 
         public readonly SKPathEffect DashEffect = SKPathEffect.CreateDash([1.5f, 1.0f], 0f);
         public readonly SKFont BadgeFontLatin = new(SkiaChartPrimitives.LatinTypeface, 11f) { Subpixel = true };
-        public readonly SKFont BadgeFontCjk = new(SkiaChartPrimitives.CjkTypeface, 11f) { Subpixel = true };
+        public readonly SKFont BadgeFontCjk = new(SkiaChartPrimitives.LatinTypeface, 11f) { Subpixel = true };
         public readonly SKFont ScaleRefFontLatin = new(SkiaChartPrimitives.LatinTypeface, 10.5f) { Subpixel = true };
-        public readonly SKFont ScaleRefFontCjk = new(SkiaChartPrimitives.CjkTypeface, 10.5f) { Subpixel = true };
+        public readonly SKFont ScaleRefFontCjk = new(SkiaChartPrimitives.LatinTypeface, 10.5f) { Subpixel = true };
         private string? _syncedFontLangCode;
 
         public void SyncLocaleFonts(string? langCode)

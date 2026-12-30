@@ -10,10 +10,27 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource CseDialogSurfaceBackgroundBrush}">
 
-  <Border Classes="winui-dialog-shell">
+  <Window.Styles>
+    <Style Selector="Border.subtle-card">
+      <Setter Property="Background" Value="{DynamicResource CseCardSecondaryBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CseCardStrokeBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="12,8" />
+    </Style>
+    <Style Selector=":is(TextBlock).mono">
+      <Setter Property="FontFamily" Value="{DynamicResource CseMonoFontFamily}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="LineHeight" Value="16" />
+      <Setter Property="FontFeatures" Value="+tnum" />
+      <Setter Property="Foreground" Value="{DynamicResource CseTextPrimaryBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <Border Theme="{StaticResource CseDialogShellTheme}" Classes="winui-dialog-shell">
     <Grid RowDefinitions="*,Auto">
       <!-- Top Surface: WinUI 3 ContentDialog Body -->
-      <Border Grid.Row="0" Classes="winui-dialog-body">
+      <Border Grid.Row="0" Theme="{StaticResource CseDialogBodyTheme}">
         <Grid RowDefinitions="Auto,*">
           <StackPanel Grid.Row="0" Spacing="2" Margin="0,0,0,16">
             <TextBlock x:Name="ProcessTitleText"
@@ -24,61 +41,61 @@
                        Foreground="{DynamicResource CseTextPrimaryBrush}"
                        TextTrimming="CharacterEllipsis" />
             <TextBlock x:Name="ProcessSubtitleText"
-                       Classes="caption"
+                       Theme="{StaticResource CseCaptionTextTheme}"
                        TextTrimming="CharacterEllipsis" />
           </StackPanel>
 
-          <ScrollViewer Grid.Row="1">
+          <ScrollViewer Grid.Row="1" TextElement.Foreground="{DynamicResource CseTitleTextForegroundBrush}">
             <StackPanel Spacing="8">
               <Border Classes="subtle-card" Padding="16,10">
                 <Grid ColumnDefinitions="156,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
-                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Col.Pid}" Classes="caption" />
-                  <TextBlock Grid.Row="0" Grid.Column="1" x:Name="PidValue" Classes="metric" />
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Col.Pid}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="0" Grid.Column="1" x:Name="PidValue" Theme="{StaticResource CseMetricTextTheme}" />
 
-                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Col.ParentPid}" Classes="caption" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" x:Name="ParentPidValue" Classes="metric" />
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Col.ParentPid}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" x:Name="ParentPidValue" Theme="{StaticResource CseMetricTextTheme}" />
 
-                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Col.Status}" Classes="caption" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" x:Name="StatusValue" Classes="metric" />
+                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Col.Status}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" x:Name="StatusValue" Theme="{StaticResource CseMetricTextTheme}" />
 
-                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Col.UserName}" Classes="caption" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" x:Name="UserValue" Classes="metric" />
+                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Col.UserName}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" x:Name="UserValue" Theme="{StaticResource CseMetricTextTheme}" />
 
-                  <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Str.Col.Architecture}" Classes="caption" />
-                  <TextBlock Grid.Row="4" Grid.Column="1" x:Name="ArchValue" Classes="metric" />
+                  <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Str.Col.Architecture}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" x:Name="ArchValue" Theme="{StaticResource CseMetricTextTheme}" />
 
-                  <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Str.Col.BasePriority}" Classes="caption" />
-                  <TextBlock Grid.Row="5" Grid.Column="1" x:Name="PriorityValue" Classes="metric" />
+                  <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Str.Col.BasePriority}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="5" Grid.Column="1" x:Name="PriorityValue" Theme="{StaticResource CseMetricTextTheme}" />
 
-                  <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Str.Col.Elevated}" Classes="caption" />
-                  <TextBlock Grid.Row="6" Grid.Column="1" x:Name="ElevatedValue" Classes="metric" />
+                  <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Str.Col.Elevated}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="6" Grid.Column="1" x:Name="ElevatedValue" Theme="{StaticResource CseMetricTextTheme}" />
                 </Grid>
               </Border>
 
               <Border Classes="subtle-card" Padding="16,10">
                 <Grid ColumnDefinitions="156,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
-                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Col.Cpu}" Classes="caption" />
-                  <TextBlock Grid.Row="0" Grid.Column="1" x:Name="CpuValue" Classes="metric" />
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Str.Col.Cpu}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="0" Grid.Column="1" x:Name="CpuValue" Theme="{StaticResource CseMetricTextTheme}" />
 
-                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Col.CpuTime}" Classes="caption" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" x:Name="CpuTimeValue" Classes="metric" />
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Str.Col.CpuTime}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" x:Name="CpuTimeValue" Theme="{StaticResource CseMetricTextTheme}" />
 
-                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Col.WorkingSet}" Classes="caption" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" x:Name="MemoryValue" Classes="metric" />
+                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Str.Col.WorkingSet}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" x:Name="MemoryValue" Theme="{StaticResource CseMetricTextTheme}" />
 
-                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Col.VirtualSize}" Classes="caption" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" x:Name="VirtualValue" Classes="metric" />
+                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Str.Col.VirtualSize}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" x:Name="VirtualValue" Theme="{StaticResource CseMetricTextTheme}" />
 
-                  <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Str.Col.Threads}" Classes="caption" />
-                  <TextBlock Grid.Row="4" Grid.Column="1" x:Name="ThreadsValue" Classes="metric" />
+                  <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Str.Col.Threads}" Theme="{StaticResource CseCaptionTextTheme}" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" x:Name="ThreadsValue" Theme="{StaticResource CseMetricTextTheme}" />
                 </Grid>
               </Border>
 
               <Border Classes="subtle-card" Padding="16,10">
                 <StackPanel Spacing="6">
-                  <TextBlock Text="{DynamicResource Str.Col.BinaryPath}" Classes="caption" />
+                  <TextBlock Text="{DynamicResource Str.Col.BinaryPath}" Theme="{StaticResource CseCaptionTextTheme}" />
                   <SelectableTextBlock x:Name="ExePathValue" Classes="mono" TextWrapping="Wrap" />
-                  <TextBlock Text="{DynamicResource Str.Col.CommandLine}" Classes="caption" Margin="0,6,0,0" />
+                  <TextBlock Text="{DynamicResource Str.Col.CommandLine}" Theme="{StaticResource CseCaptionTextTheme}" Margin="0,6,0,0" />
                   <SelectableTextBlock x:Name="CmdLineValue" Classes="mono" TextWrapping="Wrap" />
                 </StackPanel>
               </Border>
@@ -88,7 +105,7 @@
       </Border>
 
       <!-- Bottom Surface: WinUI 3 Two-Tone ContentDialog Footer -->
-      <Border Grid.Row="1" Classes="winui-dialog-footer">
+      <Border Grid.Row="1" Theme="{StaticResource CseDialogFooterTheme}">
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="8">

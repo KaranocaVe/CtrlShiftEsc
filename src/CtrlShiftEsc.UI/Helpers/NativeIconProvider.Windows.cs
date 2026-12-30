@@ -19,34 +19,30 @@ public static partial class NativeIconProvider
     private const uint SiidApplication = 2;
     private const uint DibRgbColors = 0;
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct ShFileInfoW
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct ShFileInfoW
     {
         public nint hIcon;
         public int iIcon;
         public uint dwAttributes;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
-        public string szDisplayName;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)]
-        public string szTypeName;
+        public fixed char szDisplayName[260];
+        public fixed char szTypeName[80];
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct ShStockIconInfo
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct ShStockIconInfo
     {
         public uint cbSize;
         public nint hIcon;
         public int iSysImageIndex;
         public int iIcon;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
-        public string szPath;
+        public fixed char szPath[260];
     }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct IconInfo
     {
-        [MarshalAs(UnmanagedType.Bool)]
-        public bool fIcon;
+        public int fIcon;
         public int xHotspot;
         public int yHotspot;
         public nint hbmMask;
@@ -81,64 +77,64 @@ public static partial class NativeIconProvider
         public uint biClrImportant;
     }
 
-    [DllImport("ole32.dll")]
-    private static extern int OleInitialize(nint pvReserved);
+    [LibraryImport("ole32.dll")]
+    private static partial int OleInitialize(nint pvReserved);
 
-    [DllImport("ole32.dll")]
-    private static extern void OleUninitialize();
+    [LibraryImport("ole32.dll")]
+    private static partial void OleUninitialize();
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern nint SHGetFileInfoW(
+    [LibraryImport("shell32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static unsafe partial nint SHGetFileInfoW(
         string pszPath,
         uint dwFileAttributes,
         ref ShFileInfoW psfi,
         uint cbFileInfo,
         uint uFlags);
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern int SHGetStockIconInfo(
+    [LibraryImport("shell32.dll")]
+    private static unsafe partial int SHGetStockIconInfo(
         uint siid,
         uint uFlags,
         ref ShStockIconInfo psii);
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint ExtractIconExW(
+    [LibraryImport("shell32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint ExtractIconExW(
         string lpszFile,
         int nIconIndex,
         out nint phiconLarge,
         out nint phiconSmall,
         uint nIcons);
 
-    [DllImport("user32.dll", SetLastError = true)]
+    [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DestroyIcon(nint hIcon);
+    private static partial bool DestroyIcon(nint hIcon);
 
-    [DllImport("user32.dll", SetLastError = true)]
+    [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetIconInfo(nint hIcon, out IconInfo piconinfo);
+    private static partial bool GetIconInfo(nint hIcon, out IconInfo piconinfo);
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern nint GetDC(nint hWnd);
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial nint GetDC(nint hWnd);
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern int ReleaseDC(nint hWnd, nint hDc);
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial int ReleaseDC(nint hWnd, nint hDc);
 
-    [DllImport("gdi32.dll", SetLastError = true)]
-    private static extern int GetObjectW(nint h, int c, out WinBitmap pv);
+    [LibraryImport("gdi32.dll", SetLastError = true)]
+    private static partial int GetObjectW(nint h, int c, out WinBitmap pv);
 
-    [DllImport("gdi32.dll", SetLastError = true)]
-    private static extern int GetDIBits(
+    [LibraryImport("gdi32.dll", SetLastError = true)]
+    private static unsafe partial int GetDIBits(
         nint hdc,
         nint hbm,
         uint start,
         uint cLines,
-        byte[] lpvBits,
+        byte* lpvBits,
         ref BitmapInfoHeader lpbmi,
         uint usage);
 
-    [DllImport("gdi32.dll", SetLastError = true)]
+    [LibraryImport("gdi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DeleteObject(nint ho);
+    private static partial bool DeleteObject(nint ho);
 
     [SupportedOSPlatform("windows")]
     private static void EnsureWindowsStaWorker()
@@ -172,13 +168,13 @@ public static partial class NativeIconProvider
     }
 
     [SupportedOSPlatform("windows")]
-    private static Bitmap? TryExtractWindowsStockApplicationIcon()
+    private static unsafe Bitmap? TryExtractWindowsStockApplicationIcon()
     {
         try
         {
             var info = new ShStockIconInfo
             {
-                cbSize = (uint)Marshal.SizeOf<ShStockIconInfo>(),
+                cbSize = (uint)sizeof(ShStockIconInfo),
             };
             if (SHGetStockIconInfo(SiidApplication, ShgsiIcon | ShgsiLargeIcon, ref info) == 0 && info.hIcon != 0)
             {
@@ -290,19 +286,22 @@ public static partial class NativeIconProvider
         // 3. Fallback to STA SHGetFileInfoW (handles shell associations, .lnk shortcuts & restricted paths).
         if (hIcon == 0)
         {
-            var shfi = new ShFileInfoW();
-            uint cb = (uint)Marshal.SizeOf<ShFileInfoW>();
-            uint primaryFlag = preferSmall ? ShgfiSmallIcon : ShgfiLargeIcon;
-            uint fallbackFlag = preferSmall ? ShgfiLargeIcon : ShgfiSmallIcon;
-            nint res = SHGetFileInfoW(path, 0, ref shfi, cb, ShgfiIcon | primaryFlag);
-            if (res == 0 || shfi.hIcon == 0)
+            unsafe
             {
-                res = SHGetFileInfoW(path, 0, ref shfi, cb, ShgfiIcon | fallbackFlag);
-            }
+                var shfi = new ShFileInfoW();
+                uint cb = (uint)sizeof(ShFileInfoW);
+                uint primaryFlag = preferSmall ? ShgfiSmallIcon : ShgfiLargeIcon;
+                uint fallbackFlag = preferSmall ? ShgfiLargeIcon : ShgfiSmallIcon;
+                nint res = SHGetFileInfoW(path, 0, ref shfi, cb, ShgfiIcon | primaryFlag);
+                if (res == 0 || shfi.hIcon == 0)
+                {
+                    res = SHGetFileInfoW(path, 0, ref shfi, cb, ShgfiIcon | fallbackFlag);
+                }
 
-            if (res != 0 && shfi.hIcon != 0)
-            {
-                hIcon = shfi.hIcon;
+                if (res != 0 && shfi.hIcon != 0)
+                {
+                    hIcon = shfi.hIcon;
+                }
             }
         }
 
@@ -310,7 +309,7 @@ public static partial class NativeIconProvider
     }
 
     [SupportedOSPlatform("windows")]
-    private static Bitmap? ConvertHIconToBitmapAndDestroy(nint hIcon)
+    private static unsafe Bitmap? ConvertHIconToBitmapAndDestroy(nint hIcon)
     {
         nint hbmColor = 0;
         nint hbmMask = 0;
@@ -331,7 +330,7 @@ public static partial class NativeIconProvider
                 return null;
             }
 
-            if (GetObjectW(sourceBm, Marshal.SizeOf<WinBitmap>(), out WinBitmap bmp) == 0 ||
+            if (GetObjectW(sourceBm, sizeof(WinBitmap), out WinBitmap bmp) == 0 ||
                 bmp.bmWidth <= 0 || bmp.bmHeight <= 0 || bmp.bmWidth > 256 || bmp.bmHeight > 256)
             {
                 return null;
@@ -343,7 +342,7 @@ public static partial class NativeIconProvider
 
             var bmi = new BitmapInfoHeader
             {
-                biSize = (uint)Marshal.SizeOf<BitmapInfoHeader>(),
+                biSize = (uint)sizeof(BitmapInfoHeader),
                 biWidth = width,
                 biHeight = -height,
                 biPlanes = 1,
@@ -361,7 +360,13 @@ public static partial class NativeIconProvider
             {
                 var maskPixels = new byte[width * height * 2 * 4];
                 var maskBmi = bmi with { biHeight = -(height * 2) };
-                if (GetDIBits(hdc, hbmMask, 0, (uint)(height * 2), maskPixels, ref maskBmi, DibRgbColors) == 0)
+                int maskLines;
+                fixed (byte* pMask = maskPixels)
+                {
+                    maskLines = GetDIBits(hdc, hbmMask, 0, (uint)(height * 2), pMask, ref maskBmi, DibRgbColors);
+                }
+
+                if (maskLines == 0)
                 {
                     return null;
                 }
@@ -381,7 +386,13 @@ public static partial class NativeIconProvider
                 return CreateAvaloniaBitmapFromBgra(pixels, width, height);
             }
 
-            if (GetDIBits(hdc, hbmColor, 0, (uint)height, pixels, ref bmi, DibRgbColors) == 0)
+            int colorLines;
+            fixed (byte* pPixels = pixels)
+            {
+                colorLines = GetDIBits(hdc, hbmColor, 0, (uint)height, pPixels, ref bmi, DibRgbColors);
+            }
+
+            if (colorLines == 0)
             {
                 return null;
             }
@@ -400,7 +411,13 @@ public static partial class NativeIconProvider
             {
                 var maskPixels = new byte[width * height * 4];
                 var maskBmi = bmi;
-                if (GetDIBits(hdc, hbmMask, 0, (uint)height, maskPixels, ref maskBmi, DibRgbColors) != 0)
+                int alphaMaskLines;
+                fixed (byte* pMask = maskPixels)
+                {
+                    alphaMaskLines = GetDIBits(hdc, hbmMask, 0, (uint)height, pMask, ref maskBmi, DibRgbColors);
+                }
+
+                if (alphaMaskLines != 0)
                 {
                     for (int i = 0; i < pixels.Length; i += 4)
                     {

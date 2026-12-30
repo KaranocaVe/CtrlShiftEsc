@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-arm64.dmg"><img src="https://img.shields.io/badge/macOS_Apple_Silicon-一键下载_.dmg-0078D4?style=for-the-badge&logo=apple&logoColor=white" alt="下载 macOS Apple Silicon 版本" /></a>
   <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-x64.dmg"><img src="https://img.shields.io/badge/macOS_Intel-一键下载_.dmg-555555?style=for-the-badge&logo=apple&logoColor=white" alt="下载 macOS Intel 版本" /></a>
-  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.exe"><img src="https://img.shields.io/badge/Windows_x64-单文件_.exe-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="下载 Windows x64 单文件版" /></a>
+  <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-便携_.zip-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="下载 Windows x64 便携版" /></a>
   <a href="https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-amd64.deb"><img src="https://img.shields.io/badge/Linux_x64-一键下载_.deb-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="下载 Linux x64 DEB 包" /></a>
 </p>
 
@@ -66,7 +66,7 @@
 - **全套 7 个熟悉页面：** 进程（三层分组、应用树折叠、五级热力图、按住 `Ctrl` 瞬时暂停）、性能（CPU / 逻辑核心网格 / 内存 / 磁盘 / 网络 / GPU）、应用历史记录、启动应用、用户、详细信息与服务。
 - **绝不瞎编数据：** 不同系统不支持的指标诚实显示 `—` 并给出原因提示，绝不拿 `0` 糊弄。
 - **macOS 专属 Liquid Glass 伪装图标：** 使用 Apple **Icon Composer** 重制，放在 Dock 里和原生苹果应用毫无违和感，点开直接整活。
-- **快、轻、单文件：** 启用 ReadyToRun 预编译与部分裁剪加速启动，Windows 端直接提供单个独立 `.exe`，零遥测、纯 MIT 开源。
+- **全平台原生 AOT、极速冷启、低内存：** 全平台编译为 `.NET 10 NativeAOT` + Rust 原生机器码，零 JIT 开销、零遥测、纯 MIT 开源。
 
 ---
 
@@ -84,8 +84,8 @@ brew install --cask karanocave/tap/ctrlshiftesc
 |---|---|---|---|
 | **macOS** | Apple Silicon (`arm64`) | [**下载 `CtrlShiftEsc-osx-arm64.dmg`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-arm64.dmg) | 仅提供 `.dmg`（未公证，手动安装首次请右键 → 打开，或执行 `xattr -cr`；用 Homebrew 安装自动处理） |
 | **macOS** | Intel (`x86_64`) | [**下载 `CtrlShiftEsc-osx-x64.dmg`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-osx-x64.dmg) | `.dmg` 镜像 |
-| **Windows** | x64 (`x86_64`) | [**下载 `CtrlShiftEsc-win-x64.exe`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.exe) | 单个独立 `.exe`（免安装、无散落 DLL） |
-| **Windows** | ARM64 (`aarch64`) | [**下载 `CtrlShiftEsc-win-arm64.exe`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-arm64.exe) | 单个独立 `.exe` |
+| **Windows** | x64 (`x86_64`) | [**下载 `CtrlShiftEsc-win-x64.zip`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-x64.zip) | NativeAOT 便携 `.zip`（解压即用，零安装、零 JIT） |
+| **Windows** | ARM64 (`aarch64`) | [**下载 `CtrlShiftEsc-win-arm64.zip`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-win-arm64.zip) | NativeAOT 便携 `.zip` |
 | **Linux** | x64 (`amd64`) | [**`.deb`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-amd64.deb) · [**`.tar.gz`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-linux-x64.tar.gz) | Debian/Ubuntu 安装包或便携压缩包 |
 | **Linux** | ARM64 (`arm64`) | [**`.deb`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/ctrlshiftesc-arm64.deb) · [**`.tar.gz`**](https://github.com/KaranocaVe/CtrlShiftEsc/releases/latest/download/CtrlShiftEsc-linux-arm64.tar.gz) | Debian/Ubuntu 安装包或便携压缩包 |
 

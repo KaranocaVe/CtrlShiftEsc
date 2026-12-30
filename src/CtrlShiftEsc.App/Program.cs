@@ -104,9 +104,9 @@ internal static class Program
             })
             .With(new SkiaOptions
             {
-                // 64 MiB GPU resource cache prevents texture thrashing on 4K/5K HiDPI displays
-                // with multi-core Skia charts and cached native application icons.
-                MaxGpuResourceSizeBytes = 64L * 1024L * 1024L,
+                // 16 MiB GPU resource cache keeps glyph atlases, active chart textures, and visible
+                // icons resident at 4K/5K HiDPI while trimming up to 48 MiB of idle GPU/unified memory.
+                MaxGpuResourceSizeBytes = 16L * 1024L * 1024L,
             });
 
 #if DEBUG

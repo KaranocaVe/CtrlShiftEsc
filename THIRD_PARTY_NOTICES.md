@@ -42,7 +42,7 @@ This file documents the third-party open-source software, fonts, icon assets, an
 | `Avalonia.Themes.Fluent2` | `12.2.2` | `MIT` | https://github.com/AvaloniaUI/Avalonia |
 | `CommunityToolkit.Mvvm` | `8.4.2` | `MIT` | https://github.com/CommunityToolkit/dotnet |
 | `Microsoft.Data.Sqlite` | `11.0.1` | `MIT` | https://github.com/dotnet/efcore |
-| `SQLitePCLRaw.lib.e_sqlite3` | `2.1.14` | `Apache-2.0` *(SQLite: Public Domain)* | https://github.com/ericsink/SQLitePCL.raw |
+| `SQLitePCLRaw` / `SQLite` *(transitive)* | `3.0.5` / `3.53.4` | `Apache-2.0` *(SQLite: Public Domain)* | https://github.com/ericsink/SQLitePCL.raw |
 | `Microsoft.NET.Test.Sdk` *(test only)* | `18.13.0` | `MIT` | https://github.com/microsoft/vstest |
 | `Avalonia.Headless.XUnit` *(test only)* | `12.2.2` | `MIT` | https://github.com/AvaloniaUI/Avalonia |
 | `xunit.v3` *(test only)* | `3.2.2` | `Apache-2.0` | https://github.com/xunit/xunit |
@@ -72,7 +72,7 @@ This file documents the third-party open-source software, fonts, icon assets, an
 
 - **Component:** `notofonts/noto-cjk` (`v2.004`, Noto Sans CJK SC / TC / JP / KR)
 - **Source:** https://github.com/notofonts/noto-cjk
-- **Usage:** Subsetted (GB2312 Level-1 + UI for `zh-CN`, Big5 Level-1 + UI for `zh-TW`, JIS X 0208 Level-1 + Kana + UI for `ja-JP`, KS X 1001 Hangul + UI for `ko-KR`, matching full Regular + Bold weights), renamed per OFL-1.1 Section 3 Reserved Font Name terms to `CseUiSC`, `CseUiTC`, `CseUiJP`, and `CseUiKR`, harmonized to Windows 11 vertical line metrics, and packed with solid Brotli-11 compression in `src/CtrlShiftEsc.UI/Assets/Fonts/cse-fonts-cjk.pack.br` (~3.33 MB) so stock macOS and Linux installs render consistent regional CJK typography without relying on mismatched system fonts.
+- **Usage:** Subsetted (GB2312 Level-1 + UI for `zh-CN`, Big5 Level-1 + UI for `zh-TW`, JIS X 0208 Level-1 + Kana + UI for `ja-JP`, KS X 1001 Hangul + UI for `ko-KR`, matching full Regular + Bold weights), renamed per OFL-1.1 Section 3 Reserved Font Name terms to `CseUiSC`, `CseUiTC`, `CseUiJP`, and `CseUiKR`, harmonized to Windows 11 vertical line metrics, and packed into four per-region Brotli-11 packs (`src/CtrlShiftEsc.UI/Assets/Fonts/cse-fonts-cjk-{sc,tc,jp,kr}.pack.br`) streamed lazily on demand so stock macOS and Linux installs render consistent regional CJK typography without loading unused regional packs or retaining managed font copies.
 - **Copyright:** Copyright 2014–2021 Adobe & Google LLC.
 - **License:** SIL Open Font License 1.1 (`OFL-1.1`).
 

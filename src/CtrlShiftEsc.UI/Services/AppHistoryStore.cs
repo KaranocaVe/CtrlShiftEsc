@@ -20,6 +20,14 @@ public sealed record AppHistoryRecord(
 /// </summary>
 public sealed class AppHistoryStore : IDisposable
 {
+    static AppHistoryStore()
+    {
+        // Statically root SQLitePCLRaw's native provider under .NET NativeAOT (PublishAot=true),
+        // where Microsoft.Data.Sqlite's reflection-based Type.GetType("SQLitePCL.Batteries_V2")
+        // would otherwise be trimmed away at publish time.
+        SQLitePCL.Batteries_V2.Init();
+    }
+
     private sealed class MutableAppHistoryEntry
     {
         public MutableAppHistoryEntry(

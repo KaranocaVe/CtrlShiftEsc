@@ -24,6 +24,7 @@ public partial class MainWindow : Window
 {
     private readonly TranslateTransform _drawerTranslate = new(-MainWindowViewModel.OpenPaneLength, 0.0);
     private readonly FrameAnimator _drawerAnimator = new();
+    private readonly BackgroundMemoryTrimmer _memoryTrimmer = new();
     private readonly Dictionary<NavPage, Control> _mountedPages = new();
     private MainWindowViewModel? _vm;
     private Action? _refreshResizeHandles;
@@ -150,15 +151,30 @@ public partial class MainWindow : Window
                 Hide();
             }
 
-            _vm.SetWindowSuspended(!IsVisible || WindowState == WindowState.Minimized);
+            UpdateWindowSuspensionState();
         }
         else if (change.Property == IsVisibleProperty && _vm is not null)
         {
-            _vm.SetWindowSuspended(!IsVisible || WindowState == WindowState.Minimized);
+            UpdateWindowSuspensionState();
         }
         else if (change.Property == ActualTransparencyLevelProperty)
         {
             ApplyBackdropTransparency();
+        }
+    }
+
+    private void UpdateWindowSuspensionState()
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+
+        bool suspended = !IsVisible || WindowState == WindowState.Minimized;
+        _vm.SetWindowSuspended(suspended);
+        if (Application.Current is not App { IsAutomationRun: true })
+        {
+            _memoryTrimmer.NotifySuspended(suspended);
         }
     }
 
@@ -589,6 +605,7 @@ public partial class MainWindow : Window
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
+        _memoryTrimmer.Dispose();
         _drawerAnimator.Dispose();
         PersistentNavRail?.DisposeAnimator();
         OverlayNavRail?.DisposeAnimator();
@@ -658,6 +675,7 @@ public partial class MainWindow : Window
 
     private void OnWindowActivated(object? sender, EventArgs e)
     {
+        _memoryTrimmer.NotifySuspended(false);
         Classes.Remove("inactive");
         if (_vm is not null)
         {

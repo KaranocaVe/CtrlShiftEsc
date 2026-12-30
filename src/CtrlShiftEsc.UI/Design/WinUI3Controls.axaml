@@ -274,7 +274,7 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Template">
-      <ControlTemplate>
+      <ControlTemplate TargetType="ComboBox">
         <Grid ColumnDefinitions="*,38">
           <Border x:Name="Background"
                   Grid.Column="0"
@@ -1404,33 +1404,7 @@
     <Setter Property="Background" Value="{DynamicResource CseTableScrollBarThumbBrush}" />
   </Style>
 
-  <!-- ===================== 8. WINUI 3 CONTENT DIALOG TWO-TONE SURFACES ===================== -->
-
-  <Style Selector="Border.winui-dialog-shell">
-    <Setter Property="Background" Value="{DynamicResource CseDialogSurfaceBackgroundBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseWindowBorderBrush}" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-
-  <Style Selector="Border.winui-dialog-shell.win11-dialog-chrome">
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
-
-  <Style Selector="Border.winui-dialog-body">
-    <Setter Property="Background" Value="{DynamicResource CseDialogSurfaceBackgroundBrush}" />
-    <Setter Property="Padding" Value="24,22,24,20" />
-  </Style>
-
-  <Style Selector="Border.winui-dialog-footer">
-    <Setter Property="Background" Value="{DynamicResource CseDialogFooterBackgroundBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CseDividerBrush}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="Padding" Value="24,16" />
-  </Style>
-
-  <!-- ===================== 9. INTERACTIVE COLUMN HEADER RESIZER THUMB ===================== -->
+  <!-- ===================== 8. INTERACTIVE COLUMN HEADER RESIZER THUMB ===================== -->
 
   <Style Selector="Thumb.col-resizer">
     <Setter Property="Width" Value="7" />
