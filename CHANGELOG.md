@@ -4,6 +4,19 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.6...v0.14.0) (2026-12-30)
+
+
+### Features
+
+* **ui:** bundle Brotli-compressed OFL fonts for all 8 languages ([e63d054](https://github.com/KaranocaVe/CtrlShiftEsc/commit/e63d0547b3d45bcc768b19cb831406d58012afe5))
+
+
+### Bug Fixes
+
+* **ui:** prefer authentic Windows 11 per-language UI fonts across all OSes ([c5de24f](https://github.com/KaranocaVe/CtrlShiftEsc/commit/c5de24f45e7a7f2267a24caa6c806df431b459c1))
+* **ui:** promote locale-matched CJK/Latin font stacks on macOS and Linux ([a7b4e23](https://github.com/KaranocaVe/CtrlShiftEsc/commit/a7b4e2347dd2b7c085c968a4d24ca60bad2f45c3))
+
 ## [0.13.6](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.13.5...v0.13.6) (2026-12-30)
 
 
