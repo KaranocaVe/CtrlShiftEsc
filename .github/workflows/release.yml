@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.12.2)"
+        description: "Release tag (e.g. v0.16.0)"
         required: true
         type: string
       ref:
@@ -18,7 +18,7 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.12.2)"
+        description: "Release tag (e.g. v0.16.0)"
         required: true
         type: string
       ref:
@@ -135,17 +135,15 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: release-${{ matrix.rid }}
+          name: pkg-${{ matrix.rid }}
           path: dist/release/*
 
-  publish-release:
-    name: Publish GitHub Release & Checksums
+  stage-draft-release:
+    name: Stage Draft Release & Checksums
     needs: [verify-tag, build-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -158,34 +156,30 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
+          pattern: pkg-*
           path: dist/all
           merge-multiple: true
 
       - name: Generate SHA-256 checksums
         run: just checksums dist/all
 
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@v4
-        with:
-          subject-path: "dist/all/*"
-
-      - name: Publish GitHub Release
+      - name: Stage assets into Draft Release (verified before publication)
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.verify-tag.outputs.tag }}
           RELEASE_VERSION: ${{ needs.verify-tag.outputs.version }}
           RELEASE_REF: ${{ needs.verify-tag.outputs.checkout_ref }}
         run: |
-          # If release-please created a Draft release (required for Immutable Releases),
-          # upload all assets into the draft first and then publish atomically.
+          # Keep the release in Draft while all 6 native OS runners verify the exact uploaded
+          # assets. With GitHub Immutable Releases enabled, a Draft can be withdrawn cleanly on
+          # severe failure whereas a published release cannot be deleted or edited.
           IS_DRAFT="$(gh release view "${RELEASE_TAG}" --json isDraft --jq '.isDraft' 2>/dev/null || echo "")"
           if [ "${IS_DRAFT}" = "true" ]; then
-            echo "Uploading release assets to draft release ${RELEASE_TAG}..."
+            echo "Uploading release assets into existing draft release ${RELEASE_TAG}..."
             gh release upload "${RELEASE_TAG}" dist/all/* --clobber
-            gh release edit "${RELEASE_TAG}" \
-              --draft=false \
-              --title "CtrlShiftEsc ${RELEASE_TAG}" \
-              --target "${RELEASE_REF}"
+          elif [ "${IS_DRAFT}" = "false" ]; then
+            echo "ERROR: Release ${RELEASE_TAG} is already published and immutable." >&2
+            exit 1
           else
             awk -v ver="${RELEASE_VERSION}" '
               BEGIN {
@@ -199,19 +193,109 @@ jobs:
             ' CHANGELOG.md > dist/release-notes.md
             if [ -s dist/release-notes.md ]; then
               gh release create "${RELEASE_TAG}" dist/all/* \
+                --draft \
                 --title "CtrlShiftEsc ${RELEASE_TAG}" \
                 --target "${RELEASE_REF}" \
                 --notes-file dist/release-notes.md \
                 --generate-notes
             else
               gh release create "${RELEASE_TAG}" dist/all/* \
+                --draft \
                 --title "CtrlShiftEsc ${RELEASE_TAG}" \
                 --target "${RELEASE_REF}" \
                 --generate-notes
             fi
           fi
 
+      - name: Upload staged release bundle for post-verification attestation
+        uses: actions/upload-artifact@v7
+        with:
+          name: staged-bundle-${{ needs.verify-tag.outputs.tag }}
+          path: dist/all/*
+          retention-days: 1
+
+  verify-release:
+    name: Verify Release Packages (6 Native Platforms)
+    needs: [verify-tag, stage-draft-release]
+    permissions:
+      contents: write
+      issues: write
+    uses: ./.github/workflows/verify-release.yml
+    with:
+      tag: ${{ needs.verify-tag.outputs.tag }}
+      ref: ${{ needs.verify-tag.outputs.checkout_ref }}
+      rollback_on_failure: false
+    secrets: inherit
+
+  finalize-or-rollback:
+    name: Publish Verified Release (or Withdraw on Failure)
+    needs: [verify-tag, stage-draft-release, verify-release]
+    if: ${{ always() && needs.stage-draft-release.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify-tag.outputs.checkout_ref }}
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - name: Download verification report bundle
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: release-verification-report-${{ needs.verify-tag.outputs.tag }}
+          path: dist/verification-bundle
+
+      - name: Download staged release bundle (on pass)
+        if: ${{ needs.verify-release.result == 'success' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: staged-bundle-${{ needs.verify-tag.outputs.tag }}
+          path: dist/all
+
+      - name: Attest build provenance for verified artifacts
+        if: ${{ needs.verify-release.result == 'success' }}
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: "dist/all/*"
+
+      - name: Append verification report & publish GitHub Release
+        if: ${{ needs.verify-release.result == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify-tag.outputs.tag }}
+          RELEASE_REF: ${{ needs.verify-tag.outputs.checkout_ref }}
+        run: |
+          gh release view "${RELEASE_TAG}" --json body --jq '.body' > dist/final-notes.md
+          if [ -f dist/verification-bundle/verification-summary.md ]; then
+            {
+              echo ""
+              echo "---"
+              echo ""
+              echo "<details>"
+              echo "<summary>Automated Multi-Platform Release Verification Report (6/6 Passed)</summary>"
+              echo ""
+              cat dist/verification-bundle/verification-summary.md
+              echo ""
+              echo "</details>"
+            } >> dist/final-notes.md
+          fi
+          gh release edit "${RELEASE_TAG}" \
+            --draft=false \
+            --title "CtrlShiftEsc ${RELEASE_TAG}" \
+            --target "${RELEASE_REF}" \
+            --notes-file dist/final-notes.md
+
       - name: Update Homebrew Tap Cask (when HOMEBREW_TAP_TOKEN is configured)
+        if: ${{ needs.verify-release.result == 'success' }}
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           RELEASE_VERSION: ${{ needs.verify-tag.outputs.version }}
@@ -223,3 +307,14 @@ jobs:
           ARM64_SHA="$(awk '$2 == "CtrlShiftEsc-osx-arm64.dmg" { print $1 }' dist/all/SHA256SUMS.txt)"
           X64_SHA="$(awk '$2 == "CtrlShiftEsc-osx-x64.dmg" { print $1 }' dist/all/SHA256SUMS.txt)"
           just update-tap "${RELEASE_VERSION}" "${ARM64_SHA}" "${X64_SHA}"
+
+      - name: Withdraw unverified release & file rollback alert issue (on failure)
+        if: ${{ needs.verify-release.result != 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify-tag.outputs.tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          just rollback-release "${RELEASE_TAG}" dist/verification-bundle/verification-summary.md "${RUN_URL}"
+          echo "ERROR: Release ${RELEASE_TAG} was automatically withdrawn due to package verification failure." >&2
+          exit 1

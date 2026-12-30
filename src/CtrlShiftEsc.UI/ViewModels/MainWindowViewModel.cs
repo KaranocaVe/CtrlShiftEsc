@@ -210,6 +210,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
     public SettingsViewModel SettingsVm { get; }
 
     public event EventHandler? FirstSnapshotApplied;
+    public bool HasAppliedFirstSnapshot => _firstSnapshotFired;
     public event Action? RequestOpenRunNewTaskDialog;
     public event Action<ProcessInfo>? RequestOpenProcessPropertiesDialog;
     public event Func<ConfirmDialogRequest, Task<ConfirmDialogResult>>? ConfirmDialogHandler;

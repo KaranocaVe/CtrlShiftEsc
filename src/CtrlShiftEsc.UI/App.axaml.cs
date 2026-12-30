@@ -29,7 +29,9 @@ public sealed record AppLaunchOptions(
     string? ScreenshotPath = null,
     int? SmokeExitMs = null,
     double? WindowWidth = null,
-    double? WindowHeight = null);
+    double? WindowHeight = null,
+    string? SelfTestDir = null,
+    string? TempProfileDir = null);
 
 public partial class App : Application
 {
@@ -190,8 +192,11 @@ public partial class App : Application
     public MainWindow? MainWindowInstance { get; private set; }
     public MainWindowViewModel? MainViewModel { get; private set; }
     public bool HasTrayIcon => _trayIcon is not null;
+    public static System.Diagnostics.Stopwatch StartupStopwatch { get; set; } = System.Diagnostics.Stopwatch.StartNew();
+
     public bool IsAutomationRun =>
         !string.IsNullOrWhiteSpace(_launchOptions.ScreenshotPath) ||
+        !string.IsNullOrWhiteSpace(_launchOptions.SelfTestDir) ||
         (_launchOptions.SmokeExitMs is int ms && ms > 0);
 
     public override void Initialize()
@@ -763,7 +768,17 @@ public partial class App : Application
             // saves settings and even when desktop.Shutdown() forces exit.
             desktop.Exit += (_, _) => DisposeServices();
 
-            if (!string.IsNullOrWhiteSpace(_launchOptions.ScreenshotPath))
+            if (!string.IsNullOrWhiteSpace(_launchOptions.SelfTestDir))
+            {
+                ReleaseSelfTestRunner.Start(
+                    desktop,
+                    window,
+                    vm,
+                    _coreClient,
+                    _launchOptions.SelfTestDir,
+                    StartupStopwatch);
+            }
+            else if (!string.IsNullOrWhiteSpace(_launchOptions.ScreenshotPath))
             {
                 ScheduleScreenshotCapture(desktop, window, vm, _launchOptions.ScreenshotPath);
             }

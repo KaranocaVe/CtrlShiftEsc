@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Media;
@@ -12,10 +13,32 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        var startupSw = Stopwatch.StartNew();
+        CtrlShiftEsc.UI.App.StartupStopwatch = startupSw;
+
         AppLaunchOptions options = ParseArgs(args);
-        bool isAutomation = !string.IsNullOrWhiteSpace(options.ScreenshotPath) ||
+        bool isSelfTest = !string.IsNullOrWhiteSpace(options.SelfTestDir);
+        bool isAutomation = isSelfTest ||
+                            !string.IsNullOrWhiteSpace(options.ScreenshotPath) ||
                             (options.SmokeExitMs is int ms && ms > 0) ||
                             !string.IsNullOrWhiteSpace(options.FixturePath);
+
+        string? tempProfileDir = null;
+        if (isSelfTest)
+        {
+            tempProfileDir = Path.Combine(
+                Path.GetTempPath(),
+                $"ctrlshiftesc-selftest-{Guid.NewGuid():N}");
+            options = options with
+            {
+                InitialPage = options.InitialPage ?? "processes",
+                ThemeOverride = options.ThemeOverride ?? "dark",
+                LanguageOverride = options.LanguageOverride ?? "en",
+                WindowWidth = options.WindowWidth ?? 1180,
+                WindowHeight = options.WindowHeight ?? 740,
+                TempProfileDir = tempProfileDir,
+            };
+        }
 
         SingleInstanceGuard? singleInstance = null;
         if (!isAutomation)
@@ -37,8 +60,19 @@ internal static class Program
         CtrlShiftEsc.UI.App.SingleInstanceGuardInstance = singleInstance;
         CtrlShiftEsc.UI.App.BootstrapFactory = _ =>
         {
-            var settings = new SettingsService();
-            var history = new AppHistoryStore();
+            var settings = tempProfileDir is not null
+                ? new SettingsService(Path.Combine(tempProfileDir, "config"))
+                : new SettingsService();
+            if (isSelfTest)
+            {
+                settings.Current.UpdateSpeed = UpdateSpeedOption.Normal;
+                settings.Current.Theme = AppThemeOption.Dark;
+                settings.Current.Language = "en";
+            }
+
+            var history = tempProfileDir is not null
+                ? new AppHistoryStore(Path.Combine(tempProfileDir, "data", "app_history.db"))
+                : new AppHistoryStore();
             ICoreClient client = clientTask.GetAwaiter().GetResult();
             return (client, settings, history, options);
         };
@@ -51,6 +85,7 @@ internal static class Program
         finally
         {
             singleInstance?.Dispose();
+            CtrlShiftEsc.UI.Helpers.ReleaseSelfTestRunner.CleanupTempProfile(tempProfileDir);
         }
     }
 
@@ -122,6 +157,7 @@ internal static class Program
         string? theme = null;
         string? lang = null;
         string? screenshot = null;
+        string? selfTestDir = null;
         int? smokeExitMs = null;
         double? width = null;
         double? height = null;
@@ -157,6 +193,10 @@ internal static class Program
                     screenshot = next;
                     i++;
                     break;
+                case "--self-test" when next is not null:
+                    selfTestDir = next;
+                    i++;
+                    break;
                 case "--smoke-exit-ms" when next is not null && int.TryParse(next, NumberStyles.Integer, CultureInfo.InvariantCulture, out int ms):
                     smokeExitMs = ms;
                     i++;
@@ -181,6 +221,7 @@ internal static class Program
             ScreenshotPath: screenshot,
             SmokeExitMs: smokeExitMs,
             WindowWidth: width,
-            WindowHeight: height);
+            WindowHeight: height,
+            SelfTestDir: selfTestDir);
     }
 }

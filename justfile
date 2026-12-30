@@ -584,6 +584,500 @@ checksums dir="dist/all":
     fi
     cat SHA256SUMS.txt
 
+# End-to-end verification of a packaged macOS release DMG (checksum, mount, codesign, arch, live --self-test)
+[group('release')]
+[macos]
+verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    RID="{{ rid }}"
+    ART_DIR="$(cd "{{ artifacts_dir }}" && pwd)"
+    mkdir -p "{{ out_dir }}"
+    OUT_DIR="$(cd "{{ out_dir }}" && pwd)"
+    DMG="${ART_DIR}/CtrlShiftEsc-${RID}.dmg"
+
+    if [ ! -f "${DMG}" ]; then
+      echo "ERROR: Missing macOS DMG artifact: ${DMG}" >&2
+      exit 1
+    fi
+
+    SHA_OK="skipped"
+    if [ -f "${ART_DIR}/SHA256SUMS.txt" ]; then
+      EXPECTED_SHA="$(awk -v f="CtrlShiftEsc-${RID}.dmg" '$2 == f { print $1 }' "${ART_DIR}/SHA256SUMS.txt")"
+      ACTUAL_SHA="$(shasum -a 256 "${DMG}" | awk '{ print $1 }')"
+      if [ -z "${EXPECTED_SHA}" ] || [ "${EXPECTED_SHA}" != "${ACTUAL_SHA}" ]; then
+        echo "ERROR: SHA-256 mismatch for ${DMG} (expected=${EXPECTED_SHA}, actual=${ACTUAL_SHA})" >&2
+        exit 1
+      fi
+      SHA_OK="verified"
+    fi
+
+    TMP_WORK="$(mktemp -d)"
+    MNT_DIR="${TMP_WORK}/mnt"
+    mkdir -p "${MNT_DIR}"
+    cleanup() {
+      hdiutil detach "${MNT_DIR}" -force >/dev/null 2>&1 || true
+      rm -rf "${TMP_WORK}"
+    }
+    trap cleanup EXIT
+
+    hdiutil attach "${DMG}" -noverify -noautoopen -nobrowse -readonly -mountpoint "${MNT_DIR}"
+    if [ ! -d "${MNT_DIR}/CtrlShiftEsc.app" ] || [ ! -L "${MNT_DIR}/Applications" ]; then
+      echo "ERROR: DMG layout invalid (expected CtrlShiftEsc.app and Applications symlink)" >&2
+      ls -la "${MNT_DIR}" >&2
+      exit 1
+    fi
+
+    cp -a "${MNT_DIR}/CtrlShiftEsc.app" "${TMP_WORK}/CtrlShiftEsc.app"
+    hdiutil detach "${MNT_DIR}" >/dev/null 2>&1 || hdiutil detach "${MNT_DIR}" -force >/dev/null 2>&1 || true
+
+    APP_BUNDLE="${TMP_WORK}/CtrlShiftEsc.app"
+    APP_BIN="${APP_BUNDLE}/Contents/MacOS/CtrlShiftEsc"
+    test -f "${APP_BUNDLE}/Contents/Resources/CtrlShiftEsc.icns"
+    test -f "${APP_BUNDLE}/Contents/Resources/Assets.car"
+    codesign --verify --deep --strict --verbose=1 "${APP_BUNDLE}"
+
+    FILE_INFO="$(file "${APP_BIN}")"
+    echo "Binary info: ${FILE_INFO}"
+    EXPECTED_ARCH="$( [ "${RID}" = "osx-arm64" ] && echo "arm64" || echo "x86_64" )"
+    if ! echo "${FILE_INFO}" | grep -q "${EXPECTED_ARCH}"; then
+      echo "ERROR: Expected architecture '${EXPECTED_ARCH}' in ${APP_BIN}, got: ${FILE_INFO}" >&2
+      exit 1
+    fi
+
+    CRASH_DIR="${HOME}/Library/Logs/DiagnosticReports"
+    BEFORE_CRASHES="$(find "${CRASH_DIR}" -maxdepth 1 -name 'CtrlShiftEsc*' 2>/dev/null | wc -l | tr -d ' ')"
+
+    # Run packaged binary with hard 90s watchdog timeout
+    "${APP_BIN}" --self-test "${OUT_DIR}" &
+    APP_PID=$!
+    (
+      sleep 90
+      if kill -0 "${APP_PID}" 2>/dev/null; then
+        echo "ERROR: Packaged app timed out after 90s during --self-test" >&2
+        kill -9 "${APP_PID}" 2>/dev/null || true
+      fi
+    ) &
+    WATCHDOG_PID=$!
+    set +e
+    wait "${APP_PID}"
+    APP_EXIT=$?
+    set -e
+    kill "${WATCHDOG_PID}" 2>/dev/null || true
+    wait "${WATCHDOG_PID}" 2>/dev/null || true
+
+    AFTER_CRASHES="$(find "${CRASH_DIR}" -maxdepth 1 -name 'CtrlShiftEsc*' 2>/dev/null | wc -l | tr -d ' ')"
+    NEW_CRASHES=$((AFTER_CRASHES - BEFORE_CRASHES))
+    if [ "${NEW_CRASHES}" -gt 0 ]; then
+      echo "ERROR: ${NEW_CRASHES} macOS crash report(s) generated in ${CRASH_DIR}!" >&2
+      find "${CRASH_DIR}" -maxdepth 1 -name 'CtrlShiftEsc*' -ls >&2 || true
+    fi
+
+    SIZE_BYTES="$(stat -f%z "${DMG}")"
+    python3 - "${OUT_DIR}" "${RID}" "CtrlShiftEsc-${RID}.dmg" "${SIZE_BYTES}" "${SHA_OK}" "${APP_EXIT}" "${NEW_CRASHES}" << 'PYEOF'
+    import json, os, sys
+    out_dir, rid, artifact, size_bytes, sha_ok, app_exit, new_crashes = sys.argv[1:]
+    app_exit, new_crashes = int(app_exit), int(new_crashes)
+    meta = {
+        "rid": rid,
+        "artifact": artifact,
+        "packageSizeMb": round(int(size_bytes) / (1024 * 1024), 1),
+        "checksumStatus": sha_ok,
+        "installerCheck": "dmg-mount + codesign-strict + assets-car",
+        "exitCode": app_exit if new_crashes == 0 else (app_exit or 139),
+        "crashReports": new_crashes,
+    }
+    with open(os.path.join(out_dir, "package-meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, indent=2)
+    report_path = os.path.join(out_dir, "report.json")
+    if app_exit != 0 or new_crashes > 0 or not os.path.isfile(report_path):
+        print(f"ERROR: Self-test failed (exit={app_exit}, crashes={new_crashes}, report_exists={os.path.isfile(report_path)})", file=sys.stderr)
+        sys.exit(1)
+    with open(report_path, encoding="utf-8") as f:
+        rep = json.load(f)
+    if not rep.get("passed"):
+        print("ERROR: report.json indicates passed=false:", rep.get("errors"), file=sys.stderr)
+        sys.exit(1)
+    print(f"Verified {artifact} cleanly ({meta['packageSizeMb']} MB, start={rep['coldStartToFirstFrameMs']}ms, ws={rep['workingSetMb']}MB).")
+    PYEOF
+
+# End-to-end verification of packaged Linux release artifacts (.deb clean install + .tar.gz + xvfb --self-test)
+[group('release')]
+[linux]
+verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    RID="{{ rid }}"
+    ART_DIR="$(cd "{{ artifacts_dir }}" && pwd)"
+    mkdir -p "{{ out_dir }}"
+    OUT_DIR="$(cd "{{ out_dir }}" && pwd)"
+    DEB_ARCH="$( [ "${RID}" = "linux-arm64" ] && echo "arm64" || echo "amd64" )"
+    TARBALL="${ART_DIR}/CtrlShiftEsc-${RID}.tar.gz"
+    DEB_PKG="${ART_DIR}/ctrlshiftesc-${DEB_ARCH}.deb"
+
+    if [ ! -f "${TARBALL}" ] || [ ! -f "${DEB_PKG}" ]; then
+      echo "ERROR: Missing Linux release artifacts (${TARBALL} / ${DEB_PKG})" >&2
+      ls -la "${ART_DIR}" >&2
+      exit 1
+    fi
+
+    SHA_OK="skipped"
+    if [ -f "${ART_DIR}/SHA256SUMS.txt" ]; then
+      for fname in "CtrlShiftEsc-${RID}.tar.gz" "ctrlshiftesc-${DEB_ARCH}.deb"; do
+        EXPECTED_SHA="$(awk -v f="${fname}" '$2 == f { print $1 }' "${ART_DIR}/SHA256SUMS.txt")"
+        ACTUAL_SHA="$(sha256sum "${ART_DIR}/${fname}" | awk '{ print $1 }')"
+        if [ -z "${EXPECTED_SHA}" ] || [ "${EXPECTED_SHA}" != "${ACTUAL_SHA}" ]; then
+          echo "ERROR: SHA-256 mismatch for ${fname}" >&2
+          exit 1
+        fi
+      done
+      SHA_OK="verified"
+    fi
+
+    TMP_WORK="$(mktemp -d)"
+    trap 'rm -rf "${TMP_WORK}"' EXIT
+
+    # 1. Install .deb FIRST on a clean runner so DEBIAN/control Depends are genuinely exercised
+    DEB_EXIT=0
+    DEB_OK=false
+    if command -v apt-get >/dev/null 2>&1; then
+      sudo apt-get update -qq
+      sudo apt-get install -y --no-install-recommends "${DEB_PKG}"
+      test -x /usr/bin/ctrlshiftesc
+      test -f /usr/share/applications/ctrlshiftesc.desktop
+      test -f /usr/share/icons/hicolor/scalable/apps/ctrlshiftesc.svg
+      set +e
+      timeout 90s xvfb-run -a -s "-screen 0 1280x800x24" /usr/bin/ctrlshiftesc --self-test "${OUT_DIR}"
+      DEB_EXIT=$?
+      set -e
+      if [ "${DEB_EXIT}" -eq 0 ] && grep -q '"passed": true' "${OUT_DIR}/report.json" 2>/dev/null; then
+        DEB_OK=true
+      fi
+    fi
+
+    # 2. Also verify portable .tar.gz archive under Xvfb
+    tar -xzf "${TARBALL}" -C "${TMP_WORK}"
+    TAR_BIN="${TMP_WORK}/CtrlShiftEsc-${RID}/ctrlshiftesc"
+    if [ ! -x "${TAR_BIN}" ]; then
+      echo "ERROR: Missing executable ${TAR_BIN}" >&2
+      exit 1
+    fi
+    TAR_OUT="${TMP_WORK}/tar-verify"
+    mkdir -p "${TAR_OUT}"
+    # If .deb wasn't run (non-Debian), write primary report directly into OUT_DIR
+    if [ "${DEB_OK}" != "true" ] && [ ! -f "${OUT_DIR}/report.json" ]; then
+      TAR_OUT="${OUT_DIR}"
+    fi
+    set +e
+    timeout 90s xvfb-run -a -s "-screen 0 1280x800x24" "${TAR_BIN}" --self-test "${TAR_OUT}"
+    TAR_EXIT=$?
+    set -e
+    TAR_OK=false
+    if [ "${TAR_EXIT}" -eq 0 ] && grep -q '"passed": true' "${TAR_OUT}/report.json" 2>/dev/null; then
+      TAR_OK=true
+    fi
+
+    INST_CHECK="deb-install=${DEB_OK}, tar.gz=${TAR_OK}"
+    SIZE_BYTES="$(stat -c%s "${TARBALL}")"
+    python3 - "${OUT_DIR}" "${RID}" "CtrlShiftEsc-${RID}.tar.gz + ctrlshiftesc-${DEB_ARCH}.deb" "${SIZE_BYTES}" "${SHA_OK}" "${INST_CHECK}" "${DEB_EXIT}" "${TAR_EXIT}" "${DEB_OK}" "${TAR_OK}" << 'PYEOF'
+    import json, os, sys
+    out_dir, rid, artifact, size_bytes, sha_ok, inst_check, deb_exit, tar_exit, deb_ok, tar_ok = sys.argv[1:]
+    deb_exit, tar_exit = int(deb_exit), int(tar_exit)
+    all_ok = (deb_ok == "true") and (tar_ok == "true")
+    meta = {
+        "rid": rid,
+        "artifact": artifact,
+        "packageSizeMb": round(int(size_bytes) / (1024 * 1024), 1),
+        "checksumStatus": sha_ok,
+        "installerCheck": inst_check,
+        "exitCode": 0 if all_ok else (deb_exit or tar_exit or 1),
+    }
+    with open(os.path.join(out_dir, "package-meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, indent=2)
+    report_path = os.path.join(out_dir, "report.json")
+    if not all_ok or not os.path.isfile(report_path):
+        print(f"ERROR: Linux package verification failed ({inst_check}, deb_exit={deb_exit}, tar_exit={tar_exit})", file=sys.stderr)
+        sys.exit(1)
+    with open(report_path, encoding="utf-8") as f:
+        rep = json.load(f)
+    if not rep.get("passed"):
+        print("ERROR: report.json indicates passed=false:", rep.get("errors"), file=sys.stderr)
+        sys.exit(1)
+    print(f"Verified {artifact} cleanly ({meta['packageSizeMb']} MB, start={rep['coldStartToFirstFrameMs']}ms, ws={rep['workingSetMb']}MB).")
+    PYEOF
+
+# End-to-end verification of packaged Windows standalone .exe (checksum, PE arch, live --self-test)
+[extension('.ps1')]
+[group('release')]
+[windows]
+verify-package rid=default_rid artifacts_dir="dist/release" out_dir="dist/verify":
+    #!/usr/bin/env pwsh
+    $ErrorActionPreference = "Stop"
+    $Rid = "{{ rid }}"
+    $ArtDir = [System.IO.Path]::GetFullPath("{{ artifacts_dir }}")
+    $OutDir = [System.IO.Path]::GetFullPath("{{ out_dir }}")
+    $ExeName = "CtrlShiftEsc-$Rid.exe"
+    $ExePath = Join-Path $ArtDir $ExeName
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+    if (-not (Test-Path $ExePath)) {
+        throw "Missing Windows release artifact: $ExePath"
+    }
+
+    $ShaStatus = "skipped"
+    $SumsPath = Join-Path $ArtDir "SHA256SUMS.txt"
+    if (Test-Path $SumsPath) {
+        $Line = Get-Content $SumsPath | Where-Object { $_ -match "\s+$([regex]::Escape($ExeName))$" } | Select-Object -First 1
+        if (-not $Line) { throw "SHA256SUMS.txt missing entry for $ExeName" }
+        $Expected = ($Line -split '\s+')[0].ToLowerInvariant()
+        $Actual = (Get-FileHash -Algorithm SHA256 -Path $ExePath).Hash.ToLowerInvariant()
+        if ($Expected -ne $Actual) {
+            throw "SHA-256 mismatch for $ExeName (expected=$Expected, actual=$Actual)"
+        }
+        $ShaStatus = "verified"
+    }
+
+    # Verify PE machine architecture (0x8664 = AMD64, 0xAA64 = ARM64)
+    $fs = [System.IO.File]::OpenRead($ExePath)
+    try {
+        $br = [System.IO.BinaryReader]::new($fs)
+        $fs.Seek(0x3C, [System.IO.SeekOrigin]::Begin) | Out-Null
+        $peOffset = $br.ReadInt32()
+        $fs.Seek($peOffset, [System.IO.SeekOrigin]::Begin) | Out-Null
+        $peSig = $br.ReadUInt32()
+        if ($peSig -ne 0x00004550) { throw "Invalid PE signature in $ExeName" }
+        $machine = $br.ReadUInt16()
+    } finally {
+        $fs.Dispose()
+    }
+    $ExpectedMachine = if ($Rid -eq "win-arm64") { [uint16]0xAA64 } else { [uint16]0x8664 }
+    if ($machine -ne $ExpectedMachine) {
+        throw ("PE architecture mismatch in {0}: expected 0x{1:X4}, got 0x{2:X4}" -f $ExeName, $ExpectedMachine, $machine)
+    }
+
+    $FileInfo = Get-Item $ExePath
+    $SizeMb = [Math]::Round($FileInfo.Length / 1MB, 1)
+    Write-Host ("Launching packaged Windows single-file binary: {0} ({1} MB, PE=0x{2:X4})" -f $ExePath, $SizeMb, $machine)
+
+    $StdoutLog = Join-Path $OutDir "stdout.log"
+    $StderrLog = Join-Path $OutDir "stderr.log"
+    $Proc = Start-Process -FilePath $ExePath -ArgumentList @("--self-test", $OutDir) -PassThru -NoNewWindow -RedirectStandardOutput $StdoutLog -RedirectStandardError $StderrLog
+    $null = $Proc.Handle
+    $Finished = $Proc.WaitForExit(90000)
+    $ExitCode = -1
+    if (-not $Finished) {
+        try { $Proc.Kill($true) } catch {}
+        $ExitCode = 124
+        Write-Warning "Packaged Windows binary timed out after 90s during --self-test"
+    } else {
+        $Proc.WaitForExit()
+        $ExitCode = $Proc.ExitCode
+    }
+
+    if (Test-Path $StdoutLog) { Get-Content $StdoutLog | ForEach-Object { Write-Host $_ } }
+    if (Test-Path $StderrLog) { Get-Content $StderrLog | ForEach-Object { Write-Host "[stderr] $_" } }
+
+    $Meta = @{
+        rid = $Rid
+        artifact = $ExeName
+        packageSizeMb = $SizeMb
+        checksumStatus = $ShaStatus
+        installerCheck = ("standalone-exe + pe-0x{0:X4}" -f $machine)
+        exitCode = $ExitCode
+    }
+    $Meta | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $OutDir "package-meta.json")
+
+    $ReportPath = Join-Path $OutDir "report.json"
+    if ($ExitCode -ne 0 -or -not (Test-Path $ReportPath)) {
+        throw "Windows self-test failed (exit=$ExitCode, report_exists=$(Test-Path $ReportPath))"
+    }
+    $Report = Get-Content -Raw $ReportPath | ConvertFrom-Json
+    if (-not $Report.passed) {
+        throw "report.json indicates passed=false: $($Report.errors -join '; ')"
+    }
+    Write-Host "Verified $ExeName cleanly ($SizeMb MB, start=$($Report.coldStartToFirstFrameMs)ms, ws=$($Report.workingSetMb)MB)."
+
+# Aggregate per-platform verification reports into Markdown summary and machine-readable summary.json
+[group('release')]
+[unix]
+verify-report reports_dir tag out_md="dist/verification-summary.md" run_url="" failure_headline="VERIFICATION FAILED — RELEASE WITHDRAWN":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    python3 - "{{ reports_dir }}" "{{ tag }}" "{{ out_md }}" "{{ run_url }}" "{{ failure_headline }}" << 'PYEOF'
+    import json, os, sys
+
+    reports_dir, tag, out_md, run_url, failure_headline = sys.argv[1:]
+    expected_rids = ["osx-arm64", "osx-x64", "win-x64", "win-arm64", "linux-x64", "linux-arm64"]
+
+    rows = []
+    shot_rows = []
+    all_passed = True
+    failures = []
+    platform_results = {}
+
+    for rid in expected_rids:
+        sub = os.path.join(reports_dir, rid)
+        if not os.path.isdir(sub):
+            alt = os.path.join(reports_dir, f"verify-result-{rid}")
+            if os.path.isdir(alt):
+                sub = alt
+        meta_path = os.path.join(sub, "package-meta.json")
+        rep_path = os.path.join(sub, "report.json")
+        meta = json.load(open(meta_path, encoding="utf-8")) if os.path.isfile(meta_path) else {}
+        rep = json.load(open(rep_path, encoding="utf-8")) if os.path.isfile(rep_path) else None
+
+        passed = bool(rep and rep.get("passed") and meta.get("exitCode", 0) == 0 and meta.get("crashReports", 0) == 0)
+        platform_results[rid] = passed
+        if not passed:
+            all_passed = False
+            errs = list(rep.get("errors") or []) if rep else []
+            if meta.get("crashReports", 0) > 0:
+                errs.append(f"Detected {meta['crashReports']} native crash report(s)")
+            if not errs:
+                errs.append(f"Exit code {meta.get('exitCode', 'missing')} or missing report.json")
+            failures.append((rid, errs))
+
+        status = "✅ PASS" if passed else "❌ FAIL"
+        artifact = meta.get("artifact", "—")
+        size_s = f"{meta['packageSizeMb']:.1f} MB" if "packageSizeMb" in meta else "—"
+        sha_s = meta.get("checksumStatus", "—")
+        if rep:
+            start_s = f"{rep.get('coldStartToFirstFrameMs', 0):.0f} ms"
+            p50_s = f"{rep.get('sampleP50Ms', 0):.1f} / {rep.get('sampleMaxMs', 0):.1f} ms"
+            ws_s = f"{rep.get('workingSetMb', 0):.1f} MB (GC {rep.get('gcHeapMb', 0):.1f} MB)"
+            tele_s = f"{rep.get('processCount', 0)} procs · {rep.get('logicalCores', 0)} cores · {rep.get('totalMemoryGb', 0):.0f} GB"
+            shots = rep.get("screenshots", [])
+            valid_shots = sum(1 for s in shots if s.get("valid"))
+            shot_s = f"{valid_shots}/{len(shots)} valid"
+            for s in shots:
+                shot_rows.append(
+                    f"| `{rid}` | {s.get('page', '?')} | `{s.get('fileName', '?')}` | "
+                    f"{s.get('width', 0)}×{s.get('height', 0)} | {s.get('luminanceStdDev', 0):.1f} | "
+                    f"{s.get('distinctColors', 0)} | {'✅' if s.get('valid') else '❌'} |"
+                )
+        else:
+            start_s = p50_s = ws_s = tele_s = shot_s = "—"
+
+        rows.append(f"| `{rid}` | {status} | `{artifact}` ({size_s}) | {sha_s} | {start_s} | {p50_s} | {ws_s} | {tele_s} | {shot_s} |")
+
+    passed_count = sum(1 for v in platform_results.values() if v)
+    lines = [
+        f"## Release Verification Report — `{tag}`",
+        "",
+        f"**Overall Result:** {'✅ ALL 6/6 PLATFORMS PASSED' if all_passed else f'❌ {passed_count}/6 PASSED — {failure_headline}'}",
+    ]
+    if run_url:
+        lines.append(f"**Workflow Run & Screenshots Bundle:** [View run & download `release-verification-report-{tag}`]({run_url})")
+    lines.extend([
+        "",
+        "| Platform | Status | Artifact | SHA-256 | Cold Start | FFI Sample (p50 / max) | Memory (Working Set / GC) | Live Telemetry | Screenshots |",
+        "|---|---|---|---|---:|---:|---:|---|---|",
+        *rows,
+        "",
+    ])
+
+    if failures:
+        lines.append("### Failure Diagnostics")
+        lines.append("")
+        for rid, errs in failures:
+            lines.append(f"- **`{rid}`**:")
+            for e in errs:
+                lines.append(f"  - {e}")
+        lines.append("")
+
+    if shot_rows:
+        shot_platforms = len({r.split("|")[1].strip() for r in shot_rows})
+        lines.extend([
+            "<details>",
+            f"<summary>Captured Screenshot Pixel Integrity ({len(shot_rows)} screenshots across {shot_platforms}/{len(expected_rids)} native OS runners)</summary>",
+            "",
+            "| Platform | Page | File | Resolution | Lum StdDev | Distinct Colors | Valid |",
+            "|---|---|---|---:|---:|---:|:---:|",
+            *shot_rows,
+            "",
+            "</details>",
+            "",
+        ])
+
+    out_abs = os.path.abspath(out_md)
+    os.makedirs(os.path.dirname(out_abs), exist_ok=True)
+    md_text = "\n".join(lines) + "\n"
+    with open(out_abs, "w", encoding="utf-8") as f:
+        f.write(md_text)
+
+    summary_json = {
+        "tag": tag,
+        "allPassed": all_passed,
+        "passedCount": passed_count,
+        "totalCount": len(expected_rids),
+        "platforms": platform_results,
+        "failures": {rid: errs for rid, errs in failures},
+    }
+    with open(os.path.join(os.path.dirname(out_abs), "summary.json"), "w", encoding="utf-8") as f:
+        json.dump(summary_json, f, indent=2)
+
+    print(md_text)
+    PYEOF
+
+# Withdraw a failed release (draft or published when mutable) and file a GitHub rollback alert issue
+[group('release')]
+[unix]
+rollback-release tag summary_md="" run_url="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    TAG="{{ tag }}"
+    SUMMARY_MD="{{ summary_md }}"
+    RUN_URL="{{ run_url }}"
+
+    RELEASE_STATE="$(gh release view "${TAG}" --json isDraft --jq '.isDraft' 2>/dev/null || echo "missing")"
+    if [ "${RELEASE_STATE}" = "true" ]; then
+      echo "Withdrawing unverified draft release ${TAG}..."
+      gh release delete "${TAG}" --yes
+      ROLLBACK_ACTION="Draft release \`${TAG}\` was **automatically withdrawn before publication** (no public release or git tag was exposed, and Homebrew Tap was not updated)."
+    elif [ "${RELEASE_STATE}" = "false" ]; then
+      echo "Attempting to withdraw published release ${TAG}..."
+      if gh release delete "${TAG}" --yes --cleanup-tag 2>/tmp/rollback-delete.err; then
+        ROLLBACK_ACTION="Published release \`${TAG}\` and git tag were **automatically withdrawn**."
+      else
+        ERR_MSG="$(cat /tmp/rollback-delete.err 2>/dev/null || true)"
+        rm -f /tmp/rollback-delete.err
+        ROLLBACK_ACTION="Automatic deletion of already-published release \`${TAG}\` was **blocked by GitHub Immutable Releases protection** (\`${ERR_MSG}\`). Manual triage and a hotfix release are required."
+      fi
+    else
+      ROLLBACK_ACTION="No GitHub Release object was found for \`${TAG}\` (already withdrawn or not yet created)."
+    fi
+
+    BODY_FILE="$(mktemp)"
+    trap 'rm -f "${BODY_FILE}"' EXIT
+    {
+      echo "Automated multi-platform release verification **failed** for \`${TAG}\`."
+      echo ""
+      echo "### Rollback Action"
+      echo "${ROLLBACK_ACTION}"
+      if [ -n "${RUN_URL}" ]; then
+        echo ""
+        echo "### Diagnostics & Screenshots"
+        echo "- Actions Run: ${RUN_URL}"
+        echo "- Download artifact \`release-verification-report-${TAG}\` from the run above to inspect per-platform \`report.json\`, logs, and captured screenshots."
+      fi
+      if [ -n "${SUMMARY_MD}" ] && [ -f "${SUMMARY_MD}" ]; then
+        echo ""
+        echo "---"
+        echo ""
+        cat "${SUMMARY_MD}"
+      fi
+    } > "${BODY_FILE}"
+
+    TITLE="[Release Rollback] ${TAG} failed automated package verification"
+    EXISTING_ISSUE="$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number --jq '.[0].number // empty' 2>/dev/null || true)"
+    if [ -n "${EXISTING_ISSUE}" ]; then
+      gh issue comment "${EXISTING_ISSUE}" --body-file "${BODY_FILE}"
+      echo "Updated existing rollback issue #${EXISTING_ISSUE}."
+    else
+      gh issue create --title "${TITLE}" --body-file "${BODY_FILE}"
+      echo "Created rollback alert issue for ${TAG}."
+    fi
+
 # Clean Rust, .NET, staged native binaries, and dist outputs
 [group('dev')]
 [unix]

@@ -1,0 +1,198 @@
+name: Verify Release Packages
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to verify (e.g. v0.16.0)"
+        required: true
+        type: string
+      ref:
+        description: "Git ref or commit SHA to check out verification recipes from"
+        required: false
+        type: string
+        default: ""
+      rollback_on_failure:
+        description: "Withdraw release & open rollback issue directly inside this workflow on failure"
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      all_passed:
+        description: "Whether all 6 platform release packages passed end-to-end verification"
+        value: ${{ jobs.aggregate-report.outputs.all_passed }}
+      report_artifact:
+        description: "Name of the consolidated verification report & screenshots artifact"
+        value: ${{ jobs.aggregate-report.outputs.report_artifact }}
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to verify (e.g. v0.16.0)"
+        required: true
+        type: string
+      rollback_on_failure:
+        description: "Withdraw release (if mutable) & open rollback issue if any platform fails"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  verify-packages:
+    name: Verify (${{ matrix.name }})
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS ARM64
+            os: macos-15
+            rid: osx-arm64
+            asset_patterns: CtrlShiftEsc-osx-arm64.dmg
+          - name: macOS x64
+            os: macos-15-intel
+            rid: osx-x64
+            asset_patterns: CtrlShiftEsc-osx-x64.dmg
+          - name: Windows x64
+            os: windows-latest
+            rid: win-x64
+            asset_patterns: CtrlShiftEsc-win-x64.exe
+          - name: Windows ARM64
+            os: windows-11-arm
+            rid: win-arm64
+            asset_patterns: CtrlShiftEsc-win-arm64.exe
+          - name: Linux x64
+            os: ubuntu-latest
+            rid: linux-x64
+            asset_patterns: CtrlShiftEsc-linux-x64.tar.gz ctrlshiftesc-amd64.deb
+          - name: Linux ARM64
+            os: ubuntu-24.04-arm
+            rid: linux-arm64
+            asset_patterns: CtrlShiftEsc-linux-arm64.tar.gz ctrlshiftesc-arm64.deb
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || inputs.tag }}
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - name: Install Xvfb for headless Linux GUI verification
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth
+
+      - name: Download release package & SHA256SUMS.txt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          ASSET_PATTERNS: ${{ matrix.asset_patterns }}
+        run: |
+          mkdir -p dist/download
+          ARGS=(-D dist/download --clobber -p "SHA256SUMS.txt")
+          for pattern in ${ASSET_PATTERNS}; do
+            ARGS+=(-p "${pattern}")
+          done
+          gh release download "${RELEASE_TAG}" "${ARGS[@]}"
+          ls -lh dist/download
+
+      - name: Verify packaged binary (checksum, install, live telemetry & screenshots)
+        run: just verify-package ${{ matrix.rid }} dist/download dist/verify/${{ matrix.rid }}
+
+      - name: Upload per-platform verification report & screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: verify-result-${{ matrix.rid }}
+          path: dist/verify/${{ matrix.rid }}/**
+          if-no-files-found: ignore
+          retention-days: 30
+
+  aggregate-report:
+    name: Aggregate Verification Report
+    needs: [verify-packages]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      all_passed: ${{ steps.eval.outputs.all_passed }}
+      report_artifact: release-verification-report-${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || inputs.tag }}
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - name: Download all per-platform verification results
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: verify-result-*
+          path: dist/raw-reports
+
+      - name: Normalize bundle layout & generate Markdown report
+        id: eval
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MATRIX_RESULT: ${{ needs.verify-packages.result }}
+          WILL_ROLLBACK: ${{ github.event_name == 'workflow_call' || inputs.rollback_on_failure }}
+        run: |
+          mkdir -p dist/verification-bundle
+          for rid in osx-arm64 osx-x64 win-x64 win-arm64 linux-x64 linux-arm64; do
+            if [ -d "dist/raw-reports/verify-result-${rid}" ]; then
+              cp -a "dist/raw-reports/verify-result-${rid}" "dist/verification-bundle/${rid}"
+            fi
+          done
+
+          if [ "${WILL_ROLLBACK}" = "true" ]; then
+            HEADLINE="VERIFICATION FAILED — RELEASE WITHDRAWN"
+          else
+            HEADLINE="VERIFICATION FAILED"
+          fi
+
+          just verify-report dist/verification-bundle "${RELEASE_TAG}" dist/verification-bundle/verification-summary.md "${RUN_URL}" "${HEADLINE}"
+          cat dist/verification-bundle/verification-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+          ALL_PASSED="$(python3 -c 'import json; d=json.load(open("dist/verification-bundle/summary.json")); print("true" if d.get("allPassed") else "false")')"
+          if [ "${MATRIX_RESULT}" != "success" ]; then
+            ALL_PASSED="false"
+          fi
+          echo "all_passed=${ALL_PASSED}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload consolidated verification report & screenshots bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-verification-report-${{ inputs.tag }}
+          path: dist/verification-bundle/**
+          retention-days: 30
+
+      - name: Rollback release & open alert issue (standalone dispatch mode)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.rollback_on_failure && steps.eval.outputs.all_passed != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: just rollback-release "${RELEASE_TAG}" dist/verification-bundle/verification-summary.md "${RUN_URL}"
+
+      - name: Fail job when any platform package failed verification
+        if: ${{ steps.eval.outputs.all_passed != 'true' }}
+        run: |
+          echo "ERROR: One or more platform release packages failed verification. See summary above." >&2
+          exit 1
