@@ -4,6 +4,13 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.3](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.2...v0.14.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **fonts:** prioritize native Windows system fonts with bundled fallback ([2ad38b6](https://github.com/KaranocaVe/CtrlShiftEsc/commit/2ad38b632dbab01ea5e77245fe40aa8f1ae11342))
+
 ## [0.14.2](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.14.1...v0.14.2) (2026-12-30)
 
 
