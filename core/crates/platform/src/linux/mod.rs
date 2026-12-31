@@ -1115,6 +1115,8 @@ mod tests {
 
     #[test]
     fn rejects_invalid_and_path_traversal_linux_startup_ids() {
+        use ctrlshiftesc_core::{CoreError, PlatformProvider as _, StartupAction};
+
         let mut provider = LinuxProvider::new().expect("LinuxProvider::new must succeed");
         for bad in [
             "",
@@ -1133,6 +1135,12 @@ mod tests {
 
     #[test]
     fn parses_desktop_gui_exec_and_classifies_linux_processes() {
+        use std::collections::HashSet;
+
+        use ctrlshiftesc_core::ProcessTier;
+
+        use super::ecosystem::{classify_linux_process, parse_desktop_gui_exec_binary};
+
         let gui_desktop = "[Desktop Entry]\nType=Application\nExec=env FOO=1 /usr/bin/firefox %U\n";
         assert_eq!(
             parse_desktop_gui_exec_binary(gui_desktop).as_deref(),
@@ -1149,15 +1157,15 @@ mod tests {
         let mut desktop_bins = HashSet::new();
         desktop_bins.insert("firefox".to_string());
         assert_eq!(
-            classify_linux_process(1, Some(0), "systemd", Some("/sbin/init"), &desktop_bins),
+            classify_linux_process(1, Some(0), Some("/sbin/init"), "systemd", &desktop_bins),
             ProcessTier::System
         );
         assert_eq!(
             classify_linux_process(
                 500,
                 Some(1000),
-                "firefox",
                 Some("/usr/bin/firefox"),
+                "firefox",
                 &desktop_bins
             ),
             ProcessTier::App
@@ -1166,8 +1174,8 @@ mod tests {
             classify_linux_process(
                 501,
                 Some(1000),
-                "worker",
                 Some("/usr/bin/worker"),
+                "worker",
                 &desktop_bins
             ),
             ProcessTier::Background

@@ -1291,10 +1291,10 @@ mod tests {
     #[test]
     fn trims_cache_quarter_when_exceeding_cap() {
         let mut map: HashMap<String, u32> = (0..12).map(|i| (format!("k{i}"), i)).collect();
-        trim_cache_quarter(&mut map, 12);
+        trim_cache_quarter(&mut map, 13);
         assert_eq!(map.len(), 12);
-        trim_cache_quarter(&mut map, 8);
-        assert!(map.len() <= 10);
+        trim_cache_quarter(&mut map, 12);
+        assert_eq!(map.len(), 9);
     }
 
     #[test]

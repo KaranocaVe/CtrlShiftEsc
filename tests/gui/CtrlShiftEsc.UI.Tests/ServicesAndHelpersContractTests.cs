@@ -244,9 +244,12 @@ public sealed class ServicesAndHelpersContractTests
         File.WriteAllBytes(badIcns, "NOTICNS!"u8.ToArray());
         Assert.Null(NativeIconProvider.DecodeBestIcnsPngStreamed(badIcns));
 
-        // NormalizePathKey handles quotes and nested macOS bundles
+        // NormalizePathKey strips quotes on all OSes and collapses nested .app bundles on macOS
+        string expectedKey = OperatingSystem.IsMacOS()
+            ? "/Applications/Demo.app"
+            : "/Applications/Demo.app/Contents/MacOS/Demo";
         Assert.Equal(
-            "/Applications/Demo.app",
+            expectedKey,
             NativeIconProvider.NormalizePathKey("\"/Applications/Demo.app/Contents/MacOS/Demo\""));
 
         // BGRA bitmap creation detects both premultiplied (RGB <= A) and straight alpha (RGB > A)
