@@ -106,6 +106,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         _lastSettingsLanguage = settings.Current.Language;
         _lastWindowChromeStyle = settings.Current.WindowChromeStyle;
         _lastUpdateSpeed = settings.Current.UpdateSpeed;
+        CurrentUpdateSpeed = settings.Current.UpdateSpeed;
         ActiveThemeOverride = themeOverride;
         ActiveLanguageOverride = !string.IsNullOrWhiteSpace(languageOverride) ? languageOverride.Trim() : null;
         _lastAppliedTheme = ActiveThemeOverride ?? settings.Current.Theme;
@@ -300,12 +301,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
 
     partial void OnSelectedPageChanged(NavPage value)
     {
+        // Never allow a momentary Ctrl-hold freeze to bleed across tab switches.
+        SetCtrlFreeze(false);
         SyncNavigationSelection();
         UpdateSearchAvailability();
         IsOverlayDrawerOpen = false;
 
         // Toggle Performance chart/detail active-tab gating
-        PerformanceVm.SetPageActive(value == NavPage.Performance);
+        PerformanceVm.SetPageActive(!Volatile.Read(ref _windowSuspended) && value == NavPage.Performance);
 
         // Flush any deferred snapshots or icon refreshes for the newly activated tab synchronously
         FlushPendingDataForPage(value);

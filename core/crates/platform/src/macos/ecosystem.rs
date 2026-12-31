@@ -3,7 +3,9 @@ use std::ffi::CStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
+
+use crate::common::run_command_with_timeout;
 
 use ctrlshiftesc_core::{
     MetricValue, ProcessSnapshot, ServiceInfo, StartupAppInfo, UserSessionInfo,
@@ -134,10 +136,9 @@ fn read_launchd_disabled_overrides() -> HashMap<String, bool> {
     let mut map = HashMap::new();
     let uid = resolve_console_gui_uid();
     let domain = format!("gui/{uid}");
-    let Ok(output) = Command::new("/bin/launchctl")
-        .args(["print-disabled", &domain])
-        .output()
-    else {
+    let mut cmd = Command::new("/bin/launchctl");
+    cmd.args(["print-disabled", &domain]);
+    let Ok(output) = run_command_with_timeout(&mut cmd, Duration::from_secs(3)) else {
         return map;
     };
     if !output.status.success() {
@@ -393,7 +394,9 @@ pub(super) fn collect_launchd_services(plist_cache: &mut PlistCache) -> Vec<Serv
     let mut services: BTreeMap<String, ServiceInfo> = BTreeMap::new();
 
     // 1. Live jobs from `launchctl list`.
-    if let Ok(output) = Command::new("/bin/launchctl").arg("list").output()
+    let mut list_cmd = Command::new("/bin/launchctl");
+    list_cmd.arg("list");
+    if let Ok(output) = run_command_with_timeout(&mut list_cmd, Duration::from_secs(3))
         && output.status.success()
     {
         let text = String::from_utf8_lossy(&output.stdout);

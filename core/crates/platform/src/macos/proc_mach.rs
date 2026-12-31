@@ -269,15 +269,20 @@ pub(super) fn query_proc_bsdinfo(pid: i32) -> Option<libc::proc_bsdinfo> {
 pub(super) fn read_mach_vm_stats() -> Option<MachVmStats> {
     let mut stats = vm_statistics64_data_t::default();
     let mut count = HOST_VM_INFO64_COUNT;
-    // SAFETY: host_statistics64 fills `stats` up to `HOST_VM_INFO64_COUNT` integers.
+    // SAFETY: host_statistics64 fills `stats` up to `HOST_VM_INFO64_COUNT` integers, and the
+    // send right returned by mach_host_self() is deallocated immediately to prevent uref overflow.
     let kr = unsafe {
         let host = mach_host_self();
-        host_statistics64(
+        let res = host_statistics64(
             host,
             HOST_VM_INFO64,
             (&raw mut stats).cast(),
             &raw mut count,
-        )
+        );
+        if host != MACH_PORT_NULL {
+            let _ = mach_port_deallocate(mach_task_self(), host);
+        }
+        res
     };
     if kr != KERN_SUCCESS {
         return None;

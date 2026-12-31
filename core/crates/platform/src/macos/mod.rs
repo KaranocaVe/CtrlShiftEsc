@@ -5,6 +5,7 @@ mod proc_net;
 
 use std::collections::{HashMap, HashSet};
 use std::process::Command;
+use std::time::Duration;
 
 use ctrlshiftesc_core::{
     ArchId, CoreError, CoreTier, CpuCoreSnapshot, CpuSnapshot, DiskSnapshot, DiskType, GpuSnapshot,
@@ -15,7 +16,9 @@ use ctrlshiftesc_core::{
 };
 use sysinfo::{Gpus, System};
 
-use crate::common::{SysinfoBase, collect_descendants_bottom_up, map_process_status};
+use crate::common::{
+    SysinfoBase, collect_descendants_bottom_up, map_process_status, run_command_with_timeout,
+};
 
 use self::ecosystem::{
     PlistCache, collect_launchd_services, collect_startup_apps, collect_user_sessions,
@@ -57,10 +60,16 @@ struct CachedMacProcMeta {
 /// dedicated OS thread preserves thread affinity with zero `unsafe impl Send`.
 #[cfg(target_arch = "aarch64")]
 mod macmon_bridge {
-    use std::sync::mpsc;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, mpsc};
     use std::thread::{self, JoinHandle};
+    use std::time::Duration;
 
     use macmon::{Metrics, Sampler, SocInfo};
+
+    const MACMON_INIT_TIMEOUT: Duration = Duration::from_millis(2500);
+    const MACMON_SAMPLE_TIMEOUT: Duration = Duration::from_millis(1200);
 
     enum Request {
         Sample(mpsc::Sender<Result<Metrics, String>>),
@@ -69,6 +78,7 @@ mod macmon_bridge {
     pub(super) struct MacmonClient {
         soc_info: SocInfo,
         tx: Option<mpsc::Sender<Request>>,
+        in_flight: Arc<AtomicBool>,
         handle: Option<JoinHandle<()>>,
     }
 
@@ -76,14 +86,21 @@ mod macmon_bridge {
         pub(super) fn try_new() -> Result<Self, String> {
             let (init_tx, init_rx) = mpsc::channel::<Result<SocInfo, String>>();
             let (req_tx, req_rx) = mpsc::channel::<Request>();
+            let in_flight = Arc::new(AtomicBool::new(false));
+            let worker_in_flight = Arc::clone(&in_flight);
 
             let handle = thread::Builder::new()
                 .name("cse-macmon".to_string())
                 .spawn(move || {
-                    let mut sampler = match Sampler::new() {
-                        Ok(s) => s,
-                        Err(e) => {
+                    let sampler_res = catch_unwind(AssertUnwindSafe(Sampler::new));
+                    let mut sampler = match sampler_res {
+                        Ok(Ok(s)) => s,
+                        Ok(Err(e)) => {
                             let _ = init_tx.send(Err(e.to_string()));
+                            return;
+                        }
+                        Err(_) => {
+                            let _ = init_tx.send(Err("macmon Sampler::new panicked".to_string()));
                             return;
                         }
                     };
@@ -93,30 +110,53 @@ mod macmon_bridge {
                     }
                     // Prime first baseline sample immediately so subsequent get_metrics_now()
                     // calls measure clean intervals.
-                    let _ = sampler.get_metrics_now();
+                    let _ = catch_unwind(AssertUnwindSafe(|| sampler.get_metrics_now()));
 
                     while let Ok(Request::Sample(reply)) = req_rx.recv() {
-                        let res = sampler.get_metrics_now().map_err(|e| e.to_string());
-                        if reply.send(res).is_err() {
-                            break;
+                        let sample_res =
+                            catch_unwind(AssertUnwindSafe(|| sampler.get_metrics_now()));
+                        worker_in_flight.store(false, Ordering::Release);
+                        match sample_res {
+                            Ok(Ok(metrics)) => {
+                                // Ignore send errors (caller may have timed out and moved on).
+                                let _ = reply.send(Ok(metrics));
+                            }
+                            Ok(Err(e)) => {
+                                let _ = reply.send(Err(e.to_string()));
+                            }
+                            Err(_) => {
+                                let _ =
+                                    reply.send(Err("macmon get_metrics_now panicked".to_string()));
+                                // Stop worker after a panic since internal IOReport/SMC state may be corrupt.
+                                break;
+                            }
                         }
                     }
+                    worker_in_flight.store(false, Ordering::Release);
                 })
                 .map_err(|e| format!("failed to spawn macmon worker thread: {e}"))?;
 
-            match init_rx.recv() {
+            match init_rx.recv_timeout(MACMON_INIT_TIMEOUT) {
                 Ok(Ok(soc_info)) => Ok(Self {
                     soc_info,
                     tx: Some(req_tx),
+                    in_flight,
                     handle: Some(handle),
                 }),
                 Ok(Err(e)) => {
+                    drop(req_tx);
                     let _ = handle.join();
                     Err(e)
                 }
-                Err(e) => {
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    // Detach wedged init worker instead of blocking collector creation forever.
+                    drop(req_tx);
+                    Err("macmon initialization timed out".to_string())
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    drop(req_tx);
                     let _ = handle.join();
-                    Err(format!("macmon init channel closed: {e}"))
+                    Err("macmon init channel closed".to_string())
                 }
             }
         }
@@ -127,9 +167,25 @@ mod macmon_bridge {
 
         pub(super) fn sample_now(&self) -> Option<Metrics> {
             let tx = self.tx.as_ref()?;
+            // Skip queueing another sample if the worker is still finishing a slow kernel/IOKit call.
+            if self
+                .in_flight
+                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                .is_err()
+            {
+                return None;
+            }
+
             let (reply_tx, reply_rx) = mpsc::channel();
-            tx.send(Request::Sample(reply_tx)).ok()?;
-            reply_rx.recv().ok()?.ok()
+            if tx.send(Request::Sample(reply_tx)).is_err() {
+                self.in_flight.store(false, Ordering::Release);
+                return None;
+            }
+
+            match reply_rx.recv_timeout(MACMON_SAMPLE_TIMEOUT) {
+                Ok(Ok(metrics)) => Some(metrics),
+                Ok(Err(_)) | Err(_) => None,
+            }
         }
     }
 
@@ -137,7 +193,10 @@ mod macmon_bridge {
         fn drop(&mut self) {
             self.tx.take();
             if let Some(handle) = self.handle.take() {
-                let _ = handle.join();
+                // Only join if the worker is idle so a wedged IOKit/SMC call cannot deadlock teardown.
+                if !self.in_flight.load(Ordering::Acquire) {
+                    let _ = handle.join();
+                }
             }
         }
     }
@@ -621,7 +680,7 @@ impl MacOsProvider {
     }
 
     fn collect_disks(&mut self, ctx: &SampleContext) -> Vec<DiskSnapshot> {
-        self.base.refresh_disks();
+        self.base.refresh_disks_without_io();
         let volumes = self.base.collect_volume_disks();
 
         let root_vol = volumes
@@ -1416,17 +1475,19 @@ impl PlatformProvider for MacOsProvider {
             format!("gui/{uid}/{name}")
         };
 
-        let output = match action {
-            ServiceAction::Start => Command::new("/bin/launchctl")
-                .args(["kickstart", &target])
-                .output()?,
-            ServiceAction::Stop => Command::new("/bin/launchctl")
-                .args(["kill", "SIGTERM", &target])
-                .output()?,
-            ServiceAction::Restart => Command::new("/bin/launchctl")
-                .args(["kickstart", "-k", &target])
-                .output()?,
-        };
+        let mut cmd = Command::new("/bin/launchctl");
+        match action {
+            ServiceAction::Start => {
+                cmd.args(["kickstart", &target]);
+            }
+            ServiceAction::Stop => {
+                cmd.args(["kill", "SIGTERM", &target]);
+            }
+            ServiceAction::Restart => {
+                cmd.args(["kickstart", "-k", &target]);
+            }
+        }
+        let output = run_command_with_timeout(&mut cmd, Duration::from_secs(8))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
@@ -1444,9 +1505,9 @@ impl PlatformProvider for MacOsProvider {
             StartupAction::Disable => "disable",
         };
         let target = format!("gui/{uid}/{id}");
-        let output = Command::new("/bin/launchctl")
-            .args([subcmd, &target])
-            .output()?;
+        let mut cmd = Command::new("/bin/launchctl");
+        cmd.args([subcmd, &target]);
+        let output = run_command_with_timeout(&mut cmd, Duration::from_secs(8))?;
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
             return Err(CoreError::PlatformError(format!(

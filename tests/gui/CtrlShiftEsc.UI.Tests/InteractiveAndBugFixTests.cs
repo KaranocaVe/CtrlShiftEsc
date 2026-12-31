@@ -2204,6 +2204,370 @@ public sealed class InteractiveAndBugFixTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(msg));
     }
 
+    [AvaloniaFact]
+    public async Task PollingLoop_SurvivesTransientSampleException_AndContinuesUpdating()
+    {
+        using var tmp = new TempTestDirectory("poll-recover");
+        using var history = tmp.CreateAppHistoryStore();
+        SettingsService settings = tmp.CreateSettingsService();
+        settings.Current.UpdateSpeed = UpdateSpeedOption.High;
+
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+        SystemSnapshot baseSnap = await fixture.SampleAsync(SamplingMask.All, TestContext.Current.CancellationToken);
+
+        int calls = 0;
+        using var flakyClient = new SteppingSnapshotClient(baseSnap.Capabilities, (_, _) =>
+        {
+            int n = Interlocked.Increment(ref calls);
+            if (n is 2 or 3)
+            {
+                throw new InvalidOperationException($"Simulated transient collector fault on call {n}");
+            }
+
+            return baseSnap with
+            {
+                Cpu = baseSnap.Cpu with { TotalUsagePct = MetricValue<double>.Available(10.0 + n) },
+            };
+        });
+
+        using var vm = new MainWindowViewModel(flakyClient, settings, history, initialPageOverride: NavPage.Performance);
+        vm.StartPolling();
+
+        // Wait until polling survives ticks 2 & 3 throwing and applies at least 3 successful ticks
+        // (tick 1 initial + ticks 4 and 5 after recovery).
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(8);
+        while (vm.CompletedPollingTicks < 3 && DateTime.UtcNow < deadline)
+        {
+            DispatcherPump.Flush();
+            await Task.Delay(30, TestContext.Current.CancellationToken);
+        }
+
+        DispatcherPump.Flush();
+        Assert.True(
+            vm.CompletedPollingTicks >= 3,
+            $"Expected polling loop to recover after transient exceptions (completed={vm.CompletedPollingTicks}, calls={Volatile.Read(ref calls)}).");
+    }
+
+    [AvaloniaFact]
+    public async Task PollingLoop_PausedToHighRapidToggle_NeverLosesWakeup_AndSyncsInitialSpeed()
+    {
+        using var tmp = new TempTestDirectory("poll-wakeup");
+        using var history = tmp.CreateAppHistoryStore();
+        SettingsService settings = tmp.CreateSettingsService();
+        settings.Current.UpdateSpeed = UpdateSpeedOption.Paused;
+        settings.Save();
+
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+        SystemSnapshot baseSnap = await fixture.SampleAsync(SamplingMask.All, TestContext.Current.CancellationToken);
+        using var client = new SteppingSnapshotClient(baseSnap.Capabilities, (_, _) => baseSnap);
+
+        using var vm = new MainWindowViewModel(client, settings, history, initialPageOverride: NavPage.Processes);
+        // Initial CurrentUpdateSpeed must reflect persisted settings immediately on startup.
+        Assert.Equal(UpdateSpeedOption.Paused, vm.CurrentUpdateSpeed);
+        Assert.True(vm.IsExplicitlyPaused);
+
+        vm.StartPolling();
+
+        // Wait for initial tick (1) to settle while Paused.
+        var initDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+        while (vm.CompletedPollingTicks < 1 && DateTime.UtcNow < initDeadline)
+        {
+            DispatcherPump.Flush();
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(1, vm.CompletedPollingTicks);
+
+        // Rapidly alternate Paused <-> High to stress the _speedSignal lost-wakeup race window.
+        for (int i = 0; i < 10; i++)
+        {
+            vm.SetUpdateSpeedCommand.Execute(UpdateSpeedOption.High);
+            vm.SetUpdateSpeedCommand.Execute(UpdateSpeedOption.Paused);
+        }
+
+        vm.SetUpdateSpeedCommand.Execute(UpdateSpeedOption.High);
+        Assert.Equal(UpdateSpeedOption.High, vm.CurrentUpdateSpeed);
+        Assert.False(vm.IsExplicitlyPaused);
+
+        long baseline = vm.CompletedPollingTicks;
+        var resumeDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(4);
+        while (vm.CompletedPollingTicks < baseline + 2 && DateTime.UtcNow < resumeDeadline)
+        {
+            DispatcherPump.Flush();
+            await Task.Delay(30, TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(
+            vm.CompletedPollingTicks >= baseline + 2,
+            $"Expected polling to resume immediately after rapid Paused->High toggles (baseline={baseline}, completed={vm.CompletedPollingTicks}).");
+    }
+
+    [AvaloniaFact]
+    public async Task ClosedFocusedComboBox_PointerWheelScroll_DoesNotFlipUpdateSpeedToPaused()
+    {
+        var app = Assert.IsType<App>(Application.Current);
+        using var tmp = new TempTestDirectory("combo-wheel");
+        using var history = tmp.CreateAppHistoryStore();
+        SettingsService settings = tmp.CreateSettingsService();
+        settings.Current.UpdateSpeed = UpdateSpeedOption.Normal;
+
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+        MainWindow window = app.InitializeForHeadless(
+            fixture,
+            settings,
+            history,
+            new AppLaunchOptions(InitialPage: "settings", ThemeOverride: "dark", LanguageOverride: "en", WindowWidth: 1120, WindowHeight: 720));
+        MainWindowViewModel vm = Assert.IsType<MainWindowViewModel>(app.MainViewModel);
+
+        try
+        {
+            window.Show();
+            Settle(window);
+
+            ComboBox updateSpeedCombo = Assert.Single(
+                window.GetVisualDescendants().OfType<ComboBox>(),
+                cb => ReferenceEquals(cb.ItemsSource, vm.SettingsVm.UpdateSpeedChoices));
+
+            updateSpeedCombo.Focus();
+            Settle(window);
+            Assert.True(updateSpeedCombo.IsFocused);
+            Assert.False(updateSpeedCombo.IsDropDownOpen);
+
+            // Simulate downward trackpad/mouse-wheel scrolling directly over the focused closed ComboBox.
+            for (int i = 0; i < 4; i++)
+            {
+                var pointer = new Avalonia.Input.Pointer(Avalonia.Input.Pointer.GetNextFreeId(), PointerType.Mouse, true);
+                var wheelArgs = new PointerWheelEventArgs(
+                    updateSpeedCombo,
+                    pointer,
+                    window,
+                    new Point(10, 10),
+                    (ulong)(i + 1),
+                    new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other),
+                    KeyModifiers.None,
+                    new Vector(0, -1));
+                updateSpeedCombo.RaiseEvent(wheelArgs);
+                Settle(window);
+            }
+
+            Assert.Equal(UpdateSpeedOption.Normal, vm.Settings.Current.UpdateSpeed);
+            Assert.Equal(UpdateSpeedOption.Normal, vm.CurrentUpdateSpeed);
+        }
+        finally
+        {
+            window.Close();
+            vm.Dispose();
+            DispatcherPump.Flush();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlFreeze_ClearsOnPageSwitch_SearchBoxTyping_AndPointerWithoutControlModifier()
+    {
+        var app = Assert.IsType<App>(Application.Current);
+        using var tmp = new TempTestDirectory("ctrl-freeze-heal");
+        using var history = tmp.CreateAppHistoryStore();
+        SettingsService settings = tmp.CreateSettingsService();
+        settings.Current.UpdateSpeed = UpdateSpeedOption.Normal;
+
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+        MainWindow window = app.InitializeForHeadless(
+            fixture,
+            settings,
+            history,
+            new AppLaunchOptions(InitialPage: "processes", ThemeOverride: "dark", LanguageOverride: "en", WindowWidth: 1120, WindowHeight: 720));
+        MainWindowViewModel vm = Assert.IsType<MainWindowViewModel>(app.MainViewModel);
+
+        try
+        {
+            window.Show();
+            await vm.RequestImmediateRefreshAsync();
+            Settle(window);
+
+            // 1. Pressing LeftCtrl while typing in GlobalSearchBox must NOT freeze monitoring (macOS Ctrl+Space IME).
+            TextBox searchBox = Assert.IsType<TextBox>(window.FindControl<TextBox>("GlobalSearchBox"));
+            searchBox.Focus();
+            Settle(window);
+            window.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+            Settle(window);
+            Assert.False(vm.IsCtrlFreezeActive);
+
+            // 2. Outside TextBox, holding LeftCtrl activates Ctrl-freeze, and switching pages clears it immediately.
+            window.FocusManager?.Focus(null);
+            Settle(window);
+            vm.SetCtrlFreeze(true);
+            Assert.True(vm.IsCtrlFreezeActive);
+
+            vm.NavigateToPage(NavPage.Services);
+            Settle(window);
+            Assert.False(vm.IsCtrlFreezeActive);
+
+            // 3. Returning to Processes with stuck Ctrl-freeze (swallowed KeyUp) heals on first pointer move without Control.
+            vm.NavigateToPage(NavPage.Processes);
+            Settle(window);
+            vm.SetCtrlFreeze(true);
+            Assert.True(vm.IsCtrlFreezeActive);
+
+            var pointer = new Avalonia.Input.Pointer(Avalonia.Input.Pointer.GetNextFreeId(), PointerType.Mouse, true);
+            var moveArgs = new PointerEventArgs(
+                InputElement.PointerMovedEvent,
+                window,
+                pointer,
+                window,
+                new Point(200, 200),
+                1,
+                new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other),
+                KeyModifiers.None);
+            window.RaiseEvent(moveArgs);
+            Settle(window);
+            Assert.False(vm.IsCtrlFreezeActive);
+        }
+        finally
+        {
+            window.Close();
+            vm.Dispose();
+            DispatcherPump.Flush();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PerformanceViewModel_SyncTiles_DeduplicatesDuplicateSubsystemKeysWithoutThrowing()
+    {
+        using var tmp = new TempTestDirectory("perf-dedup");
+        using var history = tmp.CreateAppHistoryStore();
+        SettingsService settings = tmp.CreateSettingsService();
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+        SystemSnapshot baseSnap = await fixture.SampleAsync(SamplingMask.All, TestContext.Current.CancellationToken);
+
+        DiskInfo dupDisk = baseSnap.Disks[0] with { Id = "disk0", IsSystemDisk = true };
+        NetworkInfo dupNic = baseSnap.Networks[0] with { Name = "en0", InterfaceType = NetworkInterfaceType.Wifi };
+        GpuInfo dupGpu = new(
+            Index: 0,
+            Id: "gpu0",
+            Name: "Test GPU",
+            Vendor: "Test",
+            DriverVersion: MetricValue<string>.Unavailable(MetricAvailability.Unsupported),
+            PciBusId: MetricValue<string>.Unavailable(MetricAvailability.Unsupported),
+            CoreCount: MetricValue<uint>.Unavailable(MetricAvailability.Unsupported),
+            IsUnifiedMemory: true,
+            IsSleepingD3: false,
+            UtilizationPct: MetricValue<double>.Available(15.0),
+            ScaledUtilizationPct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            Engine3dPct: MetricValue<double>.Available(15.0),
+            EngineCopyPct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            EngineVideoDecodePct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            EngineVideoEncodePct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            EngineComputePct: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            DedicatedMemoryTotalBytes: MetricValue<ulong>.Unavailable(MetricAvailability.Unsupported),
+            DedicatedMemoryUsedBytes: MetricValue<ulong>.Unavailable(MetricAvailability.Unsupported),
+            SharedMemoryTotalBytes: MetricValue<ulong>.Available(8UL * 1024 * 1024 * 1024),
+            SharedMemoryUsedBytes: MetricValue<ulong>.Available(512UL * 1024 * 1024),
+            TemperatureCelsius: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            PowerWatts: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            CoreClockMhz: MetricValue<double>.Unavailable(MetricAvailability.Unsupported),
+            MemoryClockMhz: MetricValue<double>.Unavailable(MetricAvailability.Unsupported));
+
+        SystemSnapshot dupSnap = baseSnap with
+        {
+            Disks = [dupDisk, dupDisk],
+            Networks = [dupNic, dupNic],
+            Gpus = [dupGpu, dupGpu],
+        };
+
+        using var vm = new MainWindowViewModel(fixture, settings, history, initialPageOverride: NavPage.Performance);
+        vm.PerformanceVm.UpdateSnapshot(dupSnap);
+
+        Assert.Equal(vm.PerformanceVm.Tiles.Count, vm.PerformanceVm.Tiles.Select(t => t.Id).Distinct(StringComparer.Ordinal).Count());
+        Assert.Contains(vm.PerformanceVm.Tiles, t => t.Id == "disk:disk0");
+        Assert.Contains(vm.PerformanceVm.Tiles, t => t.Id == "net:en0");
+        Assert.Contains(vm.PerformanceVm.Tiles, t => t.Id == "gpu:0:gpu0");
+    }
+
+    [Fact]
+    public void MacAppNapGuard_TogglesAndDisposesSafely()
+    {
+        using var guard = new MacAppNapGuard();
+        Assert.False(guard.IsActive);
+
+        guard.SetActive(true);
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.True(guard.IsActive);
+        }
+        else
+        {
+            Assert.False(guard.IsActive);
+        }
+
+        // Idempotent re-activation and clean release
+        guard.SetActive(true);
+        guard.SetActive(false);
+        Assert.False(guard.IsActive);
+
+        guard.SetActive(true);
+        guard.Dispose();
+        Assert.False(guard.IsActive);
+
+        // Post-dispose calls remain safe no-ops
+        guard.SetActive(true);
+        Assert.False(guard.IsActive);
+    }
+
+    [AvaloniaFact]
+    public async Task WindowSuspension_ResyncsOnRestoreAndActivation_AndResumesPerformanceCharts()
+    {
+        var app = Assert.IsType<App>(Application.Current);
+        using var tmp = new TempTestDirectory("suspend-resync");
+        using var history = tmp.CreateAppHistoryStore();
+        SettingsService settings = tmp.CreateSettingsService();
+        settings.Current.UpdateSpeed = UpdateSpeedOption.Normal;
+
+        using var fixture = FixtureLocator.CreateSyntheticFixtureClient();
+        MainWindow window = app.InitializeForHeadless(
+            fixture,
+            settings,
+            history,
+            new AppLaunchOptions(InitialPage: "performance", ThemeOverride: "dark", LanguageOverride: "en", WindowWidth: 1120, WindowHeight: 720));
+        MainWindowViewModel vm = Assert.IsType<MainWindowViewModel>(app.MainViewModel);
+
+        try
+        {
+            window.Show();
+            await vm.RequestImmediateRefreshAsync();
+            Settle(window);
+
+            Assert.False(vm.IsWindowSuspended);
+            Assert.True(vm.PerformanceVm.IsPageActive);
+
+            window.WindowState = WindowState.Minimized;
+            Settle(window);
+            Assert.True(vm.IsWindowSuspended);
+            Assert.False(vm.PerformanceVm.IsPageActive);
+
+            window.RestoreFromTray();
+            Settle(window);
+            Assert.False(vm.IsWindowSuspended);
+            Assert.True(vm.PerformanceVm.IsPageActive);
+
+            // Even if _windowSuspended was forced out of sync while the window is visible,
+            // Window.Activate() must resync and resume PerformanceVm chart updates.
+            vm.SetWindowSuspended(true);
+            Assert.True(vm.IsWindowSuspended);
+            Assert.False(vm.PerformanceVm.IsPageActive);
+
+            window.Activate();
+            Settle(window);
+            Assert.False(vm.IsWindowSuspended);
+            Assert.True(vm.PerformanceVm.IsPageActive);
+        }
+        finally
+        {
+            window.Close();
+            vm.Dispose();
+            DispatcherPump.Flush();
+        }
+    }
+
     private static void Settle(Window window)
     {
         DispatcherPump.Flush();

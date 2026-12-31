@@ -682,7 +682,11 @@ pub(super) fn collect_scm_services(
         let now = Instant::now();
 
         for _ in 0..8 {
-            let mut buf = vec![0_u8; buf_size];
+            let word_count = buf_size.div_ceil(size_of::<u64>());
+            let mut aligned_buf = vec![0_u64; word_count];
+            let byte_len = aligned_buf.len() * size_of::<u64>();
+            let byte_slice =
+                std::slice::from_raw_parts_mut(aligned_buf.as_mut_ptr().cast::<u8>(), byte_len);
             bytes_needed = 0;
             services_returned = 0;
             let enum_res = EnumServicesStatusExW(
@@ -690,7 +694,7 @@ pub(super) fn collect_scm_services(
                 SC_ENUM_PROCESS_INFO,
                 svc_types,
                 SERVICE_STATE_ALL,
-                Some(&mut buf),
+                Some(byte_slice),
                 &raw mut bytes_needed,
                 &raw mut services_returned,
                 Some(&raw mut resume_handle),
@@ -699,7 +703,7 @@ pub(super) fn collect_scm_services(
             let more_data = enum_res.is_err() && GetLastError() == ERROR_MORE_DATA;
             if enum_res.is_ok() || more_data {
                 let entries = std::slice::from_raw_parts(
-                    buf.as_ptr().cast::<ENUM_SERVICE_STATUS_PROCESSW>(),
+                    aligned_buf.as_ptr().cast::<ENUM_SERVICE_STATUS_PROCESSW>(),
                     services_returned as usize,
                 );
                 for e in entries {

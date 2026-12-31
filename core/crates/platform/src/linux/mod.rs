@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use ::procfs::Current as _;
 use ctrlshiftesc_core::{
@@ -22,7 +23,9 @@ use nix::unistd::Pid as NixPid;
 use nvml_wrapper::Nvml;
 use sysinfo::System;
 
-use crate::common::{SysinfoBase, collect_descendants_bottom_up, map_process_status};
+use crate::common::{
+    SysinfoBase, collect_descendants_bottom_up, map_process_status, run_command_with_timeout,
+};
 
 use self::ecosystem::{
     classify_linux_process, collect_desktop_app_binaries, collect_linux_users,
@@ -909,7 +912,8 @@ impl PlatformProvider for LinuxProvider {
         if scope.is_some_and(|s| s.eq_ignore_ascii_case("user")) {
             cmd.arg("--user");
         }
-        let out = cmd.args(["--no-ask-password", sub, name]).output()?;
+        cmd.args(["--no-ask-password", sub, name]);
+        let out = run_command_with_timeout(&mut cmd, Duration::from_secs(8))?;
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
             return Err(CoreError::PlatformError(format!(

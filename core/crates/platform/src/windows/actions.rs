@@ -272,7 +272,7 @@ pub(super) fn control_service_action(name: &str, action: ServiceAction) -> Resul
                 if let Err(err) = stop_res {
                     Err(err)
                 } else {
-                    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+                    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
                     let mut stopped = !need_stop || status.dwCurrentState == SERVICE_STOPPED;
                     while !stopped && std::time::Instant::now() < deadline {
                         std::thread::sleep(std::time::Duration::from_millis(150));
@@ -286,7 +286,7 @@ pub(super) fn control_service_action(name: &str, action: ServiceAction) -> Resul
                     }
                     if !stopped {
                         Err(CoreError::PlatformError(format!(
-                            "service '{name}' did not stop within 15s before restart"
+                            "service '{name}' did not stop within 5s before restart"
                         )))
                     } else {
                         StartServiceW(svc, None).map_err(|e| {

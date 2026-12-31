@@ -158,6 +158,19 @@ public partial class App : Application
                 }
             });
 
+        // Prevent closed focused ComboBoxes from hijacking mouse-wheel / trackpad page scrolling
+        // and silently cycling settings (e.g. scrolling down SettingsView flipping UpdateSpeed to Paused).
+        // Matches native WinUI 3 behavior where scrolling over a closed ComboBox scrolls its parent ScrollViewer.
+        InputElement.PointerWheelChangedEvent.AddClassHandler<ComboBox>(
+            static (comboBox, _) =>
+            {
+                if (!comboBox.IsDropDownOpen && comboBox.IsFocused)
+                {
+                    TopLevel.GetTopLevel(comboBox)?.FocusManager?.Focus(null);
+                }
+            },
+            Avalonia.Interactivity.RoutingStrategies.Tunnel);
+
         // Toggle .flyout-open on CommandBar overflow "..." buttons while their MenuFlyout is open,
         // matching Windows 11's #F6F6F6 active highlight pill behind "...".
         Button.FlyoutProperty.Changed.AddClassHandler<Button>(

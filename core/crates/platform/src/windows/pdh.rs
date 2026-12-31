@@ -415,7 +415,8 @@ fn pdh_read_array(counter: PDH_HCOUNTER) -> Vec<(String, f64)> {
         return Vec::new();
     }
 
-    let mut buf = vec![0_u8; buf_size as usize];
+    let word_count = (buf_size as usize).div_ceil(size_of::<u64>());
+    let mut buf = vec![0_u64; word_count];
     let st2 = unsafe {
         PdhGetFormattedCounterArrayW(
             counter,

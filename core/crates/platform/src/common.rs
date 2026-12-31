@@ -1,4 +1,7 @@
 use std::collections::{HashMap, HashSet};
+use std::io::{self, Read};
+use std::process::{Command, Output, Stdio};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use ctrlshiftesc_core::{
@@ -139,6 +142,17 @@ impl SysinfoBase {
                 .with_kind()
                 .with_storage()
                 .with_io_usage(),
+        );
+    }
+
+    /// Refreshes disk mount metadata and free space without querying `sysinfo`'s own I/O counters
+    /// (used on macOS where `iokit_storage` already performs the authoritative IOKit traversal).
+    #[allow(dead_code)]
+    pub fn refresh_disks_without_io(&mut self) {
+        let remove_missing = self.last_metadata_refresh.elapsed() >= METADATA_REFRESH_INTERVAL;
+        self.disks.refresh_specifics(
+            remove_missing,
+            DiskRefreshKind::nothing().with_kind().with_storage(),
         );
     }
 
@@ -448,6 +462,63 @@ pub fn classify_interface_type(name: &str) -> NetworkInterfaceType {
     }
 }
 
+/// Executes an external command with a hard wall-clock timeout while concurrently draining
+/// stdout and stderr (preventing OS pipe-buffer deadlocks on large outputs). On timeout, the
+/// child process is forcefully killed and reaped so no zombie processes remain.
+#[allow(dead_code)]
+pub fn run_command_with_timeout(cmd: &mut Command, timeout: Duration) -> io::Result<Output> {
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+
+    let stdout_thread = thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut r) = stdout_pipe {
+            let _ = r.read_to_end(&mut buf);
+        }
+        buf
+    });
+
+    let stderr_thread = thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut r) = stderr_pipe {
+            let _ = r.read_to_end(&mut buf);
+        }
+        buf
+    });
+
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait()? {
+            Some(status) => break status,
+            None => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        format!("subprocess timed out after {}ms", timeout.as_millis()),
+                    ));
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+        }
+    };
+
+    let stdout = stdout_thread.join().unwrap_or_default();
+    let stderr = stderr_thread.join().unwrap_or_default();
+    Ok(Output {
+        status,
+        stdout,
+        stderr,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -499,5 +570,32 @@ mod tests {
             map_process_status(sysinfo::ProcessStatus::Run),
             ProcessStatus::Running
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_command_with_timeout_kills_hanging_child() {
+        let start = Instant::now();
+        let mut cmd = Command::new("/bin/sleep");
+        cmd.arg("5");
+        let err = run_command_with_timeout(&mut cmd, Duration::from_millis(120))
+            .expect_err("expected hanging sleep command to time out");
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "timeout helper took too long: {:?}",
+            start.elapsed()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_command_with_timeout_captures_stdout_on_success() {
+        let mut cmd = Command::new("/bin/echo");
+        cmd.arg("cse-ok");
+        let out = run_command_with_timeout(&mut cmd, Duration::from_secs(2))
+            .expect("echo should succeed");
+        assert!(out.status.success());
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "cse-ok");
     }
 }

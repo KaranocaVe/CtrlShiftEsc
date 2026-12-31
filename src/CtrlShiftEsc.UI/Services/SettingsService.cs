@@ -50,9 +50,16 @@ public sealed class AppSettings
 {
     public const int CurrentSchemaVersion = 2;
 
+    private int _updateSpeed = (int)UpdateSpeedOption.Normal;
+
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public string DefaultStartPage { get; set; } = "processes";
-    public UpdateSpeedOption UpdateSpeed { get; set; } = UpdateSpeedOption.Normal;
+
+    public UpdateSpeedOption UpdateSpeed
+    {
+        get => (UpdateSpeedOption)Volatile.Read(ref _updateSpeed);
+        set => Volatile.Write(ref _updateSpeed, (int)value);
+    }
     public bool AlwaysOnTop { get; set; }
     public bool MinimizeOnUse { get; set; }
     public bool HideWhenMinimized { get; set; }

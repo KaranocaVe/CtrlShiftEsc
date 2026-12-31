@@ -516,6 +516,8 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
       <string>Copyright © 2026 CtrlShiftEsc Contributors. MIT License.</string>
       <key>NSPrincipalClass</key>
       <string>NSApplication</string>
+      <key>NSAppSleepDisabled</key>
+      <true/>
       <key>NSSupportsAutomaticGraphicsSwitching</key>
       <true/>
     </dict>

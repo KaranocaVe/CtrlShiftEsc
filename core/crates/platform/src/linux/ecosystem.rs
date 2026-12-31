@@ -2,6 +2,9 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
+
+use crate::common::run_command_with_timeout;
 
 use ctrlshiftesc_core::{
     MetricValue, ProcessSnapshot, ProcessTier, ServiceInfo, StartupAppInfo, UserSessionInfo,
@@ -328,9 +331,9 @@ pub(super) fn collect_linux_users(processes: &[ProcessSnapshot]) -> Vec<UserSess
     }
 
     // Try loginctl sessions first; fall back cleanly to UID process aggregation (works inside containers).
-    if let Ok(out) = Command::new("loginctl")
-        .args(["list-sessions", "--no-legend", "--no-pager"])
-        .output()
+    let mut loginctl_cmd = Command::new("loginctl");
+    loginctl_cmd.args(["list-sessions", "--no-legend", "--no-pager"]);
+    if let Ok(out) = run_command_with_timeout(&mut loginctl_cmd, Duration::from_secs(3))
         && out.status.success()
     {
         let mut sessions = Vec::new();
@@ -402,18 +405,16 @@ fn collect_systemd_scope_services(scope: &str, services: &mut Vec<ServiceInfo>) 
     if scope == "user" {
         cmd.arg("--user");
     }
-    let Ok(out) = cmd
-        .args([
-            "--no-ask-password",
-            "list-units",
-            "--type=service",
-            "--all",
-            "--no-legend",
-            "--no-pager",
-            "--plain",
-        ])
-        .output()
-    else {
+    cmd.args([
+        "--no-ask-password",
+        "list-units",
+        "--type=service",
+        "--all",
+        "--no-legend",
+        "--no-pager",
+        "--plain",
+    ]);
+    let Ok(out) = run_command_with_timeout(&mut cmd, Duration::from_secs(3)) else {
         return;
     };
     if !out.status.success() {
