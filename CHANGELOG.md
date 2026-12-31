@@ -4,6 +4,13 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.2](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.1...v0.18.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **ui,core:** eliminate live monitoring stalls, freezes, and blocking collector paths ([1f9c294](https://github.com/KaranocaVe/CtrlShiftEsc/commit/1f9c294e5159861c81a34bba25cfa3bcb5845cf1))
+
 ## [0.18.1](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.0...v0.18.1) (2026-12-31)
 
 
