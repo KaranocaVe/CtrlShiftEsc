@@ -445,15 +445,14 @@ pub(super) fn read_linux_socket_count() -> Option<u32> {
         if let Some(suffix) = name.strip_prefix("cpu")
             && !suffix.is_empty()
             && suffix.chars().all(|c| c.is_ascii_digit())
-        {
-            if let Some(pkg) = read_sysfs_u64(
+            && let Some(pkg) = read_sysfs_u64(
                 &entry
                     .path()
                     .join("topology/physical_package_id")
                     .to_string_lossy(),
-            ) {
-                sockets.insert(pkg);
-            }
+            )
+        {
+            sockets.insert(pkg);
         }
     }
     u32::try_from(sockets.len()).ok().filter(|&n| n > 0)
@@ -491,21 +490,24 @@ mod tests {
             softirq: 15,
             steal: 5,
         };
-        // total delta = 50+0+20+20+5+0+5+0 = 100; active = 100 - 25 = 75
-        let (total, user, kernel, idle) = prev
+        // total delta = 50+0+20+20+5+0+5+0 = 100; busy = 50+20+5 = 75; user = 50; kernel = 25
+        let (total, user, kernel) = prev
             .usage_delta_pct(next)
             .expect("positive delta must yield percentages");
         assert!((total - 75.0).abs() < 1e-6);
         assert!((user - 50.0).abs() < 1e-6);
         assert!((kernel - 25.0).abs() < 1e-6);
-        assert!((idle - 25.0).abs() < 1e-6);
     }
 
     #[test]
     fn parses_cpu_times_sizes_and_loadavg_edge_cases() {
-        assert!(parse_cpu_times_fields("cpu 1 2 3").is_none());
-        let parsed =
-            parse_cpu_times_fields("cpu0 10 2 3 40 5 1 2 3").expect("8-column line must parse");
+        let short = parse_cpu_times_fields("1 2 3".split_whitespace());
+        assert_eq!(short.user, 1);
+        assert_eq!(short.nice, 2);
+        assert_eq!(short.system, 3);
+        assert_eq!(short.steal, 0);
+
+        let parsed = parse_cpu_times_fields("10 2 3 40 5 1 2 3".split_whitespace());
         assert_eq!(parsed.user, 10);
         assert_eq!(parsed.steal, 3);
 

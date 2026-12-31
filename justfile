@@ -267,6 +267,8 @@ test-summary label="Test Results" out_md="":
 [group('test')]
 [windows]
 test-summary label="Test Results" out_md="":
+    #!/usr/bin/env pwsh
+    $ErrorActionPreference = "Stop"
     $files = Get-ChildItem -Path tests -Recurse -Filter "test-results.trx" -ErrorAction SilentlyContinue | Sort-Object FullName
     if (-not $files) { $files = Get-ChildItem -Path tests -Recurse -Filter "*.trx" -ErrorAction SilentlyContinue | Sort-Object FullName }
     if (-not $files) { Write-Host "No TRX test result files found for {{ label }}."; exit 0 }

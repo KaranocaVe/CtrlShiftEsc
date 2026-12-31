@@ -49,7 +49,7 @@ pub(super) fn collect_desktop_app_binaries() -> HashSet<String> {
     bins
 }
 
-fn parse_desktop_gui_exec_binary(content: &str) -> Option<String> {
+pub(super) fn parse_desktop_gui_exec_binary(content: &str) -> Option<String> {
     let mut in_entry = false;
     let mut is_app_type = false;
     let mut hidden_or_no_display = false;
