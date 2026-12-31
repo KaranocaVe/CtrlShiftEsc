@@ -916,8 +916,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         _searchDebounceTimer?.Stop();
         _searchDebounceTimer = null;
         _pollingCts?.Cancel();
-        _pollingCts?.Dispose();
         _speedSignal.TrySetCanceled();
+        if (_pollingTask is { IsCompleted: false } runningPoll)
+        {
+            // Give the cancelled background polling worker a brief window to observe cancellation
+            // before callers dispose _coreClient, eliminating teardown ObjectDisposedException noise.
+            try
+            {
+                runningPoll.Wait(TimeSpan.FromMilliseconds(200));
+            }
+            catch (Exception)
+            {
+                // Ignore cancellation/fault on teardown
+            }
+        }
+
+        _pollingCts?.Dispose();
         _immediateRefreshLock.Dispose();
     }
 }

@@ -55,6 +55,11 @@ public sealed class LocalizationService
 
     public static LocalizationService Instance { get; } = new();
 
+    internal static ResourceDictionary CreateDictionary(string languageCode) =>
+        LanguageTable.TryGetValue(languageCode, out var entry)
+            ? entry.Factory()
+            : LanguageTable[EnglishLanguageCode].Factory();
+
     public string LanguagePreference { get; private set; } = SystemLanguageCode;
 
     public string ResolvedLanguageCode { get; private set; } = EnglishLanguageCode;

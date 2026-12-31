@@ -349,6 +349,7 @@ public sealed class AppHistoryStore : IDisposable
         string trimmedExe = exePath?.Trim() ?? string.Empty;
         bool helperPath = IsSubprocessHelperPath(appKey, trimmedExe);
         bool helperName = IsHelperLikeName(trimmedName);
+        bool isHelperMetadata = helperPath || helperName;
 
         if (appKey.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
         {
@@ -359,15 +360,13 @@ public sealed class AppHistoryStore : IDisposable
                 trimmedExe = trimmedExe[..(outerIdx + 4)];
             }
 
-            if (string.IsNullOrWhiteSpace(trimmedName) || helperPath || helperName)
+            if (string.IsNullOrWhiteSpace(trimmedName) || isHelperMetadata)
             {
                 trimmedName = bundleTitle;
-                helperName = false;
-                helperPath = false;
             }
         }
 
-        return (trimmedName, trimmedExe, helperPath || helperName);
+        return (trimmedName, trimmedExe, isHelperMetadata);
     }
 
     internal static bool IsSubprocessHelperPath(string appKey, string? exePath)

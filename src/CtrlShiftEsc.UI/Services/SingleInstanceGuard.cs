@@ -66,7 +66,7 @@ public sealed class SingleInstanceGuard : IDisposable
         {
             _ = Task.Run(() => ListenWindowsPipeAsync(_cts.Token));
         }
-        else if (OperatingSystem.IsLinux() && _unixListener is not null)
+        else if (_unixListener is not null)
         {
             _ = Task.Run(() => ListenUnixSocketAsync(_cts.Token));
         }
@@ -103,9 +103,11 @@ public sealed class SingleInstanceGuard : IDisposable
         }
     }
 
-    private static SingleInstanceGuard? TryAcquireLinux()
+    private static SingleInstanceGuard? TryAcquireLinux() =>
+        TryAcquireUnixSocket(GetLinuxSocketPath());
+
+    internal static SingleInstanceGuard? TryAcquireUnixSocket(string sockPath)
     {
-        string sockPath = GetLinuxSocketPath();
         // First try connecting to an existing live listener.
         if (File.Exists(sockPath))
         {

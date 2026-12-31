@@ -611,17 +611,8 @@ pub(super) fn query_windows_adapter_addresses() -> Vec<WinAdapterInfo> {
             ua_ptr = ua.Next;
         }
 
-        // Prefer global unicast IPv6 addresses ahead of link-local (fe80::) so UI displays routable IPv6 first.
-        ipv6_addresses.sort_by_key(|addr| {
-            let lower = addr.to_ascii_lowercase();
-            if lower.starts_with("fe80:") {
-                2_u8
-            } else if lower.starts_with("fc") || lower.starts_with("fd") {
-                1_u8
-            } else {
-                0_u8
-            }
-        });
+        // Prefer global unicast IPv6 addresses ahead of ULA (fc00::/7) and link-local (fe80::/10).
+        ipv6_addresses.sort_by_key(|addr| ipv6_address_sort_rank(addr));
 
         let mtu = if adapter.Mtu == u32::MAX {
             0
@@ -722,4 +713,51 @@ fn detect_windows_vm() -> bool {
     }
 
     false
+}
+
+/// Classifies an IPv6 CIDR/scoped address string into display priority order:
+/// 0 = global unicast, 1 = Unique Local (`fc00::/7`), 2 = Link-Local (`fe80::/10`).
+fn ipv6_address_sort_rank(addr: &str) -> u8 {
+    let bare = addr
+        .split('/')
+        .next()
+        .unwrap_or(addr)
+        .split('%')
+        .next()
+        .unwrap_or(addr);
+    if let Ok(ip) = bare.parse::<Ipv6Addr>() {
+        let first = ip.segments()[0];
+        if (first & 0xFFC0) == 0xFE80 {
+            2
+        } else if (first & 0xFE00) == 0xFC00 {
+            1
+        } else {
+            0
+        }
+    } else {
+        2
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sorts_ipv6_global_ahead_of_ula_and_link_local_without_prefix_false_positives() {
+        assert_eq!(ipv6_address_sort_rank("2001:db8::1/64"), 0);
+        // `fc::1` is `00fc::1` (NOT fc00::/7 ULA!) — must sort as rank 0, not 1.
+        assert_eq!(ipv6_address_sort_rank("fc::1/64"), 0);
+        assert_eq!(ipv6_address_sort_rank("fd12:3456::1/64"), 1);
+        assert_eq!(ipv6_address_sort_rank("fc00::1/7"), 1);
+        assert_eq!(ipv6_address_sort_rank("fe80::1%12/64"), 2);
+    }
+
+    #[test]
+    fn decodes_smbios_memory_types() {
+        assert_eq!(decode_smbios_memory_type(0x1A), Some("DDR4"));
+        assert_eq!(decode_smbios_memory_type(0x22), Some("DDR5"));
+        assert_eq!(decode_smbios_memory_type(0x23), Some("LPDDR5"));
+        assert_eq!(decode_smbios_memory_type(0x00), None);
+    }
 }

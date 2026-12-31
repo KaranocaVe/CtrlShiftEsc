@@ -242,7 +242,15 @@ pub(super) fn fmt_metric_watts(m: MetricValue<f64>) -> String {
 pub(super) fn fmt_metric_rate(m: MetricValue<f64>) -> String {
     m.copied_value().map_or_else(
         || "N/A".to_string(),
-        |v| format!("{}/s", format_bytes(v as u64)),
+        |v| {
+            if !v.is_finite() || v <= 0.0 {
+                "0 B/s".to_string()
+            } else {
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let clamped = v.min(u64::MAX as f64) as u64;
+                format!("{}/s", format_bytes(clamped))
+            }
+        },
     )
 }
 
@@ -267,11 +275,55 @@ pub(super) fn fmt_metric_bool(m: MetricValue<bool>) -> String {
 }
 
 pub(super) fn truncate(s: &str, max_chars: usize) -> String {
+    if max_chars == 0 {
+        return String::new();
+    }
     if s.chars().count() <= max_chars {
         s.to_string()
     } else {
         let mut out: String = s.chars().take(max_chars.saturating_sub(1)).collect();
         out.push('…');
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ctrlshiftesc_core::MetricAvailability;
+
+    #[test]
+    fn format_bytes_covers_all_binary_unit_boundaries() {
+        assert_eq!(format_bytes(0), "0 B");
+        assert_eq!(format_bytes(1023), "1023 B");
+        assert_eq!(format_bytes(1024), "1.0 KiB");
+        assert_eq!(format_bytes(1024 * 1024), "1.0 MiB");
+        assert_eq!(format_bytes(1024 * 1024 * 1024), "1.00 GiB");
+        assert_eq!(format_bytes(1024_u64.pow(4)), "1.00 TiB");
+    }
+
+    #[test]
+    fn truncate_handles_zero_one_exact_and_multibyte_utf8() {
+        assert_eq!(truncate("hello", 0), "");
+        assert_eq!(truncate("hello", 1), "…");
+        assert_eq!(truncate("hello", 5), "hello");
+        assert_eq!(truncate("hello!", 5), "hell…");
+        assert_eq!(truncate("任务管理器监视器", 5), "任务管理…");
+        assert_eq!(truncate("🔥✅🚀🎉", 3), "🔥✅…");
+    }
+
+    #[test]
+    fn fmt_metric_rate_handles_unavailable_negative_and_non_finite() {
+        assert_eq!(
+            fmt_metric_rate(MetricValue::unavailable(MetricAvailability::Unsupported)),
+            "N/A"
+        );
+        assert_eq!(fmt_metric_rate(MetricValue::available(f64::NAN)), "0 B/s");
+        assert_eq!(
+            fmt_metric_rate(MetricValue::available(f64::INFINITY)),
+            "0 B/s"
+        );
+        assert_eq!(fmt_metric_rate(MetricValue::available(-42.0)), "0 B/s");
+        assert_eq!(fmt_metric_rate(MetricValue::available(2048.0)), "2.0 KiB/s");
     }
 }

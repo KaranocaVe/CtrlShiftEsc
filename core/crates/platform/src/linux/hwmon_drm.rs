@@ -376,3 +376,35 @@ pub(super) fn collect_linux_gpus(nvml: Option<&Nvml>) -> (Vec<GpuSnapshot>, Hash
 
     (gpus, proc_gpu_mem)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_pci_addresses() {
+        assert_eq!(normalize_pci_addr("00000000:01:00.0"), "0000:01:00.0");
+        assert_eq!(normalize_pci_addr("  0000:AB:00.1 "), "0000:ab:00.1");
+    }
+
+    #[test]
+    fn detects_sysfs_d3cold_and_runtime_suspended_devices() {
+        let root = std::env::temp_dir().join(format!("cse-sysfs-test-{}", std::process::id()));
+        let power_dir = root.join("power");
+        fs::create_dir_all(&power_dir).expect("create temp sysfs dir");
+
+        assert!(is_sysfs_device_awake(&root));
+
+        fs::write(power_dir.join("runtime_status"), "suspended\n").expect("write runtime_status");
+        assert!(!is_sysfs_device_awake(&root));
+
+        fs::write(power_dir.join("runtime_status"), "active\n").expect("write active");
+        fs::write(root.join("power_state"), "D3cold\n").expect("write D3cold");
+        assert!(!is_sysfs_device_awake(&root));
+
+        fs::write(root.join("power_state"), "D0\n").expect("write D0");
+        assert!(is_sysfs_device_awake(&root));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+}

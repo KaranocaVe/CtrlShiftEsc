@@ -321,6 +321,11 @@ pub(super) fn control_startup_app_action(id: &str, action: StartupAction) -> Res
             "invalid Windows startup id '{id}'"
         )));
     };
+    if value_name.trim().is_empty() {
+        return Err(CoreError::InvalidArgument(format!(
+            "Windows startup id '{id}' is missing a value name"
+        )));
+    }
 
     let subkey = to_wide_null(subkey_str);
     let val_wide = to_wide_null(value_name);

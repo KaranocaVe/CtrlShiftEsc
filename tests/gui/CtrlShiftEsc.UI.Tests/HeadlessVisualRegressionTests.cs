@@ -16,6 +16,7 @@ using Xunit;
 
 namespace CtrlShiftEsc.UI.Tests;
 
+[Trait("Category", "Visual")]
 public sealed class HeadlessVisualRegressionTests : IDisposable
 {
     private const int FullWidth = 1180;

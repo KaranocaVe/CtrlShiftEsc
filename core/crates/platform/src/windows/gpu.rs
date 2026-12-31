@@ -436,7 +436,7 @@ fn update_named_engine_slots(
             *slot = MetricValue::available(v);
         }
     };
-    if lower == "3d" {
+    if lower == "3d" || lower.ends_with(" 3d") {
         max_into(eng_3d, pct);
     } else if lower == "copy" || lower.starts_with("copy ") {
         max_into(eng_copy, pct);
@@ -963,4 +963,94 @@ fn read_hklm_u64_or_binary(subkey: &str, value_name: &str) -> Option<u64> {
         _ => return None,
     };
     (val > 0 && val != u64::MAX && val != u64::from(u32::MAX)).then_some(val)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_named_engine_slots_including_high_priority_3d_and_copy_variants() {
+        let mut e3d = MetricValue::unsupported();
+        let mut ecopy = MetricValue::unsupported();
+        let mut edec = MetricValue::unsupported();
+        let mut eenc = MetricValue::unsupported();
+        let mut ecomp = MetricValue::unsupported();
+
+        update_named_engine_slots(
+            "3D", 15.0, &mut e3d, &mut ecopy, &mut edec, &mut eenc, &mut ecomp,
+        );
+        update_named_engine_slots(
+            "High Priority 3D",
+            42.5,
+            &mut e3d,
+            &mut ecopy,
+            &mut edec,
+            &mut eenc,
+            &mut ecomp,
+        );
+        update_named_engine_slots(
+            "Copy 1", 12.0, &mut e3d, &mut ecopy, &mut edec, &mut eenc, &mut ecomp,
+        );
+        update_named_engine_slots(
+            "Video Decode",
+            22.0,
+            &mut e3d,
+            &mut ecopy,
+            &mut edec,
+            &mut eenc,
+            &mut ecomp,
+        );
+        update_named_engine_slots(
+            "Video Encode",
+            8.0,
+            &mut e3d,
+            &mut ecopy,
+            &mut edec,
+            &mut eenc,
+            &mut ecomp,
+        );
+        update_named_engine_slots(
+            "CUDA", 60.0, &mut e3d, &mut ecopy, &mut edec, &mut eenc, &mut ecomp,
+        );
+
+        assert_eq!(e3d.copied_value(), Some(42.5));
+        assert_eq!(ecopy.copied_value(), Some(12.0));
+        assert_eq!(edec.copied_value(), Some(22.0));
+        assert_eq!(eenc.copied_value(), Some(8.0));
+        assert_eq!(ecomp.copied_value(), Some(60.0));
+    }
+
+    #[test]
+    fn normalizes_windows_driver_dates_and_matches_registry_entries() {
+        assert_eq!(
+            normalize_driver_date_to_iso("12-31-2026").as_deref(),
+            Some("2026-12-31")
+        );
+        assert_eq!(
+            normalize_driver_date_to_iso("3/5/2025").as_deref(),
+            Some("2025-03-05")
+        );
+        assert_eq!(
+            normalize_driver_date_to_iso("2026-01-09").as_deref(),
+            Some("2026-01-09")
+        );
+        assert_eq!(normalize_driver_date_to_iso("13-01-2025"), None);
+        assert_eq!(normalize_driver_date_to_iso("01-01-1985"), None);
+        assert_eq!(normalize_driver_date_to_iso("invalid"), None);
+
+        let entries = vec![DisplayClassRegEntry {
+            driver_desc: "NVIDIA GeForce RTX 4090".to_string(),
+            driver_version: Some("32.0.15.6000".to_string()),
+            driver_date_iso: Some("2026-01-10".to_string()),
+            matching_device_id: "pci\\ven_10de&dev_2684".to_string(),
+            installed_memory_bytes: Some(24 * 1024 * 1024 * 1024),
+        }];
+        let matched = find_matching_reg_entry(&entries, 0x10DE, 0x2684, "Other Name");
+        assert!(matched.is_some());
+        assert_eq!(
+            matched.and_then(|m| m.driver_version.as_deref()),
+            Some("32.0.15.6000")
+        );
+    }
 }

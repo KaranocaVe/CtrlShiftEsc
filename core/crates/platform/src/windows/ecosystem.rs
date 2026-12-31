@@ -884,3 +884,59 @@ fn parse_svchost_group(binary_path: &str) -> Option<String> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_windows_process_tiers_and_svchost_groups() {
+        assert!(is_windows_system_binary("svchost.exe"));
+        assert!(is_windows_system_binary("DWm.EXE"));
+        assert!(!is_windows_system_binary("notepad.exe"));
+
+        let empty = VisibleWindowPids::default();
+        let mut with_titled = VisibleWindowPids::default();
+        with_titled.titled.insert(1200);
+        with_titled.titled.insert(1300);
+
+        let mut with_explorer_folder = VisibleWindowPids::default();
+        with_explorer_folder.titled.insert(1200);
+        with_explorer_folder.explorer_folders.insert(1200);
+
+        let mut with_uwp = VisibleWindowPids::default();
+        with_uwp.uwp_hosted.insert(1400);
+
+        assert_eq!(
+            classify_windows_process_tier(4, "System", None, &empty),
+            ProcessTier::System
+        );
+        assert_eq!(
+            classify_windows_process_tier(1200, "explorer.exe", None, &with_titled),
+            ProcessTier::System
+        );
+        assert_eq!(
+            classify_windows_process_tier(1200, "explorer.exe", None, &with_explorer_folder),
+            ProcessTier::App
+        );
+        assert_eq!(
+            classify_windows_process_tier(1300, "ApplicationFrameHost.exe", None, &with_titled),
+            ProcessTier::Background
+        );
+        assert_eq!(
+            classify_windows_process_tier(1400, "CalculatorApp.exe", None, &with_uwp),
+            ProcessTier::App
+        );
+
+        assert_eq!(
+            parse_svchost_group(r"C:\WINDOWS\system32\svchost.exe -k netsvcs -p").as_deref(),
+            Some("netsvcs")
+        );
+        assert_eq!(
+            parse_svchost_group(r#""C:\Windows\System32\svchost.exe" /k "LocalService""#)
+                .as_deref(),
+            Some("LocalService")
+        );
+        assert_eq!(parse_svchost_group(r"C:\Windows\notepad.exe"), None);
+    }
+}

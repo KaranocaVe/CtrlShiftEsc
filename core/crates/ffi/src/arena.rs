@@ -557,7 +557,8 @@ fn build_gpu_row<'a>(
     let mut encoded_engines = String::new();
     let mut engines_count = 0_u32;
     for eng in &gpu.engines {
-        if eng.name.is_empty() || !eng.usage_pct.is_available() {
+        if eng.name.is_empty() || !eng.usage_pct.is_available() || !eng.usage_pct.value.is_finite()
+        {
             continue;
         }
         if !encoded_engines.is_empty() {
@@ -646,10 +647,10 @@ fn build_process_row<'a>(
         }
         None => 0,
     };
-    if proc_snap.efficiency_mode.value {
+    if proc_snap.efficiency_mode.is_available() && proc_snap.efficiency_mode.value {
         flags |= CSE_PROC_FLAG_EFFICIENCY_MODE;
     }
-    if proc_snap.is_elevated.value {
+    if proc_snap.is_elevated.is_available() && proc_snap.is_elevated.value {
         flags |= CSE_PROC_FLAG_IS_ELEVATED;
     }
     if proc_snap.uac_virtualization.is_available() {

@@ -17,6 +17,7 @@ using Xunit;
 
 namespace CtrlShiftEsc.UI.Tests;
 
+[Trait("Category", "Integration")]
 public sealed class TreeExpansionAndScrollStabilityTests
 {
     private static SystemSnapshot BuildManyGroupedProcesses(

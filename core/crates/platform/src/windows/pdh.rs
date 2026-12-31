@@ -506,3 +506,29 @@ fn parse_pid_from_gpu_instance(inst: &str) -> Option<u32> {
     let end = rest.find('_').unwrap_or(rest.len());
     rest[..end].parse::<u32>().ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_pdh_gpu_engine_instance_strings_and_normalizes_names() {
+        let inst = "pid_4321_luid_0x00000000_0x00012ABC_phys_1_eng_3_engtype_VideoDecode";
+        let (pid, luid, phys, eng_idx, eng) = parse_gpu_engine_instance(inst);
+        assert_eq!(pid, Some(4321));
+        assert_eq!(luid.as_deref(), Some("0x00000000_0x00012abc"));
+        assert_eq!(phys, 1);
+        assert_eq!(eng_idx, 3);
+        assert_eq!(eng.as_deref(), Some("VideoDecode"));
+
+        assert_eq!(normalize_pdh_engine_name("VideoDecode"), "Video Decode");
+        assert_eq!(normalize_pdh_engine_name("VideoEncode"), "Video Encode");
+        assert_eq!(
+            normalize_pdh_engine_name("HighPriority3D"),
+            "High Priority 3D"
+        );
+        assert_eq!(normalize_pdh_engine_name("GDIRender"), "GDI Render");
+        assert_eq!(normalize_pdh_engine_name("3D"), "3D");
+        assert_eq!(parse_pid_from_gpu_instance("not_a_pid"), None);
+    }
+}

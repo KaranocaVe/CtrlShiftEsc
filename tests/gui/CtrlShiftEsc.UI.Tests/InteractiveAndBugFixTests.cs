@@ -26,6 +26,7 @@ using Xunit;
 
 namespace CtrlShiftEsc.UI.Tests;
 
+[Trait("Category", "Integration")]
 public sealed class InteractiveAndBugFixTests : IDisposable
 {
     private readonly TempTestDirectory _temp = new("interactive-fixes");
@@ -1633,7 +1634,7 @@ public sealed class InteractiveAndBugFixTests : IDisposable
         : CtrlShiftEsc.Managed.ICoreClient
     {
         private int _tick;
-        public uint AbiVersion => (1u << 16) | 0u;
+        public uint AbiVersion => CtrlShiftEsc.Managed.ArenaReader.CurrentAbiVersion;
         public PlatformCapabilities GetCapabilities() => caps;
 
         public Task<SystemSnapshot> SampleAsync(SamplingMask mask = SamplingMask.All, CancellationToken cancellationToken = default)

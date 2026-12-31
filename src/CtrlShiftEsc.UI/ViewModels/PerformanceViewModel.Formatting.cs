@@ -10,7 +10,7 @@ public sealed partial class PerformanceViewModel
     private static bool IsChineseUi() =>
         LocalizationService.Instance.ResolvedLanguageCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
 
-    private static string FormatDiskMountTag(IReadOnlyList<string> mountPoints)
+    internal static string FormatDiskMountTag(IReadOnlyList<string> mountPoints)
     {
         if (mountPoints.Count == 0)
         {
@@ -36,7 +36,7 @@ public sealed partial class PerformanceViewModel
         return string.IsNullOrEmpty(primary) ? string.Empty : $" ({primary})";
     }
 
-    private static (string Text, string? Tooltip) FormatDiskLatencyMs(MetricValue<double> metric, bool isZh)
+    internal static (string Text, string? Tooltip) FormatDiskLatencyMs(MetricValue<double> metric, bool isZh)
     {
         if (!metric.IsAvailable || !double.IsFinite(metric.Value) || metric.Value < 0)
         {
@@ -57,7 +57,7 @@ public sealed partial class PerformanceViewModel
         return (FormatDiskRateValue(metric.Value, isZh), null);
     }
 
-    private static string FormatDiskRateValue(double bytesPerSec, bool isZh)
+    internal static string FormatDiskRateValue(double bytesPerSec, bool isZh)
     {
         const double kiB = 1024.0;
         const double miB = 1024.0 * 1024.0;
@@ -96,7 +96,7 @@ public sealed partial class PerformanceViewModel
             ? (metric.Value.ToString(CultureInfo.CurrentUICulture), null)
             : (MetricFormatter.UnavailableDash, MetricFormatter.FormatAvailabilityTooltip(metric.Availability));
 
-    private static string FormatPoolBytes(ulong bytes)
+    internal static string FormatPoolBytes(ulong bytes)
     {
         const double miB = 1024.0 * 1024.0;
         const double giB = 1024.0 * 1024.0 * 1024.0;
@@ -117,7 +117,7 @@ public sealed partial class PerformanceViewModel
             ? (FormatPoolBytes(metric.Value), null)
             : (MetricFormatter.UnavailableDash, MetricFormatter.FormatAvailabilityTooltip(metric.Availability));
 
-    private static string FormatCompactByteRatio(ulong usedBytes, ulong totalBytes)
+    internal static string FormatCompactByteRatio(ulong usedBytes, ulong totalBytes)
     {
         string usedText = FormatPoolBytes(usedBytes);
         string totalText = FormatPoolBytes(totalBytes);
@@ -137,7 +137,7 @@ public sealed partial class PerformanceViewModel
         return $"{usedText}/{totalText}";
     }
 
-    private static string FormatNetworkTileRates(double txBitsPerSec, double rxBitsPerSec, LocalizationService loc, bool isZh)
+    internal static string FormatNetworkTileRates(double txBitsPerSec, double rxBitsPerSec, LocalizationService loc, bool isZh)
     {
         double safeTx = double.IsFinite(txBitsPerSec) && txBitsPerSec > 0 ? txBitsPerSec : 0.0;
         double safeRx = double.IsFinite(rxBitsPerSec) && rxBitsPerSec > 0 ? rxBitsPerSec : 0.0;
@@ -195,7 +195,7 @@ public sealed partial class PerformanceViewModel
         return string.Format(culture, "{0:0.##} Gbps", bitsPerSec / 1_000_000_000.0);
     }
 
-    private static string StripCidrPrefix(string ip)
+    internal static string StripCidrPrefix(string ip)
     {
         if (string.IsNullOrWhiteSpace(ip))
         {
@@ -226,7 +226,7 @@ public sealed partial class PerformanceViewModel
             : string.Format(culture, "{0:0.#}", value);
     }
 
-    private static (string Text, string? Tooltip) FormatCleanCacheBytes(MetricValue<ulong> metric)
+    internal static (string Text, string? Tooltip) FormatCleanCacheBytes(MetricValue<ulong> metric)
     {
         if (!metric.IsAvailable)
         {
@@ -252,7 +252,7 @@ public sealed partial class PerformanceViewModel
         return (string.Format(culture, "{0:N0} B", bytes), null);
     }
 
-    private static string FormatDiskCapacityText(ulong bytes)
+    internal static string FormatDiskCapacityText(ulong bytes)
     {
         if (bytes == 0)
         {
@@ -283,7 +283,7 @@ public sealed partial class PerformanceViewModel
         _ => string.IsNullOrWhiteSpace(core.Name) ? $"CPU {core.Index}" : core.Name,
     };
 
-    private static string FormatNetworkDisplayTitle(NetworkInfo nic)
+    internal static string FormatNetworkDisplayTitle(NetworkInfo nic)
     {
         var loc = LocalizationService.Instance;
         string name = nic.Name?.Trim() ?? string.Empty;
@@ -372,7 +372,7 @@ public sealed partial class PerformanceViewModel
                 char.IsAsciiDigit(name[2]));
     }
 
-    private static bool IsVirtualOrTunnelInterface(NetworkInfo nic)
+    internal static bool IsVirtualOrTunnelInterface(NetworkInfo nic)
     {
         if (nic.InterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Virtual)
         {
@@ -422,7 +422,7 @@ public sealed partial class PerformanceViewModel
         return false;
     }
 
-    private static List<NetworkInfo> SelectDisplayNetworks(IReadOnlyList<NetworkInfo> networks)
+    internal static List<NetworkInfo> SelectDisplayNetworks(IReadOnlyList<NetworkInfo> networks)
     {
         int count = networks.Count;
         if (count == 0)

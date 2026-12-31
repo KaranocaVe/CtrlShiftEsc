@@ -1112,4 +1112,65 @@ mod tests {
         assert!(!hidden_re);
         assert!(gnome_re);
     }
+
+    #[test]
+    fn rejects_invalid_and_path_traversal_linux_startup_ids() {
+        let mut provider = LinuxProvider::new().expect("LinuxProvider::new must succeed");
+        for bad in [
+            "",
+            "../evil.desktop",
+            "sub/dir.desktop",
+            "back\\slash.desktop",
+            "plain_no_ext",
+        ] {
+            let err = provider.control_startup_app(bad, StartupAction::Disable);
+            assert!(
+                matches!(err, Err(CoreError::InvalidArgument(_))),
+                "expected InvalidArgument for '{bad}', got {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn parses_desktop_gui_exec_and_classifies_linux_processes() {
+        let gui_desktop = "[Desktop Entry]\nType=Application\nExec=env FOO=1 /usr/bin/firefox %U\n";
+        assert_eq!(
+            parse_desktop_gui_exec_binary(gui_desktop).as_deref(),
+            Some("firefox")
+        );
+        let term_desktop = "[Desktop Entry]\nType=Application\nTerminal=true\nExec=/usr/bin/htop\n";
+        assert_eq!(parse_desktop_gui_exec_binary(term_desktop), None);
+        let hidden_desktop =
+            "[Desktop Entry]\nType=Application\nNoDisplay=true\nExec=/usr/bin/helper\n";
+        assert_eq!(parse_desktop_gui_exec_binary(hidden_desktop), None);
+        let shell_desktop = "[Desktop Entry]\nType=Application\nExec=/bin/bash -c foo\n";
+        assert_eq!(parse_desktop_gui_exec_binary(shell_desktop), None);
+
+        let mut desktop_bins = HashSet::new();
+        desktop_bins.insert("firefox".to_string());
+        assert_eq!(
+            classify_linux_process(1, Some(0), "systemd", Some("/sbin/init"), &desktop_bins),
+            ProcessTier::System
+        );
+        assert_eq!(
+            classify_linux_process(
+                500,
+                Some(1000),
+                "firefox",
+                Some("/usr/bin/firefox"),
+                &desktop_bins
+            ),
+            ProcessTier::App
+        );
+        assert_eq!(
+            classify_linux_process(
+                501,
+                Some(1000),
+                "worker",
+                Some("/usr/bin/worker"),
+                &desktop_bins
+            ),
+            ProcessTier::Background
+        );
+    }
 }

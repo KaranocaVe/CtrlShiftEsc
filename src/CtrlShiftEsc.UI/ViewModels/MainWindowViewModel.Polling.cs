@@ -237,7 +237,7 @@ public sealed partial class MainWindowViewModel
                 {
                     return;
                 }
-                catch (ObjectDisposedException) when (_disposed)
+                catch (ObjectDisposedException) when (ct.IsCancellationRequested || _disposed)
                 {
                     return;
                 }
@@ -310,7 +310,7 @@ public sealed partial class MainWindowViewModel
                 {
                     break;
                 }
-                catch (ObjectDisposedException) when (_disposed)
+                catch (ObjectDisposedException) when (ct.IsCancellationRequested || _disposed)
                 {
                     break;
                 }

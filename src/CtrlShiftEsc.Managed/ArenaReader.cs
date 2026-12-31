@@ -13,6 +13,11 @@ namespace CtrlShiftEsc.Managed;
 /// </summary>
 public static unsafe class ArenaReader
 {
+    /// <summary>
+    /// Packed C ABI version (<c>(MAJOR &lt;&lt; 16) | MINOR</c>) expected by the managed FFI reader.
+    /// </summary>
+    public const uint CurrentAbiVersion = NativeMethods.CSE_ABI_VERSION;
+
     [ThreadStatic]
     private static Dictionary<ulong, string>? s_stringCache;
 

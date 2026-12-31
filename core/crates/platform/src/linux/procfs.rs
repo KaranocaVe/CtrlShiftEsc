@@ -442,16 +442,18 @@ pub(super) fn read_linux_socket_count() -> Option<u32> {
     let entries = fs::read_dir("/sys/devices/system/cpu").ok()?;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !name.starts_with("cpu") || !name[3..].chars().all(|c| c.is_ascii_digit()) {
-            continue;
-        }
-        if let Some(pkg) = read_sysfs_u64(
-            &entry
-                .path()
-                .join("topology/physical_package_id")
-                .to_string_lossy(),
-        ) {
-            sockets.insert(pkg);
+        if let Some(suffix) = name.strip_prefix("cpu")
+            && !suffix.is_empty()
+            && suffix.chars().all(|c| c.is_ascii_digit())
+        {
+            if let Some(pkg) = read_sysfs_u64(
+                &entry
+                    .path()
+                    .join("topology/physical_package_id")
+                    .to_string_lossy(),
+            ) {
+                sockets.insert(pkg);
+            }
         }
     }
     u32::try_from(sockets.len()).ok().filter(|&n| n > 0)
@@ -459,4 +461,64 @@ pub(super) fn read_linux_socket_count() -> Option<u32> {
 
 pub(super) fn read_sysfs_u64(path: &str) -> Option<u64> {
     fs::read_to_string(path).ok()?.trim().parse::<u64>().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prev_cpu_times_computes_deltas_and_handles_zero_and_regression() {
+        let prev = PrevCpuTimes {
+            user: 100,
+            nice: 10,
+            system: 40,
+            idle: 800,
+            iowait: 30,
+            irq: 5,
+            softirq: 10,
+            steal: 5,
+        };
+        assert_eq!(prev.usage_delta_pct(prev), None);
+
+        let next = PrevCpuTimes {
+            user: 150,
+            nice: 10,
+            system: 60,
+            idle: 820,
+            iowait: 35,
+            irq: 5,
+            softirq: 15,
+            steal: 5,
+        };
+        // total delta = 50+0+20+20+5+0+5+0 = 100; active = 100 - 25 = 75
+        let (total, user, kernel, idle) = prev
+            .usage_delta_pct(next)
+            .expect("positive delta must yield percentages");
+        assert!((total - 75.0).abs() < 1e-6);
+        assert!((user - 50.0).abs() < 1e-6);
+        assert!((kernel - 25.0).abs() < 1e-6);
+        assert!((idle - 25.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn parses_cpu_times_sizes_and_loadavg_edge_cases() {
+        assert!(parse_cpu_times_fields("cpu 1 2 3").is_none());
+        let parsed =
+            parse_cpu_times_fields("cpu0 10 2 3 40 5 1 2 3").expect("8-column line must parse");
+        assert_eq!(parsed.user, 10);
+        assert_eq!(parsed.steal, 3);
+
+        assert_eq!(parse_size_with_suffix("64K"), Some(64 * 1024));
+        assert_eq!(parse_size_with_suffix("2m"), Some(2 * 1024 * 1024));
+        assert_eq!(parse_size_with_suffix("1G"), Some(1024 * 1024 * 1024));
+        assert_eq!(parse_size_with_suffix("4096"), Some(4096));
+        assert_eq!(parse_size_with_suffix(""), None);
+
+        assert_eq!(
+            parse_proc_loadavg_threads("0.10 0.20 0.30 2/512 999"),
+            Some(512)
+        );
+        assert_eq!(parse_proc_loadavg_threads("short line"), None);
+    }
 }

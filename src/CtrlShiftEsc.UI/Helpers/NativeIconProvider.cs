@@ -412,7 +412,7 @@ public static partial class NativeIconProvider
         });
     }
 
-    private static Bitmap CreateAvaloniaBitmapFromBgra(byte[] pixels, int width, int height)
+    internal static Bitmap CreateAvaloniaBitmapFromBgra(byte[] pixels, int width, int height)
     {
         // Detect whether Win32 DIB pixels are already premultiplied (all channels <= alpha when semi-transparent).
         bool hasPartialAlpha = false;

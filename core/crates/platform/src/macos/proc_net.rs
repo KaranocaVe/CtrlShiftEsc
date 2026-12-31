@@ -312,4 +312,14 @@ invalid_line_without_pid,10,20,
         assert_eq!(parsed.get(&703), Some(&(3_328_699, 1_690_072)));
         assert_eq!(parsed.len(), 3);
     }
+
+    #[test]
+    fn parses_nettop_csv_edge_cases_duplicate_pids_zero_pid_and_crlf() {
+        let sample = "\r\n,bytes_in,bytes_out,\r\nkernel_task.0,999,888,\r\nApp.42,100,200,\r\nApp.42,50,bad,\r\nShortLine.99,10\r\n";
+        let parsed = parse_nettop_csv(sample);
+        assert!(!parsed.contains_key(&0));
+        assert!(!parsed.contains_key(&99));
+        assert_eq!(parsed.get(&42), Some(&(150, 200)));
+        assert!(parse_nettop_csv("").is_empty());
+    }
 }

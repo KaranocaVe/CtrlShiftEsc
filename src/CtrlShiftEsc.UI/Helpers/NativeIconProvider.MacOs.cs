@@ -48,7 +48,7 @@ public static partial class NativeIconProvider
     /// Streams only the 8-byte chunk headers of a macOS <c>.icns</c> container and reads only the
     /// winning 32–128px PNG payload (avoiding multi-megabyte full-file reads for Retina icon sets).
     /// </summary>
-    private static Bitmap? DecodeBestIcnsPngStreamed(string icnsPath)
+    internal static Bitmap? DecodeBestIcnsPngStreamed(string icnsPath)
     {
         using FileStream fs = File.OpenRead(icnsPath);
         long fileLen = fs.Length;
@@ -127,7 +127,7 @@ public static partial class NativeIconProvider
         return Bitmap.DecodeToWidth(ms, 32, BitmapInterpolationMode.MediumQuality);
     }
 
-    private static int GetIcnsChunkPriority(ReadOnlySpan<byte> tag)
+    internal static int GetIcnsChunkPriority(ReadOnlySpan<byte> tag)
     {
         if (tag[0] == (byte)'i' && tag[1] == (byte)'c')
         {
@@ -196,7 +196,7 @@ public static partial class NativeIconProvider
         }
     }
 
-    private static string? TryReadXmlPlistIconName(byte[] xmlBytes)
+    internal static string? TryReadXmlPlistIconName(byte[] xmlBytes)
     {
         using var ms = new MemoryStream(xmlBytes, writable: false);
         XDocument doc = XDocument.Load(ms);
@@ -231,7 +231,7 @@ public static partial class NativeIconProvider
     /// Minimal pure-managed Apple <c>bplist00</c> top-level dictionary string reader (eliminates
     /// spawning <c>/usr/bin/plutil</c> subprocesses on every app icon probe).
     /// </summary>
-    private static string? TryReadBinaryPlistTopLevelString(byte[] data, string targetKey)
+    internal static string? TryReadBinaryPlistTopLevelString(byte[] data, string targetKey)
     {
         if (data.Length < 40)
         {

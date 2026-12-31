@@ -1226,3 +1226,43 @@ impl PlatformProvider for WindowsProvider {
         control_startup_app_action(id, action)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ctrlshiftesc_core::CoreEngine;
+
+    #[test]
+    fn windows_provider_live_smoke_and_pid_reuse_rejection() {
+        let provider = WindowsProvider::new().expect("WindowsProvider::new must succeed");
+        let caps = provider.capabilities();
+        assert_eq!(caps.platform, PlatformId::Windows);
+        assert!(caps.cpu_per_core);
+
+        let mut engine = CoreEngine::new(provider);
+        let mask = SamplingMask::SYSTEM_SUMMARY
+            | SamplingMask::CPU_CORES
+            | SamplingMask::MEMORY
+            | SamplingMask::PROCESSES;
+        let s1 = engine
+            .sample(mask)
+            .expect("initial Windows sample must succeed");
+        assert!(s1.cpu.logical_cores >= 1);
+        assert!(s1.memory.total_bytes > 0);
+        assert!(!s1.processes.is_empty());
+
+        let self_pid = std::process::id();
+        assert!(s1.processes.iter().any(|p| p.identity.pid == self_pid));
+
+        // Wrong start_time_ns on self PID must return NotFound without signaling.
+        let err = engine.control_process(
+            ProcessIdentity::new(self_pid, 123_456_789),
+            ProcessAction::Terminate,
+        );
+        assert!(matches!(err, Err(CoreError::NotFound(_))));
+
+        // Empty startup value name must be rejected with InvalidArgument.
+        let bad_startup = engine.control_startup_app("HKCU:", StartupAction::Disable);
+        assert!(matches!(bad_startup, Err(CoreError::InvalidArgument(_))));
+    }
+}

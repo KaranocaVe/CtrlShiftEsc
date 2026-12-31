@@ -650,3 +650,71 @@ fn extract_innermost_app_bundle(exe_path: &str) -> Option<String> {
     }
     found
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ctrlshiftesc_core::PriorityLevel;
+
+    #[test]
+    fn plist_flag_truthy_covers_bool_int_string_and_other_types() {
+        assert!(is_plist_flag_truthy(&plist::Value::Boolean(true)));
+        assert!(!is_plist_flag_truthy(&plist::Value::Boolean(false)));
+        assert!(is_plist_flag_truthy(&plist::Value::Integer(1.into())));
+        assert!(is_plist_flag_truthy(&plist::Value::Integer((-1).into())));
+        assert!(!is_plist_flag_truthy(&plist::Value::Integer(0.into())));
+        assert!(is_plist_flag_truthy(&plist::Value::String(
+            " TRUE ".to_string()
+        )));
+        assert!(is_plist_flag_truthy(&plist::Value::String(
+            "yes".to_string()
+        )));
+        assert!(!is_plist_flag_truthy(&plist::Value::String(
+            "false".to_string()
+        )));
+        assert!(!is_plist_flag_truthy(&plist::Value::Real(1.0)));
+    }
+
+    #[test]
+    fn extracts_outermost_and_innermost_app_bundles() {
+        let nested = "/Applications/Outer.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper";
+        assert_eq!(
+            extract_outermost_app_bundle(nested),
+            Some((
+                "/Applications/Outer.app".to_string(),
+                "Outer.app".to_string()
+            ))
+        );
+        assert_eq!(
+            extract_innermost_app_bundle(nested),
+            Some("Helper.app".to_string())
+        );
+
+        // Bare ".app" segment (len == 4) must be ignored.
+        assert_eq!(extract_outermost_app_bundle("/tmp/.app/bin"), None);
+        assert_eq!(extract_innermost_app_bundle("/tmp/.app/bin"), None);
+    }
+
+    #[test]
+    fn maps_priority_and_errno_cleanly() {
+        assert_eq!(priority_to_nice(PriorityLevel::Idle), 19);
+        assert_eq!(priority_to_nice(PriorityLevel::Normal), 0);
+        assert_eq!(priority_to_nice(PriorityLevel::Realtime), -20);
+        assert!(matches!(
+            map_errno(std::io::Error::from_raw_os_error(libc::ESRCH), 42),
+            CoreError::NotFound(_)
+        ));
+        assert!(matches!(
+            map_errno(std::io::Error::from_raw_os_error(libc::EPERM), 42),
+            CoreError::PermissionDenied(_)
+        ));
+        assert!(matches!(
+            map_errno(std::io::Error::from_raw_os_error(libc::EACCES), 42),
+            CoreError::PermissionDenied(_)
+        ));
+        assert!(matches!(
+            map_errno(std::io::Error::from_raw_os_error(libc::EINVAL), 42),
+            CoreError::Io(_)
+        ));
+    }
+}

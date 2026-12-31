@@ -25,6 +25,7 @@ using Xunit;
 
 namespace CtrlShiftEsc.UI.Tests;
 
+[Trait("Category", "Unit")]
 public sealed class PerformanceAndAnimationTests
 {
     private sealed class Box(int id)

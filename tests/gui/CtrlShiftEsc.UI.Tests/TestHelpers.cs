@@ -342,7 +342,7 @@ internal sealed class SteppingSnapshotClient : ICoreClient
 
     public int CallCount => Volatile.Read(ref _callIndex);
 
-    public uint AbiVersion => 0x0001_0000;
+    public uint AbiVersion => ArenaReader.CurrentAbiVersion;
 
     public PlatformCapabilities GetCapabilities() => _capabilities;
 
@@ -480,11 +480,11 @@ internal static class DispatcherPump
 
     public static async Task WaitUntilAsync(Func<bool> predicate, TimeSpan timeout)
     {
-        var deadline = DateTimeOffset.UtcNow + timeout;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         while (!predicate())
         {
             Dispatcher.UIThread.RunJobs();
-            if (DateTimeOffset.UtcNow >= deadline)
+            if (sw.Elapsed >= timeout)
             {
                 break;
             }
@@ -492,5 +492,190 @@ internal static class DispatcherPump
             await Task.Delay(15);
             Dispatcher.UIThread.RunJobs();
         }
+    }
+}
+
+/// <summary>
+/// Full action-recording <see cref="ICoreClient"/> test double allowing unit tests to inspect
+/// every process, service, and startup control call and inject exact <see cref="CoreException"/>
+/// fault scenarios (e.g. partial-group NotFound, PermissionDenied, NotSupported).
+/// </summary>
+internal sealed class RecordingActionCoreClient : ICoreClient
+{
+    public sealed record ProcessCall(uint Pid, ulong StartTimeNs, ProcessActionKind Action, long Arg);
+    public sealed record ServiceCall(string Name, ServiceActionKind Action, string? Scope);
+    public sealed record StartupCall(string Id, StartupActionKind Action);
+
+    private readonly PlatformCapabilities _capabilities;
+    private readonly Func<SamplingMask, SystemSnapshot> _snapshotFactory;
+
+    public RecordingActionCoreClient(PlatformCapabilities capabilities, SystemSnapshot staticSnapshot)
+        : this(capabilities, _ => staticSnapshot)
+    {
+    }
+
+    public RecordingActionCoreClient(PlatformCapabilities capabilities, Func<SamplingMask, SystemSnapshot> snapshotFactory)
+    {
+        _capabilities = capabilities;
+        _snapshotFactory = snapshotFactory;
+    }
+
+    public List<ProcessCall> ProcessCalls { get; } = [];
+    public List<ServiceCall> ServiceCalls { get; } = [];
+    public List<StartupCall> StartupCalls { get; } = [];
+
+    public Func<ProcessCall, Exception?>? ProcessFault { get; set; }
+    public Func<ServiceCall, Exception?>? ServiceFault { get; set; }
+    public Func<StartupCall, Exception?>? StartupFault { get; set; }
+
+    public uint AbiVersion => ArenaReader.CurrentAbiVersion;
+
+    public PlatformCapabilities GetCapabilities() => _capabilities;
+
+    public Task<SystemSnapshot> SampleAsync(SamplingMask mask = SamplingMask.All, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_snapshotFactory(mask));
+    }
+
+    public Task ExecuteProcessActionAsync(uint pid, ulong startTimeNs, ProcessActionKind action, long arg = 0, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var call = new ProcessCall(pid, startTimeNs, action, arg);
+        ProcessCalls.Add(call);
+        if (ProcessFault?.Invoke(call) is { } ex)
+        {
+            return Task.FromException(ex);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task SetProcessPriorityAsync(uint pid, ulong startTimeNs, PriorityLevel level, CancellationToken cancellationToken = default) =>
+        ExecuteProcessActionAsync(pid, startTimeNs, ProcessActionKind.SetPriority, (long)level, cancellationToken);
+
+    public Task SetProcessEfficiencyModeAsync(uint pid, ulong startTimeNs, bool enabled, CancellationToken cancellationToken = default) =>
+        ExecuteProcessActionAsync(pid, startTimeNs, ProcessActionKind.SetEfficiencyMode, enabled ? 1L : 0L, cancellationToken);
+
+    public Task SetProcessAffinityAsync(uint pid, ulong startTimeNs, ulong affinityMask, CancellationToken cancellationToken = default) =>
+        ExecuteProcessActionAsync(pid, startTimeNs, ProcessActionKind.SetAffinity, unchecked((long)affinityMask), cancellationToken);
+
+    public Task ExecuteServiceActionAsync(string name, ServiceActionKind action, string? scope = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var call = new ServiceCall(name, action, scope);
+        ServiceCalls.Add(call);
+        if (ServiceFault?.Invoke(call) is { } ex)
+        {
+            return Task.FromException(ex);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task ExecuteStartupActionAsync(string id, StartupActionKind action, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var call = new StartupCall(id, action);
+        StartupCalls.Add(call);
+        if (StartupFault?.Invoke(call) is { } ex)
+        {
+            return Task.FromException(ex);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public void Dispose()
+    {
+    }
+}
+
+/// <summary>
+/// Configurable <see cref="UI.ViewModels.IUiInteractionHost"/> test double recording dialogs,
+/// clipboard writes, navigation, and settings notifications cleanly without launching a window.
+/// </summary>
+internal sealed class MockUiInteractionHost(
+    ICoreClient coreClient,
+    SettingsService settings,
+    AppHistoryStore appHistory,
+    PlatformCapabilities capabilities) : UI.ViewModels.IUiInteractionHost
+{
+    public ICoreClient CoreClient { get; } = coreClient;
+    public SettingsService Settings { get; } = settings;
+    public AppHistoryStore AppHistory { get; } = appHistory;
+    public PlatformCapabilities Capabilities { get; } = capabilities;
+    public bool IsDarkTheme { get; set; } = true;
+    public bool IsProcessNetworkTelemetryAvailable { get; set; } = capabilities.ProcessNetwork;
+    public AppThemeOption? ActiveThemeOverride { get; set; }
+    public string? ActiveLanguageOverride { get; set; }
+
+    public List<(string Title, string Message, bool IsError)> Messages { get; } = [];
+    public List<UI.ViewModels.ConfirmDialogRequest> ConfirmRequests { get; } = [];
+    public List<string> ClipboardWrites { get; } = [];
+    public List<UI.ViewModels.NavPage> NavigatedPages { get; } = [];
+    public List<uint> NavigatedDetailPids { get; } = [];
+    public List<uint> NavigatedServicePids { get; } = [];
+    public List<ProcessInfo> OpenedPropertiesProcesses { get; } = [];
+    public int ImmediateRefreshCount { get; private set; }
+    public int SettingsAppliedCount { get; private set; }
+    public int RestoreDefaultsCount { get; private set; }
+    public int AppHistoryClearedCount { get; private set; }
+    public int MinimizeOnUseCount { get; private set; }
+    public int ExportDiagnosticsCount { get; private set; }
+    public int RunNewTaskDialogCount { get; private set; }
+
+    public Func<UI.ViewModels.ConfirmDialogRequest, UI.ViewModels.ConfirmDialogResult> ConfirmResponder { get; set; } =
+        static _ => new UI.ViewModels.ConfirmDialogResult(true, false);
+    public Func<ProcessInfo, uint, ulong?> AffinityResponder { get; set; } = static (_, _) => 0x3UL;
+    public Func<IReadOnlyList<UI.ViewModels.SelectColumnEntry>, Dictionary<string, bool>?> SelectColumnsResponder { get; set; } =
+        static _ => null;
+
+    public Task ShowMessageDialogAsync(string title, string message, bool isError = true)
+    {
+        Messages.Add((title, message, isError));
+        return Task.CompletedTask;
+    }
+
+    public Task RequestImmediateRefreshAsync()
+    {
+        ImmediateRefreshCount++;
+        return Task.CompletedTask;
+    }
+
+    public void NavigateToPage(UI.ViewModels.NavPage page) => NavigatedPages.Add(page);
+    public void NavigateToDetails(uint pid) => NavigatedDetailPids.Add(pid);
+    public void NavigateToServicesForPid(uint pid) => NavigatedServicePids.Add(pid);
+    public void OpenRunNewTaskDialog() => RunNewTaskDialogCount++;
+    public void OpenProcessPropertiesDialog(ProcessInfo process) => OpenedPropertiesProcesses.Add(process);
+
+    public Task<UI.ViewModels.ConfirmDialogResult> ShowConfirmDialogAsync(UI.ViewModels.ConfirmDialogRequest request)
+    {
+        ConfirmRequests.Add(request);
+        return Task.FromResult(ConfirmResponder(request));
+    }
+
+    public Task<ulong?> ShowAffinityDialogAsync(ProcessInfo process, uint logicalCores) =>
+        Task.FromResult(AffinityResponder(process, logicalCores));
+
+    public Task<Dictionary<string, bool>?> ShowSelectColumnsDialogAsync(IReadOnlyList<UI.ViewModels.SelectColumnEntry> columns) =>
+        Task.FromResult(SelectColumnsResponder(columns));
+
+    public Task CopyToClipboardAsync(string text)
+    {
+        ClipboardWrites.Add(text);
+        return Task.CompletedTask;
+    }
+
+    public void NotifySettingsApplied() => SettingsAppliedCount++;
+    public void ClearThemeOverride() => ActiveThemeOverride = null;
+    public void ClearLanguageOverride() => ActiveLanguageOverride = null;
+    public void NotifyRestoreDefaults() => RestoreDefaultsCount++;
+    public void NotifyAppHistoryCleared() => AppHistoryClearedCount++;
+    public void NotifyMinimizeOnUse() => MinimizeOnUseCount++;
+    public Task ExportDiagnosticsAsync()
+    {
+        ExportDiagnosticsCount++;
+        return Task.CompletedTask;
     }
 }

@@ -355,14 +355,19 @@ fn unreachable_components_fallback() -> Components {
 /// signals children before their parents.
 #[must_use]
 pub fn collect_descendants_bottom_up(system: &System, root_pid: u32) -> Vec<u32> {
+    let edges: Vec<(u32, u32)> = system
+        .processes()
+        .iter()
+        .filter_map(|(pid, proc_info)| proc_info.parent().map(|ppid| (pid.as_u32(), ppid.as_u32())))
+        .collect();
+    descendants_from_edges(&edges, root_pid)
+}
+
+#[must_use]
+pub(crate) fn descendants_from_edges(edges: &[(u32, u32)], root_pid: u32) -> Vec<u32> {
     let mut children_map: HashMap<u32, Vec<u32>> = HashMap::new();
-    for (pid, proc_info) in system.processes() {
-        if let Some(ppid) = proc_info.parent() {
-            children_map
-                .entry(ppid.as_u32())
-                .or_default()
-                .push(pid.as_u32());
-        }
+    for &(pid, ppid) in edges {
+        children_map.entry(ppid).or_default().push(pid);
     }
 
     let mut postorder = Vec::new();
@@ -597,5 +602,113 @@ mod tests {
             .expect("echo should succeed");
         assert!(out.status.success());
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "cse-ok");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_command_with_timeout_handles_large_output_without_pipe_deadlock_and_captures_stderr() {
+        // Produce >128 KiB (> OS pipe buffer) to verify concurrent stdout/stderr draining.
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args([
+            "-c",
+            "dd if=/dev/zero bs=1024 count=160 2>/dev/null | tr '\\0' 'A'; echo err-msg >&2; exit 7",
+        ]);
+        let out = run_command_with_timeout(&mut cmd, Duration::from_secs(5))
+            .expect("large output command should complete without deadlocking");
+        assert_eq!(out.status.code(), Some(7));
+        assert_eq!(out.stdout.len(), 160 * 1024);
+        assert_eq!(String::from_utf8_lossy(&out.stderr).trim(), "err-msg");
+
+        let mut missing = Command::new("/nonexistent/cse_missing_binary_xyz");
+        let err = run_command_with_timeout(&mut missing, Duration::from_secs(1))
+            .expect_err("missing binary must fail");
+        assert_eq!(err.kind(), io::ErrorKind::NotFound);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn run_command_with_timeout_works_on_windows() {
+        let mut cmd = Command::new("cmd.exe");
+        cmd.args(["/C", "echo cse-win-ok"]);
+        let out = run_command_with_timeout(&mut cmd, Duration::from_secs(5))
+            .expect("cmd.exe echo should succeed");
+        assert!(out.status.success());
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "cse-win-ok");
+    }
+
+    #[test]
+    fn descendants_from_edges_orders_children_before_parents_and_guards_cycles() {
+        // Tree: 10 -> 20 -> 30, 10 -> 21, plus cycle 30 -> 10 and unrelated 99 -> 100
+        let edges = [(20, 10), (30, 20), (21, 10), (10, 30), (100, 99)];
+        let order = descendants_from_edges(&edges, 10);
+        assert_eq!(order.len(), 3);
+        let pos = |pid: u32| order.iter().position(|&p| p == pid).expect("pid present");
+        assert!(pos(30) < pos(20), "grandchild 30 must precede parent 20");
+        assert!(!order.contains(&10));
+        assert!(!order.contains(&100));
+        assert!(descendants_from_edges(&edges, 777).is_empty());
+    }
+
+    #[test]
+    fn maps_all_process_statuses_oper_states_and_extra_interface_types() {
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Sleep),
+            ProcessStatus::Sleeping
+        );
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Idle),
+            ProcessStatus::Idle
+        );
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Zombie),
+            ProcessStatus::Zombie
+        );
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Dead),
+            ProcessStatus::Dead
+        );
+
+        assert_eq!(
+            map_oper_state(InterfaceOperationalState::Up),
+            NetworkOperState::Up
+        );
+        assert_eq!(
+            map_oper_state(InterfaceOperationalState::Down),
+            NetworkOperState::Down
+        );
+        assert_eq!(
+            map_oper_state(InterfaceOperationalState::Dormant),
+            NetworkOperState::Dormant
+        );
+        assert_eq!(
+            map_oper_state(InterfaceOperationalState::LowerLayerDown),
+            NetworkOperState::LowerLayerDown
+        );
+
+        assert_eq!(classify_interface_type("Wi-Fi"), NetworkInterfaceType::Wifi);
+        assert_eq!(
+            classify_interface_type("enp0s3"),
+            NetworkInterfaceType::Ethernet
+        );
+        assert_eq!(
+            classify_interface_type("wg0"),
+            NetworkInterfaceType::Virtual
+        );
+        assert_eq!(
+            classify_interface_type("veth12ab"),
+            NetworkInterfaceType::Virtual
+        );
+        assert_eq!(
+            classify_interface_type("Bluetooth PAN"),
+            NetworkInterfaceType::Bluetooth
+        );
+        assert_eq!(
+            classify_interface_type("wwan0"),
+            NetworkInterfaceType::Cellular
+        );
+        assert_eq!(
+            classify_interface_type("mystery_nic"),
+            NetworkInterfaceType::Unknown
+        );
     }
 }

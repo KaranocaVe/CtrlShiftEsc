@@ -159,6 +159,7 @@ public static class ReleaseSelfTestRunner
                 await Task.Delay(350).ConfigureAwait(false);
 
                 // 1. Processes page
+                long ticksBeforeLiveRun = vm.CompletedPollingTicks;
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     vm.NavigateToPage(NavPage.Processes);
@@ -208,15 +209,107 @@ public static class ReleaseSelfTestRunner
                     }
                 }
 
-                // Exercise live search filter round-trip
-                await Dispatcher.UIThread.InvokeAsync(() => vm.SearchQuery = "ctrl");
-                await Task.Delay(150).ConfigureAwait(false);
+                // Exercise live Processes sort, expand/collapse, search filter round-trip, and freeze/suspend guards
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.ProcessesVm.SortByCommand.Execute("Memory");
+                    vm.ProcessesVm.SortByCommand.Execute("Name");
+                    vm.ProcessesVm.ExpandAllCommand.Execute(null);
+                    vm.ProcessesVm.CollapseAllCommand.Execute(null);
+                    if (vm.ProcessesVm.Rows.Count == 0)
+                    {
+                        RecordError("Processes table became empty after sort/expand/collapse cycle.");
+                    }
+
+                    vm.SetCtrlFreeze(true);
+                    if (!vm.IsCtrlFreezeActive)
+                    {
+                        RecordError("SetCtrlFreeze(true) on Processes page did not activate Ctrl freeze.");
+                    }
+
+                    vm.SetCtrlFreeze(false);
+                    if (vm.IsCtrlFreezeActive)
+                    {
+                        RecordError("SetCtrlFreeze(false) did not release Ctrl freeze.");
+                    }
+
+                    vm.SetWindowSuspended(true);
+                    if (!vm.IsWindowSuspended)
+                    {
+                        RecordError("SetWindowSuspended(true) did not enter suspended state.");
+                    }
+
+                    vm.SetWindowSuspended(false);
+                    if (vm.IsWindowSuspended)
+                    {
+                        RecordError("SetWindowSuspended(false) did not exit suspended state.");
+                    }
+
+                    vm.SearchQuery = "__ctrlshiftesc_selftest_no_match__";
+                });
+                await Task.Delay(120).ConfigureAwait(false);
+                int filteredRows = await Dispatcher.UIThread.InvokeAsync(() => vm.ProcessesVm.Rows.Count);
+                if (filteredRows != 0)
+                {
+                    RecordError($"Search filter for impossible query left {filteredRows} rows (expected 0).");
+                }
+
                 await Dispatcher.UIThread.InvokeAsync(() => vm.SearchQuery = string.Empty);
-                await Task.Delay(150).ConfigureAwait(false);
+                await Task.Delay(120).ConfigureAwait(false);
+                int restoredRows = await Dispatcher.UIThread.InvokeAsync(() => vm.ProcessesVm.Rows.Count);
+                if (restoredRows == 0)
+                {
+                    RecordError("Clearing search query failed to restore Processes table rows.");
+                }
 
                 // 2. Performance page (let live chart ticks populate curves & verify all detail sub-views)
                 await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Performance));
                 await Task.Delay(2000).ConfigureAwait(false);
+
+                // Verify live background polling actually progressed (guards against silent loop stall/freeze)
+                var liveTickWait = Stopwatch.StartNew();
+                while (vm.CompletedPollingTicks <= ticksBeforeLiveRun && liveTickWait.ElapsedMilliseconds < 3_000)
+                {
+                    await Task.Delay(100).ConfigureAwait(false);
+                }
+
+                if (vm.CompletedPollingTicks <= ticksBeforeLiveRun)
+                {
+                    RecordError($"Live polling loop stalled (CompletedPollingTicks stayed at {vm.CompletedPollingTicks}).");
+                }
+
+                // Verify Paused -> High resume wakes the live polling loop immediately
+                long ticksAtPause = 0;
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.Settings.Current.UpdateSpeed = UpdateSpeedOption.Paused;
+                    vm.NotifySettingsApplied();
+                    if (!vm.IsExplicitlyPaused)
+                    {
+                        RecordError("Switching UpdateSpeed to Paused did not set IsExplicitlyPaused.");
+                    }
+
+                    ticksAtPause = vm.CompletedPollingTicks;
+                    vm.Settings.Current.UpdateSpeed = UpdateSpeedOption.High;
+                    vm.NotifySettingsApplied();
+                });
+
+                var resumeWait = Stopwatch.StartNew();
+                while (vm.CompletedPollingTicks <= ticksAtPause && resumeWait.ElapsedMilliseconds < 3_500)
+                {
+                    await Task.Delay(100).ConfigureAwait(false);
+                }
+
+                if (vm.CompletedPollingTicks <= ticksAtPause)
+                {
+                    RecordError($"Polling loop failed to resume after Paused -> High transition (ticks={vm.CompletedPollingTicks}).");
+                }
+
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.Settings.Current.UpdateSpeed = UpdateSpeedOption.Normal;
+                    vm.NotifySettingsApplied();
+                });
                 await Dispatcher.UIThread.InvokeAsync(() => perfTiles = vm.PerformanceVm.Tiles.Count);
                 if (perfTiles < 2)
                 {
@@ -312,16 +405,22 @@ public static class ReleaseSelfTestRunner
                 await Task.Delay(250).ConfigureAwait(false);
                 await CapturePageAsync("Settings", "08-settings.png", isDark: true).ConfigureAwait(false);
 
-                // 9. NativeAOT JSON & XAML dialog smoke verification (zero reflection serialization + dialog templates)
+                // 9. NativeAOT JSON mutation round-trip & all-6 XAML dialog smoke verification
                 try
                 {
+                    UpdateSpeedOption prevSpeed = vm.Settings.Current.UpdateSpeed;
+                    vm.Settings.Current.UpdateSpeed = UpdateSpeedOption.Low;
                     vm.Settings.Save();
                     vm.Settings.Flush();
                     var reloaded = new SettingsService(Path.GetDirectoryName(vm.Settings.SettingsPath));
-                    if (reloaded.Current.UpdateSpeed != vm.Settings.Current.UpdateSpeed)
+                    if (reloaded.Current.UpdateSpeed != UpdateSpeedOption.Low)
                     {
-                        RecordError("SettingsService source-gen JSON save/reload round-trip mismatch.");
+                        RecordError($"SettingsService source-gen JSON mutation round-trip mismatch (got {reloaded.Current.UpdateSpeed}, expected Low).");
                     }
+
+                    vm.Settings.Current.UpdateSpeed = prevSpeed;
+                    vm.Settings.Save();
+                    vm.Settings.Flush();
                 }
                 catch (Exception ex)
                 {
@@ -341,6 +440,21 @@ public static class ReleaseSelfTestRunner
                             "Verify NativeAOT dialog template compilation.",
                             "OK"));
                         confirmDlg.Measure(new Size(420, 220));
+                        var selectColsDlg = new SelectColumnsDialog(
+                        [
+                            new SelectColumnEntry("Name", "Name", IsChecked: true, IsMandatory: true),
+                            new SelectColumnEntry("Threads", "Threads", IsChecked: false, IsMandatory: false),
+                        ]);
+                        selectColsDlg.Measure(new Size(360, 320));
+
+                        if (latestSnap is { Processes.Count: > 0 } snapForDlg)
+                        {
+                            ProcessInfo sampleProc = snapForDlg.Processes[0];
+                            var affinityDlg = new AffinityDialog(sampleProc, snapForDlg.Cpu.LogicalCores);
+                            affinityDlg.Measure(new Size(360, 360));
+                            var propsDlg = new ProcessPropertiesDialog(sampleProc, snapForDlg.Host.Platform);
+                            propsDlg.Measure(new Size(480, 520));
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -372,10 +486,15 @@ public static class ReleaseSelfTestRunner
                 await Task.Delay(300).ConfigureAwait(false);
                 await CapturePageAsync("PerformanceLightZh", "10-performance-light-zh.png", isDark: false).ConfigureAwait(false);
 
-                // Cross-page visual distinctness check (guards against stuck navigation/router)
+                // Cross-page visual distinctness check across all 8 pages + theme/locale switches (guards against stuck routing)
                 VerifyPairwiseDiff(thumbs, "Processes", "Performance", RecordError);
+                VerifyPairwiseDiff(thumbs, "Processes", "AppHistory", RecordError);
+                VerifyPairwiseDiff(thumbs, "Processes", "StartupApps", RecordError);
+                VerifyPairwiseDiff(thumbs, "Processes", "Users", RecordError);
+                VerifyPairwiseDiff(thumbs, "Processes", "Services", RecordError);
                 VerifyPairwiseDiff(thumbs, "Processes", "Settings", RecordError);
                 VerifyPairwiseDiff(thumbs, "Performance", "Details", RecordError);
+                VerifyPairwiseDiff(thumbs, "Details", "Services", RecordError);
                 VerifyPairwiseDiff(thumbs, "Settings", "SettingsLightZh", RecordError);
                 VerifyPairwiseDiff(thumbs, "Performance", "PerformanceLightZh", RecordError);
             }
