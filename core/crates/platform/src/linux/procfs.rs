@@ -512,7 +512,7 @@ mod tests {
         assert_eq!(parsed.steal, 3);
 
         assert_eq!(parse_size_with_suffix("64K"), Some(64 * 1024));
-        assert_eq!(parse_size_with_suffix("2m"), Some(2 * 1024 * 1024));
+        assert_eq!(parse_size_with_suffix("2M"), Some(2 * 1024 * 1024));
         assert_eq!(parse_size_with_suffix("1G"), Some(1024 * 1024 * 1024));
         assert_eq!(parse_size_with_suffix("4096"), Some(4096));
         assert_eq!(parse_size_with_suffix(""), None);

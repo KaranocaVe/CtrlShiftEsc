@@ -264,6 +264,7 @@ test-summary label="Test Results" out_md="":
     PYEOF
 
 # Render .NET TRX test results into a concise Markdown summary table on Windows
+[extension('.ps1')]
 [group('test')]
 [windows]
 test-summary label="Test Results" out_md="":

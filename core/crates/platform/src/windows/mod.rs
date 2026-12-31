@@ -1254,12 +1254,15 @@ mod tests {
         let self_pid = std::process::id();
         assert!(s1.processes.iter().any(|p| p.identity.pid == self_pid));
 
-        // Wrong start_time_ns on self PID must return NotFound without signaling.
+        // Wrong start_time_ns on self PID must return ProcessIdentityMismatch without signaling.
         let err = engine.control_process(
             ProcessIdentity::new(self_pid, 123_456_789),
             ProcessAction::Terminate,
         );
-        assert!(matches!(err, Err(CoreError::NotFound(_))));
+        assert!(
+            matches!(err, Err(CoreError::ProcessIdentityMismatch { .. })),
+            "expected ProcessIdentityMismatch, got {err:?}"
+        );
 
         // Empty startup value name must be rejected with InvalidArgument.
         let bad_startup = engine.control_startup_app("HKCU:", StartupAction::Disable);
