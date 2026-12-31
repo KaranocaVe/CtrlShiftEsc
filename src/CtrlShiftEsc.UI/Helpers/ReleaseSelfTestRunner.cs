@@ -247,16 +247,38 @@ public static class ReleaseSelfTestRunner
 
                     vm.SearchQuery = "__ctrlshiftesc_selftest_no_match__";
                 });
-                await Task.Delay(120).ConfigureAwait(false);
-                int filteredRows = await Dispatcher.UIThread.InvokeAsync(() => vm.ProcessesVm.Rows.Count);
+                var searchFilterWait = Stopwatch.StartNew();
+                int filteredRows = -1;
+                while (searchFilterWait.ElapsedMilliseconds < 2_500)
+                {
+                    filteredRows = await Dispatcher.UIThread.InvokeAsync(() => vm.ProcessesVm.Rows.Count);
+                    if (filteredRows == 0)
+                    {
+                        break;
+                    }
+
+                    await Task.Delay(50).ConfigureAwait(false);
+                }
+
                 if (filteredRows != 0)
                 {
                     RecordError($"Search filter for impossible query left {filteredRows} rows (expected 0).");
                 }
 
                 await Dispatcher.UIThread.InvokeAsync(() => vm.SearchQuery = string.Empty);
-                await Task.Delay(120).ConfigureAwait(false);
-                int restoredRows = await Dispatcher.UIThread.InvokeAsync(() => vm.ProcessesVm.Rows.Count);
+                var searchRestoreWait = Stopwatch.StartNew();
+                int restoredRows = 0;
+                while (searchRestoreWait.ElapsedMilliseconds < 2_500)
+                {
+                    restoredRows = await Dispatcher.UIThread.InvokeAsync(() => vm.ProcessesVm.Rows.Count);
+                    if (restoredRows > 0)
+                    {
+                        break;
+                    }
+
+                    await Task.Delay(50).ConfigureAwait(false);
+                }
+
                 if (restoredRows == 0)
                 {
                     RecordError("Clearing search query failed to restore Processes table rows.");
