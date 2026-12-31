@@ -12,6 +12,7 @@
         Height="740"
         MinWidth="480"
         MinHeight="440"
+        FontFamily="{DynamicResource CseUiFontFamily}"
         UseLayoutRounding="True"
         Topmost="{Binding AlwaysOnTop}"
         Background="{DynamicResource CseBackdropBrush}"
@@ -410,5 +411,6 @@
     </Grid>
     </Grid>
   </Border>
+  <ui:GpuResourceReclaimer x:Name="GpuReclaimer" />
   </Panel>
 </Window>

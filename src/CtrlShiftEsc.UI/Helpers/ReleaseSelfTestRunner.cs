@@ -388,6 +388,21 @@ public static class ReleaseSelfTestRunner
                 AppDomain.CurrentDomain.UnhandledException -= onUnhandled;
                 TaskScheduler.UnobservedTaskException -= onUnobserved;
 
+                // Exercise the real render-thread GPU resource reclaimer across all 6 platforms
+                // before sampling steady-state memory.
+                try
+                {
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        window.RequestGpuPurge(Controls.GpuPurgeMode.FullUnlocked);
+                    });
+                    await Task.Delay(150).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Best-effort GPU purge during teardown
+                }
+
                 // Collect steady-state memory after releasing temporary screenshot buffers
                 System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
                 GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);

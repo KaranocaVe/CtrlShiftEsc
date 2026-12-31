@@ -130,6 +130,12 @@ public partial class App : Application
                 {
                     ScalingHookedTopLevels.Add(topLevel, new object());
                     topLevel.ScalingChanged += (_, _) => UpdateTopLevelHairlineThickness(topLevel);
+                    if (!topLevel.IsSet(TemplatedControl.FontFamilyProperty))
+                    {
+                        topLevel.Bind(
+                            TemplatedControl.FontFamilyProperty,
+                            topLevel.GetResourceObservable("CseUiFontFamily"));
+                    }
                 }
 
                 WindowPlatformHelper.ApplyWindowsPopupRoundedCorners(topLevel);
@@ -202,6 +208,17 @@ public partial class App : Application
     public override void Initialize()
     {
         BundledFontCollection.EnsureRegistered();
+        try
+        {
+            // Cap Skia's CPU-side decoded image/resource cache at 8 MiB (default 32 MiB) so
+            // multi-page browsing does not accumulate unbounded native malloc allocations.
+            _ = SKGraphics.SetResourceCacheTotalByteLimit(8L * 1024L * 1024L);
+        }
+        catch (Exception)
+        {
+            // Ignore in headless/test environments without native Skia libraries.
+        }
+
         AvaloniaXamlLoader.Load(this);
 
         // Promote locale-matched unified UI font stacks across Windows, macOS, and Linux so CJK
@@ -374,7 +391,8 @@ public partial class App : Application
                 return string.Join(", ", chain);
             }
 
-            // 1. Authentic Windows 11 Segoe UI Variable (exact optical size) / Segoe UI when installed.
+            // 1. Authentic Windows 11 Segoe UI Variable (exact optical size) / Segoe UI when installed
+            //    (compact ~1 MB Latin TTFs; no multi-ten-MB CJK TTC LOH pinning).
             if (!forceBundled)
             {
                 AppendPresent(chain, installed, hasCatalog, variableOpticalName, "Segoe UI Variable", "Segoe UI");
@@ -383,33 +401,22 @@ public partial class App : Application
             // 2. Built-in Brotli-compressed Microsoft Selawik (OFL-1.1 Segoe UI metric twin).
             AppendUnique(chain, BundledSelawikUri);
 
-            // 3. Authentic Windows CJK fallbacks (if installed), then built-in CseUiSC BEFORE any
-            //    systemfont: entry (Avalonia's SystemFontCollection runs platform fallback on the
+            // 3. Built-in CseUiSC (OpenType CFF .otf — zero `glyf` table, so Avalonia 12's GlyfTable
+            //    and HarfBuzz never pin 20-60 MB of system TrueType .ttc glyf bytes on the LOH!) BEFORE
+            //    any systemfont: entry (Avalonia's SystemFontCollection runs platform fallback on the
             //    first systemfont: entry, which would otherwise shadow later fonts:CtrlShiftEsc entries).
             //    CseUiSC only loads lazily if a character is absent from Selawik (e.g. language dropdown
             //    or CJK process names) and omits Cyrillic/Greek so those still reach SF Pro / Noto Sans.
-            if (!forceBundled)
-            {
-                AppendPresent(
-                    chain,
-                    installed,
-                    hasCatalog,
-                    "Microsoft YaHei UI",
-                    "Microsoft YaHei",
-                    "Microsoft JhengHei UI",
-                    "Microsoft JhengHei",
-                    "Yu Gothic UI",
-                    "Yu Gothic",
-                    "Malgun Gothic");
-            }
-
             AppendUnique(chain, BundledCjkScUri);
 
-            // 4. Native Latin-Extended/Cyrillic/Greek/Vietnamese fallback, then OS CJK rare-glyph safety net.
+            // 4. Native Latin-Extended/Cyrillic/Greek/Vietnamese/symbol fallback, then OS CJK rare-glyph
+            //    safety net. Intentionally omit Windows TrueType CJK .ttc families (Microsoft YaHei /
+            //    Yu Gothic / Malgun Gothic) on macOS/Linux so Avalonia 12's fallback probe loop never
+            //    loads and permanently LOH-pins 15-20 MB TrueType `glyf` tables.
             if (OperatingSystem.IsMacOS())
             {
                 AppendPresent(chain, installed, hasCatalog, "SF Pro Text", "Helvetica Neue");
-                AppendPresent(chain, installed, hasCatalog, "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo");
+                AppendPresent(chain, installed, hasCatalog, "Noto Sans CJK SC", "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo");
             }
             else if (!isWindows)
             {
@@ -457,23 +464,30 @@ public partial class App : Application
                 return string.Join(", ", chain);
             }
 
-            // 1. Authentic Windows 11 locale UI font first whenever installed on macOS or Linux.
-            if (!forceBundled)
-            {
-                AppendPresent(chain, installed, hasCatalog, winAuthentic);
-            }
-            // 2. Built-in Brotli-compressed SIL OFL-1.1 regional CJK font (Win11 YaHei-harmonized metrics)
-            //    so stock macOS & Linux machines render self-contained consistent typography out of the box!
+            // 1. On macOS/Linux, always prioritize our compact Brotli-compressed OpenType CFF (.otf)
+            //    regional CJK font (YaHei-harmonized metrics, 100% UI glyph coverage, NO `glyf` table)
+            //    AHEAD of system fonts. Avalonia 12's GlyfTable + HarfBuzzTypeface permanently pin raw
+            //    TrueType `glyf` tables on the LOH (15-60 MB per font weight) even when merely probing
+            //    a fallback entry, whereas CFF .otf faces have zero `glyf` LOH footprint.
             AppendUnique(chain, bundledRegionUri);
-            // 3. Rare-glyph safety net (for ultra-rare Unicode characters outside bundled Level-1 charsets).
-            AppendPresent(chain, installed, hasCatalog, rareGlyphPlatformFallbacks);
-            if (!forceBundled)
-            {
-                AppendPresent(chain, installed, hasCatalog, "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI");
-                AppendPresent(chain, installed, hasCatalog, otherWinCjk);
-            }
-            AppendPresent(chain, installed, hasCatalog, otherPlatformCjk);
+            // 2. Compact bundled Selawik (55 KiB) catches Latin-Extended symbols (e.g. ™ in vendor
+            //    names), followed by compact OS Latin/symbol fonts (SF Pro Text / Noto Sans) to catch
+            //    rare Unicode punctuation/spaces/Cyrillic/Greek BEFORE any CJK .ttc is ever probed.
             AppendUnique(chain, BundledSelawikUri);
+            if (OperatingSystem.IsMacOS())
+            {
+                AppendPresent(chain, installed, hasCatalog, "SF Pro Text", "Helvetica Neue");
+            }
+            else if (!isWindows)
+            {
+                AppendPresent(chain, installed, hasCatalog, "Noto Sans", "DejaVu Sans");
+            }
+
+            // 3. Rare-glyph CJK safety net (CFF Noto Sans CJK / Source Han Sans first, then OS CJK).
+            //    Intentionally omit Windows TrueType CJK .ttc families (msyh.ttc / YuGoth*.ttc /
+            //    malgun.ttf) on macOS/Linux so fallback probes never LOH-pin them.
+            AppendPresent(chain, installed, hasCatalog, rareGlyphPlatformFallbacks);
+            AppendPresent(chain, installed, hasCatalog, otherPlatformCjk);
 
             return string.Join(", ", chain);
         }

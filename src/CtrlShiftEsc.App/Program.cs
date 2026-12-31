@@ -104,9 +104,10 @@ internal static class Program
             })
             .With(new SkiaOptions
             {
-                // 16 MiB GPU resource cache keeps glyph atlases, active chart textures, and visible
-                // icons resident at 4K/5K HiDPI while trimming up to 48 MiB of idle GPU/unified memory.
-                MaxGpuResourceSizeBytes = 16L * 1024L * 1024L,
+                // 8 MiB GPU resource cache keeps active glyph atlases, visible process icons, and
+                // current-page textures resident at 4K/5K HiDPI while pairing with idle GRContext
+                // reclamation (GpuResourceReclaimer) to cap unified/VRAM overhead.
+                MaxGpuResourceSizeBytes = 8L * 1024L * 1024L,
             });
 
 #if DEBUG

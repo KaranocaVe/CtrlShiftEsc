@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.Managed.Models;
+using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
 using CtrlShiftEsc.UI.Services;
@@ -51,6 +52,7 @@ public partial class MainWindow : Window
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
         Activated += OnWindowActivated;
         Deactivated += OnWindowDeactivated;
+        LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
         Opened += (_, _) =>
         {
             ApplyBackdropTransparency();
@@ -144,11 +146,14 @@ public partial class MainWindow : Window
 
             _vm.IsMaximized = WindowState == WindowState.Maximized;
             _refreshResizeHandles?.Invoke();
-            if (WindowState == WindowState.Minimized &&
-                _vm.Settings.Current.HideWhenMinimized &&
-                Application.Current is App { HasTrayIcon: true, IsAutomationRun: false })
+            if (WindowState == WindowState.Minimized)
             {
-                Hide();
+                GpuReclaimer?.RequestImmediatePurge(GpuPurgeMode.FullUnlocked);
+                if (_vm.Settings.Current.HideWhenMinimized &&
+                    Application.Current is App { HasTrayIcon: true, IsAutomationRun: false })
+                {
+                    Hide();
+                }
             }
 
             UpdateWindowSuspensionState();
@@ -315,7 +320,15 @@ public partial class MainWindow : Window
                 kvp.Value.IsVisible = kvp.Key == page;
             }
         }
+
+        if (_mountedPages.Count > 1)
+        {
+            GpuReclaimer?.ScheduleIdleScratch();
+        }
     }
+
+    internal void RequestGpuPurge(GpuPurgeMode mode) =>
+        GpuReclaimer?.RequestImmediatePurge(mode);
 
     private void DetachVm()
     {
@@ -513,6 +526,7 @@ public partial class MainWindow : Window
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e)
     {
+        GpuReclaimer?.RequestImmediatePurge(GpuPurgeMode.FullUnlocked);
         WindowState = WindowState.Minimized;
     }
 
@@ -605,6 +619,8 @@ public partial class MainWindow : Window
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
+        LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+        GpuReclaimer?.Dispose();
         _memoryTrimmer.Dispose();
         _drawerAnimator.Dispose();
         PersistentNavRail?.DisposeAnimator();
@@ -666,16 +682,25 @@ public partial class MainWindow : Window
                 () => PersistentNavRailBorder.Classes.Remove("nav-rail-snap"),
                 DispatcherPriority.Render);
         }
+
+        GpuReclaimer?.ScheduleIdleScratch();
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
         _vm?.NotifyThemeVariantChanged();
+        GpuReclaimer?.ScheduleIdleScratch();
+    }
+
+    private void OnLanguageChanged(object? sender, System.Globalization.CultureInfo e)
+    {
+        GpuReclaimer?.ScheduleIdleScratch();
     }
 
     private void OnWindowActivated(object? sender, EventArgs e)
     {
         _memoryTrimmer.NotifySuspended(false);
+        GpuReclaimer?.CancelPending();
         Classes.Remove("inactive");
         if (_vm is not null)
         {
@@ -697,6 +722,7 @@ public partial class MainWindow : Window
             {
                 Classes.Add("inactive");
                 _vm.IsWindowActive = false;
+                GpuReclaimer?.ScheduleFullUnlocked();
             }
         }
     }
@@ -793,6 +819,7 @@ public partial class MainWindow : Window
 
         if (isMac && primaryOnly && e.Key == Key.M)
         {
+            GpuReclaimer?.RequestImmediatePurge(GpuPurgeMode.FullUnlocked);
             WindowState = WindowState.Minimized;
             e.Handled = true;
             return;
