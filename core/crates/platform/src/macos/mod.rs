@@ -27,9 +27,9 @@ use self::ecosystem::{
 use self::iokit_storage::{CachedBlockParent, IoDiskCounters, query_iokit_block_storage_drivers};
 use self::proc_mach::{
     CacheSizes, RusageError, classify_macos_process_with_cache, count_macos_processes, map_errno,
-    priority_to_nice, query_proc_bsdinfo, query_proc_rusage_v6, query_proc_taskinfo,
-    read_boot_time_secs, read_cache_sizes, read_mach_processor_set_load_info, read_mach_vm_stats,
-    read_swap_usage, send_signal, sysctl_i32, sysctl_string, sysctl_u64,
+    map_macos_bsd_status, priority_to_nice, query_proc_bsdinfo, query_proc_rusage_v6,
+    query_proc_taskinfo, read_boot_time_secs, read_cache_sizes, read_mach_processor_set_load_info,
+    read_mach_vm_stats, read_swap_usage, send_signal, sysctl_i32, sysctl_string, sysctl_u64,
 };
 #[cfg(test)]
 use self::proc_mach::{classify_macos_process, is_plist_flag_truthy};
@@ -1140,7 +1140,10 @@ impl MacOsProvider {
                 uid: meta.uid,
                 session_id: None,
                 tier: meta.tier,
-                status: map_process_status(proc_info.status()),
+                status: bsd_info.map_or_else(
+                    || map_process_status(proc_info.status()),
+                    |b| map_macos_bsd_status(b.pbi_status, proc_info.status()),
+                ),
                 cpu_pct: MetricValue::available(norm_cpu),
                 cpu_raw_pct: MetricValue::available(raw_cpu),
                 cpu_time_ms: MetricValue::available(proc_info.accumulated_cpu_time()),

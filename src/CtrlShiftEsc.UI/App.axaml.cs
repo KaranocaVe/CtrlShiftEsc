@@ -31,7 +31,10 @@ public sealed record AppLaunchOptions(
     double? WindowWidth = null,
     double? WindowHeight = null,
     string? SelfTestDir = null,
-    string? TempProfileDir = null);
+    string? TempProfileDir = null,
+    string? ProfileDir = null,
+    bool EnforceSingleInstance = false,
+    string? SingleInstanceMarkerPath = null);
 
 public partial class App : Application
 {
@@ -803,8 +806,48 @@ public partial class App : Application
                 InitializeTrayIcon(desktop, window, vm);
                 InitializeNativeMenus(desktop, window, vm);
                 HookLifecycleActivation(window);
-                SingleInstanceGuardInstance?.StartListening(() =>
-                    Dispatcher.UIThread.Post(() => RestoreFromTray(window)));
+            }
+
+            if (SingleInstanceGuardInstance is not null)
+            {
+                string? markerPath = _launchOptions.SingleInstanceMarkerPath;
+                SingleInstanceGuardInstance.StartListening(() =>
+                {
+                    if (!string.IsNullOrWhiteSpace(markerPath))
+                    {
+                        try
+                        {
+                            string? markerDir = Path.GetDirectoryName(markerPath);
+                            if (!string.IsNullOrEmpty(markerDir))
+                            {
+                                Directory.CreateDirectory(markerDir);
+                            }
+
+                            File.WriteAllText(markerPath, "ACTIVATED\n");
+                        }
+                        catch
+                        {
+                            // Best-effort diagnostic marker write.
+                        }
+                    }
+
+                    Dispatcher.UIThread.Post(() => RestoreFromTray(window));
+                });
+
+                if (_launchOptions.EnforceSingleInstance && !string.IsNullOrWhiteSpace(_launchOptions.ProfileDir))
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(_launchOptions.ProfileDir);
+                        File.WriteAllText(
+                            Path.Combine(_launchOptions.ProfileDir, "single-instance-ready.txt"),
+                            Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                    catch
+                    {
+                        // Best-effort readiness signal for isolated E2E runs.
+                    }
+                }
             }
 
             // Use Exit (not ShutdownRequested) so DisposeServices always runs AFTER MainWindow.Closing

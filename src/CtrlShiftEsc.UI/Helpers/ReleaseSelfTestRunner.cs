@@ -4,15 +4,20 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CtrlShiftEsc.Managed;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Localization;
 using CtrlShiftEsc.UI.Services;
 using CtrlShiftEsc.UI.ViewModels;
 using CtrlShiftEsc.UI.Views;
+using CtrlShiftEsc.UI.Views.Controls;
 using CtrlShiftEsc.UI.Views.Dialogs;
 using SkiaSharp;
 
@@ -158,11 +163,11 @@ public static class ReleaseSelfTestRunner
                 // Let initial 200ms delta baseline settle before capturing screenshots
                 await Task.Delay(350).ConfigureAwait(false);
 
-                // 1. Processes page
+                // 1. Processes page (invoked through real NavRailView AutomationPeer)
                 long ticksBeforeLiveRun = vm.CompletedPollingTicks;
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    vm.NavigateToPage(NavPage.Processes);
+                    InvokeNavRailPage(window, vm, NavPage.Processes, RecordError);
                     processesRows = vm.ProcessesVm.Rows.Count;
                 });
                 await Task.Delay(200).ConfigureAwait(false);
@@ -209,11 +214,11 @@ public static class ReleaseSelfTestRunner
                     }
                 }
 
-                // Exercise live Processes sort, expand/collapse, search filter round-trip, and freeze/suspend guards
+                // Exercise live Processes real column-header button clicks, expand/collapse, GlobalSearchBox two-way binding, and freeze/suspend guards
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    vm.ProcessesVm.SortByCommand.Execute("Memory");
-                    vm.ProcessesVm.SortByCommand.Execute("Name");
+                    InvokeColumnHeaderSort(window, vm, "Memory", RecordError);
+                    InvokeColumnHeaderSort(window, vm, "Name", RecordError);
                     vm.ProcessesVm.ExpandAllCommand.Execute(null);
                     vm.ProcessesVm.CollapseAllCommand.Execute(null);
                     if (vm.ProcessesVm.Rows.Count == 0)
@@ -245,7 +250,16 @@ public static class ReleaseSelfTestRunner
                         RecordError("SetWindowSuspended(false) did not exit suspended state.");
                     }
 
-                    vm.SearchQuery = "__ctrlshiftesc_selftest_no_match__";
+                    TextBox? searchBox = window.FindControl<TextBox>("GlobalSearchBox");
+                    if (searchBox is null)
+                    {
+                        RecordError("GlobalSearchBox control was not found in MainWindow visual tree.");
+                        vm.SearchQuery = "__ctrlshiftesc_selftest_no_match__";
+                    }
+                    else
+                    {
+                        searchBox.Text = "__ctrlshiftesc_selftest_no_match__";
+                    }
                 });
                 var searchFilterWait = Stopwatch.StartNew();
                 int filteredRows = -1;
@@ -265,7 +279,18 @@ public static class ReleaseSelfTestRunner
                     RecordError($"Search filter for impossible query left {filteredRows} rows (expected 0).");
                 }
 
-                await Dispatcher.UIThread.InvokeAsync(() => vm.SearchQuery = string.Empty);
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    TextBox? searchBox = window.FindControl<TextBox>("GlobalSearchBox");
+                    if (searchBox is not null)
+                    {
+                        searchBox.Text = string.Empty;
+                    }
+                    else
+                    {
+                        vm.SearchQuery = string.Empty;
+                    }
+                });
                 var searchRestoreWait = Stopwatch.StartNew();
                 int restoredRows = 0;
                 while (searchRestoreWait.ElapsedMilliseconds < 2_500)
@@ -284,8 +309,8 @@ public static class ReleaseSelfTestRunner
                     RecordError("Clearing search query failed to restore Processes table rows.");
                 }
 
-                // 2. Performance page (let live chart ticks populate curves & verify all detail sub-views)
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Performance));
+                // 2. Performance page (via real NavRailView button invoke; let live chart ticks populate curves & verify all detail sub-views)
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.Performance, RecordError));
                 await Task.Delay(2000).ConfigureAwait(false);
 
                 // Verify live background polling actually progressed (guards against silent loop stall/freeze)
@@ -372,7 +397,7 @@ public static class ReleaseSelfTestRunner
                         deltaNetworkBytes: 4096,
                         deltaDiskBytes: 8192);
                     vm.AppHistory.Flush();
-                    vm.NavigateToPage(NavPage.AppHistory);
+                    InvokeNavRailPage(window, vm, NavPage.AppHistory, RecordError);
                     vm.AppHistoryVm.Refresh();
                 });
                 await Task.Delay(250).ConfigureAwait(false);
@@ -396,17 +421,17 @@ public static class ReleaseSelfTestRunner
                 }
 
                 // 4. Startup apps page
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.StartupApps));
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.StartupApps, RecordError));
                 await Task.Delay(220).ConfigureAwait(false);
                 await CapturePageAsync("StartupApps", "04-startup.png", isDark: true).ConfigureAwait(false);
 
                 // 5. Users page
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Users));
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.Users, RecordError));
                 await Task.Delay(220).ConfigureAwait(false);
                 await CapturePageAsync("Users", "05-users.png", isDark: true).ConfigureAwait(false);
 
                 // 6. Details page
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Details));
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.Details, RecordError));
                 await vm.RequestImmediateRefreshAsync().ConfigureAwait(false);
                 await Task.Delay(280).ConfigureAwait(false);
                 await Dispatcher.UIThread.InvokeAsync(() => detailsRows = vm.DetailsVm.Rows.Count);
@@ -418,12 +443,12 @@ public static class ReleaseSelfTestRunner
                 await CapturePageAsync("Details", "06-details.png", isDark: true).ConfigureAwait(false);
 
                 // 7. Services page
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Services));
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.Services, RecordError));
                 await Task.Delay(220).ConfigureAwait(false);
                 await CapturePageAsync("Services", "07-services.png", isDark: true).ConfigureAwait(false);
 
                 // 8. Settings page (Dark / en)
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Settings));
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.Settings, RecordError));
                 await Task.Delay(250).ConfigureAwait(false);
                 await CapturePageAsync("Settings", "08-settings.png", isDark: true).ConfigureAwait(false);
 
@@ -676,6 +701,79 @@ public static class ReleaseSelfTestRunner
                 }
             }
         });
+    }
+
+    private static void InvokeNavRailPage(
+        MainWindow window,
+        MainWindowViewModel vm,
+        NavPage page,
+        Action<string> recordError)
+    {
+        window.UpdateLayout();
+        NavRailView? navRail = window.FindControl<NavRailView>("PersistentNavRail");
+        Button? navBtn = navRail?
+            .GetVisualDescendants()
+            .OfType<Button>()
+            .FirstOrDefault(b => b.Classes.Contains("nav-item") &&
+                                 b.CommandParameter is NavPage p &&
+                                 p == page);
+        if (navBtn is null)
+        {
+            recordError($"NavRailView button for page '{page}' was not found in MainWindow visual tree.");
+            vm.NavigateToPage(page);
+            return;
+        }
+
+        AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(navBtn);
+        if (peer.GetProvider<IInvokeProvider>() is { } invoke)
+        {
+            invoke.Invoke();
+        }
+        else
+        {
+            recordError($"NavRailView button for page '{page}' did not expose IInvokeProvider.");
+            vm.NavigateToPage(page);
+            return;
+        }
+
+        if (vm.SelectedPage != page)
+        {
+            recordError($"Invoking NavRailView button for '{page}' left SelectedPage at '{vm.SelectedPage}'.");
+        }
+    }
+
+    private static void InvokeColumnHeaderSort(
+        MainWindow window,
+        MainWindowViewModel vm,
+        string columnName,
+        Action<string> recordError)
+    {
+        window.UpdateLayout();
+        Button? headerBtn = window
+            .GetVisualDescendants()
+            .OfType<Button>()
+            .FirstOrDefault(b => b.Classes.Contains("col-header") &&
+                                 string.Equals(b.CommandParameter as string, columnName, StringComparison.Ordinal));
+        if (headerBtn is null)
+        {
+            recordError($"ProcessesView column header button '{columnName}' was not found.");
+            return;
+        }
+
+        if (ControlAutomationPeer.CreatePeerForElement(headerBtn).GetProvider<IInvokeProvider>() is { } invoke)
+        {
+            invoke.Invoke();
+        }
+        else
+        {
+            recordError($"ProcessesView column header button '{columnName}' did not expose IInvokeProvider.");
+            return;
+        }
+
+        if (!string.Equals(vm.ProcessesVm.SortColumn, columnName, StringComparison.Ordinal))
+        {
+            recordError($"Invoking column header '{columnName}' left SortColumn at '{vm.ProcessesVm.SortColumn}'.");
+        }
     }
 
     public static void CleanupTempProfile(string? tempProfileDir)

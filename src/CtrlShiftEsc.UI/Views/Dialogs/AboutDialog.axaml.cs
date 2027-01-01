@@ -34,7 +34,7 @@ public partial class AboutDialog : Window
         RuntimeLineText.Text = $".NET {Environment.Version.Major}.{Environment.Version.Minor}.{Environment.Version.Build} · Avalonia {avStr}";
     }
 
-    internal static string ResolveDisplayVersion()
+    public static string ResolveDisplayVersion()
     {
         Assembly asm = typeof(AboutDialog).Assembly;
         string? infoVer = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;

@@ -3,7 +3,7 @@ use std::ffi::CString;
 use std::mem::{MaybeUninit, size_of};
 use std::path::Path;
 
-use ctrlshiftesc_core::{CoreError, PriorityLevel, ProcessTier};
+use ctrlshiftesc_core::{CoreError, PriorityLevel, ProcessStatus, ProcessTier};
 use mach2::host_info::{HOST_VM_INFO64_COUNT, host_flavor_t};
 use mach2::kern_return::{KERN_SUCCESS, kern_return_t};
 use mach2::mach_host::host_statistics64;
@@ -152,6 +152,22 @@ pub(super) fn map_errno(err: std::io::Error, pid: u32) -> CoreError {
             CoreError::PermissionDenied(format!("permission denied for PID {pid}: {err}"))
         }
         _ => CoreError::Io(err),
+    }
+}
+
+/// Maps XNU `proc_bsdinfo.pbi_status` (`SIDL=1`, `SRUN=2`, `SSLEEP=3`, `SSTOP=4`, `SZOMB=5`)
+/// to [`ProcessStatus`], preserving live `SIGSTOP` (`SSTOP`) detection that `sysinfo` misses on macOS.
+pub(super) fn map_macos_bsd_status(
+    pbi_status: u32,
+    fallback: sysinfo::ProcessStatus,
+) -> ProcessStatus {
+    match pbi_status {
+        1 => ProcessStatus::Idle,      // SIDL
+        2 => ProcessStatus::Running,   // SRUN
+        3 => ProcessStatus::Sleeping,  // SSLEEP
+        4 => ProcessStatus::Suspended, // SSTOP (SIGSTOP / SIGTSTP)
+        5 => ProcessStatus::Zombie,    // SZOMB
+        _ => crate::common::map_process_status(fallback),
     }
 }
 
@@ -716,5 +732,33 @@ mod tests {
             map_errno(std::io::Error::from_raw_os_error(libc::EINVAL), 42),
             CoreError::Io(_)
         ));
+    }
+
+    #[test]
+    fn maps_macos_bsd_pbi_status_including_sigstop() {
+        assert_eq!(
+            map_macos_bsd_status(1, sysinfo::ProcessStatus::Run),
+            ProcessStatus::Idle
+        );
+        assert_eq!(
+            map_macos_bsd_status(2, sysinfo::ProcessStatus::Sleep),
+            ProcessStatus::Running
+        );
+        assert_eq!(
+            map_macos_bsd_status(3, sysinfo::ProcessStatus::Run),
+            ProcessStatus::Sleeping
+        );
+        assert_eq!(
+            map_macos_bsd_status(4, sysinfo::ProcessStatus::Run),
+            ProcessStatus::Suspended
+        );
+        assert_eq!(
+            map_macos_bsd_status(5, sysinfo::ProcessStatus::Run),
+            ProcessStatus::Zombie
+        );
+        assert_eq!(
+            map_macos_bsd_status(99, sysinfo::ProcessStatus::Stop),
+            ProcessStatus::Suspended
+        );
     }
 }

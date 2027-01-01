@@ -151,7 +151,7 @@ lint: restore-dotnet fmt-check clippy-host deny audit-dotnet lint-workflows
 [linux]
 install-linux-deps:
     sudo apt-get update -qq
-    sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libdbus-1-dev clang lld zlib1g-dev libx11-6 libice6 libsm6 libfontconfig1 libfreetype6
+    sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libdbus-1-dev clang lld zlib1g-dev libx11-6 libice6 libsm6 libfontconfig1 libfreetype6 xvfb xauth
 
 # Build release Rust FFI library and cse-cli for a target triple
 [group('build')]
@@ -310,6 +310,12 @@ test-integration:
 [group('test')]
 test-visual:
     {{ dotnet }} test tests/gui/CtrlShiftEsc.UI.Tests/CtrlShiftEsc.UI.Tests.csproj -c {{ config }} --blame-hang-timeout 90s --filter "Category=Visual"
+
+# Run end-to-end tests (black-box CLI/process/desktop E2E + Avalonia Headless real-input GUI E2E)
+[group('test')]
+test-e2e:
+    {{ dotnet }} test tests/e2e/CtrlShiftEsc.E2E.Tests/CtrlShiftEsc.E2E.Tests.csproj -c {{ config }} --blame-hang-timeout 90s
+    {{ dotnet }} test tests/gui/CtrlShiftEsc.UI.Tests/CtrlShiftEsc.UI.Tests.csproj -c {{ config }} --blame-hang-timeout 90s --filter "Category=E2E"
 
 # Run concurrent Rust FFI and live native C# soak tests
 [group('test')]
