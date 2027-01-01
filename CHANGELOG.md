@@ -4,6 +4,13 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.4](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.3...v0.18.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **macos,cli:** fix macOS SIGSTOP status detection and add end-to-end test suite ([fa32c00](https://github.com/KaranocaVe/CtrlShiftEsc/commit/fa32c0017adaad1427af4ecfd1864e46155d143c))
+
 ## [0.18.3](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.2...v0.18.3) (2026-12-31)
 
 
