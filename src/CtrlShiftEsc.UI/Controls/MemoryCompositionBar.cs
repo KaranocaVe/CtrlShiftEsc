@@ -464,7 +464,7 @@ public sealed class MemoryCompositionBar : Control
         bool hasSeg3 = widths[3] > 0.0;
 
         double safeScale = double.IsFinite(scale) && scale > 0.0 ? scale : 1.0;
-        const double minGap = 2.5;
+        double minGap = Math.Min(2.5, innerWidth / 4.0);
         double minDividerX = innerLeft + minGap;
         double maxDividerX = Math.Max(minDividerX, innerLeft + innerWidth - minGap);
 

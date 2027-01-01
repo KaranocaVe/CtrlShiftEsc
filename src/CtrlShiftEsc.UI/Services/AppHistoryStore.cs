@@ -62,6 +62,7 @@ public sealed class AppHistoryStore : IDisposable
         public DateTimeOffset LastSeenUtc;
         public string ExePath;
         public bool IsDirty;
+        public long EntryVersion;
 
         public AppHistoryRecord ToRecord() => new(
             AppKey,
@@ -75,6 +76,7 @@ public sealed class AppHistoryStore : IDisposable
             ExePath);
     }
 
+    private readonly string _dbPath;
     private readonly string _connectionString;
     private readonly Lock _gate = new();
     private readonly Lock _dbLock = new();
@@ -84,24 +86,50 @@ public sealed class AppHistoryStore : IDisposable
     private bool _loaded;
     private bool _dirty;
     private bool _disposed;
+    private bool _persistenceDisabled;
 
     public AppHistoryStore(string? customDbPath = null)
     {
         string dbPath = customDbPath ?? Path.Combine(SettingsService.GetDefaultDataDirectory(), "app_history.db");
+        _dbPath = dbPath;
         string? dir = Path.GetDirectoryName(dbPath);
         if (!string.IsNullOrEmpty(dir))
         {
-            Directory.CreateDirectory(dir);
+            try
+            {
+                Directory.CreateDirectory(dir);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                _persistenceDisabled = true;
+            }
         }
 
         _connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = dbPath,
             Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared,
+            Cache = SqliteCacheMode.Default,
         }.ToString();
 
         _trackingSinceUtc = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>
+    /// True when the SQLite backend could not be opened or written (e.g. read-only profile dir)
+    /// and the store has fallen back cleanly to in-memory session tracking.
+    /// </summary>
+    public bool IsPersistenceDegraded => Volatile.Read(ref _persistenceDisabled);
+
+    internal bool HasPendingDirtyEntries
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _dirty;
+            }
+        }
     }
 
     public long MutationVersion
@@ -142,8 +170,90 @@ public sealed class AppHistoryStore : IDisposable
                 return;
             }
 
-            InitializeAndLoadSingleConnection();
+            if (Volatile.Read(ref _persistenceDisabled))
+            {
+                Volatile.Write(ref _loaded, true);
+                return;
+            }
+
+            try
+            {
+                InitializeAndLoadSingleConnection();
+            }
+            catch (SqliteException ex) when (IsCorruptionOrSchemaError(ex))
+            {
+                // Automatically quarantine a corrupt/truncated SQLite DB and reinitialize cleanly
+                // so a broken file on disk never crashes the application.
+                if (TryQuarantineCorruptDatabase(_dbPath))
+                {
+                    try
+                    {
+                        InitializeAndLoadSingleConnection();
+                    }
+                    catch (Exception)
+                    {
+                        Volatile.Write(ref _persistenceDisabled, true);
+                    }
+                }
+                else
+                {
+                    Volatile.Write(ref _persistenceDisabled, true);
+                }
+            }
+            catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+            {
+                // Read-only directory/file or inaccessible storage: degrade gracefully to in-memory tracking.
+                Volatile.Write(ref _persistenceDisabled, true);
+            }
+
             Volatile.Write(ref _loaded, true);
+        }
+    }
+
+    private static bool IsCorruptionOrSchemaError(SqliteException ex)
+    {
+        // SQLITE_CORRUPT (11), SQLITE_NOTADB (26), SQLITE_ERROR (1, e.g. missing column/table corruption)
+        return ex.SqliteErrorCode is 11 or 26 ||
+               ex.Message.Contains("not a database", StringComparison.OrdinalIgnoreCase) ||
+               ex.Message.Contains("malformed", StringComparison.OrdinalIgnoreCase) ||
+               ex.Message.Contains("corrupt", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool TryQuarantineCorruptDatabase(string dbPath)
+    {
+        try
+        {
+            SqliteConnection.ClearAllPools();
+            if (!File.Exists(dbPath))
+            {
+                return false;
+            }
+
+            string stamp = DateTimeOffset.UtcNow.ToString("yyyyMMddHHmmss");
+            string backupPath = $"{dbPath}.corrupt.{stamp}";
+            File.Move(dbPath, backupPath, overwrite: true);
+
+            foreach (string suffix in new[] { "-wal", "-shm", "-journal" })
+            {
+                string sidecar = dbPath + suffix;
+                if (File.Exists(sidecar))
+                {
+                    try
+                    {
+                        File.Delete(sidecar);
+                    }
+                    catch
+                    {
+                        // Best-effort sidecar cleanup
+                    }
+                }
+            }
+
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 
@@ -153,7 +263,15 @@ public sealed class AppHistoryStore : IDisposable
         result.Sort(static (a, b) =>
         {
             int cmp = b.CpuTimeSeconds.CompareTo(a.CpuTimeSeconds);
-            return cmp != 0 ? cmp : (b.DiskBytes + b.NetworkBytes).CompareTo(a.DiskBytes + a.NetworkBytes);
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+
+            // Use UInt128-safe unsigned addition so large byte totals near long.MaxValue never overflow.
+            ulong aBytes = (ulong)Math.Max(0L, a.DiskBytes) + (ulong)Math.Max(0L, a.NetworkBytes);
+            ulong bBytes = (ulong)Math.Max(0L, b.DiskBytes) + (ulong)Math.Max(0L, b.NetworkBytes);
+            return bBytes.CompareTo(aBytes);
         });
         return result;
     }
@@ -315,6 +433,7 @@ public sealed class AppHistoryStore : IDisposable
             if (changed)
             {
                 existing.IsDirty = true;
+                existing.EntryVersion++;
                 _dirty = true;
                 _mutationVersion++;
             }
@@ -333,6 +452,7 @@ public sealed class AppHistoryStore : IDisposable
                 normExe)
             {
                 IsDirty = true,
+                EntryVersion = 1,
             };
 
             _dirty = true;
@@ -417,32 +537,46 @@ public sealed class AppHistoryStore : IDisposable
 
     public void Flush()
     {
-        if (!Volatile.Read(ref _loaded))
+        FlushCore(markDisposedAfterExtract: false);
+    }
+
+    private void FlushCore(bool markDisposedAfterExtract)
+    {
+        if (!markDisposedAfterExtract && !Volatile.Read(ref _loaded))
         {
             return;
         }
 
         lock (_dbLock)
         {
-            List<AppHistoryRecord> items;
+            List<(string Key, AppHistoryRecord Record, long SeenVersion)> items;
             lock (_gate)
             {
-                if (_disposed || _cache.Count == 0 || !_dirty)
+                if (_disposed)
                 {
                     return;
                 }
 
-                items = new List<AppHistoryRecord>(Math.Min(_cache.Count, 64));
+                if (markDisposedAfterExtract)
+                {
+                    _disposed = true;
+                }
+
+                if (Volatile.Read(ref _persistenceDisabled) || _cache.Count == 0 || !_dirty)
+                {
+                    return;
+                }
+
+                // Snapshot dirty entries WITHOUT clearing IsDirty until SQLite commits successfully,
+                // so transient SQLITE_BUSY / I/O errors never silently drop accumulated deltas.
+                items = new List<(string, AppHistoryRecord, long)>(Math.Min(_cache.Count, 64));
                 foreach (MutableAppHistoryEntry entry in _cache.Values)
                 {
                     if (entry.IsDirty)
                     {
-                        items.Add(entry.ToRecord());
-                        entry.IsDirty = false;
+                        items.Add((entry.AppKey, entry.ToRecord(), entry.EntryVersion));
                     }
                 }
-
-                _dirty = false;
             }
 
             if (items.Count == 0)
@@ -450,49 +584,86 @@ public sealed class AppHistoryStore : IDisposable
                 return;
             }
 
-            using var conn = OpenConnection();
-            using SqliteTransaction tx = conn.BeginTransaction();
-            using var cmd = conn.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = """
-                INSERT INTO app_history (app_key, display_name, publisher, is_gui_app, cpu_time_sec, network_bytes, disk_bytes, last_seen_utc, exe_path)
-                VALUES ($key, $name, $pub, $gui, $cpu, $net, $disk, $seen, $exe)
-                ON CONFLICT(app_key) DO UPDATE SET
-                    display_name = excluded.display_name,
-                    publisher = excluded.publisher,
-                    is_gui_app = excluded.is_gui_app,
-                    cpu_time_sec = excluded.cpu_time_sec,
-                    network_bytes = excluded.network_bytes,
-                    disk_bytes = excluded.disk_bytes,
-                    last_seen_utc = excluded.last_seen_utc,
-                    exe_path = CASE WHEN excluded.exe_path <> '' THEN excluded.exe_path ELSE app_history.exe_path END;
-                """;
-
-            SqliteParameter pKey = cmd.Parameters.Add("$key", SqliteType.Text);
-            SqliteParameter pName = cmd.Parameters.Add("$name", SqliteType.Text);
-            SqliteParameter pPub = cmd.Parameters.Add("$pub", SqliteType.Text);
-            SqliteParameter pGui = cmd.Parameters.Add("$gui", SqliteType.Integer);
-            SqliteParameter pCpu = cmd.Parameters.Add("$cpu", SqliteType.Real);
-            SqliteParameter pNet = cmd.Parameters.Add("$net", SqliteType.Integer);
-            SqliteParameter pDisk = cmd.Parameters.Add("$disk", SqliteType.Integer);
-            SqliteParameter pSeen = cmd.Parameters.Add("$seen", SqliteType.Text);
-            SqliteParameter pExe = cmd.Parameters.Add("$exe", SqliteType.Text);
-
-            foreach (AppHistoryRecord item in items)
+            try
             {
-                pKey.Value = item.AppKey;
-                pName.Value = item.DisplayName;
-                pPub.Value = item.Publisher;
-                pGui.Value = item.IsGuiApp ? 1 : 0;
-                pCpu.Value = item.CpuTimeSeconds;
-                pNet.Value = item.NetworkBytes;
-                pDisk.Value = item.DiskBytes;
-                pSeen.Value = item.LastSeenUtc.ToString("O");
-                pExe.Value = item.ExePath ?? string.Empty;
-                cmd.ExecuteNonQuery();
-            }
+                using var conn = OpenConnection();
+                using SqliteTransaction tx = conn.BeginTransaction();
+                using var cmd = conn.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = """
+                    INSERT INTO app_history (app_key, display_name, publisher, is_gui_app, cpu_time_sec, network_bytes, disk_bytes, last_seen_utc, exe_path)
+                    VALUES ($key, $name, $pub, $gui, $cpu, $net, $disk, $seen, $exe)
+                    ON CONFLICT(app_key) DO UPDATE SET
+                        display_name = excluded.display_name,
+                        publisher = excluded.publisher,
+                        is_gui_app = excluded.is_gui_app,
+                        cpu_time_sec = excluded.cpu_time_sec,
+                        network_bytes = excluded.network_bytes,
+                        disk_bytes = excluded.disk_bytes,
+                        last_seen_utc = excluded.last_seen_utc,
+                        exe_path = CASE WHEN excluded.exe_path <> '' THEN excluded.exe_path ELSE app_history.exe_path END;
+                    """;
 
-            tx.Commit();
+                SqliteParameter pKey = cmd.Parameters.Add("$key", SqliteType.Text);
+                SqliteParameter pName = cmd.Parameters.Add("$name", SqliteType.Text);
+                SqliteParameter pPub = cmd.Parameters.Add("$pub", SqliteType.Text);
+                SqliteParameter pGui = cmd.Parameters.Add("$gui", SqliteType.Integer);
+                SqliteParameter pCpu = cmd.Parameters.Add("$cpu", SqliteType.Real);
+                SqliteParameter pNet = cmd.Parameters.Add("$net", SqliteType.Integer);
+                SqliteParameter pDisk = cmd.Parameters.Add("$disk", SqliteType.Integer);
+                SqliteParameter pSeen = cmd.Parameters.Add("$seen", SqliteType.Text);
+                SqliteParameter pExe = cmd.Parameters.Add("$exe", SqliteType.Text);
+
+                foreach ((_, AppHistoryRecord item, _) in items)
+                {
+                    pKey.Value = item.AppKey;
+                    pName.Value = item.DisplayName;
+                    pPub.Value = item.Publisher;
+                    pGui.Value = item.IsGuiApp ? 1 : 0;
+                    pCpu.Value = item.CpuTimeSeconds;
+                    pNet.Value = item.NetworkBytes;
+                    pDisk.Value = item.DiskBytes;
+                    pSeen.Value = item.LastSeenUtc.ToString("O");
+                    pExe.Value = item.ExePath ?? string.Empty;
+                    cmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+
+                // Commit succeeded: clear IsDirty ONLY for entries whose version did not advance mid-flush.
+                lock (_gate)
+                {
+                    foreach ((string key, _, long seenVersion) in items)
+                    {
+                        if (_cache.TryGetValue(key, out MutableAppHistoryEntry? entry) &&
+                            entry.EntryVersion == seenVersion)
+                        {
+                            entry.IsDirty = false;
+                        }
+                    }
+
+                    bool anyStillDirty = false;
+                    foreach (MutableAppHistoryEntry entry in _cache.Values)
+                    {
+                        if (entry.IsDirty)
+                        {
+                            anyStillDirty = true;
+                            break;
+                        }
+                    }
+
+                    _dirty = anyStillDirty;
+                }
+            }
+            catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+            {
+                // Keep IsDirty/_dirty intact so a subsequent Flush retries once the lock or fault clears.
+                if (ex is UnauthorizedAccessException ||
+                    (ex is SqliteException se && se.SqliteErrorCode is 8 or 14)) // SQLITE_READONLY / SQLITE_CANTOPEN
+                {
+                    Volatile.Write(ref _persistenceDisabled, true);
+                }
+            }
         }
     }
 
@@ -545,19 +716,35 @@ public sealed class AppHistoryStore : IDisposable
                 since = _trackingSinceUtc;
             }
 
-            using var conn = OpenConnection();
-            EnsureSchemaUnlocked(conn);
-            using SqliteTransaction tx = conn.BeginTransaction();
-            using var cmd = conn.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = """
-                DELETE FROM app_history;
-                INSERT INTO metadata (key, value) VALUES ('tracking_since_utc', $since)
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
-                """;
-            cmd.Parameters.AddWithValue("$since", since.ToString("O"));
-            cmd.ExecuteNonQuery();
-            tx.Commit();
+            if (Volatile.Read(ref _persistenceDisabled))
+            {
+                return;
+            }
+
+            try
+            {
+                using var conn = OpenConnection();
+                EnsureSchemaUnlocked(conn);
+                using SqliteTransaction tx = conn.BeginTransaction();
+                using var cmd = conn.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = """
+                    DELETE FROM app_history;
+                    INSERT INTO metadata (key, value) VALUES ('tracking_since_utc', $since)
+                    ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                    """;
+                cmd.Parameters.AddWithValue("$since", since.ToString("O"));
+                cmd.ExecuteNonQuery();
+                tx.Commit();
+            }
+            catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+            {
+                if (ex is UnauthorizedAccessException ||
+                    (ex is SqliteException se && se.SqliteErrorCode is 8 or 14))
+                {
+                    Volatile.Write(ref _persistenceDisabled, true);
+                }
+            }
         }
     }
 
@@ -655,30 +842,33 @@ public sealed class AppHistoryStore : IDisposable
                 string rawName = reader.GetString(1);
                 string pub = reader.GetString(2);
                 bool isGui = reader.GetInt64(3) != 0;
-                double cpu = reader.GetDouble(4);
-                long net = reader.GetInt64(5);
-                long disk = reader.GetInt64(6);
+                double rawCpu = reader.IsDBNull(4) ? 0.0 : reader.GetDouble(4);
+                double cpu = double.IsFinite(rawCpu) && rawCpu > 0.0 ? rawCpu : 0.0;
+                long net = Math.Max(0L, reader.IsDBNull(5) ? 0L : reader.GetInt64(5));
+                long disk = Math.Max(0L, reader.IsDBNull(6) ? 0L : reader.GetInt64(6));
                 DateTimeOffset seen = DateTimeOffset.TryParse(reader.GetString(7), out DateTimeOffset parsed)
                     ? parsed
                     : DateTimeOffset.UtcNow;
                 string rawExe = reader.IsDBNull(8) ? string.Empty : reader.GetString(8);
 
-                // Drop zombie rows recorded with literally zero resource usage from legacy versions.
+                // Drop zombie or corrupted non-finite rows recorded with zero usable resource metrics.
                 if (cpu <= 0 && net <= 0 && disk <= 0)
                 {
                     zeroKeysToPrune.Add(key);
                     continue;
                 }
 
-                // Auto-repair legacy corrupted helper display names / nested helper exe paths.
+                // Auto-repair legacy corrupted helper display names / nested helper exe paths / non-finite values.
                 (string normName, string normExe, _) = NormalizeMetadata(key, rawName, rawExe);
                 string finalName = string.IsNullOrWhiteSpace(normName) ? rawName : normName;
                 bool repaired = !string.Equals(finalName, rawName, StringComparison.Ordinal) ||
-                                !string.Equals(normExe, rawExe, StringComparison.Ordinal);
+                                !string.Equals(normExe, rawExe, StringComparison.Ordinal) ||
+                                !double.IsFinite(rawCpu) || rawCpu < 0.0;
 
                 var entry = new MutableAppHistoryEntry(key, finalName, pub, isGui, cpu, net, disk, seen, normExe)
                 {
                     IsDirty = repaired,
+                    EntryVersion = repaired ? 1 : 0,
                 };
                 if (repaired)
                 {
@@ -710,25 +900,14 @@ public sealed class AppHistoryStore : IDisposable
 
     public void Dispose()
     {
-        lock (_dbLock)
+        try
         {
-            lock (_gate)
-            {
-                if (_disposed)
-                {
-                    return;
-                }
-            }
-
-            try
-            {
-                Flush();
-            }
-            catch (Exception)
-            {
-                // Best-effort flush on process teardown.
-            }
-
+            // Atomically mark _disposed = true when snapshotting the final dirty entries so no
+            // concurrent AccumulateBatch can sneak in unflushed deltas during teardown.
+            FlushCore(markDisposedAfterExtract: true);
+        }
+        catch (Exception)
+        {
             lock (_gate)
             {
                 _disposed = true;

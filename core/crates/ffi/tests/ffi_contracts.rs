@@ -672,3 +672,129 @@ fn ffi_concurrent_sampling_and_varying_mask_soak() {
         .0;
     unsafe { cse_collector_destroy(final_ptr) };
 }
+
+#[test]
+fn arena_roundtrip_strips_whitespace_only_gpu_engines_and_handles_empty_snapshot() {
+    let empty_bytes = encode_snapshot(&SystemSnapshot::default()).expect("empty snapshot encodes");
+    assert_eq!(empty_bytes.len() % 8, 0);
+    let empty_hdr: CseSnapshotHeader = read_struct(&empty_bytes, 0);
+    assert_eq!(empty_hdr.processes.count, 0);
+    assert_eq!(empty_hdr.gpus.count, 0);
+    assert_eq!(empty_hdr.cpu_cores.count, 0);
+
+    let mut snap = SystemSnapshot::default();
+    snap.gpus.push(GpuSnapshot {
+        id: "gpu0".to_string(),
+        name: "Test GPU".to_string(),
+        vendor: "Test".to_string(),
+        engines: vec![
+            GpuEngineSnapshot {
+                name: "   \t  ".to_string(),
+                usage_pct: MetricValue::available(50.0),
+            },
+            GpuEngineSnapshot {
+                name: "\0\0".to_string(),
+                usage_pct: MetricValue::available(40.0),
+            },
+            GpuEngineSnapshot {
+                name: "3D".to_string(),
+                usage_pct: MetricValue::available(33.5),
+            },
+        ],
+        ..GpuSnapshot::default()
+    });
+    let bytes = encode_snapshot(&snap).expect("gpu snapshot encodes");
+    let hdr: CseSnapshotHeader = read_struct(&bytes, 0);
+    let gpus = read_section_rows::<CseGpuRow>(&bytes, hdr.gpus);
+    assert_eq!(gpus.len(), 1);
+    assert_eq!(gpus[0].engines_count, 1);
+    assert_eq!(
+        read_str(&bytes, hdr.string_pool, gpus[0].engines_encoded),
+        "3D\x0033.50"
+    );
+}
+
+#[test]
+fn ffi_multiple_independent_collectors_concurrent_stress_and_whitespace_guards() {
+    struct OwnedHandle(*mut CseCollector);
+    unsafe impl Send for OwnedHandle {}
+    unsafe impl Sync for OwnedHandle {}
+
+    let handles: Vec<Arc<OwnedHandle>> = (0..3)
+        .map(|_| {
+            let mut raw: *mut CseCollector = ptr::null_mut();
+            assert_eq!(unsafe { cse_collector_create(&raw mut raw) }, CseStatus::Ok);
+            Arc::new(OwnedHandle(raw))
+        })
+        .collect();
+
+    // Whitespace-only service / startup names are rejected cleanly with InvalidArg.
+    let spaces = b"   \t ";
+    assert_eq!(
+        unsafe {
+            cse_service_action(
+                handles[0].0,
+                spaces.as_ptr(),
+                spaces.len() as u32,
+                ptr::null(),
+                0,
+                CseServiceAction::Restart,
+            )
+        },
+        CseStatus::InvalidArg
+    );
+    assert_eq!(
+        unsafe {
+            cse_startup_action(
+                handles[0].0,
+                spaces.as_ptr(),
+                spaces.len() as u32,
+                CseStartupAction::Disable,
+            )
+        },
+        CseStatus::InvalidArg
+    );
+
+    let mut threads = Vec::new();
+    for tid in 0..6_usize {
+        let h = Arc::clone(&handles[tid % handles.len()]);
+        threads.push(thread::spawn(move || {
+            for iter in 0..8_usize {
+                let mask = match (tid + iter) % 3 {
+                    0 => SamplingMask::SYSTEM_SUMMARY.bits(),
+                    1 => (SamplingMask::SYSTEM_SUMMARY
+                        | SamplingMask::CPU_CORES
+                        | SamplingMask::MEMORY)
+                        .bits(),
+                    _ => (SamplingMask::SYSTEM_SUMMARY | SamplingMask::PROCESSES).bits(),
+                };
+                let mut buf = CseSnapshotBuffer {
+                    ptr: ptr::null(),
+                    len: 0,
+                    cap: 0,
+                    reserved: 0,
+                    _pad: 0,
+                };
+                assert_eq!(
+                    unsafe { cse_collector_sample(h.0, mask, &raw mut buf) },
+                    CseStatus::Ok
+                );
+                assert!(!buf.ptr.is_null());
+                assert!(buf.len as usize >= size_of::<CseSnapshotHeader>());
+                unsafe { cse_snapshot_free(buf) };
+            }
+        }));
+    }
+
+    for t in threads {
+        t.join()
+            .expect("multi-collector worker thread must not panic");
+    }
+
+    for h in handles {
+        let raw = Arc::try_unwrap(h)
+            .unwrap_or_else(|_| panic!("all worker refs must be dropped"))
+            .0;
+        unsafe { cse_collector_destroy(raw) };
+    }
+}

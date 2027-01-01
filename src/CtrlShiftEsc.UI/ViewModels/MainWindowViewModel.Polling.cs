@@ -20,6 +20,7 @@ public sealed partial class MainWindowViewModel
 
     private long _completedPollingTicks;
     private long _lastPollErrorLogTickMs;
+    private bool _needsHistoryReseed;
 
     /// <summary>
     /// Total number of live snapshots successfully applied by the background polling loop.
@@ -593,32 +594,40 @@ public sealed partial class MainWindowViewModel
                 _pendingHistoryElapsedMs = 0;
                 if (snapshot.Processes.Count > 0)
                 {
-                    _activeKeysScratch.Clear();
-                    for (int i = 0; i < snapshot.Processes.Count; i++)
-                    {
-                        ProcessInfo proc = snapshot.Processes[i];
-                        var id = (proc.Pid, proc.StartTimeNs);
-                        _activeKeysScratch.Add(id);
-                        if (proc.CpuTimeMs.IsAvailable)
-                        {
-                            _prevProcessCpuMs[id] = proc.CpuTimeMs.Value;
-                        }
-                    }
-
-                    PruneExitedProcessBaselinesUnlocked();
+                    _needsHistoryReseed = false;
+                    ReseedProcessBaselinesUnlocked(snapshot);
+                }
+                else
+                {
+                    // A sleep/pause gap arrived on a non-Processes tab (e.g. Performance/Settings);
+                    // defer baseline re-seeding until the next Processes snapshot arrives.
+                    _needsHistoryReseed = true;
                 }
 
                 return;
             }
 
-            _pendingHistoryElapsedMs = Math.Min(30_000L, _pendingHistoryElapsedMs + (long)snapshot.ElapsedMs);
-
             // Preserve _prevProcessCpuMs and _pendingHistoryElapsedMs across ticks where
             // SamplingMask.Processes was intentionally skipped (Performance/Settings tabs, minimized).
             if (snapshot.Processes.Count == 0)
             {
+                if (!_needsHistoryReseed)
+                {
+                    _pendingHistoryElapsedMs = Math.Min(30_000L, _pendingHistoryElapsedMs + (long)snapshot.ElapsedMs);
+                }
+
                 return;
             }
+
+            if (_needsHistoryReseed)
+            {
+                _needsHistoryReseed = false;
+                _pendingHistoryElapsedMs = 0;
+                ReseedProcessBaselinesUnlocked(snapshot);
+                return;
+            }
+
+            _pendingHistoryElapsedMs = Math.Min(30_000L, _pendingHistoryElapsedMs + (long)snapshot.ElapsedMs);
 
             double elapsedSec = Math.Clamp(_pendingHistoryElapsedMs / 1000.0, 0.001, 30.0);
             _pendingHistoryElapsedMs = 0;
@@ -810,6 +819,23 @@ public sealed partial class MainWindowViewModel
                 }
             });
         }
+    }
+
+    private void ReseedProcessBaselinesUnlocked(SystemSnapshot snapshot)
+    {
+        _activeKeysScratch.Clear();
+        for (int i = 0; i < snapshot.Processes.Count; i++)
+        {
+            ProcessInfo proc = snapshot.Processes[i];
+            var id = (proc.Pid, proc.StartTimeNs);
+            _activeKeysScratch.Add(id);
+            if (proc.CpuTimeMs.IsAvailable)
+            {
+                _prevProcessCpuMs[id] = proc.CpuTimeMs.Value;
+            }
+        }
+
+        PruneExitedProcessBaselinesUnlocked();
     }
 
     private void PruneExitedProcessBaselinesUnlocked()

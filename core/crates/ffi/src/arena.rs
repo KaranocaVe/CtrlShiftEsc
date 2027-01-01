@@ -557,14 +557,16 @@ fn build_gpu_row<'a>(
     let mut encoded_engines = String::new();
     let mut engines_count = 0_u32;
     for eng in &gpu.engines {
-        if eng.name.is_empty() || !eng.usage_pct.is_available() || !eng.usage_pct.value.is_finite()
+        let clean_name = eng.name.replace('\0', " ");
+        if clean_name.trim().is_empty()
+            || !eng.usage_pct.is_available()
+            || !eng.usage_pct.value.is_finite()
         {
             continue;
         }
         if !encoded_engines.is_empty() {
             encoded_engines.push('\0');
         }
-        let clean_name = eng.name.replace('\0', " ");
         let pct = eng.usage_pct.value.clamp(0.0, 100.0);
         encoded_engines.push_str(&clean_name);
         encoded_engines.push('\0');

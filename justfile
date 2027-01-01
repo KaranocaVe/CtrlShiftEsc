@@ -317,6 +317,13 @@ test-e2e:
     {{ dotnet }} test tests/e2e/CtrlShiftEsc.E2E.Tests/CtrlShiftEsc.E2E.Tests.csproj -c {{ config }} --blame-hang-timeout 90s
     {{ dotnet }} test tests/gui/CtrlShiftEsc.UI.Tests/CtrlShiftEsc.UI.Tests.csproj -c {{ config }} --blame-hang-timeout 90s --filter "Category=E2E"
 
+# Run deep verification suite (Rust + FFI binary fuzz/stress + persistence/concurrency + 2500-proc stress/GC leak + 8-locale sweep + full E2E)
+[group('test')]
+test-deep target=default_target: (test-rust target)
+    {{ dotnet }} test tests/ffi/CtrlShiftEsc.Managed.Tests/CtrlShiftEsc.Managed.Tests.csproj -c {{ config }} --blame-hang-timeout 90s --filter "FullyQualifiedName~ArenaReaderFuzzAndStressTests|FullyQualifiedName~NativeFfiIntegrationTests"
+    {{ dotnet }} test tests/gui/CtrlShiftEsc.UI.Tests/CtrlShiftEsc.UI.Tests.csproj -c {{ config }} --blame-hang-timeout 120s --filter "FullyQualifiedName~PersistenceAndConcurrencyTests|FullyQualifiedName~DeepInteractiveE2ETests|FullyQualifiedName~StressLeakAndAllLocalesTests|Category=E2E"
+    {{ dotnet }} test tests/e2e/CtrlShiftEsc.E2E.Tests/CtrlShiftEsc.E2E.Tests.csproj -c {{ config }} --blame-hang-timeout 120s
+
 # Run concurrent Rust FFI and live native C# soak tests
 [group('test')]
 test-soak target=default_target:

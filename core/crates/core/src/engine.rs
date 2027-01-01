@@ -194,7 +194,8 @@ pub fn build_process_tree(processes: &[ProcessSnapshot]) -> Vec<ProcessTreeNode>
     let mut visited = HashSet::with_capacity(processes.len());
     let mut result = Vec::with_capacity(roots.len());
     for root_pid in roots {
-        if let Some(node) = build_node(root_pid, &parent_map, &children_map, &mut visited) {
+        if let Some(node) = build_node_iterative(root_pid, &parent_map, &children_map, &mut visited)
+        {
             result.push(node);
         }
     }
@@ -202,7 +203,7 @@ pub fn build_process_tree(processes: &[ProcessSnapshot]) -> Vec<ProcessTreeNode>
     // Guarantee every PID appears even under pathological multi-cycle graphs.
     for pid in sorted_pids {
         if !visited.contains(&pid)
-            && let Some(node) = build_node(pid, &parent_map, &children_map, &mut visited)
+            && let Some(node) = build_node_iterative(pid, &parent_map, &children_map, &mut visited)
         {
             result.push(node);
         }
@@ -232,28 +233,59 @@ fn creates_cycle(start_pid: u32, mut cursor: u32, parent_map: &HashMap<u32, Opti
     false
 }
 
-fn build_node(
-    pid: u32,
+/// Iterative post-order construction so arbitrarily deep parent chains (5,000+ levels)
+/// can never overflow the call stack.
+fn build_node_iterative(
+    root_pid: u32,
     parent_map: &HashMap<u32, Option<u32>>,
     children_map: &HashMap<u32, Vec<u32>>,
     visited: &mut HashSet<u32>,
 ) -> Option<ProcessTreeNode> {
-    if !visited.insert(pid) {
+    if !visited.insert(root_pid) {
         return None;
     }
-    let mut children = Vec::new();
-    if let Some(child_pids) = children_map.get(&pid) {
-        for &child_pid in child_pids {
-            if let Some(child) = build_node(child_pid, parent_map, children_map, visited) {
-                children.push(child);
+
+    struct Frame {
+        pid: u32,
+        next_child: usize,
+        child_pids: Vec<u32>,
+        built_children: Vec<ProcessTreeNode>,
+    }
+
+    let make_frame = |pid: u32| Frame {
+        pid,
+        next_child: 0,
+        child_pids: children_map.get(&pid).cloned().unwrap_or_default(),
+        built_children: Vec::new(),
+    };
+
+    let mut stack = vec![make_frame(root_pid)];
+    while let Some(top) = stack.last_mut() {
+        if top.next_child < top.child_pids.len() {
+            let child_pid = top.child_pids[top.next_child];
+            top.next_child += 1;
+            if visited.insert(child_pid) {
+                stack.push(make_frame(child_pid));
             }
+            continue;
+        }
+
+        let Some(done) = stack.pop() else {
+            break;
+        };
+        let node = ProcessTreeNode {
+            pid: done.pid,
+            parent_pid: parent_map.get(&done.pid).copied().flatten(),
+            children: done.built_children,
+        };
+        if let Some(parent_frame) = stack.last_mut() {
+            parent_frame.built_children.push(node);
+        } else {
+            return Some(node);
         }
     }
-    Some(ProcessTreeNode {
-        pid,
-        parent_pid: parent_map.get(&pid).copied().flatten(),
-        children,
-    })
+
+    None
 }
 
 /// Aggregated 3-tier process group matching Windows 11 Task Manager's Apps / Background / System grouping.
@@ -437,7 +469,10 @@ impl<P: PlatformProvider> CoreEngine<P> {
         timestamp_unix_ms: u64,
         monotonic_ns: u64,
     ) -> Result<SystemSnapshot, CoreError> {
-        let step = self.delta_guard.advance(monotonic_ns);
+        // Advance a tentative copy of DeltaGuard so a failing provider.sample() never corrupts
+        // the baseline timestamp used by the next successful tick.
+        let mut next_guard = self.delta_guard.clone();
+        let step = next_guard.advance(monotonic_ns);
         let ctx = SampleContext {
             elapsed_secs: step.elapsed_secs,
             elapsed_ms: step.elapsed_ms,
@@ -447,6 +482,7 @@ impl<P: PlatformProvider> CoreEngine<P> {
         };
 
         let mut snapshot = self.provider.sample(mask, &ctx)?;
+        self.delta_guard = next_guard;
         self.sequence = self.sequence.saturating_add(1);
         snapshot.schema_version = SNAPSHOT_SCHEMA_VERSION;
         snapshot.sequence = self.sequence;
@@ -460,14 +496,18 @@ impl<P: PlatformProvider> CoreEngine<P> {
             self.memory_history.push_gap();
         }
 
-        if let Some(cpu_pct) = snapshot.cpu.total_usage_pct.copied_value() {
-            self.cpu_history.push(cpu_pct);
+        if let Some(cpu_pct) = snapshot.cpu.total_usage_pct.copied_value()
+            && cpu_pct.is_finite()
+        {
+            self.cpu_history.push(cpu_pct.clamp(0.0, 100.0));
         }
 
         if snapshot.memory.total_bytes > 0 {
             let mem_pct =
                 (snapshot.memory.used_bytes as f64 / snapshot.memory.total_bytes as f64) * 100.0;
-            self.memory_history.push(mem_pct.clamp(0.0, 100.0));
+            if mem_pct.is_finite() {
+                self.memory_history.push(mem_pct.clamp(0.0, 100.0));
+            }
         }
 
         Ok(snapshot)
@@ -1147,5 +1187,204 @@ mod tests {
         assert!(groups[2].total_gpu_pct.is_finite());
         assert!((groups[2].total_gpu_pct - 0.0).abs() < 1e-9);
         assert_eq!(groups[2].total_memory_working_bytes, 0);
+    }
+
+    #[test]
+    fn sample_at_failed_provider_does_not_corrupt_delta_guard_baseline() {
+        struct FlakyProvider {
+            fail_next: bool,
+            observed_elapsed: Vec<Option<f64>>,
+        }
+
+        impl PlatformProvider for FlakyProvider {
+            fn capabilities(&self) -> PlatformCapabilities {
+                PlatformCapabilities::default()
+            }
+
+            fn host_info(&mut self) -> Result<HostInfo, CoreError> {
+                Ok(HostInfo::default())
+            }
+
+            fn sample(
+                &mut self,
+                _mask: SamplingMask,
+                ctx: &SampleContext,
+            ) -> Result<SystemSnapshot, CoreError> {
+                self.observed_elapsed.push(ctx.elapsed_secs);
+                if self.fail_next {
+                    self.fail_next = false;
+                    return Err(CoreError::PlatformError(
+                        "transient read failure".to_string(),
+                    ));
+                }
+                Ok(SystemSnapshot::default())
+            }
+
+            fn control_process(
+                &mut self,
+                _target: ProcessIdentity,
+                _action: ProcessAction,
+            ) -> Result<(), CoreError> {
+                Ok(())
+            }
+
+            fn control_service(
+                &mut self,
+                _name: &str,
+                _scope: Option<&str>,
+                _action: ServiceAction,
+            ) -> Result<(), CoreError> {
+                Ok(())
+            }
+
+            fn control_startup_app(
+                &mut self,
+                _id: &str,
+                _action: StartupAction,
+            ) -> Result<(), CoreError> {
+                Ok(())
+            }
+        }
+
+        let mut engine = CoreEngine::new(FlakyProvider {
+            fail_next: false,
+            observed_elapsed: Vec::new(),
+        });
+
+        assert!(
+            engine
+                .sample_at(SamplingMask::SYSTEM_SUMMARY, 1000, 1_000_000_000)
+                .is_ok()
+        );
+        engine.provider_mut().fail_next = true;
+        assert!(
+            engine
+                .sample_at(SamplingMask::SYSTEM_SUMMARY, 2000, 2_000_000_000)
+                .is_err()
+        );
+        // Next successful sample at t=3s must measure 2.0s elapsed from the last *successful* tick (t=1s).
+        let snap3 = engine
+            .sample_at(SamplingMask::SYSTEM_SUMMARY, 3000, 3_000_000_000)
+            .expect("tick 3 must succeed");
+        assert_eq!(snap3.elapsed_ms, 2000);
+        assert_eq!(
+            engine.provider().observed_elapsed,
+            vec![None, Some(1.0), Some(2.0)]
+        );
+    }
+
+    #[test]
+    fn sample_at_sanitizes_nan_inf_and_out_of_range_cpu_history() {
+        let mut engine = CoreEngine::new(MockProvider::new());
+        for (idx, val) in [
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            -15.0,
+            250.0,
+            42.5,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            engine.provider_mut().cpu_value = val;
+            let ts = ((idx + 1) as u64) * 1_000;
+            let mono = ts * 1_000_000;
+            assert!(
+                engine
+                    .sample_at(SamplingMask::SYSTEM_SUMMARY, ts, mono)
+                    .is_ok()
+            );
+        }
+
+        // Only finite values were recorded, clamped strictly to [0.0, 100.0].
+        assert_eq!(
+            engine.cpu_history().as_vec(),
+            vec![Some(0.0), Some(100.0), Some(42.5)]
+        );
+    }
+
+    #[test]
+    fn build_process_tree_handles_5000_deep_chain_and_disjoint_cycles() {
+        let mut procs = Vec::with_capacity(5010);
+        procs.push(ProcessSnapshot {
+            identity: ProcessIdentity::new(1, 1),
+            parent_pid: None,
+            name: "p1".to_string(),
+            ..ProcessSnapshot::default()
+        });
+        for pid in 2..=5000_u32 {
+            procs.push(ProcessSnapshot {
+                identity: ProcessIdentity::new(pid, u64::from(pid)),
+                parent_pid: Some(pid - 1),
+                name: format!("p{pid}"),
+                ..ProcessSnapshot::default()
+            });
+        }
+        // Two disjoint 3-node cycles: 6001->6002->6003->6001 and 7001->7002->7003->7001
+        for base in [6000_u32, 7000_u32] {
+            procs.push(ProcessSnapshot {
+                identity: ProcessIdentity::new(base + 1, 1),
+                parent_pid: Some(base + 3),
+                ..ProcessSnapshot::default()
+            });
+            procs.push(ProcessSnapshot {
+                identity: ProcessIdentity::new(base + 2, 1),
+                parent_pid: Some(base + 1),
+                ..ProcessSnapshot::default()
+            });
+            procs.push(ProcessSnapshot {
+                identity: ProcessIdentity::new(base + 3, 1),
+                parent_pid: Some(base + 2),
+                ..ProcessSnapshot::default()
+            });
+        }
+
+        let tree = build_process_tree(&procs);
+        // Count all nodes iteratively so even the test never recurses 5000 frames deep.
+        let mut count = 0_usize;
+        let mut stack: Vec<&ProcessTreeNode> = tree.iter().collect();
+        while let Some(node) = stack.pop() {
+            count += 1;
+            for c in &node.children {
+                stack.push(c);
+            }
+        }
+        assert_eq!(count, 5006);
+        assert_eq!(tree.len(), 3);
+    }
+
+    #[test]
+    fn group_processes_saturates_u64_memory_and_ignores_negative_rates() {
+        let p1 = ProcessSnapshot {
+            identity: ProcessIdentity::new(1, 1),
+            name: "big".to_string(),
+            display_name: "Big".to_string(),
+            group_key: "big".to_string(),
+            tier: ProcessTier::App,
+            cpu_pct: MetricValue::available(80.0),
+            memory_working_bytes: MetricValue::available(u64::MAX - 10),
+            disk_read_bytes_per_sec: MetricValue::available(-500.0),
+            net_rx_bytes_per_sec: MetricValue::available(f64::NEG_INFINITY),
+            ..ProcessSnapshot::default()
+        };
+        let p2 = ProcessSnapshot {
+            identity: ProcessIdentity::new(2, 1),
+            name: "big".to_string(),
+            display_name: "Big".to_string(),
+            group_key: "big".to_string(),
+            tier: ProcessTier::App,
+            cpu_pct: MetricValue::available(60.0),
+            memory_working_bytes: MetricValue::available(100),
+            disk_write_bytes_per_sec: MetricValue::available(250.0),
+            ..ProcessSnapshot::default()
+        };
+
+        let groups = group_processes_by_tier(&[p1, p2]);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].total_memory_working_bytes, u64::MAX);
+        assert!((groups[0].total_cpu_pct - 100.0).abs() < 1e-9);
+        assert!((groups[0].total_disk_bytes_per_sec - 250.0).abs() < 1e-9);
+        assert!((groups[0].total_network_bytes_per_sec - 0.0).abs() < 1e-9);
     }
 }

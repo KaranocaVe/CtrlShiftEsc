@@ -221,9 +221,11 @@ public static class ReleaseSelfTestRunner
                     InvokeColumnHeaderSort(window, vm, "Name", RecordError);
                     vm.ProcessesVm.ExpandAllCommand.Execute(null);
                     vm.ProcessesVm.CollapseAllCommand.Execute(null);
+                    vm.ProcessesVm.GroupByType = false;
+                    vm.ProcessesVm.GroupByType = true;
                     if (vm.ProcessesVm.Rows.Count == 0)
                     {
-                        RecordError("Processes table became empty after sort/expand/collapse cycle.");
+                        RecordError("Processes table became empty after sort/expand/collapse/group cycle.");
                     }
 
                     vm.SetCtrlFreeze(true);
@@ -363,11 +365,16 @@ public static class ReleaseSelfTestRunner
                     RecordError($"Performance sidebar rendered only {perfTiles} tiles (expected >= 2).");
                 }
 
-                // Cycle through each available Performance subsystem view (Memory, Disk, Network, GPU)
-                // to verify every compiled DetailView XAML & Skia chart renders cleanly under NativeAOT,
-                // then return to CPU for the canonical screenshot.
+                // Cycle through CPU Logical Processors + each available Performance subsystem view
+                // (Memory, Disk, Network, GPU) to verify every compiled DetailView XAML & Skia chart
+                // renders cleanly under NativeAOT, then return to CPU for the canonical screenshot.
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
+                    vm.PerformanceVm.ShowLogicalProcessors = true;
+                    window.UpdateLayout();
+                    vm.PerformanceVm.ShowLogicalProcessors = false;
+                    window.UpdateLayout();
+
                     var tiles = vm.PerformanceVm.Tiles;
                     for (int i = 1; i < tiles.Count; i++)
                     {
@@ -452,7 +459,7 @@ public static class ReleaseSelfTestRunner
                 await Task.Delay(250).ConfigureAwait(false);
                 await CapturePageAsync("Settings", "08-settings.png", isDark: true).ConfigureAwait(false);
 
-                // 9. NativeAOT JSON mutation round-trip & all-6 XAML dialog smoke verification
+                // 9. NativeAOT JSON source-gen (SettingsService + DiagnosticsJsonContext) & live Show/Close of all 6 XAML dialogs
                 try
                 {
                     UpdateSpeedOption prevSpeed = vm.Settings.Current.UpdateSpeed;
@@ -468,52 +475,76 @@ public static class ReleaseSelfTestRunner
                     vm.Settings.Current.UpdateSpeed = prevSpeed;
                     vm.Settings.Save();
                     vm.Settings.Flush();
+
+                    string diagJson = await Dispatcher.UIThread.InvokeAsync(() => vm.BuildDiagnosticsJson());
+                    using JsonDocument diagDoc = JsonDocument.Parse(diagJson);
+                    if (!diagDoc.RootElement.TryGetProperty("version", out _))
+                    {
+                        RecordError("DiagnosticsJsonContext serialized JSON missing 'version' property.");
+                    }
                 }
                 catch (Exception ex)
                 {
-                    RecordError($"SettingsService JSON round-trip failed under NativeAOT: {ex.Message}");
+                    RecordError($"SettingsService/Diagnostics JSON round-trip failed under NativeAOT: {ex.Message}");
                 }
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
+                    static void SmokeShowClose(Window dlg, Window owner)
+                    {
+                        try
+                        {
+                            dlg.Show(owner);
+                            dlg.UpdateLayout();
+                        }
+                        finally
+                        {
+                            dlg.Close();
+                        }
+                    }
+
                     try
                     {
-                        var aboutDlg = new AboutDialog();
-                        aboutDlg.Measure(new Size(480, 320));
-                        var runDlg = new RunNewTaskDialog();
-                        runDlg.Measure(new Size(460, 260));
-                        var confirmDlg = new ConfirmActionDialog(new ConfirmDialogRequest(
+                        SmokeShowClose(new AboutDialog(), window);
+                        SmokeShowClose(new RunNewTaskDialog(), window);
+                        SmokeShowClose(new ConfirmActionDialog(new ConfirmDialogRequest(
                             "Self-test",
                             "Verify NativeAOT dialog template compilation.",
-                            "OK"));
-                        confirmDlg.Measure(new Size(420, 220));
-                        var selectColsDlg = new SelectColumnsDialog(
+                            "OK")), window);
+                        SmokeShowClose(new SelectColumnsDialog(
                         [
                             new SelectColumnEntry("Name", "Name", IsChecked: true, IsMandatory: true),
                             new SelectColumnEntry("Threads", "Threads", IsChecked: false, IsMandatory: false),
-                        ]);
-                        selectColsDlg.Measure(new Size(360, 320));
+                        ]), window);
 
                         if (latestSnap is { Processes.Count: > 0 } snapForDlg)
                         {
                             ProcessInfo sampleProc = snapForDlg.Processes[0];
-                            var affinityDlg = new AffinityDialog(sampleProc, snapForDlg.Cpu.LogicalCores);
-                            affinityDlg.Measure(new Size(360, 360));
-                            var propsDlg = new ProcessPropertiesDialog(sampleProc, snapForDlg.Host.Platform);
-                            propsDlg.Measure(new Size(480, 520));
+                            SmokeShowClose(new AffinityDialog(sampleProc, snapForDlg.Cpu.LogicalCores), window);
+                            SmokeShowClose(new ProcessPropertiesDialog(sampleProc, snapForDlg.Host.Platform), window);
                         }
                     }
                     catch (Exception ex)
                     {
-                        RecordError($"XAML dialog instantiation failed under NativeAOT: {ex.Message}");
+                        RecordError($"XAML dialog Show/Close failed under NativeAOT: {ex.Message}");
                     }
                 });
 
-                // 10. Multi-region CJK font pack verification (ja-JP + Light / zh-CN Settings & Performance)
+                // 10. Multi-region font pack & comma-decimal locale verification (de-DE, ko-KR, zh-TW, ja-JP + Light zh-CN)
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    LocalizationService.Instance.SetLanguage(LocalizationService.JapaneseLanguageCode);
-                    window.UpdateLayout();
+                    foreach (string locCode in new[]
+                    {
+                        LocalizationService.GermanLanguageCode,
+                        LocalizationService.KoreanLanguageCode,
+                        LocalizationService.TraditionalChineseLanguageCode,
+                        LocalizationService.JapaneseLanguageCode,
+                    })
+                    {
+                        LocalizationService.Instance.SetLanguage(locCode);
+                        _ = MetricFormatter.FormatPercent(42.5, decimals: 1);
+                        window.UpdateLayout();
+                    }
                 });
                 await Task.Delay(150).ConfigureAwait(false);
 

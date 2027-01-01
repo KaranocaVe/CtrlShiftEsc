@@ -167,7 +167,7 @@ impl LinuxProvider {
         }
     }
 
-    fn collect_cpu(&mut self, mask: SamplingMask) -> CpuSnapshot {
+    fn collect_cpu(&mut self, mask: SamplingMask, ctx: &SampleContext) -> CpuSnapshot {
         let logical_cores = self.base.logical_cores();
         let physical_cores = self.base.physical_cores();
 
@@ -179,6 +179,11 @@ impl LinuxProvider {
             .map(|c| c.vendor_id().trim().to_string())
             .unwrap_or_default();
         let model_name = self.static_host_info.cpu_model.clone();
+
+        // Invalidate previous /proc/stat baseline across sleep/wake discontinuities.
+        if ctx.gap_detected {
+            self.prev_cpu_stat = None;
+        }
 
         // Single /proc/stat read replaces both sysinfo::refresh_cpu() and a separate /proc/stat read.
         let curr_stat = read_proc_stat_snapshot();
@@ -242,8 +247,8 @@ impl LinuxProvider {
                 let usage_pct = match (
                     self.prev_cpu_stat
                         .as_ref()
-                        .and_then(|p| p.per_core.get(idx)),
-                    curr_stat.as_ref().and_then(|c| c.per_core.get(idx)),
+                        .and_then(|p| p.per_core.get(&idx)),
+                    curr_stat.as_ref().and_then(|c| c.per_core.get(&idx)),
                 ) {
                     (Some(prev_c), Some(curr_c)) => prev_c
                         .usage_delta_pct(*curr_c)
@@ -735,7 +740,7 @@ impl PlatformProvider for LinuxProvider {
         let host = self.host_info()?;
 
         let mut cpu = if mask.intersects(SamplingMask::SYSTEM_SUMMARY | SamplingMask::CPU_CORES) {
-            self.collect_cpu(mask)
+            self.collect_cpu(mask, ctx)
         } else {
             CpuSnapshot::default()
         };

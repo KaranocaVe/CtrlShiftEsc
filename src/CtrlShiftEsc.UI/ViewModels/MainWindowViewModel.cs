@@ -640,6 +640,46 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
         NotifySettingsApplied();
     }
 
+    internal string BuildDiagnosticsJson()
+    {
+        var payload = new DiagnosticsExportPayload(
+            ExportedAtUtc: DateTimeOffset.UtcNow,
+            Version: SettingsVm.VersionText,
+            AbiVersion: SettingsVm.AbiVersionText,
+            DotnetRuntime: Environment.Version.ToString(),
+            OsDescription: System.Runtime.InteropServices.RuntimeInformation.OSDescription,
+            Capabilities: _capabilities,
+            Settings: new DiagnosticsSettingsSummary(
+                _settings.Current.DefaultStartPage,
+                _settings.Current.UpdateSpeed,
+                _settings.Current.Theme,
+                _settings.Current.Language,
+                _settings.Current.Density,
+                _settings.Current.HeatmapPalette,
+                _settings.Current.WindowChromeStyle,
+                _settings.Current.ShowFullAccountName,
+                _settings.Current.ShowHistoryForAllProcesses,
+                _settings.Current.MinimizeOnUse,
+                _settings.Current.HideWhenMinimized),
+            LatestSnapshotSummary: _latestSnapshot is { } snap
+                ? new DiagnosticsSnapshotSummary(
+                    snap.Host.Platform,
+                    snap.Host.Arch,
+                    snap.Host.OsName,
+                    snap.Host.OsVersion,
+                    snap.Host.CpuModel,
+                    snap.Processes.Count,
+                    snap.Disks.Count,
+                    snap.Networks.Count,
+                    snap.Gpus.Count,
+                    snap.StartupApps.Count,
+                    snap.Services.Count,
+                    snap.Users.Count)
+                : null);
+
+        return JsonSerializer.Serialize(payload, DiagnosticsJsonContext.Default.DiagnosticsExportPayload);
+    }
+
     public async Task ExportDiagnosticsAsync()
     {
         var loc = LocalizationService.Instance;
@@ -651,42 +691,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IUiInteracti
             string fileName = $"ctrlshiftesc-diagnostics-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.json";
             string outPath = Path.Combine(dir, fileName);
 
-            var payload = new DiagnosticsExportPayload(
-                ExportedAtUtc: DateTimeOffset.UtcNow,
-                Version: SettingsVm.VersionText,
-                AbiVersion: SettingsVm.AbiVersionText,
-                DotnetRuntime: Environment.Version.ToString(),
-                OsDescription: System.Runtime.InteropServices.RuntimeInformation.OSDescription,
-                Capabilities: _capabilities,
-                Settings: new DiagnosticsSettingsSummary(
-                    _settings.Current.DefaultStartPage,
-                    _settings.Current.UpdateSpeed,
-                    _settings.Current.Theme,
-                    _settings.Current.Language,
-                    _settings.Current.Density,
-                    _settings.Current.HeatmapPalette,
-                    _settings.Current.WindowChromeStyle,
-                    _settings.Current.ShowFullAccountName,
-                    _settings.Current.ShowHistoryForAllProcesses,
-                    _settings.Current.MinimizeOnUse,
-                    _settings.Current.HideWhenMinimized),
-                LatestSnapshotSummary: _latestSnapshot is { } snap
-                    ? new DiagnosticsSnapshotSummary(
-                        snap.Host.Platform,
-                        snap.Host.Arch,
-                        snap.Host.OsName,
-                        snap.Host.OsVersion,
-                        snap.Host.CpuModel,
-                        snap.Processes.Count,
-                        snap.Disks.Count,
-                        snap.Networks.Count,
-                        snap.Gpus.Count,
-                        snap.StartupApps.Count,
-                        snap.Services.Count,
-                        snap.Users.Count)
-                    : null);
-
-            string json = JsonSerializer.Serialize(payload, DiagnosticsJsonContext.Default.DiagnosticsExportPayload);
+            string json = BuildDiagnosticsJson();
             await File.WriteAllTextAsync(outPath, json);
             ShellLauncher.OpenFileLocation(outPath);
         }

@@ -330,4 +330,138 @@ public sealed class DesktopAppBlackBoxE2ETests
             }
         }
     }
+
+    [Fact]
+    public async Task DesktopApp_BlackBox_CorruptSqliteDb_AndReadOnlyProfile_RecoverWithoutCrashing()
+    {
+        if (TryGetDesktopGuiSkipReason(out string skipReason))
+        {
+            Assert.Skip(skipReason);
+        }
+
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
+        // 1. Corrupt app_history.db -> real desktop binary boots on App History page without crashing,
+        //    quarantines corrupt file as app_history.db.corrupt.*, and exports a valid screenshot PNG.
+        using (var corruptProfile = new TempE2EDirectory("corrupt-db"))
+        {
+            string dataDir = Path.Combine(corruptProfile.DirectoryPath, "data");
+            string dbPath = Path.Combine(dataDir, "app_history.db");
+            string shotPath = Path.Combine(corruptProfile.DirectoryPath, "apphistory-recovered.png");
+            Directory.CreateDirectory(dataDir);
+            await File.WriteAllBytesAsync(dbPath, "CORRUPT_SQLITE_GARBAGE_PAYLOAD_99999"u8.ToArray(), ct);
+
+            (int exit, _, string stderr) = await RunDesktopToExitAsync(
+                TimeSpan.FromSeconds(30),
+                ct,
+                "--profile-dir", corruptProfile.DirectoryPath,
+                "--page", "app-history",
+                "--theme", "dark",
+                "--lang", "en",
+                "--screenshot", shotPath,
+                "--smoke-exit-ms", "800");
+
+            Assert.Equal(0, exit);
+            Assert.DoesNotContain("Unhandled", stderr, StringComparison.OrdinalIgnoreCase);
+            Assert.True(File.Exists(shotPath), "Recovered desktop app must export screenshot PNG.");
+            Assert.NotEmpty(Directory.GetFiles(dataDir, "app_history.db.corrupt.*"));
+
+            using SKBitmap? bmp = SKBitmap.Decode(shotPath);
+            Assert.NotNull(bmp);
+            Assert.True(bmp!.Width >= 640 && bmp.Height >= 480);
+        }
+
+        // 2. Read-only profile directory -> real desktop binary launches, renders, and shuts down cleanly (exit 0).
+        if (!OperatingSystem.IsWindows() && Environment.UserName == "root")
+        {
+            return;
+        }
+
+        using var roProfile = new TempE2EDirectory("ro-profile");
+        string roConfig = Path.Combine(roProfile.DirectoryPath, "config");
+        string roData = Path.Combine(roProfile.DirectoryPath, "data");
+        Directory.CreateDirectory(roConfig);
+        Directory.CreateDirectory(roData);
+        string roSettings = Path.Combine(roConfig, "settings.json");
+        string roDb = Path.Combine(roData, "app_history.db");
+
+        if (OperatingSystem.IsWindows())
+        {
+            await File.WriteAllTextAsync(roSettings, "{}", ct);
+            await File.WriteAllBytesAsync(roDb, [], ct);
+            File.SetAttributes(roSettings, FileAttributes.ReadOnly);
+            File.SetAttributes(roDb, FileAttributes.ReadOnly);
+        }
+        else
+        {
+            File.SetUnixFileMode(roConfig, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(roData, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        }
+
+        try
+        {
+            (int exit, _, string stderr) = await RunDesktopToExitAsync(
+                TimeSpan.FromSeconds(30),
+                ct,
+                "--profile-dir", roProfile.DirectoryPath,
+                "--page", "processes",
+                "--smoke-exit-ms", "700");
+
+            Assert.Equal(0, exit);
+            Assert.DoesNotContain("Unhandled", stderr, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                if (File.Exists(roSettings)) File.SetAttributes(roSettings, FileAttributes.Normal);
+                if (File.Exists(roDb)) File.SetAttributes(roDb, FileAttributes.Normal);
+            }
+            else
+            {
+                File.SetUnixFileMode(roConfig, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                File.SetUnixFileMode(roData, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DesktopApp_BlackBox_MultiLocaleColdBoot_CommaDecimalAndCjk_RenderCrispFrames()
+    {
+        if (TryGetDesktopGuiSkipReason(out string skipReason))
+        {
+            Assert.Skip(skipReason);
+        }
+
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (string Lang, string Page, string Theme)[] matrix =
+        [
+            ("de-DE", "performance", "light"),
+            ("ko-KR", "settings", "dark"),
+        ];
+
+        foreach ((string lang, string page, string theme) in matrix)
+        {
+            using var profile = new TempE2EDirectory($"locale-{lang}");
+            string shotPath = Path.Combine(profile.DirectoryPath, $"{lang}-{page}.png");
+
+            (int exit, _, string stderr) = await RunDesktopToExitAsync(
+                TimeSpan.FromSeconds(30),
+                ct,
+                "--profile-dir", profile.DirectoryPath,
+                "--page", page,
+                "--theme", theme,
+                "--lang", lang,
+                "--screenshot", shotPath,
+                "--smoke-exit-ms", "700");
+
+            Assert.Equal(0, exit);
+            Assert.DoesNotContain("Unhandled", stderr, StringComparison.OrdinalIgnoreCase);
+            Assert.True(File.Exists(shotPath), $"Cold boot for '{lang}' must export PNG screenshot.");
+
+            using SKBitmap? bmp = SKBitmap.Decode(shotPath);
+            Assert.NotNull(bmp);
+            Assert.True(bmp!.Width >= 640 && bmp.Height >= 480);
+        }
+    }
 }

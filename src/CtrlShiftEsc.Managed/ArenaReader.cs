@@ -35,6 +35,9 @@ public static unsafe class ArenaReader
     [ThreadStatic]
     private static InternSlot[]? s_internTable;
 
+    [ThreadStatic]
+    private static uint s_internEvictToggle;
+
     private static string DecodeInternedUtf8(ReadOnlySpan<byte> span)
     {
         if (span.IsEmpty)
@@ -84,11 +87,17 @@ public static unsafe class ArenaReader
             s1.Utf8 = copy;
             s1.Value = decoded;
         }
-        else
+        else if (s2.Utf8 is null || (s_internEvictToggle++ & 1u) == 0u)
         {
             s2.Hash = hash;
             s2.Utf8 = copy;
             s2.Value = decoded;
+        }
+        else
+        {
+            s1.Hash = hash;
+            s1.Utf8 = copy;
+            s1.Value = decoded;
         }
 
         return decoded;
@@ -537,6 +546,8 @@ public static unsafe class ArenaReader
         var services = SliceSection<CseServiceRow>(arena, header.services, "services");
         var stringPool = SliceStringPool(arena, header.string_pool);
 
+        ValidateNonOverlappingSections((uint)headerSize, in header);
+
         return new ArenaView(
             headerSpan,
             summarySlice,
@@ -609,6 +620,53 @@ public static unsafe class ArenaReader
         return arena.Slice((int)desc.offset, (int)desc.count);
     }
 
+    private static void ValidateNonOverlappingSections(uint headerSize, in CseSnapshotHeader header)
+    {
+        Span<(ulong Start, ulong End)> ranges = stackalloc (ulong, ulong)[10];
+        int count = 0;
+
+        static void AddRange(Span<(ulong Start, ulong End)> dst, ref int idx, CseSliceDesc desc, uint headerSize)
+        {
+            if (desc.count == 0)
+            {
+                return;
+            }
+
+            ulong start = desc.offset;
+            ulong end = start + ((ulong)desc.count * desc.stride);
+            if (start < headerSize)
+            {
+                throw new InvalidDataException(
+                    $"Arena section [{start}..{end}) overlaps CseSnapshotHeader [0..{headerSize}).");
+            }
+
+            dst[idx++] = (start, end);
+        }
+
+        AddRange(ranges, ref count, header.system_summary, headerSize);
+        AddRange(ranges, ref count, header.cpu_cores, headerSize);
+        AddRange(ranges, ref count, header.disks, headerSize);
+        AddRange(ranges, ref count, header.networks, headerSize);
+        AddRange(ranges, ref count, header.gpus, headerSize);
+        AddRange(ranges, ref count, header.processes, headerSize);
+        AddRange(ranges, ref count, header.startup_apps, headerSize);
+        AddRange(ranges, ref count, header.users, headerSize);
+        AddRange(ranges, ref count, header.services, headerSize);
+        AddRange(ranges, ref count, header.string_pool, headerSize);
+
+        for (int i = 0; i < count; i++)
+        {
+            for (int j = i + 1; j < count; j++)
+            {
+                if (ranges[i].Start < ranges[j].End && ranges[j].Start < ranges[i].End)
+                {
+                    throw new InvalidDataException(
+                        $"Arena sections overlap: [{ranges[i].Start}..{ranges[i].End}) and [{ranges[j].Start}..{ranges[j].End}).");
+                }
+            }
+        }
+    }
+
     private static string ReadString(
         ReadOnlySpan<byte> pool,
         CseStrRef strRef,
@@ -616,6 +674,12 @@ public static unsafe class ArenaReader
     {
         if (strRef.len == 0)
         {
+            if (strRef.offset > (uint)pool.Length)
+            {
+                throw new InvalidDataException(
+                    $"Zero-length CseStrRef offset {strRef.offset} exceeds string pool length {pool.Length}.");
+            }
+
             return string.Empty;
         }
 

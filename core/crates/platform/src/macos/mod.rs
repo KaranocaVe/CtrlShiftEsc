@@ -17,7 +17,8 @@ use ctrlshiftesc_core::{
 use sysinfo::{Gpus, System};
 
 use crate::common::{
-    SysinfoBase, collect_descendants_bottom_up, map_process_status, run_command_with_timeout,
+    SysinfoBase, collect_descendants_bottom_up, map_process_status, metric_pct_or_unavail,
+    run_command_with_timeout,
 };
 
 use self::ecosystem::{
@@ -369,9 +370,7 @@ impl MacOsProvider {
             physical_cores,
             logical_cores,
             sockets: 1,
-            total_usage_pct: MetricValue::available(
-                f64::from(self.base.system.global_cpu_usage()).clamp(0.0, 100.0),
-            ),
+            total_usage_pct: metric_pct_or_unavail(f64::from(self.base.system.global_cpu_usage())),
             user_usage_pct: MetricValue::unsupported(),
             kernel_usage_pct: MetricValue::unsupported(),
             current_frequency_mhz: MetricValue::unsupported(),
@@ -423,11 +422,12 @@ impl MacOsProvider {
         if let (Some(client), Some(mm)) = (&self.macmon, macmon_metrics) {
             let soc = client.soc_info();
             if !soc.vm {
-                snap.total_usage_pct = MetricValue::available(
-                    (f64::from(mm.cpu_active_ratio) * 100.0).clamp(0.0, 100.0),
-                );
+                snap.total_usage_pct =
+                    metric_pct_or_unavail(f64::from(mm.cpu_active_ratio) * 100.0);
 
-                if let Some(t) = mm.temp.cpu_temp_avg {
+                if let Some(t) = mm.temp.cpu_temp_avg
+                    && t.is_finite()
+                {
                     snap.temperature_celsius = MetricValue::available(f64::from(t));
                 }
                 if mm.cpu_power.is_finite() && mm.cpu_power >= 0.0 {
@@ -480,11 +480,11 @@ impl MacOsProvider {
                                 index: flat_idx,
                                 name: format!("{}{}", tier.label, core.core_id),
                                 tier: core_tier,
-                                usage_pct: MetricValue::available(
-                                    (f64::from(core.active_ratio) * 100.0).clamp(0.0, 100.0),
+                                usage_pct: metric_pct_or_unavail(
+                                    f64::from(core.active_ratio) * 100.0,
                                 ),
-                                scaled_usage_pct: MetricValue::available(
-                                    (f64::from(core.scaled_ratio) * 100.0).clamp(0.0, 100.0),
+                                scaled_usage_pct: metric_pct_or_unavail(
+                                    f64::from(core.scaled_ratio) * 100.0,
                                 ),
                                 frequency_mhz: if core.freq_mhz > 0 {
                                     MetricValue::available(f64::from(core.freq_mhz))
@@ -520,7 +520,7 @@ impl MacOsProvider {
                     index: u32::try_from(idx).unwrap_or(0),
                     name: format!("CPU{idx}"),
                     tier: CoreTier::Standard,
-                    usage_pct: MetricValue::available(f64::from(cpu.usage()).clamp(0.0, 100.0)),
+                    usage_pct: metric_pct_or_unavail(f64::from(cpu.usage())),
                     scaled_usage_pct: MetricValue::unsupported(),
                     frequency_mhz: if freq > 0 {
                         MetricValue::available(freq as f64)
@@ -835,11 +835,9 @@ impl MacOsProvider {
                     },
                     is_unified_memory: true,
                     is_sleeping_d3: false,
-                    utilization_pct: MetricValue::available(
-                        (f64::from(mm.gpu_active_ratio) * 100.0).clamp(0.0, 100.0),
-                    ),
-                    scaled_utilization_pct: MetricValue::available(
-                        (f64::from(mm.gpu_scaled_ratio) * 100.0).clamp(0.0, 100.0),
+                    utilization_pct: metric_pct_or_unavail(f64::from(mm.gpu_active_ratio) * 100.0),
+                    scaled_utilization_pct: metric_pct_or_unavail(
+                        f64::from(mm.gpu_scaled_ratio) * 100.0,
                     ),
                     engine_3d_pct: MetricValue::unsupported(),
                     engine_copy_pct: MetricValue::unsupported(),
@@ -859,6 +857,7 @@ impl MacOsProvider {
                     temperature_celsius: mm
                         .temp
                         .gpu_temp_avg
+                        .filter(|t| t.is_finite())
                         .map_or_else(MetricValue::unsupported, |t| {
                             MetricValue::available(f64::from(t))
                         }),
@@ -894,7 +893,7 @@ impl MacOsProvider {
                     is_unified_memory: cfg!(target_arch = "aarch64"),
                     is_sleeping_d3: false,
                     utilization_pct: gpu.usage().map_or_else(MetricValue::unsupported, |u| {
-                        MetricValue::available(f64::from(u).clamp(0.0, 100.0))
+                        metric_pct_or_unavail(f64::from(u))
                     }),
                     scaled_utilization_pct: MetricValue::unsupported(),
                     engine_3d_pct: MetricValue::unsupported(),

@@ -21,7 +21,7 @@ use nvml_wrapper::Nvml;
 use sysinfo::System;
 use windows::Win32::System::ProcessStatus::PERFORMANCE_INFORMATION;
 
-use crate::common::{SysinfoBase, map_process_status};
+use crate::common::{SysinfoBase, map_process_status, metric_pct_or_unavail};
 
 use self::actions::{
     control_process_action, control_service_action, control_startup_app_action,
@@ -209,11 +209,15 @@ impl WindowsProvider {
     fn collect_cpu(
         &mut self,
         mask: SamplingMask,
+        ctx: &SampleContext,
         pdh: &PdhSample,
         perf: Option<&PERFORMANCE_INFORMATION>,
         nt_totals: Option<(u32, u32, u64)>,
     ) -> CpuSnapshot {
         self.base.refresh_cpu();
+        if ctx.gap_detected {
+            self.prev_sys_times = None;
+        }
         let logical_cores = self.base.logical_cores();
         let physical_cores = if self.topology.physical_cores > 0 {
             self.topology.physical_cores
@@ -244,7 +248,7 @@ impl WindowsProvider {
                     index: u32::try_from(idx).unwrap_or(0),
                     name: format!("CPU{idx}"),
                     tier: CoreTier::Standard,
-                    usage_pct: MetricValue::available(f64::from(cpu.usage()).clamp(0.0, 100.0)),
+                    usage_pct: metric_pct_or_unavail(f64::from(cpu.usage())),
                     scaled_usage_pct: MetricValue::unsupported(),
                     frequency_mhz: current_mhz,
                     max_frequency_mhz: base_mhz
@@ -316,9 +320,7 @@ impl WindowsProvider {
             physical_cores,
             logical_cores,
             sockets: self.topology.sockets.max(1),
-            total_usage_pct: MetricValue::available(
-                f64::from(self.base.system.global_cpu_usage()).clamp(0.0, 100.0),
-            ),
+            total_usage_pct: metric_pct_or_unavail(f64::from(self.base.system.global_cpu_usage())),
             user_usage_pct,
             kernel_usage_pct,
             current_frequency_mhz: current_mhz,
@@ -1058,15 +1060,20 @@ impl WindowsProvider {
         if details.not_found {
             return Err(CoreError::NotFound(format!("PID {}", target.pid)));
         }
-        if target.start_time_ns != 0
-            && let Some(actual) = details.start_time_ns
-            && actual != target.start_time_ns
-        {
-            return Err(CoreError::ProcessIdentityMismatch {
-                pid: target.pid,
-                expected_start_ns: target.start_time_ns,
-                actual_start_ns: actual,
-            });
+        if target.start_time_ns != 0 {
+            let Some(actual) = details.start_time_ns else {
+                return Err(CoreError::PermissionDenied(format!(
+                    "cannot verify start time for protected/elevated PID {}",
+                    target.pid
+                )));
+            };
+            if actual != target.start_time_ns {
+                return Err(CoreError::ProcessIdentityMismatch {
+                    pid: target.pid,
+                    expected_start_ns: target.start_time_ns,
+                    actual_start_ns: actual,
+                });
+            }
         }
         Ok(())
     }
@@ -1124,7 +1131,7 @@ impl PlatformProvider for WindowsProvider {
             .and_then(extract_memory_compression_bytes);
 
         let cpu = if mask.intersects(SamplingMask::SYSTEM_SUMMARY | SamplingMask::CPU_CORES) {
-            self.collect_cpu(mask, &pdh_sample, perf_info.as_ref(), nt_totals)
+            self.collect_cpu(mask, ctx, &pdh_sample, perf_info.as_ref(), nt_totals)
         } else {
             CpuSnapshot::default()
         };

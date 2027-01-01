@@ -184,7 +184,19 @@ public sealed class LocalizationService
     public string FormatString(string key, params object?[] args)
     {
         var template = GetString(key);
-        return string.Format(CurrentCulture, template, args);
+        if (args.Length == 0)
+        {
+            return template;
+        }
+
+        try
+        {
+            return string.Format(CurrentCulture, template, args);
+        }
+        catch (FormatException)
+        {
+            return template;
+        }
     }
 
     /// <summary>

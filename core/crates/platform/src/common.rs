@@ -394,6 +394,21 @@ pub(crate) fn descendants_from_edges(edges: &[(u32, u32)], root_pid: u32) -> Vec
     postorder
 }
 
+/// Clamps a finite percentage into `[0.0, 100.0]`, returning `None` for `NaN`/`Inf`
+/// (unlike Rust's `f64::clamp`, which propagates `NaN`).
+#[must_use]
+pub fn clamp_finite_pct(value: f64) -> Option<f64> {
+    value.is_finite().then(|| value.clamp(0.0, 100.0))
+}
+
+/// Converts a raw percentage reading into a safe `MetricValue<f64>`, returning
+/// `TemporarilyUnavailable` instead of `Available(NaN)` for non-finite inputs.
+#[must_use]
+pub fn metric_pct_or_unavail(value: f64) -> MetricValue<f64> {
+    clamp_finite_pct(value)
+        .map_or_else(MetricValue::temporarily_unavailable, MetricValue::available)
+}
+
 #[must_use]
 pub fn map_process_status(status: sysinfo::ProcessStatus) -> ProcessStatus {
     match status {
@@ -709,6 +724,35 @@ mod tests {
         assert_eq!(
             classify_interface_type("mystery_nic"),
             NetworkInterfaceType::Unknown
+        );
+    }
+
+    #[test]
+    fn clamp_finite_pct_rejects_nan_and_inf_and_clamps_bounds() {
+        assert_eq!(clamp_finite_pct(f64::NAN), None);
+        assert_eq!(clamp_finite_pct(f64::INFINITY), None);
+        assert_eq!(clamp_finite_pct(f64::NEG_INFINITY), None);
+        assert_eq!(clamp_finite_pct(-5.0), Some(0.0));
+        assert_eq!(clamp_finite_pct(142.5), Some(100.0));
+        assert_eq!(clamp_finite_pct(37.5), Some(37.5));
+
+        assert!(!metric_pct_or_unavail(f64::NAN).is_available());
+        assert_eq!(metric_pct_or_unavail(55.0).copied_value(), Some(55.0));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_command_with_timeout_returns_promptly_when_grandchild_inherits_pipes() {
+        let start = Instant::now();
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args(["-c", "sleep 2 & wait"]);
+        let err = run_command_with_timeout(&mut cmd, Duration::from_millis(120))
+            .expect_err("expected command with background grandchild to time out");
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert!(
+            start.elapsed() < Duration::from_millis(1200),
+            "timeout returned too slowly when grandchild inherited pipes: {:?}",
+            start.elapsed()
         );
     }
 }

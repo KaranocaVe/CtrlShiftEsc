@@ -52,6 +52,12 @@ internal static class E2EPathLocator
 
     public static (string FileName, string[] PrefixArgs) ResolveDesktopAppCommand()
     {
+        if (Environment.GetEnvironmentVariable("CSE_DESKTOP_APP_PATH") is { Length: > 0 } overridePath &&
+            File.Exists(overridePath))
+        {
+            return (overridePath, []);
+        }
+
         string root = FindRepoRoot();
         string config = ResolveConfiguration();
         string appDir = Path.Combine(root, "src", "CtrlShiftEsc.App", "bin", config, "net10.0");

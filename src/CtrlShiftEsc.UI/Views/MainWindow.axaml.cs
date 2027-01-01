@@ -1050,7 +1050,7 @@ public partial class MainWindow : Window
         // End Process Tree: Shift+Delete (when not typing in search box)
         if (!GlobalSearchBox.IsFocused && e.Key == Key.Delete && mods == KeyModifiers.Shift)
         {
-            if (_vm.IsProcessesSelected && _vm.ProcessesVm.CanEndSelectedTask)
+            if (_vm.IsProcessesSelected && _vm.ProcessesVm.CanGoToDetails)
             {
                 _ = _vm.ProcessesVm.EndProcessTreeCommand.ExecuteAsync(null);
                 e.Handled = true;
