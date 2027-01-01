@@ -16,6 +16,13 @@ internal static class Program
         var startupSw = Stopwatch.StartNew();
         CtrlShiftEsc.UI.App.StartupStopwatch = startupSw;
 
+        if (args.Any(static a => string.Equals(a, "--version", StringComparison.Ordinal) ||
+                                 string.Equals(a, "-v", StringComparison.Ordinal)))
+        {
+            Console.WriteLine($"CtrlShiftEsc {CtrlShiftEsc.UI.Views.Dialogs.AboutDialog.ResolveDisplayVersion()}");
+            return 0;
+        }
+
         AppLaunchOptions options = ParseArgs(args);
         bool isSelfTest = !string.IsNullOrWhiteSpace(options.SelfTestDir);
         bool isAutomation = isSelfTest ||
@@ -24,11 +31,20 @@ internal static class Program
                             !string.IsNullOrWhiteSpace(options.FixturePath);
 
         string? tempProfileDir = null;
+        string? effectiveProfileDir = !string.IsNullOrWhiteSpace(options.ProfileDir)
+            ? options.ProfileDir
+            : Environment.GetEnvironmentVariable("CSE_PROFILE_DIR");
+        if (string.IsNullOrWhiteSpace(effectiveProfileDir))
+        {
+            effectiveProfileDir = null;
+        }
+
         if (isSelfTest)
         {
             tempProfileDir = Path.Combine(
                 Path.GetTempPath(),
                 $"ctrlshiftesc-selftest-{Guid.NewGuid():N}");
+            effectiveProfileDir = tempProfileDir;
             options = options with
             {
                 InitialPage = options.InitialPage ?? "processes",
@@ -37,13 +53,27 @@ internal static class Program
                 WindowWidth = options.WindowWidth ?? 1180,
                 WindowHeight = options.WindowHeight ?? 740,
                 TempProfileDir = tempProfileDir,
+                ProfileDir = tempProfileDir,
+            };
+        }
+        else if (effectiveProfileDir is not null)
+        {
+            options = options with
+            {
+                ProfileDir = effectiveProfileDir,
+                SingleInstanceMarkerPath = options.EnforceSingleInstance
+                    ? Path.Combine(effectiveProfileDir, "single-instance-activated.txt")
+                    : options.SingleInstanceMarkerPath,
             };
         }
 
         SingleInstanceGuard? singleInstance = null;
-        if (!isAutomation)
+        if (!isAutomation || options.EnforceSingleInstance)
         {
-            singleInstance = SingleInstanceGuard.TryAcquireOrSignalExisting();
+            string? scopeId = effectiveProfileDir is not null
+                ? SingleInstanceGuard.DeriveScopeId(effectiveProfileDir)
+                : null;
+            singleInstance = SingleInstanceGuard.TryAcquireOrSignalExisting(scopeId);
             if (singleInstance is null)
             {
                 return 0;
@@ -60,8 +90,8 @@ internal static class Program
         CtrlShiftEsc.UI.App.SingleInstanceGuardInstance = singleInstance;
         CtrlShiftEsc.UI.App.BootstrapFactory = _ =>
         {
-            var settings = tempProfileDir is not null
-                ? new SettingsService(Path.Combine(tempProfileDir, "config"))
+            var settings = effectiveProfileDir is not null
+                ? new SettingsService(Path.Combine(effectiveProfileDir, "config"))
                 : new SettingsService();
             if (isSelfTest)
             {
@@ -70,8 +100,8 @@ internal static class Program
                 settings.Current.Language = "en";
             }
 
-            var history = tempProfileDir is not null
-                ? new AppHistoryStore(Path.Combine(tempProfileDir, "data", "app_history.db"))
+            var history = effectiveProfileDir is not null
+                ? new AppHistoryStore(Path.Combine(effectiveProfileDir, "data", "app_history.db"))
                 : new AppHistoryStore();
             ICoreClient client = clientTask.GetAwaiter().GetResult();
             return (client, settings, history, options);
@@ -104,9 +134,10 @@ internal static class Program
             })
             .With(new SkiaOptions
             {
-                // 16 MiB GPU resource cache keeps glyph atlases, active chart textures, and visible
-                // icons resident at 4K/5K HiDPI while trimming up to 48 MiB of idle GPU/unified memory.
-                MaxGpuResourceSizeBytes = 16L * 1024L * 1024L,
+                // 8 MiB GPU resource cache keeps active glyph atlases, visible process icons, and
+                // current-page textures resident at 4K/5K HiDPI while pairing with idle GRContext
+                // reclamation (GpuResourceReclaimer) to cap unified/VRAM overhead.
+                MaxGpuResourceSizeBytes = 8L * 1024L * 1024L,
             });
 
 #if DEBUG
@@ -158,6 +189,8 @@ internal static class Program
         string? lang = null;
         string? screenshot = null;
         string? selfTestDir = null;
+        string? profileDir = null;
+        bool enforceSingleInstance = false;
         int? smokeExitMs = null;
         double? width = null;
         double? height = null;
@@ -197,6 +230,13 @@ internal static class Program
                     selfTestDir = next;
                     i++;
                     break;
+                case "--profile-dir" when next is not null:
+                    profileDir = next;
+                    i++;
+                    break;
+                case "--enforce-single-instance":
+                    enforceSingleInstance = true;
+                    break;
                 case "--smoke-exit-ms" when next is not null && int.TryParse(next, NumberStyles.Integer, CultureInfo.InvariantCulture, out int ms):
                     smokeExitMs = ms;
                     i++;
@@ -222,6 +262,8 @@ internal static class Program
             SmokeExitMs: smokeExitMs,
             WindowWidth: width,
             WindowHeight: height,
-            SelfTestDir: selfTestDir);
+            SelfTestDir: selfTestDir,
+            ProfileDir: profileDir,
+            EnforceSingleInstance: enforceSingleInstance);
     }
 }

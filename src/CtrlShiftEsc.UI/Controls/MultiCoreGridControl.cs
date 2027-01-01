@@ -643,8 +643,31 @@ public sealed class MultiCoreGridControl : Control
         private static readonly string[] DefaultCoreLabels = CreateDefaultCoreLabels(256);
         private static readonly string[] CachedPercentLabels = CreatePercentLabels();
 
-        private readonly ulong _firstTick = seriesList.Count > 0 ? seriesList[0].TickIndex : 0;
+        private readonly ulong _tickSignature = ComputeTickSignature(seriesList, kernelSeriesList);
         private readonly int _coreCount = seriesList.Count;
+
+        private static ulong ComputeTickSignature(
+            IReadOnlyList<RingSeries> primary,
+            IReadOnlyList<RingSeries>? kernel)
+        {
+            ulong sig = 14695981039346656037UL;
+            for (int i = 0; i < primary.Count; i++)
+            {
+                sig ^= primary[i].TickIndex;
+                sig *= 1099511628211UL;
+            }
+
+            if (kernel is not null)
+            {
+                for (int i = 0; i < kernel.Count; i++)
+                {
+                    sig ^= kernel[i].TickIndex ^ 0x9E3779B97F4A7C15UL;
+                    sig *= 1099511628211UL;
+                }
+            }
+
+            return sig;
+        }
 
         private static string[] CreateDefaultCoreLabels(int maxCores)
         {
@@ -706,7 +729,7 @@ public sealed class MultiCoreGridControl : Control
             ReferenceEquals(seriesList, op._seriesListRef) &&
             ReferenceEquals(kernelSeriesList, op._kernelListRef) &&
             _coreCount == op._coreCount &&
-            _firstTick == op._firstTick &&
+            _tickSignature == op._tickSignature &&
             renderParams == op._paramsRef;
 
         private SkiaGridResources _resourcesRef => resources;

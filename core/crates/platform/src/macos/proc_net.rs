@@ -1,7 +1,7 @@
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -10,6 +10,8 @@ use ctrlshiftesc_core::safe_counter_rate;
 
 const NETTOP_PATH: &str = "/usr/bin/nettop";
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
+const NETTOP_TIMEOUT: Duration = Duration::from_secs(4);
+const IDLE_PAUSE_THRESHOLD: Duration = Duration::from_secs(15);
 const MAX_DELTA_SECS: f64 = 15.0;
 const STALE_THRESHOLD: Duration = Duration::from_secs(10);
 
@@ -20,17 +22,21 @@ struct SharedNetState {
     updated_at: Option<Instant>,
 }
 
+struct WorkerControl {
+    stopped: bool,
+    last_requested_at: Instant,
+}
+
 struct StopSignal {
-    stopped: Mutex<bool>,
+    control: Mutex<WorkerControl>,
     cvar: Condvar,
-    active_child_pid: AtomicU32,
 }
 
 /// Lightweight, lazy-started, unprivileged per-PID network rate sampler for macOS.
 ///
 /// Uses Apple's signed `/usr/bin/nettop -n -P -x -L 1 -J bytes_in,bytes_out` (~23ms with `-n`,
-/// zero DNS lookups, zero root privileges required) on a single background thread so `sample()`
-/// stays strictly non-blocking and shuts down cleanly on `Drop`.
+/// zero DNS lookups, zero root privileges required) on a single background thread with a hard
+/// per-invocation timeout and automatic idle sleep when process snapshots are not requested.
 pub(super) struct MacProcessNetSampler {
     available: bool,
     shared: Arc<Mutex<SharedNetState>>,
@@ -44,9 +50,11 @@ impl MacProcessNetSampler {
             available: Path::new(NETTOP_PATH).is_file(),
             shared: Arc::new(Mutex::new(SharedNetState::default())),
             stop: Arc::new(StopSignal {
-                stopped: Mutex::new(false),
+                control: Mutex::new(WorkerControl {
+                    stopped: false,
+                    last_requested_at: Instant::now(),
+                }),
                 cvar: Condvar::new(),
-                active_child_pid: AtomicU32::new(0),
             }),
             worker: None,
         }
@@ -61,6 +69,14 @@ impl MacProcessNetSampler {
     pub(super) fn snapshot(&mut self) -> Option<HashMap<u32, (f64, f64)>> {
         if !self.available {
             return None;
+        }
+
+        if let Ok(mut ctrl) = self.stop.control.lock() {
+            let was_idle = ctrl.last_requested_at.elapsed() >= IDLE_PAUSE_THRESHOLD;
+            ctrl.last_requested_at = Instant::now();
+            if was_idle {
+                self.stop.cvar.notify_all();
+            }
         }
 
         if self.worker.is_none() {
@@ -95,18 +111,9 @@ impl MacProcessNetSampler {
 
 impl Drop for MacProcessNetSampler {
     fn drop(&mut self) {
-        if let Ok(mut stopped) = self.stop.stopped.lock() {
-            *stopped = true;
+        if let Ok(mut ctrl) = self.stop.control.lock() {
+            ctrl.stopped = true;
             self.stop.cvar.notify_all();
-        }
-        let child_pid = self.stop.active_child_pid.swap(0, Ordering::AcqRel);
-        if child_pid > 0
-            && let Ok(pid_i32) = i32::try_from(child_pid)
-        {
-            // SAFETY: best-effort immediate termination of our own child nettop process on Drop.
-            unsafe {
-                let _ = libc::kill(pid_i32, libc::SIGKILL);
-            }
         }
         if let Some(handle) = self.worker.take() {
             let _ = handle.join();
@@ -114,16 +121,36 @@ impl Drop for MacProcessNetSampler {
     }
 }
 
+fn is_stopped(stop: &StopSignal) -> bool {
+    stop.control.lock().is_ok_and(|g| g.stopped)
+}
+
 fn run_nettop_loop(shared: &Mutex<SharedNetState>, stop: &StopSignal) {
     let mut prev_totals: HashMap<u32, (u64, u64)> = HashMap::new();
     let mut prev_ts: Option<Instant> = None;
 
     loop {
-        if stop.stopped.lock().is_ok_and(|g| *g) {
-            break;
+        // Sleep peacefully when no caller has requested process network metrics recently.
+        {
+            let Ok(mut ctrl) = stop.control.lock() else {
+                break;
+            };
+            while !ctrl.stopped && ctrl.last_requested_at.elapsed() >= IDLE_PAUSE_THRESHOLD {
+                prev_ts = None;
+                prev_totals.clear();
+                if let Ok(mut guard) = shared.lock() {
+                    guard.rates.clear();
+                    guard.has_baseline = false;
+                    guard.updated_at = None;
+                }
+                ctrl = stop.cvar.wait(ctrl).unwrap_or_else(|e| e.into_inner());
+            }
+            if ctrl.stopped {
+                break;
+            }
         }
 
-        if let Some(curr_totals) = run_nettop_once(&stop.active_child_pid) {
+        if let Some(curr_totals) = run_nettop_once(stop) {
             let now = Instant::now();
             if let Some(last_ts) = prev_ts {
                 let dt = now.duration_since(last_ts).as_secs_f64();
@@ -163,15 +190,15 @@ fn run_nettop_loop(shared: &Mutex<SharedNetState>, stop: &StopSignal) {
             POLL_INTERVAL
         };
 
-        if let Ok(guard) = stop.stopped.lock() {
-            if *guard {
+        if let Ok(guard) = stop.control.lock() {
+            if guard.stopped {
                 break;
             }
             let (guard, _) = stop
                 .cvar
                 .wait_timeout(guard, wait_dur)
                 .unwrap_or_else(|e| e.into_inner());
-            if *guard {
+            if guard.stopped {
                 break;
             }
         } else {
@@ -180,8 +207,8 @@ fn run_nettop_loop(shared: &Mutex<SharedNetState>, stop: &StopSignal) {
     }
 }
 
-fn run_nettop_once(active_child_pid: &AtomicU32) -> Option<HashMap<u32, (u64, u64)>> {
-    let child = Command::new(NETTOP_PATH)
+fn run_nettop_once(stop: &StopSignal) -> Option<HashMap<u32, (u64, u64)>> {
+    let mut child = Command::new(NETTOP_PATH)
         .args(["-n", "-P", "-x", "-L", "1", "-J", "bytes_in,bytes_out"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -189,15 +216,42 @@ fn run_nettop_once(active_child_pid: &AtomicU32) -> Option<HashMap<u32, (u64, u6
         .spawn()
         .ok()?;
 
-    active_child_pid.store(child.id(), Ordering::Release);
-    let output = child.wait_with_output().ok();
-    active_child_pid.store(0, Ordering::Release);
+    let stdout_pipe = child.stdout.take();
+    let reader = thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut r) = stdout_pipe {
+            let _ = r.read_to_end(&mut buf);
+        }
+        buf
+    });
 
-    let output = output?;
-    if !output.status.success() {
+    let deadline = Instant::now() + NETTOP_TIMEOUT;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {
+                if is_stopped(stop) || Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+
+    if !status.success() {
+        let _ = reader.join();
         return None;
     }
-    let text = String::from_utf8_lossy(&output.stdout);
+
+    let stdout = reader.join().ok()?;
+    let text = String::from_utf8_lossy(&stdout);
     Some(parse_nettop_csv(&text))
 }
 
@@ -257,5 +311,15 @@ invalid_line_without_pid,10,20,
         assert_eq!(parsed.get(&1234), Some(&(1024, 2048)));
         assert_eq!(parsed.get(&703), Some(&(3_328_699, 1_690_072)));
         assert_eq!(parsed.len(), 3);
+    }
+
+    #[test]
+    fn parses_nettop_csv_edge_cases_duplicate_pids_zero_pid_and_crlf() {
+        let sample = "\r\n,bytes_in,bytes_out,\r\nkernel_task.0,999,888,\r\nApp.42,100,200,\r\nApp.42,50,bad,\r\nShortLine.99,10\r\n";
+        let parsed = parse_nettop_csv(sample);
+        assert!(!parsed.contains_key(&0));
+        assert!(!parsed.contains_key(&99));
+        assert_eq!(parsed.get(&42), Some(&(150, 200)));
+        assert!(parse_nettop_csv("").is_empty());
     }
 }

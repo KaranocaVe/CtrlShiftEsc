@@ -260,7 +260,13 @@ public partial class RunNewTaskDialog : Window
 
     private void OnOkClick(object? sender, RoutedEventArgs e)
     {
-        string cmd = (CommandInput.Text ?? CommandInput.SelectedItem?.ToString() ?? string.Empty).Trim();
+        string raw = CommandInput.Text ?? CommandInput.SelectedItem?.ToString() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(raw) && !string.IsNullOrWhiteSpace(_editableTextPresenter?.PreeditText))
+        {
+            raw = _editableTextPresenter.PreeditText!;
+        }
+
+        string cmd = raw.Trim();
         if (string.IsNullOrWhiteSpace(cmd))
         {
             return;

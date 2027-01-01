@@ -1,4 +1,7 @@
 use std::collections::{HashMap, HashSet};
+use std::io::{self, Read};
+use std::process::{Command, Output, Stdio};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use ctrlshiftesc_core::{
@@ -139,6 +142,17 @@ impl SysinfoBase {
                 .with_kind()
                 .with_storage()
                 .with_io_usage(),
+        );
+    }
+
+    /// Refreshes disk mount metadata and free space without querying `sysinfo`'s own I/O counters
+    /// (used on macOS where `iokit_storage` already performs the authoritative IOKit traversal).
+    #[allow(dead_code)]
+    pub fn refresh_disks_without_io(&mut self) {
+        let remove_missing = self.last_metadata_refresh.elapsed() >= METADATA_REFRESH_INTERVAL;
+        self.disks.refresh_specifics(
+            remove_missing,
+            DiskRefreshKind::nothing().with_kind().with_storage(),
         );
     }
 
@@ -341,14 +355,19 @@ fn unreachable_components_fallback() -> Components {
 /// signals children before their parents.
 #[must_use]
 pub fn collect_descendants_bottom_up(system: &System, root_pid: u32) -> Vec<u32> {
+    let edges: Vec<(u32, u32)> = system
+        .processes()
+        .iter()
+        .filter_map(|(pid, proc_info)| proc_info.parent().map(|ppid| (pid.as_u32(), ppid.as_u32())))
+        .collect();
+    descendants_from_edges(&edges, root_pid)
+}
+
+#[must_use]
+pub(crate) fn descendants_from_edges(edges: &[(u32, u32)], root_pid: u32) -> Vec<u32> {
     let mut children_map: HashMap<u32, Vec<u32>> = HashMap::new();
-    for (pid, proc_info) in system.processes() {
-        if let Some(ppid) = proc_info.parent() {
-            children_map
-                .entry(ppid.as_u32())
-                .or_default()
-                .push(pid.as_u32());
-        }
+    for &(pid, ppid) in edges {
+        children_map.entry(ppid).or_default().push(pid);
     }
 
     let mut postorder = Vec::new();
@@ -373,6 +392,21 @@ pub fn collect_descendants_bottom_up(system: &System, root_pid: u32) -> Vec<u32>
         }
     }
     postorder
+}
+
+/// Clamps a finite percentage into `[0.0, 100.0]`, returning `None` for `NaN`/`Inf`
+/// (unlike Rust's `f64::clamp`, which propagates `NaN`).
+#[must_use]
+pub fn clamp_finite_pct(value: f64) -> Option<f64> {
+    value.is_finite().then(|| value.clamp(0.0, 100.0))
+}
+
+/// Converts a raw percentage reading into a safe `MetricValue<f64>`, returning
+/// `TemporarilyUnavailable` instead of `Available(NaN)` for non-finite inputs.
+#[must_use]
+pub fn metric_pct_or_unavail(value: f64) -> MetricValue<f64> {
+    clamp_finite_pct(value)
+        .map_or_else(MetricValue::temporarily_unavailable, MetricValue::available)
 }
 
 #[must_use]
@@ -448,6 +482,63 @@ pub fn classify_interface_type(name: &str) -> NetworkInterfaceType {
     }
 }
 
+/// Executes an external command with a hard wall-clock timeout while concurrently draining
+/// stdout and stderr (preventing OS pipe-buffer deadlocks on large outputs). On timeout, the
+/// child process is forcefully killed and reaped so no zombie processes remain.
+#[allow(dead_code)]
+pub fn run_command_with_timeout(cmd: &mut Command, timeout: Duration) -> io::Result<Output> {
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+
+    let stdout_thread = thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut r) = stdout_pipe {
+            let _ = r.read_to_end(&mut buf);
+        }
+        buf
+    });
+
+    let stderr_thread = thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut r) = stderr_pipe {
+            let _ = r.read_to_end(&mut buf);
+        }
+        buf
+    });
+
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait()? {
+            Some(status) => break status,
+            None => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        format!("subprocess timed out after {}ms", timeout.as_millis()),
+                    ));
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+        }
+    };
+
+    let stdout = stdout_thread.join().unwrap_or_default();
+    let stderr = stderr_thread.join().unwrap_or_default();
+    Ok(Output {
+        status,
+        stdout,
+        stderr,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -498,6 +589,170 @@ mod tests {
         assert_eq!(
             map_process_status(sysinfo::ProcessStatus::Run),
             ProcessStatus::Running
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_command_with_timeout_kills_hanging_child() {
+        let start = Instant::now();
+        let mut cmd = Command::new("/bin/sleep");
+        cmd.arg("5");
+        let err = run_command_with_timeout(&mut cmd, Duration::from_millis(120))
+            .expect_err("expected hanging sleep command to time out");
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "timeout helper took too long: {:?}",
+            start.elapsed()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_command_with_timeout_captures_stdout_on_success() {
+        let mut cmd = Command::new("/bin/echo");
+        cmd.arg("cse-ok");
+        let out = run_command_with_timeout(&mut cmd, Duration::from_secs(2))
+            .expect("echo should succeed");
+        assert!(out.status.success());
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "cse-ok");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_command_with_timeout_handles_large_output_without_pipe_deadlock_and_captures_stderr() {
+        // Produce >128 KiB (> OS pipe buffer) to verify concurrent stdout/stderr draining.
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args([
+            "-c",
+            "dd if=/dev/zero bs=1024 count=160 2>/dev/null | tr '\\0' 'A'; echo err-msg >&2; exit 7",
+        ]);
+        let out = run_command_with_timeout(&mut cmd, Duration::from_secs(5))
+            .expect("large output command should complete without deadlocking");
+        assert_eq!(out.status.code(), Some(7));
+        assert_eq!(out.stdout.len(), 160 * 1024);
+        assert_eq!(String::from_utf8_lossy(&out.stderr).trim(), "err-msg");
+
+        let mut missing = Command::new("/nonexistent/cse_missing_binary_xyz");
+        let err = run_command_with_timeout(&mut missing, Duration::from_secs(1))
+            .expect_err("missing binary must fail");
+        assert_eq!(err.kind(), io::ErrorKind::NotFound);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn run_command_with_timeout_works_on_windows() {
+        let mut cmd = Command::new("cmd.exe");
+        cmd.args(["/C", "echo cse-win-ok"]);
+        let out = run_command_with_timeout(&mut cmd, Duration::from_secs(5))
+            .expect("cmd.exe echo should succeed");
+        assert!(out.status.success());
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "cse-win-ok");
+    }
+
+    #[test]
+    fn descendants_from_edges_orders_children_before_parents_and_guards_cycles() {
+        // Tree: 10 -> 20 -> 30, 10 -> 21, plus cycle 30 -> 10 and unrelated 99 -> 100
+        let edges = [(20, 10), (30, 20), (21, 10), (10, 30), (100, 99)];
+        let order = descendants_from_edges(&edges, 10);
+        assert_eq!(order.len(), 3);
+        let pos = |pid: u32| order.iter().position(|&p| p == pid).expect("pid present");
+        assert!(pos(30) < pos(20), "grandchild 30 must precede parent 20");
+        assert!(!order.contains(&10));
+        assert!(!order.contains(&100));
+        assert!(descendants_from_edges(&edges, 777).is_empty());
+    }
+
+    #[test]
+    fn maps_all_process_statuses_oper_states_and_extra_interface_types() {
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Sleep),
+            ProcessStatus::Sleeping
+        );
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Idle),
+            ProcessStatus::Idle
+        );
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Zombie),
+            ProcessStatus::Zombie
+        );
+        assert_eq!(
+            map_process_status(sysinfo::ProcessStatus::Dead),
+            ProcessStatus::Dead
+        );
+
+        assert_eq!(
+            map_oper_state(InterfaceOperationalState::Up),
+            NetworkOperState::Up
+        );
+        assert_eq!(
+            map_oper_state(InterfaceOperationalState::Down),
+            NetworkOperState::Down
+        );
+        assert_eq!(
+            map_oper_state(InterfaceOperationalState::Dormant),
+            NetworkOperState::Dormant
+        );
+        assert_eq!(
+            map_oper_state(InterfaceOperationalState::LowerLayerDown),
+            NetworkOperState::LowerLayerDown
+        );
+
+        assert_eq!(classify_interface_type("Wi-Fi"), NetworkInterfaceType::Wifi);
+        assert_eq!(
+            classify_interface_type("enp0s3"),
+            NetworkInterfaceType::Ethernet
+        );
+        assert_eq!(
+            classify_interface_type("wg0"),
+            NetworkInterfaceType::Virtual
+        );
+        assert_eq!(
+            classify_interface_type("veth12ab"),
+            NetworkInterfaceType::Virtual
+        );
+        assert_eq!(
+            classify_interface_type("Bluetooth PAN"),
+            NetworkInterfaceType::Bluetooth
+        );
+        assert_eq!(
+            classify_interface_type("wwan0"),
+            NetworkInterfaceType::Cellular
+        );
+        assert_eq!(
+            classify_interface_type("mystery_nic"),
+            NetworkInterfaceType::Unknown
+        );
+    }
+
+    #[test]
+    fn clamp_finite_pct_rejects_nan_and_inf_and_clamps_bounds() {
+        assert_eq!(clamp_finite_pct(f64::NAN), None);
+        assert_eq!(clamp_finite_pct(f64::INFINITY), None);
+        assert_eq!(clamp_finite_pct(f64::NEG_INFINITY), None);
+        assert_eq!(clamp_finite_pct(-5.0), Some(0.0));
+        assert_eq!(clamp_finite_pct(142.5), Some(100.0));
+        assert_eq!(clamp_finite_pct(37.5), Some(37.5));
+
+        assert!(!metric_pct_or_unavail(f64::NAN).is_available());
+        assert_eq!(metric_pct_or_unavail(55.0).copied_value(), Some(55.0));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_command_with_timeout_returns_promptly_when_grandchild_inherits_pipes() {
+        let start = Instant::now();
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args(["-c", "sleep 2 & wait"]);
+        let err = run_command_with_timeout(&mut cmd, Duration::from_millis(120))
+            .expect_err("expected command with background grandchild to time out");
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert!(
+            start.elapsed() < Duration::from_millis(1200),
+            "timeout returned too slowly when grandchild inherited pipes: {:?}",
+            start.elapsed()
         );
     }
 }

@@ -18,6 +18,7 @@ namespace CtrlShiftEsc.UI.Tests;
 /// continuous window resizing across responsive breakpoints, search filtering with active selection,
 /// and expand/collapse + mid-scroll live telemetry ticks) at realistic desktop process counts (~400 procs).
 /// </summary>
+[Trait("Category", "Benchmark")]
 public sealed class InteractiveMotionBenchmarkTests(ITestOutputHelper output)
 {
     private sealed class ScaledWorkloadCoreClient : ICoreClient

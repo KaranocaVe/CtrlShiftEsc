@@ -3,7 +3,9 @@ use std::ffi::CStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
+
+use crate::common::run_command_with_timeout;
 
 use ctrlshiftesc_core::{
     MetricValue, ProcessSnapshot, ServiceInfo, StartupAppInfo, UserSessionInfo,
@@ -134,16 +136,20 @@ fn read_launchd_disabled_overrides() -> HashMap<String, bool> {
     let mut map = HashMap::new();
     let uid = resolve_console_gui_uid();
     let domain = format!("gui/{uid}");
-    let Ok(output) = Command::new("/bin/launchctl")
-        .args(["print-disabled", &domain])
-        .output()
-    else {
+    let mut cmd = Command::new("/bin/launchctl");
+    cmd.args(["print-disabled", &domain]);
+    let Ok(output) = run_command_with_timeout(&mut cmd, Duration::from_secs(3)) else {
         return map;
     };
     if !output.status.success() {
         return map;
     }
-    for line in String::from_utf8_lossy(&output.stdout).lines() {
+    parse_launchctl_disabled_output(&String::from_utf8_lossy(&output.stdout), &mut map);
+    map
+}
+
+fn parse_launchctl_disabled_output(text: &str, map: &mut HashMap<String, bool>) {
+    for line in text.lines() {
         let trimmed = line.trim();
         let Some((lhs, rhs)) = trimmed.split_once("=>") else {
             continue;
@@ -159,7 +165,6 @@ fn read_launchd_disabled_overrides() -> HashMap<String, bool> {
             map.insert(label.to_string(), false);
         }
     }
-    map
 }
 
 pub(super) fn collect_startup_apps(
@@ -393,7 +398,9 @@ pub(super) fn collect_launchd_services(plist_cache: &mut PlistCache) -> Vec<Serv
     let mut services: BTreeMap<String, ServiceInfo> = BTreeMap::new();
 
     // 1. Live jobs from `launchctl list`.
-    if let Ok(output) = Command::new("/bin/launchctl").arg("list").output()
+    let mut list_cmd = Command::new("/bin/launchctl");
+    list_cmd.arg("list");
+    if let Ok(output) = run_command_with_timeout(&mut list_cmd, Duration::from_secs(3))
         && output.status.success()
     {
         let text = String::from_utf8_lossy(&output.stdout);
@@ -536,4 +543,58 @@ pub(super) fn collect_launchd_services(plist_cache: &mut PlistCache) -> Vec<Serv
 
     plist_cache.prune_dirs(&scanned_dirs, &seen_paths);
     services.into_values().collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extracts_reverse_dns_publisher_cleanly() {
+        assert_eq!(
+            extract_reverse_dns_publisher("com.apple.Finder"),
+            Some("apple".to_string())
+        );
+        assert_eq!(
+            extract_reverse_dns_publisher("io.github.karanocave.ctrlshiftesc"),
+            Some("github".to_string())
+        );
+        assert_eq!(extract_reverse_dns_publisher("com."), None);
+        assert_eq!(extract_reverse_dns_publisher("single_label"), None);
+        assert_eq!(extract_reverse_dns_publisher("unknown.vendor.app"), None);
+    }
+
+    #[test]
+    fn parses_launchctl_disabled_overrides() {
+        let sample = r#"
+disabled services = {
+    "com.apple.Siri.agent" => disabled
+    "com.vendor.updater" => true
+    "io.demo.helper" => enabled
+    "org.test.runner" => false
+    "" => disabled
+    malformed line without arrow
+}
+"#;
+        let mut map = HashMap::new();
+        parse_launchctl_disabled_output(sample, &mut map);
+        assert_eq!(map.get("com.apple.Siri.agent"), Some(&true));
+        assert_eq!(map.get("com.vendor.updater"), Some(&true));
+        assert_eq!(map.get("io.demo.helper"), Some(&false));
+        assert_eq!(map.get("org.test.runner"), Some(&false));
+        assert_eq!(map.len(), 4);
+    }
+
+    #[test]
+    fn converts_c_char_buffers_safely() {
+        let with_nul: Vec<libc::c_char> = b"  alice \0garbage"
+            .iter()
+            .map(|&b| b as libc::c_char)
+            .collect();
+        assert_eq!(c_char_buf_to_string(&with_nul), "alice");
+
+        let full_no_nul: Vec<libc::c_char> =
+            b"console".iter().map(|&b| b as libc::c_char).collect();
+        assert_eq!(c_char_buf_to_string(&full_no_nul), "console");
+    }
 }

@@ -55,6 +55,11 @@ public sealed class LocalizationService
 
     public static LocalizationService Instance { get; } = new();
 
+    internal static ResourceDictionary CreateDictionary(string languageCode) =>
+        LanguageTable.TryGetValue(languageCode, out var entry)
+            ? entry.Factory()
+            : LanguageTable[EnglishLanguageCode].Factory();
+
     public string LanguagePreference { get; private set; } = SystemLanguageCode;
 
     public string ResolvedLanguageCode { get; private set; } = EnglishLanguageCode;
@@ -179,7 +184,19 @@ public sealed class LocalizationService
     public string FormatString(string key, params object?[] args)
     {
         var template = GetString(key);
-        return string.Format(CurrentCulture, template, args);
+        if (args.Length == 0)
+        {
+            return template;
+        }
+
+        try
+        {
+            return string.Format(CurrentCulture, template, args);
+        }
+        catch (FormatException)
+        {
+            return template;
+        }
     }
 
     /// <summary>

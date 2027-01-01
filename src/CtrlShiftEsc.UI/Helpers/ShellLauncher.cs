@@ -485,7 +485,7 @@ public static partial class ShellLauncher
         }
     }
 
-    private static string StripOuterQuotes(string value) =>
+    internal static string StripOuterQuotes(string value) =>
         value.Length >= 2 &&
         ((value.StartsWith('"') && value.EndsWith('"')) || (value.StartsWith('\'') && value.EndsWith('\'')))
             ? value[1..^1]
@@ -545,7 +545,7 @@ public static partial class ShellLauncher
         return clean is "open" or "cd" or "echo" or "export" or "env";
     }
 
-    private static (string FileName, string Arguments) SplitWindowsCommand(string input)
+    internal static (string FileName, string Arguments) SplitWindowsCommand(string input)
     {
         if (input.StartsWith('"'))
         {
@@ -573,7 +573,7 @@ public static partial class ShellLauncher
         return SplitCommand(input);
     }
 
-    private static (string FileName, string Arguments) SplitCommand(string input)
+    internal static (string FileName, string Arguments) SplitCommand(string input)
     {
         if (input.StartsWith('"'))
         {

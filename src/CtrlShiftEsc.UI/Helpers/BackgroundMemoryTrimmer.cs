@@ -1,14 +1,16 @@
 using System.Runtime;
 using System.Runtime.InteropServices;
+using SkiaSharp;
 
 namespace CtrlShiftEsc.UI.Helpers;
 
 /// <summary>
-/// Debounced, off-thread memory trimmer that compacts the managed heap (including the LOH) and
-/// trims the Windows working set ONLY after the main window has remained minimized or hidden to
-/// the system tray for a quiet period. Active foreground interactions never incur GC pauses.
+/// Debounced, off-thread memory trimmer that compacts the managed heap (including the LOH),
+/// releases Skia CPU caches, and returns idle native allocator pages / Windows working set
+/// ONLY after the main window has remained minimized or hidden to the system tray for a quiet
+/// period. Active foreground interactions never incur GC pauses.
 /// </summary>
-public sealed class BackgroundMemoryTrimmer : IDisposable
+public sealed partial class BackgroundMemoryTrimmer : IDisposable
 {
     private static readonly TimeSpan DefaultDebounceDelay = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan DefaultCooldown = TimeSpan.FromSeconds(30);
@@ -150,6 +152,8 @@ public sealed class BackgroundMemoryTrimmer : IDisposable
         }
     }
 
+    private static int _linuxMallocTrimUnavailable;
+
     private void PerformDefaultTrim(CancellationToken ct)
     {
         if (!IsStillSuspended(ct))
@@ -160,9 +164,71 @@ public sealed class BackgroundMemoryTrimmer : IDisposable
         GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
 
-        if (OperatingSystem.IsWindows() && IsStillSuspended(ct))
+        if (!IsStillSuspended(ct))
+        {
+            return;
+        }
+
+        try
+        {
+            SKGraphics.PurgeAllCaches();
+        }
+        catch (Exception)
+        {
+            // Ignore if Skia native library is unavailable in headless/minimal environments.
+        }
+
+        if (!IsStillSuspended(ct))
+        {
+            return;
+        }
+
+        if (OperatingSystem.IsWindows())
         {
             _ = K32EmptyWorkingSet(GetCurrentProcess());
+        }
+        else
+        {
+            TrimNativeMallocAllocator();
+        }
+    }
+
+    /// <summary>
+    /// Advises the native C allocator on macOS (<c>malloc_zone_pressure_relief</c>) or glibc Linux
+    /// (<c>malloc_trim</c>) to release empty/fragmented heap pages back to the OS kernel. Safe
+    /// no-op on Windows and non-glibc Linux (e.g. musl).
+    /// </summary>
+    internal static void TrimNativeMallocAllocator()
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            try
+            {
+                _ = MallocZonePressureRelief(0, 0);
+            }
+            catch (Exception)
+            {
+                // Best-effort allocator relief must never fail the process.
+            }
+        }
+        else if (OperatingSystem.IsLinux() && Volatile.Read(ref _linuxMallocTrimUnavailable) == 0)
+        {
+            try
+            {
+                _ = GlibcMallocTrim(0);
+            }
+            catch (DllNotFoundException)
+            {
+                Volatile.Write(ref _linuxMallocTrimUnavailable, 1);
+            }
+            catch (EntryPointNotFoundException)
+            {
+                Volatile.Write(ref _linuxMallocTrimUnavailable, 1);
+            }
+            catch (Exception)
+            {
+                // Best-effort allocator relief must never fail the process.
+            }
         }
     }
 
@@ -224,9 +290,15 @@ public sealed class BackgroundMemoryTrimmer : IDisposable
         }
     }
 
-    [DllImport("kernel32.dll")]
-    private static extern nint GetCurrentProcess();
+    [LibraryImport("kernel32.dll")]
+    private static partial nint GetCurrentProcess();
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern int K32EmptyWorkingSet(nint hProcess);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial int K32EmptyWorkingSet(nint hProcess);
+
+    [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "malloc_zone_pressure_relief")]
+    private static partial nuint MallocZonePressureRelief(nint zone, nuint goal);
+
+    [LibraryImport("libc.so.6", EntryPoint = "malloc_trim")]
+    private static partial int GlibcMallocTrim(nuint pad);
 }

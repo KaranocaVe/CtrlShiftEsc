@@ -4,15 +4,20 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CtrlShiftEsc.Managed;
 using CtrlShiftEsc.Managed.Models;
 using CtrlShiftEsc.UI.Localization;
 using CtrlShiftEsc.UI.Services;
 using CtrlShiftEsc.UI.ViewModels;
 using CtrlShiftEsc.UI.Views;
+using CtrlShiftEsc.UI.Views.Controls;
 using CtrlShiftEsc.UI.Views.Dialogs;
 using SkiaSharp;
 
@@ -158,10 +163,11 @@ public static class ReleaseSelfTestRunner
                 // Let initial 200ms delta baseline settle before capturing screenshots
                 await Task.Delay(350).ConfigureAwait(false);
 
-                // 1. Processes page
+                // 1. Processes page (invoked through real NavRailView AutomationPeer)
+                long ticksBeforeLiveRun = vm.CompletedPollingTicks;
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    vm.NavigateToPage(NavPage.Processes);
+                    InvokeNavRailPage(window, vm, NavPage.Processes, RecordError);
                     processesRows = vm.ProcessesVm.Rows.Count;
                 });
                 await Task.Delay(200).ConfigureAwait(false);
@@ -208,26 +214,167 @@ public static class ReleaseSelfTestRunner
                     }
                 }
 
-                // Exercise live search filter round-trip
-                await Dispatcher.UIThread.InvokeAsync(() => vm.SearchQuery = "ctrl");
-                await Task.Delay(150).ConfigureAwait(false);
-                await Dispatcher.UIThread.InvokeAsync(() => vm.SearchQuery = string.Empty);
-                await Task.Delay(150).ConfigureAwait(false);
+                // Exercise live Processes real column-header button clicks, expand/collapse, GlobalSearchBox two-way binding, and freeze/suspend guards
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    InvokeColumnHeaderSort(window, vm, "Memory", RecordError);
+                    InvokeColumnHeaderSort(window, vm, "Name", RecordError);
+                    vm.ProcessesVm.ExpandAllCommand.Execute(null);
+                    vm.ProcessesVm.CollapseAllCommand.Execute(null);
+                    vm.ProcessesVm.GroupByType = false;
+                    vm.ProcessesVm.GroupByType = true;
+                    if (vm.ProcessesVm.Rows.Count == 0)
+                    {
+                        RecordError("Processes table became empty after sort/expand/collapse/group cycle.");
+                    }
 
-                // 2. Performance page (let live chart ticks populate curves & verify all detail sub-views)
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Performance));
+                    vm.SetCtrlFreeze(true);
+                    if (!vm.IsCtrlFreezeActive)
+                    {
+                        RecordError("SetCtrlFreeze(true) on Processes page did not activate Ctrl freeze.");
+                    }
+
+                    vm.SetCtrlFreeze(false);
+                    if (vm.IsCtrlFreezeActive)
+                    {
+                        RecordError("SetCtrlFreeze(false) did not release Ctrl freeze.");
+                    }
+
+                    vm.SetWindowSuspended(true);
+                    if (!vm.IsWindowSuspended)
+                    {
+                        RecordError("SetWindowSuspended(true) did not enter suspended state.");
+                    }
+
+                    vm.SetWindowSuspended(false);
+                    if (vm.IsWindowSuspended)
+                    {
+                        RecordError("SetWindowSuspended(false) did not exit suspended state.");
+                    }
+
+                    TextBox? searchBox = window.FindControl<TextBox>("GlobalSearchBox");
+                    if (searchBox is null)
+                    {
+                        RecordError("GlobalSearchBox control was not found in MainWindow visual tree.");
+                        vm.SearchQuery = "__ctrlshiftesc_selftest_no_match__";
+                    }
+                    else
+                    {
+                        searchBox.Text = "__ctrlshiftesc_selftest_no_match__";
+                    }
+                });
+                var searchFilterWait = Stopwatch.StartNew();
+                int filteredRows = -1;
+                while (searchFilterWait.ElapsedMilliseconds < 2_500)
+                {
+                    filteredRows = await Dispatcher.UIThread.InvokeAsync(() => vm.ProcessesVm.Rows.Count);
+                    if (filteredRows == 0)
+                    {
+                        break;
+                    }
+
+                    await Task.Delay(50).ConfigureAwait(false);
+                }
+
+                if (filteredRows != 0)
+                {
+                    RecordError($"Search filter for impossible query left {filteredRows} rows (expected 0).");
+                }
+
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    TextBox? searchBox = window.FindControl<TextBox>("GlobalSearchBox");
+                    if (searchBox is not null)
+                    {
+                        searchBox.Text = string.Empty;
+                    }
+                    else
+                    {
+                        vm.SearchQuery = string.Empty;
+                    }
+                });
+                var searchRestoreWait = Stopwatch.StartNew();
+                int restoredRows = 0;
+                while (searchRestoreWait.ElapsedMilliseconds < 2_500)
+                {
+                    restoredRows = await Dispatcher.UIThread.InvokeAsync(() => vm.ProcessesVm.Rows.Count);
+                    if (restoredRows > 0)
+                    {
+                        break;
+                    }
+
+                    await Task.Delay(50).ConfigureAwait(false);
+                }
+
+                if (restoredRows == 0)
+                {
+                    RecordError("Clearing search query failed to restore Processes table rows.");
+                }
+
+                // 2. Performance page (via real NavRailView button invoke; let live chart ticks populate curves & verify all detail sub-views)
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.Performance, RecordError));
                 await Task.Delay(2000).ConfigureAwait(false);
+
+                // Verify live background polling actually progressed (guards against silent loop stall/freeze)
+                var liveTickWait = Stopwatch.StartNew();
+                while (vm.CompletedPollingTicks <= ticksBeforeLiveRun && liveTickWait.ElapsedMilliseconds < 3_000)
+                {
+                    await Task.Delay(100).ConfigureAwait(false);
+                }
+
+                if (vm.CompletedPollingTicks <= ticksBeforeLiveRun)
+                {
+                    RecordError($"Live polling loop stalled (CompletedPollingTicks stayed at {vm.CompletedPollingTicks}).");
+                }
+
+                // Verify Paused -> High resume wakes the live polling loop immediately
+                long ticksAtPause = 0;
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.Settings.Current.UpdateSpeed = UpdateSpeedOption.Paused;
+                    vm.NotifySettingsApplied();
+                    if (!vm.IsExplicitlyPaused)
+                    {
+                        RecordError("Switching UpdateSpeed to Paused did not set IsExplicitlyPaused.");
+                    }
+
+                    ticksAtPause = vm.CompletedPollingTicks;
+                    vm.Settings.Current.UpdateSpeed = UpdateSpeedOption.High;
+                    vm.NotifySettingsApplied();
+                });
+
+                var resumeWait = Stopwatch.StartNew();
+                while (vm.CompletedPollingTicks <= ticksAtPause && resumeWait.ElapsedMilliseconds < 3_500)
+                {
+                    await Task.Delay(100).ConfigureAwait(false);
+                }
+
+                if (vm.CompletedPollingTicks <= ticksAtPause)
+                {
+                    RecordError($"Polling loop failed to resume after Paused -> High transition (ticks={vm.CompletedPollingTicks}).");
+                }
+
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    vm.Settings.Current.UpdateSpeed = UpdateSpeedOption.Normal;
+                    vm.NotifySettingsApplied();
+                });
                 await Dispatcher.UIThread.InvokeAsync(() => perfTiles = vm.PerformanceVm.Tiles.Count);
                 if (perfTiles < 2)
                 {
                     RecordError($"Performance sidebar rendered only {perfTiles} tiles (expected >= 2).");
                 }
 
-                // Cycle through each available Performance subsystem view (Memory, Disk, Network, GPU)
-                // to verify every compiled DetailView XAML & Skia chart renders cleanly under NativeAOT,
-                // then return to CPU for the canonical screenshot.
+                // Cycle through CPU Logical Processors + each available Performance subsystem view
+                // (Memory, Disk, Network, GPU) to verify every compiled DetailView XAML & Skia chart
+                // renders cleanly under NativeAOT, then return to CPU for the canonical screenshot.
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
+                    vm.PerformanceVm.ShowLogicalProcessors = true;
+                    window.UpdateLayout();
+                    vm.PerformanceVm.ShowLogicalProcessors = false;
+                    window.UpdateLayout();
+
                     var tiles = vm.PerformanceVm.Tiles;
                     for (int i = 1; i < tiles.Count; i++)
                     {
@@ -257,37 +404,41 @@ public static class ReleaseSelfTestRunner
                         deltaNetworkBytes: 4096,
                         deltaDiskBytes: 8192);
                     vm.AppHistory.Flush();
-                    vm.NavigateToPage(NavPage.AppHistory);
+                    InvokeNavRailPage(window, vm, NavPage.AppHistory, RecordError);
                     vm.AppHistoryVm.Refresh();
                 });
                 await Task.Delay(250).ConfigureAwait(false);
-                int rowsBeforeClear = await Dispatcher.UIThread.InvokeAsync(() => vm.AppHistoryVm.Rows.Count);
-                if (rowsBeforeClear == 0)
+                bool hasSyntheticBeforeClear = await Dispatcher.UIThread.InvokeAsync(
+                    () => vm.AppHistoryVm.Rows.Any(static r => string.Equals(r.Name, "CtrlShiftEsc SelfTest", StringComparison.Ordinal)));
+                if (!hasSyntheticBeforeClear)
                 {
-                    RecordError("AppHistory SQLite write/read verification produced 0 rows (expected >= 1).");
+                    RecordError("AppHistory SQLite write/read verification did not display synthetic row 'CtrlShiftEsc SelfTest'.");
                 }
 
                 await CapturePageAsync("AppHistory", "03-apphistory.png", isDark: true).ConfigureAwait(false);
 
                 await Dispatcher.UIThread.InvokeAsync(() => vm.ClearAppHistoryAsync());
-                int rowsAfterClear = await Dispatcher.UIThread.InvokeAsync(() => vm.AppHistoryVm.Rows.Count);
-                if (rowsAfterClear != 0)
+                bool syntheticRemainsInUi = await Dispatcher.UIThread.InvokeAsync(
+                    () => vm.AppHistoryVm.Rows.Any(static r => string.Equals(r.Name, "CtrlShiftEsc SelfTest", StringComparison.Ordinal)));
+                bool syntheticRemainsInDb = vm.AppHistory.GetSnapshot(includeAllProcesses: true)
+                    .Any(static r => string.Equals(r.AppKey, "ctrlshiftesc.selftest", StringComparison.OrdinalIgnoreCase));
+                if (syntheticRemainsInUi || syntheticRemainsInDb)
                 {
-                    RecordError($"AppHistory ClearAppHistoryAsync left {rowsAfterClear} rows (expected 0).");
+                    RecordError($"AppHistory ClearAppHistoryAsync failed to delete synthetic record (inUi={syntheticRemainsInUi}, inDb={syntheticRemainsInDb}).");
                 }
 
                 // 4. Startup apps page
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.StartupApps));
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.StartupApps, RecordError));
                 await Task.Delay(220).ConfigureAwait(false);
                 await CapturePageAsync("StartupApps", "04-startup.png", isDark: true).ConfigureAwait(false);
 
                 // 5. Users page
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Users));
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.Users, RecordError));
                 await Task.Delay(220).ConfigureAwait(false);
                 await CapturePageAsync("Users", "05-users.png", isDark: true).ConfigureAwait(false);
 
                 // 6. Details page
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Details));
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.Details, RecordError));
                 await vm.RequestImmediateRefreshAsync().ConfigureAwait(false);
                 await Task.Delay(280).ConfigureAwait(false);
                 await Dispatcher.UIThread.InvokeAsync(() => detailsRows = vm.DetailsVm.Rows.Count);
@@ -299,56 +450,101 @@ public static class ReleaseSelfTestRunner
                 await CapturePageAsync("Details", "06-details.png", isDark: true).ConfigureAwait(false);
 
                 // 7. Services page
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Services));
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.Services, RecordError));
                 await Task.Delay(220).ConfigureAwait(false);
                 await CapturePageAsync("Services", "07-services.png", isDark: true).ConfigureAwait(false);
 
                 // 8. Settings page (Dark / en)
-                await Dispatcher.UIThread.InvokeAsync(() => vm.NavigateToPage(NavPage.Settings));
+                await Dispatcher.UIThread.InvokeAsync(() => InvokeNavRailPage(window, vm, NavPage.Settings, RecordError));
                 await Task.Delay(250).ConfigureAwait(false);
                 await CapturePageAsync("Settings", "08-settings.png", isDark: true).ConfigureAwait(false);
 
-                // 9. NativeAOT JSON & XAML dialog smoke verification (zero reflection serialization + dialog templates)
+                // 9. NativeAOT JSON source-gen (SettingsService + DiagnosticsJsonContext) & live Show/Close of all 6 XAML dialogs
                 try
                 {
+                    UpdateSpeedOption prevSpeed = vm.Settings.Current.UpdateSpeed;
+                    vm.Settings.Current.UpdateSpeed = UpdateSpeedOption.Low;
                     vm.Settings.Save();
                     vm.Settings.Flush();
                     var reloaded = new SettingsService(Path.GetDirectoryName(vm.Settings.SettingsPath));
-                    if (reloaded.Current.UpdateSpeed != vm.Settings.Current.UpdateSpeed)
+                    if (reloaded.Current.UpdateSpeed != UpdateSpeedOption.Low)
                     {
-                        RecordError("SettingsService source-gen JSON save/reload round-trip mismatch.");
+                        RecordError($"SettingsService source-gen JSON mutation round-trip mismatch (got {reloaded.Current.UpdateSpeed}, expected Low).");
+                    }
+
+                    vm.Settings.Current.UpdateSpeed = prevSpeed;
+                    vm.Settings.Save();
+                    vm.Settings.Flush();
+
+                    string diagJson = await Dispatcher.UIThread.InvokeAsync(() => vm.BuildDiagnosticsJson());
+                    using JsonDocument diagDoc = JsonDocument.Parse(diagJson);
+                    if (!diagDoc.RootElement.TryGetProperty("version", out _))
+                    {
+                        RecordError("DiagnosticsJsonContext serialized JSON missing 'version' property.");
                     }
                 }
                 catch (Exception ex)
                 {
-                    RecordError($"SettingsService JSON round-trip failed under NativeAOT: {ex.Message}");
+                    RecordError($"SettingsService/Diagnostics JSON round-trip failed under NativeAOT: {ex.Message}");
                 }
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
+                    static void SmokeShowClose(Window dlg, Window owner)
+                    {
+                        try
+                        {
+                            dlg.Show(owner);
+                            dlg.UpdateLayout();
+                        }
+                        finally
+                        {
+                            dlg.Close();
+                        }
+                    }
+
                     try
                     {
-                        var aboutDlg = new AboutDialog();
-                        aboutDlg.Measure(new Size(480, 320));
-                        var runDlg = new RunNewTaskDialog();
-                        runDlg.Measure(new Size(460, 260));
-                        var confirmDlg = new ConfirmActionDialog(new ConfirmDialogRequest(
+                        SmokeShowClose(new AboutDialog(), window);
+                        SmokeShowClose(new RunNewTaskDialog(), window);
+                        SmokeShowClose(new ConfirmActionDialog(new ConfirmDialogRequest(
                             "Self-test",
                             "Verify NativeAOT dialog template compilation.",
-                            "OK"));
-                        confirmDlg.Measure(new Size(420, 220));
+                            "OK")), window);
+                        SmokeShowClose(new SelectColumnsDialog(
+                        [
+                            new SelectColumnEntry("Name", "Name", IsChecked: true, IsMandatory: true),
+                            new SelectColumnEntry("Threads", "Threads", IsChecked: false, IsMandatory: false),
+                        ]), window);
+
+                        if (latestSnap is { Processes.Count: > 0 } snapForDlg)
+                        {
+                            ProcessInfo sampleProc = snapForDlg.Processes[0];
+                            SmokeShowClose(new AffinityDialog(sampleProc, snapForDlg.Cpu.LogicalCores), window);
+                            SmokeShowClose(new ProcessPropertiesDialog(sampleProc, snapForDlg.Host.Platform), window);
+                        }
                     }
                     catch (Exception ex)
                     {
-                        RecordError($"XAML dialog instantiation failed under NativeAOT: {ex.Message}");
+                        RecordError($"XAML dialog Show/Close failed under NativeAOT: {ex.Message}");
                     }
                 });
 
-                // 10. Multi-region CJK font pack verification (ja-JP + Light / zh-CN Settings & Performance)
+                // 10. Multi-region font pack & comma-decimal locale verification (de-DE, ko-KR, zh-TW, ja-JP + Light zh-CN)
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    LocalizationService.Instance.SetLanguage(LocalizationService.JapaneseLanguageCode);
-                    window.UpdateLayout();
+                    foreach (string locCode in new[]
+                    {
+                        LocalizationService.GermanLanguageCode,
+                        LocalizationService.KoreanLanguageCode,
+                        LocalizationService.TraditionalChineseLanguageCode,
+                        LocalizationService.JapaneseLanguageCode,
+                    })
+                    {
+                        LocalizationService.Instance.SetLanguage(locCode);
+                        _ = MetricFormatter.FormatPercent(42.5, decimals: 1);
+                        window.UpdateLayout();
+                    }
                 });
                 await Task.Delay(150).ConfigureAwait(false);
 
@@ -368,10 +564,15 @@ public static class ReleaseSelfTestRunner
                 await Task.Delay(300).ConfigureAwait(false);
                 await CapturePageAsync("PerformanceLightZh", "10-performance-light-zh.png", isDark: false).ConfigureAwait(false);
 
-                // Cross-page visual distinctness check (guards against stuck navigation/router)
+                // Cross-page visual distinctness check across all 8 pages + theme/locale switches (guards against stuck routing)
                 VerifyPairwiseDiff(thumbs, "Processes", "Performance", RecordError);
+                VerifyPairwiseDiff(thumbs, "Processes", "AppHistory", RecordError);
+                VerifyPairwiseDiff(thumbs, "Processes", "StartupApps", RecordError);
+                VerifyPairwiseDiff(thumbs, "Processes", "Users", RecordError);
+                VerifyPairwiseDiff(thumbs, "Processes", "Services", RecordError);
                 VerifyPairwiseDiff(thumbs, "Processes", "Settings", RecordError);
                 VerifyPairwiseDiff(thumbs, "Performance", "Details", RecordError);
+                VerifyPairwiseDiff(thumbs, "Details", "Services", RecordError);
                 VerifyPairwiseDiff(thumbs, "Settings", "SettingsLightZh", RecordError);
                 VerifyPairwiseDiff(thumbs, "Performance", "PerformanceLightZh", RecordError);
             }
@@ -383,6 +584,21 @@ public static class ReleaseSelfTestRunner
             {
                 AppDomain.CurrentDomain.UnhandledException -= onUnhandled;
                 TaskScheduler.UnobservedTaskException -= onUnobserved;
+
+                // Exercise the real render-thread GPU resource reclaimer across all 6 platforms
+                // before sampling steady-state memory.
+                try
+                {
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        window.RequestGpuPurge(Controls.GpuPurgeMode.FullUnlocked);
+                    });
+                    await Task.Delay(150).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Best-effort GPU purge during teardown
+                }
 
                 // Collect steady-state memory after releasing temporary screenshot buffers
                 System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
@@ -516,6 +732,79 @@ public static class ReleaseSelfTestRunner
                 }
             }
         });
+    }
+
+    private static void InvokeNavRailPage(
+        MainWindow window,
+        MainWindowViewModel vm,
+        NavPage page,
+        Action<string> recordError)
+    {
+        window.UpdateLayout();
+        NavRailView? navRail = window.FindControl<NavRailView>("PersistentNavRail");
+        Button? navBtn = navRail?
+            .GetVisualDescendants()
+            .OfType<Button>()
+            .FirstOrDefault(b => b.Classes.Contains("nav-item") &&
+                                 b.CommandParameter is NavPage p &&
+                                 p == page);
+        if (navBtn is null)
+        {
+            recordError($"NavRailView button for page '{page}' was not found in MainWindow visual tree.");
+            vm.NavigateToPage(page);
+            return;
+        }
+
+        AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(navBtn);
+        if (peer.GetProvider<IInvokeProvider>() is { } invoke)
+        {
+            invoke.Invoke();
+        }
+        else
+        {
+            recordError($"NavRailView button for page '{page}' did not expose IInvokeProvider.");
+            vm.NavigateToPage(page);
+            return;
+        }
+
+        if (vm.SelectedPage != page)
+        {
+            recordError($"Invoking NavRailView button for '{page}' left SelectedPage at '{vm.SelectedPage}'.");
+        }
+    }
+
+    private static void InvokeColumnHeaderSort(
+        MainWindow window,
+        MainWindowViewModel vm,
+        string columnName,
+        Action<string> recordError)
+    {
+        window.UpdateLayout();
+        Button? headerBtn = window
+            .GetVisualDescendants()
+            .OfType<Button>()
+            .FirstOrDefault(b => b.Classes.Contains("col-header") &&
+                                 string.Equals(b.CommandParameter as string, columnName, StringComparison.Ordinal));
+        if (headerBtn is null)
+        {
+            recordError($"ProcessesView column header button '{columnName}' was not found.");
+            return;
+        }
+
+        if (ControlAutomationPeer.CreatePeerForElement(headerBtn).GetProvider<IInvokeProvider>() is { } invoke)
+        {
+            invoke.Invoke();
+        }
+        else
+        {
+            recordError($"ProcessesView column header button '{columnName}' did not expose IInvokeProvider.");
+            return;
+        }
+
+        if (!string.Equals(vm.ProcessesVm.SortColumn, columnName, StringComparison.Ordinal))
+        {
+            recordError($"Invoking column header '{columnName}' left SortColumn at '{vm.ProcessesVm.SortColumn}'.");
+        }
     }
 
     public static void CleanupTempProfile(string? tempProfileDir)

@@ -18,7 +18,23 @@ public sealed partial class MainWindowViewModel
         _pollingTask = RunPollingLoopAsync(_pollingCts.Token);
     }
 
+    private long _completedPollingTicks;
+    private long _lastPollErrorLogTickMs;
+    private bool _needsHistoryReseed;
+
+    /// <summary>
+    /// Total number of live snapshots successfully applied by the background polling loop.
+    /// </summary>
+    public long CompletedPollingTicks => Volatile.Read(ref _completedPollingTicks);
+
     public bool IsWindowSuspended => Volatile.Read(ref _windowSuspended);
+
+    /// <summary>
+    /// True while the window is visible (not minimized/hidden) and update speed is not Paused.
+    /// </summary>
+    public bool IsActivelyMonitoring =>
+        !Volatile.Read(ref _windowSuspended) &&
+        _settings.Current.UpdateSpeed != UpdateSpeedOption.Paused;
 
     /// <summary>
     /// Suspends all Avalonia chart/table rendering and slows telemetry sampling when minimized
@@ -47,67 +63,79 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        // Coalesce burst refresh requests (e.g. rapid tab switching) so at most one follow-up runs.
-        if (!await _immediateRefreshLock.WaitAsync(0).ConfigureAwait(false))
+        // Coalesce burst refresh requests (e.g. rapid tab switching) so at most one follow-up runs,
+        // including requests that arrive in the tiny window right before releasing the lock.
+        while (!_disposed)
         {
-            Interlocked.Exchange(ref _immediateRefreshPending, 1);
-            return;
-        }
-
-        try
-        {
-            do
+            if (!await _immediateRefreshLock.WaitAsync(0).ConfigureAwait(false))
             {
-                Interlocked.Exchange(ref _immediateRefreshPending, 0);
-                if (_disposed)
-                {
-                    return;
-                }
-
-                SamplingMask mask = ComputeSamplingMask(forceFullForActivePage: true);
-                SystemSnapshot snapshot = await _coreClient.SampleAsync(mask).ConfigureAwait(false);
-                if (mask.HasFlag(SamplingMask.Services) || mask.HasFlag(SamplingMask.StartupApps))
-                {
-                    Volatile.Write(ref _lastSlowTabSampleTickMs, Environment.TickCount64);
-                }
-
-                AccumulateAppHistoryOffUi(snapshot);
-                long nowMs = Environment.TickCount64;
-                long prevPerfMs = Volatile.Read(ref _lastPerformanceSampleTickMs);
-                bool skipPerfHistory = _coreClient is NativeCoreClient && prevPerfMs > 0 && (nowMs - prevPerfMs) < 350;
-                if (!skipPerfHistory)
-                {
-                    Volatile.Write(ref _lastPerformanceSampleTickMs, nowMs);
-                }
-
-                await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(snapshot, bypassCtrlFreeze: true, skipPerformanceHistory: skipPerfHistory));
+                Interlocked.Exchange(ref _immediateRefreshPending, 1);
+                return;
             }
-            while (!_disposed && Interlocked.Exchange(ref _immediateRefreshPending, 0) == 1);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ignore
-        }
-        catch (ObjectDisposedException)
-        {
-            // Normal shutdown
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Telemetry refresh error: {ex.Message}");
-        }
-        finally
-        {
-            if (!_disposed)
+
+            try
             {
-                try
+                do
                 {
-                    _immediateRefreshLock.Release();
+                    Interlocked.Exchange(ref _immediateRefreshPending, 0);
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    CancellationToken ct = _pollingCts?.Token ?? CancellationToken.None;
+                    SamplingMask mask = ComputeSamplingMask(forceFullForActivePage: true);
+                    SystemSnapshot snapshot = await _coreClient.SampleAsync(mask, ct).ConfigureAwait(false);
+                    if (mask.HasFlag(SamplingMask.Services) || mask.HasFlag(SamplingMask.StartupApps))
+                    {
+                        Volatile.Write(ref _lastSlowTabSampleTickMs, Environment.TickCount64);
+                    }
+
+                    TryAccumulateAppHistoryOffUi(snapshot);
+                    long nowMs = Environment.TickCount64;
+                    long prevPerfMs = Volatile.Read(ref _lastPerformanceSampleTickMs);
+                    bool skipPerfHistory = _coreClient is NativeCoreClient && prevPerfMs > 0 && (nowMs - prevPerfMs) < 350;
+                    if (!skipPerfHistory)
+                    {
+                        Volatile.Write(ref _lastPerformanceSampleTickMs, nowMs);
+                    }
+
+                    await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(snapshot, bypassCtrlFreeze: true, skipPerformanceHistory: skipPerfHistory));
                 }
-                catch (ObjectDisposedException)
+                while (!_disposed && Interlocked.Exchange(ref _immediateRefreshPending, 0) == 1);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                LogPollingError("Telemetry refresh error", ex);
+                return;
+            }
+            finally
+            {
+                if (!_disposed)
                 {
-                    // Disposed concurrently during shutdown
+                    try
+                    {
+                        _immediateRefreshLock.Release();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        // Disposed concurrently during shutdown
+                    }
                 }
+            }
+
+            // Re-check once after releasing the lock so a concurrent request never slips through.
+            if (Volatile.Read(ref _immediateRefreshPending) == 0)
+            {
+                return;
             }
         }
     }
@@ -173,36 +201,69 @@ public sealed partial class MainWindowViewModel
 
     private async Task RunPollingLoopAsync(CancellationToken ct)
     {
+        bool isLiveNative = _coreClient is NativeCoreClient;
+        bool initialCompleted = false;
+        int consecutiveFailures = 0;
+
         try
         {
-            // Initial sample immediately so UI populates names/RAM/PIDs and starts icon loading
-            // without blocking behind a 200ms blank warmup stall.
-            bool isLiveNative = _coreClient is NativeCoreClient;
-            SamplingMask initialMask = ComputeSamplingMask(forceFullForActivePage: true);
-
-            SystemSnapshot first = await _coreClient.SampleAsync(initialMask, ct).ConfigureAwait(false);
-            Volatile.Write(ref _lastPerformanceSampleTickMs, Environment.TickCount64);
-            AccumulateAppHistoryOffUi(first);
-            await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(first, bypassCtrlFreeze: true));
-
-            if (isLiveNative)
+            // Phase 1: Initial sample immediately so UI populates names/RAM/PIDs and starts icon
+            // loading without blocking behind a 200ms blank warmup stall. Guarded with retry/backoff
+            // so a transient startup fault can never permanently kill live monitoring.
+            while (!ct.IsCancellationRequested && !_disposed && !initialCompleted)
             {
-                // Establish CPU/Disk/Net monotonic delta baseline quickly (200ms) for live OS telemetry
-                await Task.Delay(200, ct).ConfigureAwait(false);
-                SystemSnapshot second = await _coreClient.SampleAsync(initialMask, ct).ConfigureAwait(false);
-                Volatile.Write(ref _lastPerformanceSampleTickMs, Environment.TickCount64);
-                AccumulateAppHistoryOffUi(second);
-                await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(second, bypassCtrlFreeze: true));
+                try
+                {
+                    SamplingMask initialMask = ComputeSamplingMask(forceFullForActivePage: true);
+                    SystemSnapshot first = await _coreClient.SampleAsync(initialMask, ct).ConfigureAwait(false);
+                    Volatile.Write(ref _lastPerformanceSampleTickMs, Environment.TickCount64);
+                    TryAccumulateAppHistoryOffUi(first);
+                    await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(first, bypassCtrlFreeze: true));
+                    Interlocked.Increment(ref _completedPollingTicks);
+                    consecutiveFailures = 0;
+                    initialCompleted = true;
+
+                    if (isLiveNative && !ct.IsCancellationRequested && !_disposed)
+                    {
+                        // Establish CPU/Disk/Net monotonic delta baseline quickly (200ms) for live OS telemetry
+                        await Task.Delay(200, ct).ConfigureAwait(false);
+                        SystemSnapshot second = await _coreClient.SampleAsync(initialMask, ct).ConfigureAwait(false);
+                        Volatile.Write(ref _lastPerformanceSampleTickMs, Environment.TickCount64);
+                        TryAccumulateAppHistoryOffUi(second);
+                        await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(second, bypassCtrlFreeze: true));
+                        Interlocked.Increment(ref _completedPollingTicks);
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested || _disposed)
+                {
+                    return;
+                }
+                catch (ObjectDisposedException) when (ct.IsCancellationRequested || _disposed)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    consecutiveFailures++;
+                    LogPollingError("Initial telemetry sample failed; retrying", ex);
+                    int backoffMs = Math.Min(2000, 250 * (1 << Math.Min(consecutiveFailures - 1, 3)));
+                    await Task.Delay(backoffMs, ct).ConfigureAwait(false);
+                }
             }
 
-            while (!ct.IsCancellationRequested)
+            // Phase 2: Steady-state polling loop. Every iteration is isolated in its own try/catch
+            // so a single transient OS/collector/UI fault can never permanently freeze monitoring.
+            while (!ct.IsCancellationRequested && !_disposed)
             {
+                // Capture _speedSignal BEFORE reading UpdateSpeed / _windowSuspended so a concurrent
+                // WakePollingLoop() on the UI thread can never be lost (prevents permanent pause deadlock).
+                Task signalTask = Volatile.Read(ref _speedSignal).Task;
+
                 TimeSpan interval = _settings.Current.GetRefreshInterval();
                 if (interval == Timeout.InfiniteTimeSpan)
                 {
                     _wasExplicitlyPaused = true;
-                    Task waitSignal = _speedSignal.Task;
-                    await waitSignal.WaitAsync(ct).ConfigureAwait(false);
+                    await signalTask.WaitAsync(ct).ConfigureAwait(false);
                     continue;
                 }
 
@@ -216,10 +277,17 @@ public sealed partial class MainWindowViewModel
                     interval = TimeSpan.FromSeconds(4);
                 }
 
-                Task delayTask = Task.Delay(interval, ct);
-                Task signalTask = _speedSignal.Task;
-                await Task.WhenAny(delayTask, signalTask).ConfigureAwait(false);
-                if (ct.IsCancellationRequested)
+                using (var delayCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                {
+                    Task delayTask = Task.Delay(interval, delayCts.Token);
+                    Task completed = await Task.WhenAny(delayTask, signalTask).ConfigureAwait(false);
+                    if (!ReferenceEquals(completed, delayTask))
+                    {
+                        delayCts.Cancel();
+                    }
+                }
+
+                if (ct.IsCancellationRequested || _disposed)
                 {
                     break;
                 }
@@ -229,11 +297,38 @@ public sealed partial class MainWindowViewModel
                     continue;
                 }
 
-                SamplingMask mask = ComputeSamplingMask();
-                SystemSnapshot snap = await _coreClient.SampleAsync(mask, ct).ConfigureAwait(false);
-                Volatile.Write(ref _lastPerformanceSampleTickMs, Environment.TickCount64);
-                AccumulateAppHistoryOffUi(snap);
-                await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(snap, bypassCtrlFreeze: false));
+                try
+                {
+                    SamplingMask mask = ComputeSamplingMask();
+                    SystemSnapshot snap = await _coreClient.SampleAsync(mask, ct).ConfigureAwait(false);
+                    Volatile.Write(ref _lastPerformanceSampleTickMs, Environment.TickCount64);
+                    TryAccumulateAppHistoryOffUi(snap);
+                    await Dispatcher.UIThread.InvokeAsync(() => ApplySnapshot(snap, bypassCtrlFreeze: false));
+                    Interlocked.Increment(ref _completedPollingTicks);
+                    consecutiveFailures = 0;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested || _disposed)
+                {
+                    break;
+                }
+                catch (ObjectDisposedException) when (ct.IsCancellationRequested || _disposed)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    consecutiveFailures++;
+                    LogPollingError("Telemetry tick failed; continuing", ex);
+                    int backoffMs = Math.Min(2000, 250 * (1 << Math.Min(consecutiveFailures - 1, 3)));
+                    Task retrySignal = Volatile.Read(ref _speedSignal).Task;
+                    using var retryCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    Task retryDelay = Task.Delay(backoffMs, retryCts.Token);
+                    Task finished = await Task.WhenAny(retryDelay, retrySignal).ConfigureAwait(false);
+                    if (!ReferenceEquals(finished, retryDelay))
+                    {
+                        retryCts.Cancel();
+                    }
+                }
             }
         }
         catch (OperationCanceledException)
@@ -244,9 +339,29 @@ public sealed partial class MainWindowViewModel
         {
             // Normal shutdown
         }
+    }
+
+    private void TryAccumulateAppHistoryOffUi(SystemSnapshot snapshot)
+    {
+        try
+        {
+            AccumulateAppHistoryOffUi(snapshot);
+        }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Telemetry sampler stopped: {ex.Message}");
+            // A transient SQLite lock/I/O error must never abort live monitoring ticks.
+            LogPollingError("App history accumulation skipped", ex);
+        }
+    }
+
+    private void LogPollingError(string context, Exception ex)
+    {
+        long nowMs = Environment.TickCount64;
+        long prevMs = Volatile.Read(ref _lastPollErrorLogTickMs);
+        if (prevMs == 0 || (nowMs - prevMs) >= 5000)
+        {
+            Volatile.Write(ref _lastPollErrorLogTickMs, nowMs);
+            Console.Error.WriteLine($"[CtrlShiftEsc] {context}: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -279,7 +394,9 @@ public sealed partial class MainWindowViewModel
                 _pendingDetailsSnapshot = snapshot;
             }
         }
-        else if (IsCtrlFreezeActive && !bypassCtrlFreeze)
+        else if (IsCtrlFreezeActive &&
+                 !bypassCtrlFreeze &&
+                 SelectedPage is NavPage.Processes or NavPage.Users or NavPage.Details)
         {
             _hasBufferedFrozenSnapshot = true;
         }
@@ -477,32 +594,40 @@ public sealed partial class MainWindowViewModel
                 _pendingHistoryElapsedMs = 0;
                 if (snapshot.Processes.Count > 0)
                 {
-                    _activeKeysScratch.Clear();
-                    for (int i = 0; i < snapshot.Processes.Count; i++)
-                    {
-                        ProcessInfo proc = snapshot.Processes[i];
-                        var id = (proc.Pid, proc.StartTimeNs);
-                        _activeKeysScratch.Add(id);
-                        if (proc.CpuTimeMs.IsAvailable)
-                        {
-                            _prevProcessCpuMs[id] = proc.CpuTimeMs.Value;
-                        }
-                    }
-
-                    PruneExitedProcessBaselinesUnlocked();
+                    _needsHistoryReseed = false;
+                    ReseedProcessBaselinesUnlocked(snapshot);
+                }
+                else
+                {
+                    // A sleep/pause gap arrived on a non-Processes tab (e.g. Performance/Settings);
+                    // defer baseline re-seeding until the next Processes snapshot arrives.
+                    _needsHistoryReseed = true;
                 }
 
                 return;
             }
 
-            _pendingHistoryElapsedMs = Math.Min(30_000L, _pendingHistoryElapsedMs + (long)snapshot.ElapsedMs);
-
             // Preserve _prevProcessCpuMs and _pendingHistoryElapsedMs across ticks where
             // SamplingMask.Processes was intentionally skipped (Performance/Settings tabs, minimized).
             if (snapshot.Processes.Count == 0)
             {
+                if (!_needsHistoryReseed)
+                {
+                    _pendingHistoryElapsedMs = Math.Min(30_000L, _pendingHistoryElapsedMs + (long)snapshot.ElapsedMs);
+                }
+
                 return;
             }
+
+            if (_needsHistoryReseed)
+            {
+                _needsHistoryReseed = false;
+                _pendingHistoryElapsedMs = 0;
+                ReseedProcessBaselinesUnlocked(snapshot);
+                return;
+            }
+
+            _pendingHistoryElapsedMs = Math.Min(30_000L, _pendingHistoryElapsedMs + (long)snapshot.ElapsedMs);
 
             double elapsedSec = Math.Clamp(_pendingHistoryElapsedMs / 1000.0, 0.001, 30.0);
             _pendingHistoryElapsedMs = 0;
@@ -694,6 +819,23 @@ public sealed partial class MainWindowViewModel
                 }
             });
         }
+    }
+
+    private void ReseedProcessBaselinesUnlocked(SystemSnapshot snapshot)
+    {
+        _activeKeysScratch.Clear();
+        for (int i = 0; i < snapshot.Processes.Count; i++)
+        {
+            ProcessInfo proc = snapshot.Processes[i];
+            var id = (proc.Pid, proc.StartTimeNs);
+            _activeKeysScratch.Add(id);
+            if (proc.CpuTimeMs.IsAvailable)
+            {
+                _prevProcessCpuMs[id] = proc.CpuTimeMs.Value;
+            }
+        }
+
+        PruneExitedProcessBaselinesUnlocked();
     }
 
     private void PruneExitedProcessBaselinesUnlocked()

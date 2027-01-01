@@ -265,7 +265,6 @@ internal static class SkiaChartPrimitives
 
     private static SKTypeface ResolveCjkTypefaceForLanguage(string langCode)
     {
-        // 1. Authentic Windows 11 locale CJK font whenever installed on Windows, macOS, or Linux.
         string[] winAuthentic = langCode switch
         {
             "zh-TW" => ["Microsoft JhengHei UI", "Microsoft JhengHei"],
@@ -273,19 +272,29 @@ internal static class SkiaChartPrimitives
             "ko-KR" => ["Malgun Gothic"],
             _ => ["Microsoft YaHei UI", "Microsoft YaHei"],
         };
-        if (!ForceBundledFonts && TryMatchExactInstalledFamily(winAuthentic) is { } authentic)
+
+        // On Windows, prefer native Explorer / WinUI 3 CJK system fonts first so zero bundled packs
+        // decompress on standard Windows installs.
+        if (OperatingSystem.IsWindows() && !ForceBundledFonts && TryMatchExactInstalledFamily(winAuthentic) is { } winNative)
         {
-            return authentic;
+            return winNative;
         }
 
-        // 2. Built-in Brotli-compressed SIL OFL-1.1 regional CJK font (zero OS font drift).
+        // On macOS/Linux (and Windows without optional CJK packs), prefer our compact bundled CFF
+        // .otf regional CJK typeface first so charts match XAML typography 1:1 without pulling
+        // 20-117 MB system .ttc collections into memory.
         if (BundledFontCollection.GetBundledCjkRegularEntryForLanguage(langCode) is { } entryName &&
             BundledFontCollection.TryCreateSkTypefaceStatic(entryName) is { } bundledCjk)
         {
             return bundledCjk;
         }
 
-        // 3. Platform CJK fallback if bundled pack is unavailable.
+        if (!ForceBundledFonts && TryMatchExactInstalledFamily(winAuthentic) is { } authenticFallback)
+        {
+            return authenticFallback;
+        }
+
+        // Platform CJK fallback if bundled pack is unavailable.
         string[] fallbacks = langCode switch
         {
             "zh-TW" => ["Noto Sans CJK TC", "Source Han Sans TC", "PingFang TC", "PingFang SC"],

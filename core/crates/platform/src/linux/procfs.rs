@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -45,18 +45,18 @@ impl PrevCpuTimes {
     }
 
     pub(super) fn usage_delta_pct(self, curr: Self) -> Option<(f64, f64, f64)> {
-        let dt = curr.total().saturating_sub(self.total());
+        let dt = curr.total().checked_sub(self.total())?;
         if dt == 0 {
             return None;
         }
+        // Reject counter regression on busy/user/kernel components (e.g. CPU hot-offline reset).
+        let d_busy = curr.busy().checked_sub(self.busy())?;
+        let d_user = curr.user_all().checked_sub(self.user_all())?;
+        let d_kernel = curr.kernel_all().checked_sub(self.kernel_all())?;
         let denom = dt as f64;
-        let total_pct =
-            (curr.busy().saturating_sub(self.busy()) as f64 / denom * 100.0).clamp(0.0, 100.0);
-        let user_pct = (curr.user_all().saturating_sub(self.user_all()) as f64 / denom * 100.0)
-            .clamp(0.0, 100.0);
-        let kernel_pct = (curr.kernel_all().saturating_sub(self.kernel_all()) as f64 / denom
-            * 100.0)
-            .clamp(0.0, 100.0);
+        let total_pct = (d_busy as f64 / denom * 100.0).clamp(0.0, 100.0);
+        let user_pct = (d_user as f64 / denom * 100.0).clamp(0.0, 100.0);
+        let kernel_pct = (d_kernel as f64 / denom * 100.0).clamp(0.0, 100.0);
         Some((total_pct, user_pct, kernel_pct))
     }
 }
@@ -64,7 +64,9 @@ impl PrevCpuTimes {
 #[derive(Debug, Clone, Default)]
 pub(super) struct ProcStatSnapshot {
     pub(super) total: PrevCpuTimes,
-    pub(super) per_core: Vec<PrevCpuTimes>,
+    /// Keyed by actual `/proc/stat` `cpu<N>` index so offlined CPUs never shift metrics onto
+    /// neighboring logical cores.
+    pub(super) per_core: BTreeMap<usize, PrevCpuTimes>,
 }
 
 pub(super) struct ProcStatFields {
@@ -105,11 +107,10 @@ fn parse_cpu_times_fields(mut parts: std::str::SplitWhitespace<'_>) -> PrevCpuTi
     }
 }
 
-/// Reads `/proc/stat` once to capture both aggregate and per-core CPU counters.
-pub(super) fn read_proc_stat_snapshot() -> Option<ProcStatSnapshot> {
-    let content = fs::read_to_string("/proc/stat").ok()?;
+/// Parses `/proc/stat` content to capture aggregate and index-keyed per-core CPU counters.
+pub(super) fn parse_proc_stat_snapshot(content: &str) -> Option<ProcStatSnapshot> {
     let mut total = None;
-    let mut indexed_cores: Vec<(usize, PrevCpuTimes)> = Vec::new();
+    let mut per_core: BTreeMap<usize, PrevCpuTimes> = BTreeMap::new();
 
     for line in content.lines() {
         if !line.starts_with("cpu") {
@@ -126,16 +127,20 @@ pub(super) fn read_proc_stat_snapshot() -> Option<ProcStatSnapshot> {
             && idx_str.chars().all(|c| c.is_ascii_digit())
             && let Ok(idx) = idx_str.parse::<usize>()
         {
-            indexed_cores.push((idx, parse_cpu_times_fields(parts)));
+            per_core.insert(idx, parse_cpu_times_fields(parts));
         }
     }
 
-    indexed_cores.sort_by_key(|(idx, _)| *idx);
-    let per_core = indexed_cores.into_iter().map(|(_, t)| t).collect();
     Some(ProcStatSnapshot {
         total: total?,
         per_core,
     })
+}
+
+/// Reads `/proc/stat` once to capture both aggregate and per-core CPU counters.
+pub(super) fn read_proc_stat_snapshot() -> Option<ProcStatSnapshot> {
+    let content = fs::read_to_string("/proc/stat").ok()?;
+    parse_proc_stat_snapshot(&content)
 }
 
 pub(super) fn read_proc_stat_fields(pid: u32) -> Option<ProcStatFields> {
@@ -442,15 +447,16 @@ pub(super) fn read_linux_socket_count() -> Option<u32> {
     let entries = fs::read_dir("/sys/devices/system/cpu").ok()?;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !name.starts_with("cpu") || !name[3..].chars().all(|c| c.is_ascii_digit()) {
-            continue;
-        }
-        if let Some(pkg) = read_sysfs_u64(
-            &entry
-                .path()
-                .join("topology/physical_package_id")
-                .to_string_lossy(),
-        ) {
+        if let Some(suffix) = name.strip_prefix("cpu")
+            && !suffix.is_empty()
+            && suffix.chars().all(|c| c.is_ascii_digit())
+            && let Some(pkg) = read_sysfs_u64(
+                &entry
+                    .path()
+                    .join("topology/physical_package_id")
+                    .to_string_lossy(),
+            )
+        {
             sockets.insert(pkg);
         }
     }
@@ -459,4 +465,99 @@ pub(super) fn read_linux_socket_count() -> Option<u32> {
 
 pub(super) fn read_sysfs_u64(path: &str) -> Option<u64> {
     fs::read_to_string(path).ok()?.trim().parse::<u64>().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prev_cpu_times_computes_deltas_and_handles_zero_and_regression() {
+        let prev = PrevCpuTimes {
+            user: 100,
+            nice: 10,
+            system: 40,
+            idle: 800,
+            iowait: 30,
+            irq: 5,
+            softirq: 10,
+            steal: 5,
+        };
+        assert_eq!(prev.usage_delta_pct(prev), None);
+
+        let next = PrevCpuTimes {
+            user: 150,
+            nice: 10,
+            system: 60,
+            idle: 820,
+            iowait: 35,
+            irq: 5,
+            softirq: 15,
+            steal: 5,
+        };
+        // total delta = 50+0+20+20+5+0+5+0 = 100; busy = 50+20+5 = 75; user = 50; kernel = 25
+        let (total, user, kernel) = prev
+            .usage_delta_pct(next)
+            .expect("positive delta must yield percentages");
+        assert!((total - 75.0).abs() < 1e-6);
+        assert!((user - 50.0).abs() < 1e-6);
+        assert!((kernel - 25.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn parses_cpu_times_sizes_and_loadavg_edge_cases() {
+        let short = parse_cpu_times_fields("1 2 3".split_whitespace());
+        assert_eq!(short.user, 1);
+        assert_eq!(short.nice, 2);
+        assert_eq!(short.system, 3);
+        assert_eq!(short.steal, 0);
+
+        let parsed = parse_cpu_times_fields("10 2 3 40 5 1 2 3".split_whitespace());
+        assert_eq!(parsed.user, 10);
+        assert_eq!(parsed.steal, 3);
+
+        assert_eq!(parse_size_with_suffix("64K"), Some(64 * 1024));
+        assert_eq!(parse_size_with_suffix("2M"), Some(2 * 1024 * 1024));
+        assert_eq!(parse_size_with_suffix("1G"), Some(1024 * 1024 * 1024));
+        assert_eq!(parse_size_with_suffix("4096"), Some(4096));
+        assert_eq!(parse_size_with_suffix(""), None);
+
+        assert_eq!(
+            parse_proc_loadavg_threads("0.10 0.20 0.30 2/512 999"),
+            Some(512)
+        );
+        assert_eq!(parse_proc_loadavg_threads("short line"), None);
+    }
+
+    #[test]
+    fn parse_proc_stat_preserves_real_indices_with_offlined_cores_and_rejects_regression() {
+        let stat_text = "\
+cpu  1000 100 300 8000 200 10 20 5 0 0
+cpu0 500 50 150 4000 100 5 10 2 0 0
+cpu2 300 30 90 2500 60 3 6 1 0 0
+cpu3 200 20 60 1500 40 2 4 2 0 0
+intr 12345
+";
+        let snap = parse_proc_stat_snapshot(stat_text).expect("must parse /proc/stat");
+        assert_eq!(snap.per_core.len(), 3);
+        assert!(snap.per_core.contains_key(&0));
+        assert!(!snap.per_core.contains_key(&1));
+        assert_eq!(snap.per_core[&2].user, 300);
+        assert_eq!(snap.per_core[&3].user, 200);
+
+        // Counter regression (total increased, but busy decreased) must return None, not 0%.
+        let prev = PrevCpuTimes {
+            user: 500,
+            system: 200,
+            idle: 1000,
+            ..PrevCpuTimes::default()
+        };
+        let regressed = PrevCpuTimes {
+            user: 400,
+            system: 200,
+            idle: 1500,
+            ..PrevCpuTimes::default()
+        };
+        assert_eq!(prev.usage_delta_pct(regressed), None);
+    }
 }

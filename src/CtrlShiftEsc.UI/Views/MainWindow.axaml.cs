@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CtrlShiftEsc.Managed.Models;
+using CtrlShiftEsc.UI.Controls;
 using CtrlShiftEsc.UI.Helpers;
 using CtrlShiftEsc.UI.Localization;
 using CtrlShiftEsc.UI.Services;
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
     private readonly TranslateTransform _drawerTranslate = new(-MainWindowViewModel.OpenPaneLength, 0.0);
     private readonly FrameAnimator _drawerAnimator = new();
     private readonly BackgroundMemoryTrimmer _memoryTrimmer = new();
+    private readonly MacAppNapGuard _appNapGuard = new();
     private readonly Dictionary<NavPage, Control> _mountedPages = new();
     private MainWindowViewModel? _vm;
     private Action? _refreshResizeHandles;
@@ -51,16 +53,20 @@ public partial class MainWindow : Window
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
         Activated += OnWindowActivated;
         Deactivated += OnWindowDeactivated;
+        LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
         Opened += (_, _) =>
         {
             ApplyBackdropTransparency();
             ApplyPendingMaximizedState();
+            UpdateWindowSuspensionState();
         };
         Closing += OnWindowClosing;
 
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnWindowPreviewPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, OnWindowPreviewPointerActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerWheelChangedEvent, OnWindowPreviewPointerActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
         GlobalSearchBox.TemplateApplied += OnSearchBoxTemplateApplied;
     }
 
@@ -86,8 +92,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnWindowPreviewPointerActivity(object? sender, PointerEventArgs e)
+    {
+        // Self-heal momentary Ctrl-freeze if the OS (e.g. macOS Ctrl+Space IME switch, Ctrl+Arrow
+        // Spaces, or Ctrl+Click context menu) swallowed KeyUp(LeftCtrl/RightCtrl).
+        if (_vm is { IsCtrlFreezeActive: true } && !e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            _vm.SetCtrlFreeze(false);
+        }
+    }
+
     private void OnWindowPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (_vm is { IsCtrlFreezeActive: true } && !e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            _vm.SetCtrlFreeze(false);
+        }
+
         if (GlobalSearchBox is null || !GlobalSearchBox.IsFocused)
         {
             return;
@@ -124,9 +145,12 @@ public partial class MainWindow : Window
 
         if (WindowState == WindowState.Minimized)
         {
-            WindowState = _preMinimizeWindowState == WindowState.Maximized
-                ? WindowState.Maximized
-                : WindowState.Normal;
+            WindowState = _preMinimizeWindowState switch
+            {
+                WindowState.Maximized => WindowState.Maximized,
+                WindowState.FullScreen => WindowState.FullScreen,
+                _ => WindowState.Normal,
+            };
         }
 
         Activate();
@@ -137,18 +161,21 @@ public partial class MainWindow : Window
         base.OnPropertyChanged(change);
         if (change.Property == WindowStateProperty && _vm is not null)
         {
-            if (WindowState is WindowState.Normal or WindowState.Maximized)
+            if (WindowState is WindowState.Normal or WindowState.Maximized or WindowState.FullScreen)
             {
                 _preMinimizeWindowState = WindowState;
             }
 
             _vm.IsMaximized = WindowState == WindowState.Maximized;
             _refreshResizeHandles?.Invoke();
-            if (WindowState == WindowState.Minimized &&
-                _vm.Settings.Current.HideWhenMinimized &&
-                Application.Current is App { HasTrayIcon: true, IsAutomationRun: false })
+            if (WindowState == WindowState.Minimized)
             {
-                Hide();
+                GpuReclaimer?.RequestImmediatePurge(GpuPurgeMode.FullUnlocked);
+                if (_vm.Settings.Current.HideWhenMinimized &&
+                    Application.Current is App { HasTrayIcon: true, IsAutomationRun: false })
+                {
+                    Hide();
+                }
             }
 
             UpdateWindowSuspensionState();
@@ -172,10 +199,19 @@ public partial class MainWindow : Window
 
         bool suspended = !IsVisible || WindowState == WindowState.Minimized;
         _vm.SetWindowSuspended(suspended);
+        UpdateAppNapAssertion();
         if (Application.Current is not App { IsAutomationRun: true })
         {
             _memoryTrimmer.NotifySuspended(suspended);
         }
+    }
+
+    private void UpdateAppNapAssertion()
+    {
+        bool shouldPreventAppNap = _vm is not null &&
+                                   _vm.IsActivelyMonitoring &&
+                                   (Application.Current is not App { IsAutomationRun: true });
+        _appNapGuard.SetActive(shouldPreventAppNap);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -261,6 +297,7 @@ public partial class MainWindow : Window
             double initWidth = Bounds.Width > 0 ? Bounds.Width : Width;
             vm.UpdateResponsiveLayout(initWidth);
             SyncActivePageView(vm.SelectedPage);
+            UpdateAppNapAssertion();
             vm.StartPolling();
         }
     }
@@ -315,7 +352,15 @@ public partial class MainWindow : Window
                 kvp.Value.IsVisible = kvp.Key == page;
             }
         }
+
+        if (_mountedPages.Count > 1)
+        {
+            GpuReclaimer?.ScheduleIdleScratch();
+        }
     }
+
+    internal void RequestGpuPurge(GpuPurgeMode mode) =>
+        GpuReclaimer?.RequestImmediatePurge(mode);
 
     private void DetachVm()
     {
@@ -410,6 +455,10 @@ public partial class MainWindow : Window
         else if (e.PropertyName == nameof(MainWindowViewModel.IsGraphSummaryView))
         {
             ApplyGraphSummaryWindowBounds(_vm.IsGraphSummaryView);
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.CurrentUpdateSpeed))
+        {
+            UpdateAppNapAssertion();
         }
     }
 
@@ -605,6 +654,9 @@ public partial class MainWindow : Window
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
+        LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+        _appNapGuard.Dispose();
+        GpuReclaimer?.Dispose();
         _memoryTrimmer.Dispose();
         _drawerAnimator.Dispose();
         PersistentNavRail?.DisposeAnimator();
@@ -666,20 +718,31 @@ public partial class MainWindow : Window
                 () => PersistentNavRailBorder.Classes.Remove("nav-rail-snap"),
                 DispatcherPriority.Render);
         }
+
+        GpuReclaimer?.ScheduleIdleScratch();
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
         _vm?.NotifyThemeVariantChanged();
+        GpuReclaimer?.ScheduleIdleScratch();
+    }
+
+    private void OnLanguageChanged(object? sender, System.Globalization.CultureInfo e)
+    {
+        GpuReclaimer?.ScheduleIdleScratch();
     }
 
     private void OnWindowActivated(object? sender, EventArgs e)
     {
         _memoryTrimmer.NotifySuspended(false);
+        GpuReclaimer?.CancelPending();
         Classes.Remove("inactive");
         if (_vm is not null)
         {
             _vm.IsWindowActive = true;
+            _vm.SetCtrlFreeze(false);
+            UpdateWindowSuspensionState();
             if (string.IsNullOrWhiteSpace(_vm.ActiveLanguageOverride) &&
                 string.Equals(_vm.Settings.Current.Language, LocalizationService.SystemLanguageCode, StringComparison.OrdinalIgnoreCase))
             {
@@ -697,6 +760,9 @@ public partial class MainWindow : Window
             {
                 Classes.Add("inactive");
                 _vm.IsWindowActive = false;
+                // Keep live-visible unfocused monitoring free of FullUnlocked GPU/CPU cache purges
+                // (which would run mid-frame while Metal renders live charts); trim only idle scratch.
+                GpuReclaimer?.ScheduleIdleScratch();
             }
         }
     }
@@ -770,10 +836,17 @@ public partial class MainWindow : Window
         bool pureAlt = mods == KeyModifiers.Alt;
 
         // Pure Ctrl-hold momentary freeze (Avalonia may report None or Control on the initial LeftCtrl KeyDown).
+        // Skip while typing in a TextBox (e.g. GlobalSearchBox) so macOS Ctrl+Space IME switching never freezes tables.
         if ((e.Key == Key.LeftCtrl || e.Key == Key.RightCtrl) &&
             (mods == KeyModifiers.None || mods == KeyModifiers.Control))
         {
-            _vm.SetCtrlFreeze(true);
+            bool editingText = GlobalSearchBox.IsFocused ||
+                               (e.Source is Visual src && src.FindAncestorOfType<TextBox>(includeSelf: true) is not null);
+            if (!editingText)
+            {
+                _vm.SetCtrlFreeze(true);
+            }
+
             return;
         }
 
@@ -977,7 +1050,7 @@ public partial class MainWindow : Window
         // End Process Tree: Shift+Delete (when not typing in search box)
         if (!GlobalSearchBox.IsFocused && e.Key == Key.Delete && mods == KeyModifiers.Shift)
         {
-            if (_vm.IsProcessesSelected && _vm.ProcessesVm.CanEndSelectedTask)
+            if (_vm.IsProcessesSelected && _vm.ProcessesVm.CanGoToDetails)
             {
                 _ = _vm.ProcessesVm.EndProcessTreeCommand.ExecuteAsync(null);
                 e.Handled = true;

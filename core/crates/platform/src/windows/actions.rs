@@ -272,7 +272,7 @@ pub(super) fn control_service_action(name: &str, action: ServiceAction) -> Resul
                 if let Err(err) = stop_res {
                     Err(err)
                 } else {
-                    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+                    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
                     let mut stopped = !need_stop || status.dwCurrentState == SERVICE_STOPPED;
                     while !stopped && std::time::Instant::now() < deadline {
                         std::thread::sleep(std::time::Duration::from_millis(150));
@@ -286,7 +286,7 @@ pub(super) fn control_service_action(name: &str, action: ServiceAction) -> Resul
                     }
                     if !stopped {
                         Err(CoreError::PlatformError(format!(
-                            "service '{name}' did not stop within 15s before restart"
+                            "service '{name}' did not stop within 5s before restart"
                         )))
                     } else {
                         StartServiceW(svc, None).map_err(|e| {
@@ -321,6 +321,11 @@ pub(super) fn control_startup_app_action(id: &str, action: StartupAction) -> Res
             "invalid Windows startup id '{id}'"
         )));
     };
+    if value_name.trim().is_empty() {
+        return Err(CoreError::InvalidArgument(format!(
+            "Windows startup id '{id}' is missing a value name"
+        )));
+    }
 
     let subkey = to_wide_null(subkey_str);
     let val_wide = to_wide_null(value_name);

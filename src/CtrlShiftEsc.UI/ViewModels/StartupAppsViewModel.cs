@@ -525,7 +525,12 @@ public sealed partial class StartupAppsViewModel : ObservableObject, ITreeScroll
         if (snapshot.Host.BootTimeUnixSecs is > 0 and <= 253_402_300_799UL)
         {
             DateTimeOffset bootLocal = DateTimeOffset.FromUnixTimeSeconds((long)snapshot.Host.BootTimeUnixSecs).ToLocalTime();
-            return loc.FormatString("Str.Startup.LastBootTime", bootLocal.ToString("g", loc.CurrentCulture));
+            // Normalize ICU narrow/non-breaking spaces (e.g. U+202F before AM/PM in en-US) to ASCII
+            // spaces so bundled Selawik/CseUi fonts render the full timestamp without font fallback.
+            string formattedBoot = bootLocal.ToString("g", loc.CurrentCulture)
+                .Replace('\u202F', ' ')
+                .Replace('\u00A0', ' ');
+            return loc.FormatString("Str.Startup.LastBootTime", formattedBoot);
         }
 
         ulong uptimeSecs = snapshot.Host.UptimeSecs > 0 ? snapshot.Host.UptimeSecs : snapshot.Cpu.UptimeSecs;

@@ -50,9 +50,16 @@ public sealed class AppSettings
 {
     public const int CurrentSchemaVersion = 2;
 
+    private int _updateSpeed = (int)UpdateSpeedOption.Normal;
+
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public string DefaultStartPage { get; set; } = "processes";
-    public UpdateSpeedOption UpdateSpeed { get; set; } = UpdateSpeedOption.Normal;
+
+    public UpdateSpeedOption UpdateSpeed
+    {
+        get => (UpdateSpeedOption)Volatile.Read(ref _updateSpeed);
+        set => Volatile.Write(ref _updateSpeed, (int)value);
+    }
     public bool AlwaysOnTop { get; set; }
     public bool MinimizeOnUse { get; set; }
     public bool HideWhenMinimized { get; set; }
@@ -100,13 +107,26 @@ public sealed class SettingsService
 {
     private readonly string _settingsPath;
     private readonly Lock _persistGate = new();
+    private readonly Lock _diskWriteLock = new();
     private string? _pendingJson;
+    private long _writeGeneration;
+    private long _pendingGeneration;
+    private long _lastWrittenGeneration;
     private int _flushScheduled;
+    private bool _persistenceDegraded;
 
     public SettingsService(string? customDirectory = null)
     {
         string dir = customDirectory ?? GetDefaultConfigDirectory();
-        Directory.CreateDirectory(dir);
+        try
+        {
+            Directory.CreateDirectory(dir);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            _persistenceDegraded = true;
+        }
+
         _settingsPath = Path.Combine(dir, "settings.json");
         Current = LoadOrDefault();
     }
@@ -114,6 +134,11 @@ public sealed class SettingsService
     public AppSettings Current { get; private set; }
 
     public string SettingsPath => _settingsPath;
+
+    /// <summary>
+    /// True when the settings directory or file could not be written (for example, a read-only profile).
+    /// </summary>
+    public bool IsPersistenceDegraded => Volatile.Read(ref _persistenceDegraded);
 
     /// <summary>
     /// When <see langword="true"/>, <see cref="Save"/> coalesces disk writes asynchronously off
@@ -235,6 +260,7 @@ public sealed class SettingsService
             string json = JsonSerializer.Serialize(Current, AppSettingsJsonContext.Default.AppSettings);
             lock (_persistGate)
             {
+                _pendingGeneration = ++_writeGeneration;
                 _pendingJson = json;
             }
 
@@ -264,45 +290,81 @@ public sealed class SettingsService
 
     /// <summary>
     /// Synchronously drains any pending deferred settings write to disk (called on shutdown).
+    /// Serialized with monotonic write generations so a stale background flush can never
+    /// overwrite a newer synchronous <see cref="Save"/> or <see cref="RestoreDefaults"/>.
     /// </summary>
     public void Flush()
     {
         Interlocked.Exchange(ref _flushScheduled, 0);
         string? json;
+        long gen;
         lock (_persistGate)
         {
             json = _pendingJson;
+            gen = _pendingGeneration;
             _pendingJson = null;
         }
 
         if (json is not null)
         {
-            WriteJsonAtomic(json);
+            WriteJsonAtomicIfNewer(json, gen);
         }
     }
 
     private void PersistSettings(AppSettings settings)
     {
         string json = JsonSerializer.Serialize(settings, AppSettingsJsonContext.Default.AppSettings);
+        long gen;
         lock (_persistGate)
         {
+            gen = ++_writeGeneration;
             _pendingJson = null;
         }
 
-        WriteJsonAtomic(json);
+        WriteJsonAtomicIfNewer(json, gen);
     }
 
-    private void WriteJsonAtomic(string json)
+    private void WriteJsonAtomicIfNewer(string json, long generation)
     {
-        string? dir = Path.GetDirectoryName(_settingsPath);
-        if (!string.IsNullOrEmpty(dir))
+        lock (_diskWriteLock)
         {
-            Directory.CreateDirectory(dir);
-        }
+            if (generation < _lastWrittenGeneration)
+            {
+                return;
+            }
 
-        string tempPath = $"{_settingsPath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
-        File.WriteAllText(tempPath, json);
-        File.Move(tempPath, _settingsPath, overwrite: true);
+            string? tempPath = null;
+            try
+            {
+                string? dir = Path.GetDirectoryName(_settingsPath);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                tempPath = $"{_settingsPath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+                File.WriteAllText(tempPath, json);
+                File.Move(tempPath, _settingsPath, overwrite: true);
+                tempPath = null;
+                _lastWrittenGeneration = generation;
+                Volatile.Write(ref _persistenceDegraded, false);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                Volatile.Write(ref _persistenceDegraded, true);
+                if (tempPath is not null)
+                {
+                    try
+                    {
+                        File.Delete(tempPath);
+                    }
+                    catch
+                    {
+                        // Best-effort temp cleanup
+                    }
+                }
+            }
+        }
     }
 
     public void RestoreDefaults()

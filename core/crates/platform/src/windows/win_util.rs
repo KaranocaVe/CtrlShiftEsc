@@ -263,3 +263,41 @@ pub(super) fn nt_device_path_to_win32(
     }
     nt_path.to_string()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_nt_device_paths_with_boundary_safety() {
+        let map = vec![
+            (r"\Device\HarddiskVolume10".to_string(), "D:".to_string()),
+            (r"\Device\HarddiskVolume1".to_string(), "C:".to_string()),
+        ];
+        assert_eq!(
+            nt_device_path_to_win32(r"\Device\HarddiskVolume1\Windows\explorer.exe", &map),
+            r"C:\Windows\explorer.exe"
+        );
+        assert_eq!(
+            nt_device_path_to_win32(r"\Device\HarddiskVolume10\Apps\tool.exe", &map),
+            r"D:\Apps\tool.exe"
+        );
+        // Must NOT match HarddiskVolume1 as a prefix of HarddiskVolume12
+        assert_eq!(
+            nt_device_path_to_win32(r"\Device\HarddiskVolume12\foo.exe", &map),
+            r"\Device\HarddiskVolume12\foo.exe"
+        );
+    }
+
+    #[test]
+    fn reads_cstr_at_offset_and_roundtrips_utf16() {
+        let buf = b"xxxxhello\0world";
+        assert_eq!(read_cstr_at_offset(buf, 0), None);
+        assert_eq!(read_cstr_at_offset(buf, 4).as_deref(), Some("hello"));
+        assert_eq!(read_cstr_at_offset(buf, 99), None);
+
+        let wide = to_wide_null("任务管理器");
+        assert_eq!(wide.last(), Some(&0));
+        assert_eq!(utf16_slice_to_string(&wide), "任务管理器");
+    }
+}

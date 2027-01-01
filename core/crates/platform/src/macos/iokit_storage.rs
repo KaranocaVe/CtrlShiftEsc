@@ -3,7 +3,10 @@ use std::time::{Duration, Instant};
 
 use ctrlshiftesc_core::DiskType;
 use mach2::kern_return::KERN_SUCCESS;
-use objc2_core_foundation::{CFDictionary, CFNumber, CFRetained, CFString, kCFAllocatorDefault};
+use objc2_core_foundation::{
+    CFDictionary, CFGetTypeID, CFNumber, CFRetained, CFString, CFType, ConcreteType,
+    kCFAllocatorDefault,
+};
 use objc2_io_kit::{
     IOIteratorNext, IOObjectRelease, IORegistryEntryCreateCFProperty,
     IORegistryEntryGetParentEntry, IORegistryEntryGetRegistryEntryID, IOServiceGetMatchingServices,
@@ -207,7 +210,12 @@ fn cf_dict_u64(dict: &CFDictionary, key: &CFString) -> Option<u64> {
     if val_ptr.is_null() {
         return None;
     }
-    // SAFETY: caller expects a CFNumber value for numeric IOKit Statistics keys.
+    // SAFETY: val_ptr is a valid non-null borrowed CFType from `dict`; verify its runtime CFTypeID
+    // before casting to CFNumber so unexpected IOKit property types cannot cause UB.
+    let cf_val = unsafe { &*val_ptr.cast::<CFType>() };
+    if CFGetTypeID(Some(cf_val)) != CFNumber::type_id() {
+        return None;
+    }
     let num = unsafe { &*val_ptr.cast::<CFNumber>() };
     num.as_i64().and_then(|v| u64::try_from(v).ok())
 }
@@ -219,7 +227,12 @@ fn cf_dict_string(dict: &CFDictionary, key: &CFString) -> Option<String> {
     if val_ptr.is_null() {
         return None;
     }
-    // SAFETY: caller expects a CFString value for string IOKit characteristics keys.
+    // SAFETY: val_ptr is a valid non-null borrowed CFType from `dict`; verify its runtime CFTypeID
+    // before casting to CFString so unexpected IOKit property types cannot cause UB.
+    let cf_val = unsafe { &*val_ptr.cast::<CFType>() };
+    if CFGetTypeID(Some(cf_val)) != CFString::type_id() {
+        return None;
+    }
     let cf_str = unsafe { &*val_ptr.cast::<CFString>() };
     Some(cf_str.to_string())
 }

@@ -1067,13 +1067,26 @@ fn resolve_appx_manifest_display_name(pfn: &str, image_name: &str) -> Option<Str
 fn extract_appx_app_display_name(xml: &str, image_name: &str) -> Option<String> {
     let target_lower = image_name.to_ascii_lowercase();
     let mut pos = 0;
-    while let Some(idx) = xml[pos..].find("<Application ") {
+    while let Some(idx) = xml[pos..].find("<Application") {
         let app_start = pos + idx;
+        let after_name = xml
+            .as_bytes()
+            .get(app_start + "<Application".len())
+            .copied();
+        if !matches!(after_name, Some(b' ' | b'\t' | b'\r' | b'\n' | b'/' | b'>')) {
+            pos = app_start + "<Application".len();
+            continue;
+        }
         let open_end = xml[app_start..].find('>')? + app_start;
         let open_tag = &xml[app_start..open_end];
-        let block_end = xml[open_end..]
-            .find("</Application>")
-            .map_or(xml.len(), |i| open_end + i);
+        let self_closing = open_tag.trim_end().ends_with('/');
+        let block_end = if self_closing {
+            open_end + 1
+        } else {
+            xml[open_end..]
+                .find("</Application>")
+                .map_or(xml.len(), |i| open_end + i)
+        };
 
         if let Some(exec_val) = extract_attr_value(open_tag, "Executable") {
             let exec_file = exec_val
@@ -1095,10 +1108,22 @@ fn extract_appx_app_display_name(xml: &str, image_name: &str) -> Option<String> 
 
 fn extract_attr_value(tag: &str, attr_name: &str) -> Option<String> {
     let needle = format!("{attr_name}=\"");
-    let a_idx = tag.find(&needle)?;
-    let val_start = a_idx + needle.len();
-    let v_end = tag[val_start..].find('"')?;
-    Some(tag[val_start..val_start + v_end].to_string())
+    let mut search = 0;
+    while let Some(rel) = tag[search..].find(&needle) {
+        let a_idx = search + rel;
+        let valid_boundary = a_idx == 0
+            || matches!(
+                tag.as_bytes()[a_idx - 1],
+                b' ' | b'\t' | b'\r' | b'\n' | b'<'
+            );
+        if valid_boundary {
+            let val_start = a_idx + needle.len();
+            let v_end = tag[val_start..].find('"')?;
+            return Some(tag[val_start..val_start + v_end].to_string());
+        }
+        search = a_idx + needle.len();
+    }
+    None
 }
 
 fn extract_xml_attr(xml: &str, element_suffix: &str, attr_name: &str) -> Option<String> {
@@ -1257,4 +1282,71 @@ fn ver_query_string(data: &[u8], lang_cps: &[(u16, u16)], field: &str) -> Option
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trims_cache_quarter_when_exceeding_cap() {
+        let mut map: HashMap<String, u32> = (0..12).map(|i| (format!("k{i}"), i)).collect();
+        trim_cache_quarter(&mut map, 13);
+        assert_eq!(map.len(), 12);
+        trim_cache_quarter(&mut map, 12);
+        assert_eq!(map.len(), 9);
+    }
+
+    #[test]
+    fn extracts_appx_display_name_with_self_closing_and_attribute_boundaries() {
+        let xml = r#"
+<Package>
+  <Applications>
+    <Application Id="First" Executable="First.exe"/>
+    <Application Id="Second" Executable="Sub\Target.exe">
+      <uap:VisualElements MyDisplayName="Wrong" DisplayName="Windows Terminal" />
+    </Application>
+  </Applications>
+</Package>
+"#;
+        // Self-closing first Application must NOT bleed into second Application's VisualElements.
+        assert_eq!(extract_appx_app_display_name(xml, "First.exe"), None);
+        assert_eq!(
+            extract_appx_app_display_name(xml, "target.exe").as_deref(),
+            Some("Windows Terminal")
+        );
+    }
+
+    #[test]
+    fn extracts_memory_compression_bytes_preferring_private_over_working_set() {
+        let make_rec = |name: &str, priv_ws: u64, ws: u64| NtProcessRecord {
+            pid: 42,
+            parent_pid: Some(4),
+            image_name: name.to_string(),
+            session_id: 0,
+            thread_count: 1,
+            handle_count: 1,
+            base_priority: 8,
+            is_suspended: false,
+            start_time_ns: 1,
+            working_set_bytes: ws,
+            private_working_set_bytes: priv_ws,
+            virtual_bytes: 0,
+            total_cpu_100ns: 0,
+            read_transfer_bytes: 0,
+            write_transfer_bytes: 0,
+        };
+
+        let p_priv = make_rec("Memory Compression", 512 * 1024 * 1024, 256 * 1024 * 1024);
+        assert_eq!(
+            extract_memory_compression_bytes(&[p_priv]),
+            Some(512 * 1024 * 1024)
+        );
+
+        let p_ws = make_rec("memory compression", 0, 128 * 1024 * 1024);
+        assert_eq!(
+            extract_memory_compression_bytes(&[p_ws]),
+            Some(128 * 1024 * 1024)
+        );
+    }
 }

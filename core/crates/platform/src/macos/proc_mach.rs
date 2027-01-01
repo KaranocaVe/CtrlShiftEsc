@@ -3,7 +3,7 @@ use std::ffi::CString;
 use std::mem::{MaybeUninit, size_of};
 use std::path::Path;
 
-use ctrlshiftesc_core::{CoreError, PriorityLevel, ProcessTier};
+use ctrlshiftesc_core::{CoreError, PriorityLevel, ProcessStatus, ProcessTier};
 use mach2::host_info::{HOST_VM_INFO64_COUNT, host_flavor_t};
 use mach2::kern_return::{KERN_SUCCESS, kern_return_t};
 use mach2::mach_host::host_statistics64;
@@ -155,6 +155,22 @@ pub(super) fn map_errno(err: std::io::Error, pid: u32) -> CoreError {
     }
 }
 
+/// Maps XNU `proc_bsdinfo.pbi_status` (`SIDL=1`, `SRUN=2`, `SSLEEP=3`, `SSTOP=4`, `SZOMB=5`)
+/// to [`ProcessStatus`], preserving live `SIGSTOP` (`SSTOP`) detection that `sysinfo` misses on macOS.
+pub(super) fn map_macos_bsd_status(
+    pbi_status: u32,
+    fallback: sysinfo::ProcessStatus,
+) -> ProcessStatus {
+    match pbi_status {
+        1 => ProcessStatus::Idle,      // SIDL
+        2 => ProcessStatus::Running,   // SRUN
+        3 => ProcessStatus::Sleeping,  // SSLEEP
+        4 => ProcessStatus::Suspended, // SSTOP (SIGSTOP / SIGTSTP)
+        5 => ProcessStatus::Zombie,    // SZOMB
+        _ => crate::common::map_process_status(fallback),
+    }
+}
+
 pub(super) const fn priority_to_nice(level: PriorityLevel) -> libc::c_int {
     match level {
         PriorityLevel::Idle => 19,
@@ -269,15 +285,20 @@ pub(super) fn query_proc_bsdinfo(pid: i32) -> Option<libc::proc_bsdinfo> {
 pub(super) fn read_mach_vm_stats() -> Option<MachVmStats> {
     let mut stats = vm_statistics64_data_t::default();
     let mut count = HOST_VM_INFO64_COUNT;
-    // SAFETY: host_statistics64 fills `stats` up to `HOST_VM_INFO64_COUNT` integers.
+    // SAFETY: host_statistics64 fills `stats` up to `HOST_VM_INFO64_COUNT` integers, and the
+    // send right returned by mach_host_self() is deallocated immediately to prevent uref overflow.
     let kr = unsafe {
         let host = mach_host_self();
-        host_statistics64(
+        let res = host_statistics64(
             host,
             HOST_VM_INFO64,
             (&raw mut stats).cast(),
             &raw mut count,
-        )
+        );
+        if host != MACH_PORT_NULL {
+            let _ = mach_port_deallocate(mach_task_self(), host);
+        }
+        res
     };
     if kr != KERN_SUCCESS {
         return None;
@@ -644,4 +665,100 @@ fn extract_innermost_app_bundle(exe_path: &str) -> Option<String> {
         }
     }
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ctrlshiftesc_core::PriorityLevel;
+
+    #[test]
+    fn plist_flag_truthy_covers_bool_int_string_and_other_types() {
+        assert!(is_plist_flag_truthy(&plist::Value::Boolean(true)));
+        assert!(!is_plist_flag_truthy(&plist::Value::Boolean(false)));
+        assert!(is_plist_flag_truthy(&plist::Value::Integer(1.into())));
+        assert!(is_plist_flag_truthy(&plist::Value::Integer((-1).into())));
+        assert!(!is_plist_flag_truthy(&plist::Value::Integer(0.into())));
+        assert!(is_plist_flag_truthy(&plist::Value::String(
+            " TRUE ".to_string()
+        )));
+        assert!(is_plist_flag_truthy(&plist::Value::String(
+            "yes".to_string()
+        )));
+        assert!(!is_plist_flag_truthy(&plist::Value::String(
+            "false".to_string()
+        )));
+        assert!(!is_plist_flag_truthy(&plist::Value::Real(1.0)));
+    }
+
+    #[test]
+    fn extracts_outermost_and_innermost_app_bundles() {
+        let nested = "/Applications/Outer.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper";
+        assert_eq!(
+            extract_outermost_app_bundle(nested),
+            Some((
+                "/Applications/Outer.app".to_string(),
+                "Outer.app".to_string()
+            ))
+        );
+        assert_eq!(
+            extract_innermost_app_bundle(nested),
+            Some("Helper.app".to_string())
+        );
+
+        // Bare ".app" segment (len == 4) must be ignored.
+        assert_eq!(extract_outermost_app_bundle("/tmp/.app/bin"), None);
+        assert_eq!(extract_innermost_app_bundle("/tmp/.app/bin"), None);
+    }
+
+    #[test]
+    fn maps_priority_and_errno_cleanly() {
+        assert_eq!(priority_to_nice(PriorityLevel::Idle), 19);
+        assert_eq!(priority_to_nice(PriorityLevel::Normal), 0);
+        assert_eq!(priority_to_nice(PriorityLevel::Realtime), -20);
+        assert!(matches!(
+            map_errno(std::io::Error::from_raw_os_error(libc::ESRCH), 42),
+            CoreError::NotFound(_)
+        ));
+        assert!(matches!(
+            map_errno(std::io::Error::from_raw_os_error(libc::EPERM), 42),
+            CoreError::PermissionDenied(_)
+        ));
+        assert!(matches!(
+            map_errno(std::io::Error::from_raw_os_error(libc::EACCES), 42),
+            CoreError::PermissionDenied(_)
+        ));
+        assert!(matches!(
+            map_errno(std::io::Error::from_raw_os_error(libc::EINVAL), 42),
+            CoreError::Io(_)
+        ));
+    }
+
+    #[test]
+    fn maps_macos_bsd_pbi_status_including_sigstop() {
+        assert_eq!(
+            map_macos_bsd_status(1, sysinfo::ProcessStatus::Run),
+            ProcessStatus::Idle
+        );
+        assert_eq!(
+            map_macos_bsd_status(2, sysinfo::ProcessStatus::Sleep),
+            ProcessStatus::Running
+        );
+        assert_eq!(
+            map_macos_bsd_status(3, sysinfo::ProcessStatus::Run),
+            ProcessStatus::Sleeping
+        );
+        assert_eq!(
+            map_macos_bsd_status(4, sysinfo::ProcessStatus::Run),
+            ProcessStatus::Suspended
+        );
+        assert_eq!(
+            map_macos_bsd_status(5, sysinfo::ProcessStatus::Run),
+            ProcessStatus::Zombie
+        );
+        assert_eq!(
+            map_macos_bsd_status(99, sysinfo::ProcessStatus::Stop),
+            ProcessStatus::Suspended
+        );
+    }
 }

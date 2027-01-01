@@ -863,9 +863,10 @@ public sealed partial class PerformanceViewModel : ObservableObject
     private void SyncTiles(SystemSnapshot snapshot, List<NetworkInfo> displayNics)
     {
         var desiredIds = new List<string>(8);
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
 
-        EnsureTile("cpu", PerformanceSubsystemKind.Cpu, CpuOverallSeries, CpuKernelSeries, desiredIds);
-        EnsureTile("memory", PerformanceSubsystemKind.Memory, MemorySeries, null, desiredIds);
+        EnsureTile("cpu", PerformanceSubsystemKind.Cpu, CpuOverallSeries, CpuKernelSeries, desiredIds, seenIds);
+        EnsureTile("memory", PerformanceSubsystemKind.Memory, MemorySeries, null, desiredIds, seenIds);
 
         for (int i = 0; i < snapshot.Disks.Count; i++)
         {
@@ -877,14 +878,14 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
             string key = $"disk:{disk.Id}";
             var ds = _diskSeries[key];
-            EnsureTile(key, PerformanceSubsystemKind.Disk, ds.Active, null, desiredIds);
+            EnsureTile(key, PerformanceSubsystemKind.Disk, ds.Active, null, desiredIds, seenIds);
         }
 
         foreach (NetworkInfo nic in displayNics)
         {
             string key = $"net:{nic.Name}";
             var ns = _netSeries[key];
-            PerformanceTileViewModel tile = EnsureTile(key, PerformanceSubsystemKind.Network, ns.Rx, ns.Tx, desiredIds);
+            PerformanceTileViewModel tile = EnsureTile(key, PerformanceSubsystemKind.Network, ns.Rx, ns.Tx, desiredIds, seenIds);
             tile.SecondaryStyle = ChartSecondaryStyle.DashedLine;
             tile.AutoScale = true;
             tile.MaxValue = 100.0;
@@ -903,13 +904,12 @@ public sealed partial class PerformanceViewModel : ObservableObject
 
             string key = $"gpu:{gpu.Index}:{gpu.Id}";
             var gs = _gpuSeries[key];
-            EnsureTile(key, PerformanceSubsystemKind.Gpu, gs.Overall, null, desiredIds);
+            EnsureTile(key, PerformanceSubsystemKind.Gpu, gs.Overall, null, desiredIds, seenIds);
         }
 
-        var idSet = new HashSet<string>(desiredIds, StringComparer.Ordinal);
         for (int i = Tiles.Count - 1; i >= 0; i--)
         {
-            if (!idSet.Contains(Tiles[i].Id))
+            if (!seenIds.Contains(Tiles[i].Id))
             {
                 Tiles.RemoveAt(i);
             }
@@ -932,7 +932,7 @@ public sealed partial class PerformanceViewModel : ObservableObject
             }
         }
 
-        if ((SelectedTile is null || !idSet.Contains(SelectedTile.Id)) && Tiles.Count > 0)
+        if ((SelectedTile is null || !seenIds.Contains(SelectedTile.Id)) && Tiles.Count > 0)
         {
             SelectedTile = Tiles[0];
         }
@@ -943,9 +943,14 @@ public sealed partial class PerformanceViewModel : ObservableObject
         PerformanceSubsystemKind kind,
         RingSeries primary,
         RingSeries? secondary,
-        List<string> desiredIds)
+        List<string> desiredIds,
+        HashSet<string> seenIds)
     {
-        desiredIds.Add(id);
+        if (seenIds.Add(id))
+        {
+            desiredIds.Add(id);
+        }
+
         if (!_tilesById.TryGetValue(id, out PerformanceTileViewModel? tile))
         {
             tile = new PerformanceTileViewModel(id, kind, primary, secondary);

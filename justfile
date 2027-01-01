@@ -151,7 +151,7 @@ lint: restore-dotnet fmt-check clippy-host deny audit-dotnet lint-workflows
 [linux]
 install-linux-deps:
     sudo apt-get update -qq
-    sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libdbus-1-dev clang lld zlib1g-dev libx11-6 libice6 libsm6 libfontconfig1 libfreetype6
+    sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libdbus-1-dev clang lld zlib1g-dev libx11-6 libice6 libsm6 libfontconfig1 libfreetype6 xvfb xauth
 
 # Build release Rust FFI library and cse-cli for a target triple
 [group('build')]
@@ -227,7 +227,9 @@ test-summary label="Test Results" out_md="":
     import glob, os, sys, xml.etree.ElementTree as ET
     label, out_md = sys.argv[1:]
     ns = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
-    files = sorted(glob.glob("tests/**/TestResults/*.trx", recursive=True))
+    files = sorted(glob.glob("tests/**/TestResults/test-results.trx", recursive=True))
+    if not files:
+        files = sorted(glob.glob("tests/**/TestResults/*.trx", recursive=True))
     if not files:
         print(f"No TRX test result files found for {label}.")
         sys.exit(0)
@@ -261,15 +263,148 @@ test-summary label="Test Results" out_md="":
     print(md)
     PYEOF
 
+# Render .NET TRX test results into a concise Markdown summary table on Windows
+[extension('.ps1')]
+[group('test')]
+[windows]
+test-summary label="Test Results" out_md="":
+    #!/usr/bin/env pwsh
+    $ErrorActionPreference = "Stop"
+    $files = Get-ChildItem -Path tests -Recurse -Filter "test-results.trx" -ErrorAction SilentlyContinue | Sort-Object FullName
+    if (-not $files) { $files = Get-ChildItem -Path tests -Recurse -Filter "*.trx" -ErrorAction SilentlyContinue | Sort-Object FullName }
+    if (-not $files) { Write-Host "No TRX test result files found for {{ label }}."; exit 0 }
+    $rows = @(); $tot = 0; $passed = 0; $failed = 0; $skipped = 0
+    foreach ($f in $files) {
+      $suite = Split-Path (Split-Path $f.DirectoryName -Parent) -Leaf
+      [xml]$doc = Get-Content -Raw -Path $f.FullName
+      $c = $doc.TestRun.ResultSummary.Counters
+      if ($null -eq $c) { continue }
+      $t = [int]$c.total; $p = [int]$c.passed; $fl = [int]$c.failed; $s = $t - $p - $fl
+      $tot += $t; $passed += $p; $failed += $fl; $skipped += $s
+      $icon = if ($fl -eq 0) { "✅" } else { "❌" }
+      $rows += "| ``$suite`` | $icon | $p | $fl | $s | $t |"
+    }
+    $totIcon = if ($failed -eq 0) { "✅" } else { "❌" }
+    $lines = @("### {{ label }}", "", "| Suite | Status | Passed | Failed | Skipped | Total |", "|---|:---:|---:|---:|---:|---:|") + $rows + @("| **Total** | $totIcon | **$passed** | **$failed** | **$skipped** | **$tot** |", "")
+    $md = ($lines -join "`n")
+    if ("{{ out_md }}" -ne "") { Add-Content -Path "{{ out_md }}" -Value ($md + "`n") -Encoding utf8 }
+    Write-Host $md
+
 # Run .NET FFI and Avalonia Headless tests (assumes build-dotnet already ran)
 [group('test')]
 test-dotnet:
-    {{ dotnet }} test CtrlShiftEsc.sln -c {{ config }} --no-build --logger "trx;LogFileName=test-results.trx"
+    {{ dotnet }} test CtrlShiftEsc.sln -c {{ config }} --no-build --blame-hang-timeout 90s --logger "trx;LogFileName=test-results.trx"
+
+# Run fast .NET unit tests only (Managed FFI contracts + UI Category=Unit)
+[group('test')]
+test-unit:
+    {{ dotnet }} test tests/ffi/CtrlShiftEsc.Managed.Tests/CtrlShiftEsc.Managed.Tests.csproj -c {{ config }} --blame-hang-timeout 60s
+    {{ dotnet }} test tests/gui/CtrlShiftEsc.UI.Tests/CtrlShiftEsc.UI.Tests.csproj -c {{ config }} --blame-hang-timeout 60s --filter "Category=Unit"
+
+# Run .NET headless UI integration tests (Category=Integration)
+[group('test')]
+test-integration:
+    {{ dotnet }} test tests/gui/CtrlShiftEsc.UI.Tests/CtrlShiftEsc.UI.Tests.csproj -c {{ config }} --blame-hang-timeout 90s --filter "Category=Integration"
+
+# Run Avalonia headless visual regression tests (Category=Visual)
+[group('test')]
+test-visual:
+    {{ dotnet }} test tests/gui/CtrlShiftEsc.UI.Tests/CtrlShiftEsc.UI.Tests.csproj -c {{ config }} --blame-hang-timeout 90s --filter "Category=Visual"
+
+# Run end-to-end tests (black-box CLI/process/desktop E2E + Avalonia Headless real-input GUI E2E)
+[group('test')]
+test-e2e:
+    {{ dotnet }} test tests/e2e/CtrlShiftEsc.E2E.Tests/CtrlShiftEsc.E2E.Tests.csproj -c {{ config }} --blame-hang-timeout 90s
+    {{ dotnet }} test tests/gui/CtrlShiftEsc.UI.Tests/CtrlShiftEsc.UI.Tests.csproj -c {{ config }} --blame-hang-timeout 90s --filter "Category=E2E"
+
+# Run deep verification suite (Rust + FFI binary fuzz/stress + persistence/concurrency + 2500-proc stress/GC leak + 8-locale sweep + full E2E)
+[group('test')]
+test-deep target=default_target: (test-rust target)
+    {{ dotnet }} test tests/ffi/CtrlShiftEsc.Managed.Tests/CtrlShiftEsc.Managed.Tests.csproj -c {{ config }} --blame-hang-timeout 90s --filter "FullyQualifiedName~ArenaReaderFuzzAndStressTests|FullyQualifiedName~NativeFfiIntegrationTests"
+    {{ dotnet }} test tests/gui/CtrlShiftEsc.UI.Tests/CtrlShiftEsc.UI.Tests.csproj -c {{ config }} --blame-hang-timeout 120s --filter "FullyQualifiedName~PersistenceAndConcurrencyTests|FullyQualifiedName~DeepInteractiveE2ETests|FullyQualifiedName~StressLeakAndAllLocalesTests|Category=E2E"
+    {{ dotnet }} test tests/e2e/CtrlShiftEsc.E2E.Tests/CtrlShiftEsc.E2E.Tests.csproj -c {{ config }} --blame-hang-timeout 120s
+
+# Run concurrent Rust FFI and live native C# soak tests
+[group('test')]
+test-soak target=default_target:
+    cargo test --manifest-path core/Cargo.toml {{ cargo_locked }} --workspace --target {{ target }} -- ffi_concurrent_sampling
+    {{ dotnet }} test tests/ffi/CtrlShiftEsc.Managed.Tests/CtrlShiftEsc.Managed.Tests.csproj -c {{ config }} --blame-hang-timeout 90s --filter "FullyQualifiedName~ConcurrentSamplingRacingDispose"
+    {{ dotnet }} test tests/gui/CtrlShiftEsc.UI.Tests/CtrlShiftEsc.UI.Tests.csproj -c {{ config }} --blame-hang-timeout 90s --filter "FullyQualifiedName~LiveNativeEndToEndSoak"
+
+# Run .NET tests with XPlat code coverage (JSON + LCOV) and render a per-assembly summary
+[group('test')]
+[unix]
+test-coverage out_md="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf TestResults/coverage
+    {{ dotnet }} test CtrlShiftEsc.sln -c {{ config }} --no-build --blame-hang-timeout 90s \
+      --collect:"XPlat Code Coverage;Format=json,lcov;ExcludeByFile=**/*.axaml,**/*.g.cs" \
+      --results-directory TestResults/coverage
+    python3 - "{{ out_md }}" << 'PYEOF'
+    import glob, json, sys
+    out_md = sys.argv[1]
+    files = sorted(glob.glob("TestResults/coverage/**/coverage.json", recursive=True))
+    if not files:
+        print("No Coverlet JSON coverage reports generated.")
+        sys.exit(1)
+    # Union line and branch hits across test projects so shared assemblies aren't double-counted.
+    pkg_lines = {}
+    pkg_branches = {}
+    for fp in files:
+        with open(fp, encoding="utf-8") as fh:
+            data = json.load(fh)
+        for mod, src_files in data.items():
+            if mod.endswith(".Tests.dll"):
+                continue
+            name = mod[:-4] if mod.endswith(".dll") else mod
+            lm = pkg_lines.setdefault(name, {})
+            bm = pkg_branches.setdefault(name, {})
+            for fn, classes in src_files.items():
+                if fn.endswith(".axaml") or fn.endswith(".g.cs"):
+                    continue
+                for metrics_by_method in classes.values():
+                    for metrics in metrics_by_method.values():
+                        for ln, hits in metrics.get("Lines", {}).items():
+                            key = (fn, ln)
+                            lm[key] = max(lm.get(key, 0), int(hits))
+                        for br in metrics.get("Branches", []):
+                            bkey = (fn, br.get("Line"), br.get("Offset"), br.get("Path"))
+                            bm[bkey] = max(bm.get(bkey, 0), int(br.get("Hits", 0)))
+    rows = []
+    tot_lc = tot_lt = tot_bc = tot_bt = 0
+    for name in sorted(pkg_lines):
+        lm = pkg_lines[name]
+        bm = pkg_branches.get(name, {})
+        lc = sum(1 for h in lm.values() if h > 0)
+        lt = len(lm)
+        bc = sum(1 for h in bm.values() if h > 0)
+        bt = len(bm)
+        tot_lc += lc; tot_lt += lt; tot_bc += bc; tot_bt += bt
+        lp = (100.0 * lc / lt) if lt else 0.0
+        bp = (100.0 * bc / bt) if bt else 0.0
+        rows.append(f"| `{name}` | {lp:.1f}% ({lc}/{lt}) | {bp:.1f}% ({bc}/{bt}) |")
+    tlp = (100.0 * tot_lc / tot_lt) if tot_lt else 0.0
+    tbp = (100.0 * tot_bc / tot_bt) if tot_bt else 0.0
+    md = "\n".join([
+        "### .NET Code Coverage",
+        "",
+        "| Assembly | Line Coverage | Branch Coverage |",
+        "|---|---:|---:|",
+        *rows,
+        f"| **Total** | **{tlp:.1f}% ({tot_lc}/{tot_lt})** | **{tbp:.1f}% ({tot_bc}/{tot_bt})** |",
+        "",
+    ])
+    if out_md:
+        with open(out_md, "a", encoding="utf-8") as fh:
+            fh.write(md + "\n")
+    print(md)
+    PYEOF
 
 # Run .NET tests with verbose console output (ideal for containers and local debugging)
 [group('test')]
 test-dotnet-verbose:
-    {{ dotnet }} test CtrlShiftEsc.sln -c {{ config }} --no-build --logger "console;verbosity=normal"
+    {{ dotnet }} test CtrlShiftEsc.sln -c {{ config }} --no-build --blame-hang-timeout 90s --logger "console;verbosity=normal"
 
 # Run Rust + FFI + Avalonia Headless test suite end-to-end
 [group('test')]
@@ -516,6 +651,8 @@ package version rid=default_rid publish_dir="" out_dir="dist/release":
       <string>Copyright © 2026 CtrlShiftEsc Contributors. MIT License.</string>
       <key>NSPrincipalClass</key>
       <string>NSApplication</string>
+      <key>NSAppSleepDisabled</key>
+      <true/>
       <key>NSSupportsAutomaticGraphicsSwitching</key>
       <true/>
     </dict>

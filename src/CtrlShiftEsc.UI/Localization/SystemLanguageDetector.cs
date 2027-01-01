@@ -80,15 +80,20 @@ internal static class SystemLanguageDetector
         string? lang)
     {
         bool lcAllIsPosixC = IsPosixCLocale(lcAll);
+        if (lcAllIsPosixC)
+        {
+            // Per IEEE Std 1003.1 & GNU gettext, LC_ALL=C/POSIX overrides LANGUAGE, LC_MESSAGES, and LANG.
+            return;
+        }
 
-        if (!string.IsNullOrWhiteSpace(lcAll) && !lcAllIsPosixC)
+        if (!string.IsNullOrWhiteSpace(lcAll))
         {
             AppendIfUseful(results, lcAll);
         }
 
         // Per GNU gettext / GNOME / KDE conventions, LANGUAGE is a colon-separated priority list
         // (e.g. "zh_CN:zh:en_US") unless LC_ALL explicitly forces C/POSIX.
-        if (!lcAllIsPosixC && !string.IsNullOrWhiteSpace(language))
+        if (!string.IsNullOrWhiteSpace(language))
         {
             foreach (string part in language.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {

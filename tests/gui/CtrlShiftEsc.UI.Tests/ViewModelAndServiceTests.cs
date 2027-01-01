@@ -13,6 +13,7 @@ using Xunit;
 
 namespace CtrlShiftEsc.UI.Tests;
 
+[Trait("Category", "Unit")]
 public sealed class ViewModelAndServiceTests : IDisposable
 {
     private readonly TempTestDirectory _temp = new("vm-svc");

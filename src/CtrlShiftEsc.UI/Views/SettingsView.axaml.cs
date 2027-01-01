@@ -21,11 +21,19 @@ public partial class SettingsView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        SyncExpandersImmediate();
+        if (_vm is null && DataContext is SettingsViewModel vm)
+        {
+            AttachVm(vm);
+        }
+        else
+        {
+            SyncExpandersImmediate();
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        DetachVm();
         _windowMgmtAnimator.Cancel();
         _otherOptionsAnimator.Cancel();
         base.OnDetachedFromVisualTree(e);
@@ -33,17 +41,27 @@ public partial class SettingsView : UserControl
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
+        DetachVm();
+
+        if (DataContext is SettingsViewModel vm)
+        {
+            AttachVm(vm);
+        }
+    }
+
+    private void AttachVm(SettingsViewModel vm)
+    {
+        _vm = vm;
+        vm.PropertyChanged += OnVmPropertyChanged;
+        SyncExpandersImmediate();
+    }
+
+    private void DetachVm()
+    {
         if (_vm is not null)
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm = null;
-        }
-
-        if (DataContext is SettingsViewModel vm)
-        {
-            _vm = vm;
-            vm.PropertyChanged += OnVmPropertyChanged;
-            SyncExpandersImmediate();
         }
     }
 

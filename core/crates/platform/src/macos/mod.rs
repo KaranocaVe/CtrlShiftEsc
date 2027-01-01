@@ -5,6 +5,7 @@ mod proc_net;
 
 use std::collections::{HashMap, HashSet};
 use std::process::Command;
+use std::time::Duration;
 
 use ctrlshiftesc_core::{
     ArchId, CoreError, CoreTier, CpuCoreSnapshot, CpuSnapshot, DiskSnapshot, DiskType, GpuSnapshot,
@@ -15,7 +16,10 @@ use ctrlshiftesc_core::{
 };
 use sysinfo::{Gpus, System};
 
-use crate::common::{SysinfoBase, collect_descendants_bottom_up, map_process_status};
+use crate::common::{
+    SysinfoBase, collect_descendants_bottom_up, map_process_status, metric_pct_or_unavail,
+    run_command_with_timeout,
+};
 
 use self::ecosystem::{
     PlistCache, collect_launchd_services, collect_startup_apps, collect_user_sessions,
@@ -24,9 +28,9 @@ use self::ecosystem::{
 use self::iokit_storage::{CachedBlockParent, IoDiskCounters, query_iokit_block_storage_drivers};
 use self::proc_mach::{
     CacheSizes, RusageError, classify_macos_process_with_cache, count_macos_processes, map_errno,
-    priority_to_nice, query_proc_bsdinfo, query_proc_rusage_v6, query_proc_taskinfo,
-    read_boot_time_secs, read_cache_sizes, read_mach_processor_set_load_info, read_mach_vm_stats,
-    read_swap_usage, send_signal, sysctl_i32, sysctl_string, sysctl_u64,
+    map_macos_bsd_status, priority_to_nice, query_proc_bsdinfo, query_proc_rusage_v6,
+    query_proc_taskinfo, read_boot_time_secs, read_cache_sizes, read_mach_processor_set_load_info,
+    read_mach_vm_stats, read_swap_usage, send_signal, sysctl_i32, sysctl_string, sysctl_u64,
 };
 #[cfg(test)]
 use self::proc_mach::{classify_macos_process, is_plist_flag_truthy};
@@ -57,10 +61,16 @@ struct CachedMacProcMeta {
 /// dedicated OS thread preserves thread affinity with zero `unsafe impl Send`.
 #[cfg(target_arch = "aarch64")]
 mod macmon_bridge {
-    use std::sync::mpsc;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, mpsc};
     use std::thread::{self, JoinHandle};
+    use std::time::Duration;
 
     use macmon::{Metrics, Sampler, SocInfo};
+
+    const MACMON_INIT_TIMEOUT: Duration = Duration::from_millis(2500);
+    const MACMON_SAMPLE_TIMEOUT: Duration = Duration::from_millis(1200);
 
     enum Request {
         Sample(mpsc::Sender<Result<Metrics, String>>),
@@ -69,6 +79,7 @@ mod macmon_bridge {
     pub(super) struct MacmonClient {
         soc_info: SocInfo,
         tx: Option<mpsc::Sender<Request>>,
+        in_flight: Arc<AtomicBool>,
         handle: Option<JoinHandle<()>>,
     }
 
@@ -76,14 +87,21 @@ mod macmon_bridge {
         pub(super) fn try_new() -> Result<Self, String> {
             let (init_tx, init_rx) = mpsc::channel::<Result<SocInfo, String>>();
             let (req_tx, req_rx) = mpsc::channel::<Request>();
+            let in_flight = Arc::new(AtomicBool::new(false));
+            let worker_in_flight = Arc::clone(&in_flight);
 
             let handle = thread::Builder::new()
                 .name("cse-macmon".to_string())
                 .spawn(move || {
-                    let mut sampler = match Sampler::new() {
-                        Ok(s) => s,
-                        Err(e) => {
+                    let sampler_res = catch_unwind(AssertUnwindSafe(Sampler::new));
+                    let mut sampler = match sampler_res {
+                        Ok(Ok(s)) => s,
+                        Ok(Err(e)) => {
                             let _ = init_tx.send(Err(e.to_string()));
+                            return;
+                        }
+                        Err(_) => {
+                            let _ = init_tx.send(Err("macmon Sampler::new panicked".to_string()));
                             return;
                         }
                     };
@@ -93,30 +111,53 @@ mod macmon_bridge {
                     }
                     // Prime first baseline sample immediately so subsequent get_metrics_now()
                     // calls measure clean intervals.
-                    let _ = sampler.get_metrics_now();
+                    let _ = catch_unwind(AssertUnwindSafe(|| sampler.get_metrics_now()));
 
                     while let Ok(Request::Sample(reply)) = req_rx.recv() {
-                        let res = sampler.get_metrics_now().map_err(|e| e.to_string());
-                        if reply.send(res).is_err() {
-                            break;
+                        let sample_res =
+                            catch_unwind(AssertUnwindSafe(|| sampler.get_metrics_now()));
+                        worker_in_flight.store(false, Ordering::Release);
+                        match sample_res {
+                            Ok(Ok(metrics)) => {
+                                // Ignore send errors (caller may have timed out and moved on).
+                                let _ = reply.send(Ok(metrics));
+                            }
+                            Ok(Err(e)) => {
+                                let _ = reply.send(Err(e.to_string()));
+                            }
+                            Err(_) => {
+                                let _ =
+                                    reply.send(Err("macmon get_metrics_now panicked".to_string()));
+                                // Stop worker after a panic since internal IOReport/SMC state may be corrupt.
+                                break;
+                            }
                         }
                     }
+                    worker_in_flight.store(false, Ordering::Release);
                 })
                 .map_err(|e| format!("failed to spawn macmon worker thread: {e}"))?;
 
-            match init_rx.recv() {
+            match init_rx.recv_timeout(MACMON_INIT_TIMEOUT) {
                 Ok(Ok(soc_info)) => Ok(Self {
                     soc_info,
                     tx: Some(req_tx),
+                    in_flight,
                     handle: Some(handle),
                 }),
                 Ok(Err(e)) => {
+                    drop(req_tx);
                     let _ = handle.join();
                     Err(e)
                 }
-                Err(e) => {
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    // Detach wedged init worker instead of blocking collector creation forever.
+                    drop(req_tx);
+                    Err("macmon initialization timed out".to_string())
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    drop(req_tx);
                     let _ = handle.join();
-                    Err(format!("macmon init channel closed: {e}"))
+                    Err("macmon init channel closed".to_string())
                 }
             }
         }
@@ -127,9 +168,25 @@ mod macmon_bridge {
 
         pub(super) fn sample_now(&self) -> Option<Metrics> {
             let tx = self.tx.as_ref()?;
+            // Skip queueing another sample if the worker is still finishing a slow kernel/IOKit call.
+            if self
+                .in_flight
+                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                .is_err()
+            {
+                return None;
+            }
+
             let (reply_tx, reply_rx) = mpsc::channel();
-            tx.send(Request::Sample(reply_tx)).ok()?;
-            reply_rx.recv().ok()?.ok()
+            if tx.send(Request::Sample(reply_tx)).is_err() {
+                self.in_flight.store(false, Ordering::Release);
+                return None;
+            }
+
+            match reply_rx.recv_timeout(MACMON_SAMPLE_TIMEOUT) {
+                Ok(Ok(metrics)) => Some(metrics),
+                Ok(Err(_)) | Err(_) => None,
+            }
         }
     }
 
@@ -137,7 +194,10 @@ mod macmon_bridge {
         fn drop(&mut self) {
             self.tx.take();
             if let Some(handle) = self.handle.take() {
-                let _ = handle.join();
+                // Only join if the worker is idle so a wedged IOKit/SMC call cannot deadlock teardown.
+                if !self.in_flight.load(Ordering::Acquire) {
+                    let _ = handle.join();
+                }
             }
         }
     }
@@ -310,9 +370,7 @@ impl MacOsProvider {
             physical_cores,
             logical_cores,
             sockets: 1,
-            total_usage_pct: MetricValue::available(
-                f64::from(self.base.system.global_cpu_usage()).clamp(0.0, 100.0),
-            ),
+            total_usage_pct: metric_pct_or_unavail(f64::from(self.base.system.global_cpu_usage())),
             user_usage_pct: MetricValue::unsupported(),
             kernel_usage_pct: MetricValue::unsupported(),
             current_frequency_mhz: MetricValue::unsupported(),
@@ -364,11 +422,12 @@ impl MacOsProvider {
         if let (Some(client), Some(mm)) = (&self.macmon, macmon_metrics) {
             let soc = client.soc_info();
             if !soc.vm {
-                snap.total_usage_pct = MetricValue::available(
-                    (f64::from(mm.cpu_active_ratio) * 100.0).clamp(0.0, 100.0),
-                );
+                snap.total_usage_pct =
+                    metric_pct_or_unavail(f64::from(mm.cpu_active_ratio) * 100.0);
 
-                if let Some(t) = mm.temp.cpu_temp_avg {
+                if let Some(t) = mm.temp.cpu_temp_avg
+                    && t.is_finite()
+                {
                     snap.temperature_celsius = MetricValue::available(f64::from(t));
                 }
                 if mm.cpu_power.is_finite() && mm.cpu_power >= 0.0 {
@@ -421,11 +480,11 @@ impl MacOsProvider {
                                 index: flat_idx,
                                 name: format!("{}{}", tier.label, core.core_id),
                                 tier: core_tier,
-                                usage_pct: MetricValue::available(
-                                    (f64::from(core.active_ratio) * 100.0).clamp(0.0, 100.0),
+                                usage_pct: metric_pct_or_unavail(
+                                    f64::from(core.active_ratio) * 100.0,
                                 ),
-                                scaled_usage_pct: MetricValue::available(
-                                    (f64::from(core.scaled_ratio) * 100.0).clamp(0.0, 100.0),
+                                scaled_usage_pct: metric_pct_or_unavail(
+                                    f64::from(core.scaled_ratio) * 100.0,
                                 ),
                                 frequency_mhz: if core.freq_mhz > 0 {
                                     MetricValue::available(f64::from(core.freq_mhz))
@@ -461,7 +520,7 @@ impl MacOsProvider {
                     index: u32::try_from(idx).unwrap_or(0),
                     name: format!("CPU{idx}"),
                     tier: CoreTier::Standard,
-                    usage_pct: MetricValue::available(f64::from(cpu.usage()).clamp(0.0, 100.0)),
+                    usage_pct: metric_pct_or_unavail(f64::from(cpu.usage())),
                     scaled_usage_pct: MetricValue::unsupported(),
                     frequency_mhz: if freq > 0 {
                         MetricValue::available(freq as f64)
@@ -621,7 +680,7 @@ impl MacOsProvider {
     }
 
     fn collect_disks(&mut self, ctx: &SampleContext) -> Vec<DiskSnapshot> {
-        self.base.refresh_disks();
+        self.base.refresh_disks_without_io();
         let volumes = self.base.collect_volume_disks();
 
         let root_vol = volumes
@@ -776,11 +835,9 @@ impl MacOsProvider {
                     },
                     is_unified_memory: true,
                     is_sleeping_d3: false,
-                    utilization_pct: MetricValue::available(
-                        (f64::from(mm.gpu_active_ratio) * 100.0).clamp(0.0, 100.0),
-                    ),
-                    scaled_utilization_pct: MetricValue::available(
-                        (f64::from(mm.gpu_scaled_ratio) * 100.0).clamp(0.0, 100.0),
+                    utilization_pct: metric_pct_or_unavail(f64::from(mm.gpu_active_ratio) * 100.0),
+                    scaled_utilization_pct: metric_pct_or_unavail(
+                        f64::from(mm.gpu_scaled_ratio) * 100.0,
                     ),
                     engine_3d_pct: MetricValue::unsupported(),
                     engine_copy_pct: MetricValue::unsupported(),
@@ -800,6 +857,7 @@ impl MacOsProvider {
                     temperature_celsius: mm
                         .temp
                         .gpu_temp_avg
+                        .filter(|t| t.is_finite())
                         .map_or_else(MetricValue::unsupported, |t| {
                             MetricValue::available(f64::from(t))
                         }),
@@ -835,7 +893,7 @@ impl MacOsProvider {
                     is_unified_memory: cfg!(target_arch = "aarch64"),
                     is_sleeping_d3: false,
                     utilization_pct: gpu.usage().map_or_else(MetricValue::unsupported, |u| {
-                        MetricValue::available(f64::from(u).clamp(0.0, 100.0))
+                        metric_pct_or_unavail(f64::from(u))
                     }),
                     scaled_utilization_pct: MetricValue::unsupported(),
                     engine_3d_pct: MetricValue::unsupported(),
@@ -1081,7 +1139,10 @@ impl MacOsProvider {
                 uid: meta.uid,
                 session_id: None,
                 tier: meta.tier,
-                status: map_process_status(proc_info.status()),
+                status: bsd_info.map_or_else(
+                    || map_process_status(proc_info.status()),
+                    |b| map_macos_bsd_status(b.pbi_status, proc_info.status()),
+                ),
                 cpu_pct: MetricValue::available(norm_cpu),
                 cpu_raw_pct: MetricValue::available(raw_cpu),
                 cpu_time_ms: MetricValue::available(proc_info.accumulated_cpu_time()),
@@ -1416,17 +1477,19 @@ impl PlatformProvider for MacOsProvider {
             format!("gui/{uid}/{name}")
         };
 
-        let output = match action {
-            ServiceAction::Start => Command::new("/bin/launchctl")
-                .args(["kickstart", &target])
-                .output()?,
-            ServiceAction::Stop => Command::new("/bin/launchctl")
-                .args(["kill", "SIGTERM", &target])
-                .output()?,
-            ServiceAction::Restart => Command::new("/bin/launchctl")
-                .args(["kickstart", "-k", &target])
-                .output()?,
-        };
+        let mut cmd = Command::new("/bin/launchctl");
+        match action {
+            ServiceAction::Start => {
+                cmd.args(["kickstart", &target]);
+            }
+            ServiceAction::Stop => {
+                cmd.args(["kill", "SIGTERM", &target]);
+            }
+            ServiceAction::Restart => {
+                cmd.args(["kickstart", "-k", &target]);
+            }
+        }
+        let output = run_command_with_timeout(&mut cmd, Duration::from_secs(8))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
@@ -1444,9 +1507,9 @@ impl PlatformProvider for MacOsProvider {
             StartupAction::Disable => "disable",
         };
         let target = format!("gui/{uid}/{id}");
-        let output = Command::new("/bin/launchctl")
-            .args([subcmd, &target])
-            .output()?;
+        let mut cmd = Command::new("/bin/launchctl");
+        cmd.args([subcmd, &target]);
+        let output = run_command_with_timeout(&mut cmd, Duration::from_secs(8))?;
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
             return Err(CoreError::PlatformError(format!(

@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use ::procfs::Current as _;
 use ctrlshiftesc_core::{
@@ -22,7 +23,9 @@ use nix::unistd::Pid as NixPid;
 use nvml_wrapper::Nvml;
 use sysinfo::System;
 
-use crate::common::{SysinfoBase, collect_descendants_bottom_up, map_process_status};
+use crate::common::{
+    SysinfoBase, collect_descendants_bottom_up, map_process_status, run_command_with_timeout,
+};
 
 use self::ecosystem::{
     classify_linux_process, collect_desktop_app_binaries, collect_linux_users,
@@ -164,7 +167,7 @@ impl LinuxProvider {
         }
     }
 
-    fn collect_cpu(&mut self, mask: SamplingMask) -> CpuSnapshot {
+    fn collect_cpu(&mut self, mask: SamplingMask, ctx: &SampleContext) -> CpuSnapshot {
         let logical_cores = self.base.logical_cores();
         let physical_cores = self.base.physical_cores();
 
@@ -176,6 +179,11 @@ impl LinuxProvider {
             .map(|c| c.vendor_id().trim().to_string())
             .unwrap_or_default();
         let model_name = self.static_host_info.cpu_model.clone();
+
+        // Invalidate previous /proc/stat baseline across sleep/wake discontinuities.
+        if ctx.gap_detected {
+            self.prev_cpu_stat = None;
+        }
 
         // Single /proc/stat read replaces both sysinfo::refresh_cpu() and a separate /proc/stat read.
         let curr_stat = read_proc_stat_snapshot();
@@ -239,8 +247,8 @@ impl LinuxProvider {
                 let usage_pct = match (
                     self.prev_cpu_stat
                         .as_ref()
-                        .and_then(|p| p.per_core.get(idx)),
-                    curr_stat.as_ref().and_then(|c| c.per_core.get(idx)),
+                        .and_then(|p| p.per_core.get(&idx)),
+                    curr_stat.as_ref().and_then(|c| c.per_core.get(&idx)),
                 ) {
                     (Some(prev_c), Some(curr_c)) => prev_c
                         .usage_delta_pct(*curr_c)
@@ -732,7 +740,7 @@ impl PlatformProvider for LinuxProvider {
         let host = self.host_info()?;
 
         let mut cpu = if mask.intersects(SamplingMask::SYSTEM_SUMMARY | SamplingMask::CPU_CORES) {
-            self.collect_cpu(mask)
+            self.collect_cpu(mask, ctx)
         } else {
             CpuSnapshot::default()
         };
@@ -909,7 +917,8 @@ impl PlatformProvider for LinuxProvider {
         if scope.is_some_and(|s| s.eq_ignore_ascii_case("user")) {
             cmd.arg("--user");
         }
-        let out = cmd.args(["--no-ask-password", sub, name]).output()?;
+        cmd.args(["--no-ask-password", sub, name]);
+        let out = run_command_with_timeout(&mut cmd, Duration::from_secs(8))?;
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
             return Err(CoreError::PlatformError(format!(
@@ -1107,5 +1116,74 @@ mod tests {
         let (_, _, hidden_re, gnome_re) = parse_desktop_file(&reenabled);
         assert!(!hidden_re);
         assert!(gnome_re);
+    }
+
+    #[test]
+    fn rejects_invalid_and_path_traversal_linux_startup_ids() {
+        use ctrlshiftesc_core::{CoreError, PlatformProvider as _, StartupAction};
+
+        let mut provider = LinuxProvider::new().expect("LinuxProvider::new must succeed");
+        for bad in [
+            "",
+            "../evil.desktop",
+            "sub/dir.desktop",
+            "back\\slash.desktop",
+            "plain_no_ext",
+        ] {
+            let err = provider.control_startup_app(bad, StartupAction::Disable);
+            assert!(
+                matches!(err, Err(CoreError::InvalidArgument(_))),
+                "expected InvalidArgument for '{bad}', got {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn parses_desktop_gui_exec_and_classifies_linux_processes() {
+        use std::collections::HashSet;
+
+        use ctrlshiftesc_core::ProcessTier;
+
+        use super::ecosystem::{classify_linux_process, parse_desktop_gui_exec_binary};
+
+        let gui_desktop = "[Desktop Entry]\nType=Application\nExec=env FOO=1 /usr/bin/firefox %U\n";
+        assert_eq!(
+            parse_desktop_gui_exec_binary(gui_desktop).as_deref(),
+            Some("firefox")
+        );
+        let term_desktop = "[Desktop Entry]\nType=Application\nTerminal=true\nExec=/usr/bin/htop\n";
+        assert_eq!(parse_desktop_gui_exec_binary(term_desktop), None);
+        let hidden_desktop =
+            "[Desktop Entry]\nType=Application\nNoDisplay=true\nExec=/usr/bin/helper\n";
+        assert_eq!(parse_desktop_gui_exec_binary(hidden_desktop), None);
+        let shell_desktop = "[Desktop Entry]\nType=Application\nExec=/bin/bash -c foo\n";
+        assert_eq!(parse_desktop_gui_exec_binary(shell_desktop), None);
+
+        let mut desktop_bins = HashSet::new();
+        desktop_bins.insert("firefox".to_string());
+        assert_eq!(
+            classify_linux_process(1, Some(0), Some("/sbin/init"), "systemd", &desktop_bins),
+            ProcessTier::System
+        );
+        assert_eq!(
+            classify_linux_process(
+                500,
+                Some(1000),
+                Some("/usr/bin/firefox"),
+                "firefox",
+                &desktop_bins
+            ),
+            ProcessTier::App
+        );
+        assert_eq!(
+            classify_linux_process(
+                501,
+                Some(1000),
+                Some("/usr/bin/worker"),
+                "worker",
+                &desktop_bins
+            ),
+            ProcessTier::Background
+        );
     }
 }

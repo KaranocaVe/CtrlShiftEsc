@@ -4,6 +4,54 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.5](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.4...v0.18.5) (2027-01-01)
+
+
+### Bug Fixes
+
+* harden core, FFI, persistence, and UI lifecycle with deep fuzz, stress, and E2E suites ([d342980](https://github.com/KaranocaVe/CtrlShiftEsc/commit/d342980e2f1ab79da485cbbef0c5d583ec728fa5))
+
+## [0.18.4](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.3...v0.18.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **macos,cli:** fix macOS SIGSTOP status detection and add end-to-end test suite ([fa32c00](https://github.com/KaranocaVe/CtrlShiftEsc/commit/fa32c0017adaad1427af4ecfd1864e46155d143c))
+
+## [0.18.3](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.2...v0.18.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **core,ui:** fix edge-case bugs and build layered unit/integration test suite ([f230c06](https://github.com/KaranocaVe/CtrlShiftEsc/commit/f230c061488c8d6f0cfc98f6229686096ce74d4e))
+* **ui:** await search debounce completion in ReleaseSelfTestRunner ([8477f10](https://github.com/KaranocaVe/CtrlShiftEsc/commit/8477f104592df20e63bad7e6f6befa011883913c))
+
+## [0.18.2](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.1...v0.18.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **ui,core:** eliminate live monitoring stalls, freezes, and blocking collector paths ([1f9c294](https://github.com/KaranocaVe/CtrlShiftEsc/commit/1f9c294e5159861c81a34bba25cfa3bcb5845cf1))
+
+## [0.18.1](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.0...v0.18.1) (2026-12-31)
+
+
+### Performance Improvements
+
+* **ui:** avoid system TTC LOH pinning on macOS/Linux and add idle Skia GPU reclamation ([a10182c](https://github.com/KaranocaVe/CtrlShiftEsc/commit/a10182c904afc3816e8377b8236da6a7746aec26))
+
+## [0.18.0](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.17.0...v0.18.0) (2026-12-30)
+
+
+### Features
+
+* **perf:** migrate desktop app to .NET 10 NativeAOT and optimize memory footprint ([1851e5c](https://github.com/KaranocaVe/CtrlShiftEsc/commit/1851e5c1cc1029dc6a0ab6bf891f6be1ecc24f02))
+
+
+### Bug Fixes
+
+* **ui:** close ClearAppHistoryAsync race window and verify synthetic record deletion ([2697d50](https://github.com/KaranocaVe/CtrlShiftEsc/commit/2697d505527b88a6e5c77eb23f205495dc676670)), refs [#52](https://github.com/KaranocaVe/CtrlShiftEsc/issues/52)
+
 ## [0.17.0](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.16.0...v0.17.0) (2026-12-30)
 
 

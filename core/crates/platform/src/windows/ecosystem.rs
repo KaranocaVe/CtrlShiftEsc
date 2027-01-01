@@ -682,7 +682,11 @@ pub(super) fn collect_scm_services(
         let now = Instant::now();
 
         for _ in 0..8 {
-            let mut buf = vec![0_u8; buf_size];
+            let word_count = buf_size.div_ceil(size_of::<u64>());
+            let mut aligned_buf = vec![0_u64; word_count];
+            let byte_len = aligned_buf.len() * size_of::<u64>();
+            let byte_slice =
+                std::slice::from_raw_parts_mut(aligned_buf.as_mut_ptr().cast::<u8>(), byte_len);
             bytes_needed = 0;
             services_returned = 0;
             let enum_res = EnumServicesStatusExW(
@@ -690,7 +694,7 @@ pub(super) fn collect_scm_services(
                 SC_ENUM_PROCESS_INFO,
                 svc_types,
                 SERVICE_STATE_ALL,
-                Some(&mut buf),
+                Some(byte_slice),
                 &raw mut bytes_needed,
                 &raw mut services_returned,
                 Some(&raw mut resume_handle),
@@ -699,7 +703,7 @@ pub(super) fn collect_scm_services(
             let more_data = enum_res.is_err() && GetLastError() == ERROR_MORE_DATA;
             if enum_res.is_ok() || more_data {
                 let entries = std::slice::from_raw_parts(
-                    buf.as_ptr().cast::<ENUM_SERVICE_STATUS_PROCESSW>(),
+                    aligned_buf.as_ptr().cast::<ENUM_SERVICE_STATUS_PROCESSW>(),
                     services_returned as usize,
                 );
                 for e in entries {
@@ -879,4 +883,60 @@ fn parse_svchost_group(binary_path: &str) -> Option<String> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_windows_process_tiers_and_svchost_groups() {
+        assert!(is_windows_system_binary("svchost.exe"));
+        assert!(is_windows_system_binary("DWm.EXE"));
+        assert!(!is_windows_system_binary("notepad.exe"));
+
+        let empty = VisibleWindowPids::default();
+        let mut with_titled = VisibleWindowPids::default();
+        with_titled.titled.insert(1200);
+        with_titled.titled.insert(1300);
+
+        let mut with_explorer_folder = VisibleWindowPids::default();
+        with_explorer_folder.titled.insert(1200);
+        with_explorer_folder.explorer_folders.insert(1200);
+
+        let mut with_uwp = VisibleWindowPids::default();
+        with_uwp.uwp_hosted.insert(1400);
+
+        assert_eq!(
+            classify_windows_process_tier(4, "System", None, &empty),
+            ProcessTier::System
+        );
+        assert_eq!(
+            classify_windows_process_tier(1200, "explorer.exe", None, &with_titled),
+            ProcessTier::System
+        );
+        assert_eq!(
+            classify_windows_process_tier(1200, "explorer.exe", None, &with_explorer_folder),
+            ProcessTier::App
+        );
+        assert_eq!(
+            classify_windows_process_tier(1300, "ApplicationFrameHost.exe", None, &with_titled),
+            ProcessTier::Background
+        );
+        assert_eq!(
+            classify_windows_process_tier(1400, "CalculatorApp.exe", None, &with_uwp),
+            ProcessTier::App
+        );
+
+        assert_eq!(
+            parse_svchost_group(r"C:\WINDOWS\system32\svchost.exe -k netsvcs -p").as_deref(),
+            Some("netsvcs")
+        );
+        assert_eq!(
+            parse_svchost_group(r#""C:\Windows\System32\svchost.exe" /k "LocalService""#)
+                .as_deref(),
+            Some("LocalService")
+        );
+        assert_eq!(parse_svchost_group(r"C:\Windows\notepad.exe"), None);
+    }
 }

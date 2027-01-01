@@ -174,7 +174,8 @@ pub(super) fn collect_linux_disks(
 }
 
 pub(super) fn is_physical_block_device(name: &str) -> bool {
-    if name.starts_with("loop")
+    if name.is_empty()
+        || name.starts_with("loop")
         || name.starts_with("ram")
         || name.starts_with("dm-")
         || name.starts_with("sr")
@@ -183,12 +184,33 @@ pub(super) fn is_physical_block_device(name: &str) -> bool {
     {
         return false;
     }
-    // Exclude partition devices (e.g. nvme0n1p1, mmcblk0p1, sda1, vda1).
-    if name.starts_with("nvme") || name.starts_with("mmcblk") {
-        !name.contains('p')
+    // Whole-disk devices whose canonical names end in digits (e.g. nvme0n1, mmcblk0, md0,
+    // pmem0, rbd0, bcache0, drbd0) use a `p<N>` suffix for partitions (e.g. nvme0n1p1, md0p1).
+    if name.starts_with("nvme")
+        || name.starts_with("mmcblk")
+        || name.starts_with("md")
+        || name.starts_with("pmem")
+        || name.starts_with("rbd")
+        || name.starts_with("bcache")
+        || name.starts_with("drbd")
+    {
+        // Reject partition suffix `...<digit>p<digits>` while keeping names like `pmem0`.
+        !has_p_partition_suffix(name)
     } else {
         !name.chars().last().is_some_and(|c| c.is_ascii_digit())
     }
+}
+
+fn has_p_partition_suffix(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    let mut i = bytes.len();
+    while i > 0 && bytes[i - 1].is_ascii_digit() {
+        i -= 1;
+    }
+    if i == bytes.len() || i < 2 {
+        return false;
+    }
+    bytes[i - 1] == b'p' && bytes[i - 2].is_ascii_digit()
 }
 
 pub(super) fn volume_belongs_to_block_device(vol_name: &str, dev_name: &str) -> bool {
@@ -227,5 +249,44 @@ pub(super) fn deduplicate_disk_available_bytes(vols: &[&DiskSnapshot], total_byt
         sum.min(total_bytes)
     } else {
         sum
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn physical_block_device_accepts_md_pmem_rbd_and_rejects_partitions() {
+        for whole in [
+            "sda", "vda", "nvme0n1", "mmcblk0", "md0", "pmem0", "rbd0", "bcache0", "drbd0",
+        ] {
+            assert!(
+                is_physical_block_device(whole),
+                "expected whole device '{whole}' to be accepted"
+            );
+        }
+
+        for non_physical in [
+            "",
+            "sda1",
+            "vda2",
+            "nvme0n1p1",
+            "mmcblk0p2",
+            "md0p1",
+            "pmem0p1",
+            "rbd0p1",
+            "loop0",
+            "ram0",
+            "dm-0",
+            "sr0",
+            "zram0",
+            "nbd0",
+        ] {
+            assert!(
+                !is_physical_block_device(non_physical),
+                "expected '{non_physical}' to be rejected"
+            );
+        }
     }
 }

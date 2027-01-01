@@ -33,6 +33,11 @@ public partial class PerformanceView : UserControl
         base.OnAttachedToVisualTree(e);
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
 
+        if (_subscribedVm is null && DataContext is PerformanceViewModel vm)
+        {
+            AttachVm(vm);
+        }
+
         if (SidebarListBox is not null)
         {
             SidebarListBox.ContainerPrepared += OnSidebarContainerChanged;
@@ -46,6 +51,8 @@ public partial class PerformanceView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        DetachVm();
+
         if (SidebarListBox is not null)
         {
             SidebarListBox.ContainerPrepared -= OnSidebarContainerChanged;
@@ -70,24 +77,34 @@ public partial class PerformanceView : UserControl
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
+        DetachVm();
+
+        if (DataContext is PerformanceViewModel vm)
+        {
+            AttachVm(vm);
+        }
+    }
+
+    private void AttachVm(PerformanceViewModel vm)
+    {
+        _subscribedVm = vm;
+        vm.ChartsUpdated += OnChartsUpdated;
+        vm.PropertyChanged += OnViewModelPropertyChanged;
+        vm.Tiles.CollectionChanged += OnTilesCollectionChanged;
+        _sidebarSparklinesDirty = true;
+        vm.UpdateThemeColors();
+        UpdateSummaryViewLayout();
+        RefreshActiveChartControls();
+    }
+
+    private void DetachVm()
+    {
         if (_subscribedVm is not null)
         {
             _subscribedVm.ChartsUpdated -= OnChartsUpdated;
             _subscribedVm.PropertyChanged -= OnViewModelPropertyChanged;
             _subscribedVm.Tiles.CollectionChanged -= OnTilesCollectionChanged;
             _subscribedVm = null;
-        }
-
-        if (DataContext is PerformanceViewModel vm)
-        {
-            _subscribedVm = vm;
-            vm.ChartsUpdated += OnChartsUpdated;
-            vm.PropertyChanged += OnViewModelPropertyChanged;
-            vm.Tiles.CollectionChanged += OnTilesCollectionChanged;
-            _sidebarSparklinesDirty = true;
-            vm.UpdateThemeColors();
-            UpdateSummaryViewLayout();
-            RefreshActiveChartControls();
         }
     }
 

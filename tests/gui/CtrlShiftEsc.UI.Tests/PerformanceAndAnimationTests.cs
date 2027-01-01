@@ -25,6 +25,7 @@ using Xunit;
 
 namespace CtrlShiftEsc.UI.Tests;
 
+[Trait("Category", "Unit")]
 public sealed class PerformanceAndAnimationTests
 {
     private sealed class Box(int id)
@@ -1110,9 +1111,36 @@ public sealed class PerformanceAndAnimationTests
         Assert.StartsWith("fonts:CtrlShiftEsc#Selawik", strippedWin.Ui, StringComparison.Ordinal);
         Assert.Contains("fonts:CtrlShiftEsc#CseUiSC", strippedWin.Ui, StringComparison.Ordinal);
 
-        // 2. Stock non-Windows machine WITHOUT proprietary Microsoft fonts installed:
-        //    Western locales promote bundled Selawik (Segoe UI twin) + native Latin/Cyrillic fallback before CJK;
-        //    CJK locales promote clean unified CJK sans-serif (never splitting Latin Selawik from CJK).
+        // 2. Non-Windows machines WITH massive Windows/system CJK .ttc fonts installed (e.g. macOS/Linux
+        //    with Microsoft Office msyh.ttc / YuGoth.ttc / PingFang SC / Noto Sans CJK):
+        //    MUST promote our compact bundled CFF .otf regional packs (zero `glyf` LOH pinning)
+        //    and Selawik FIRST, and omit Windows TrueType CJK .ttc families completely so Avalonia
+        //    fallback probes can never LOH-pin 15-60 MB of TrueType `glyf` tables on macOS/Linux!
+        var zhCnNonWinWithMs = App.ResolvePlatformFontStacks("zh-CN", win11Catalog, isWindowsOverride: false);
+        var zhTwNonWinWithMs = App.ResolvePlatformFontStacks("zh-TW", win11Catalog, isWindowsOverride: false);
+        var jaJpNonWinWithMs = App.ResolvePlatformFontStacks("ja-JP", win11Catalog, isWindowsOverride: false);
+        var koKrNonWinWithMs = App.ResolvePlatformFontStacks("ko-KR", win11Catalog, isWindowsOverride: false);
+        var enUsNonWinWithMs = App.ResolvePlatformFontStacks("en", win11Catalog, isWindowsOverride: false);
+
+        Assert.StartsWith("fonts:CtrlShiftEsc#CseUiSC, fonts:CtrlShiftEsc#Selawik", zhCnNonWinWithMs.Ui, StringComparison.Ordinal);
+        Assert.StartsWith("fonts:CtrlShiftEsc#CseUiTC, fonts:CtrlShiftEsc#Selawik", zhTwNonWinWithMs.Ui, StringComparison.Ordinal);
+        Assert.StartsWith("fonts:CtrlShiftEsc#CseUiJP, fonts:CtrlShiftEsc#Selawik", jaJpNonWinWithMs.Ui, StringComparison.Ordinal);
+        Assert.StartsWith("fonts:CtrlShiftEsc#CseUiKR, fonts:CtrlShiftEsc#Selawik", koKrNonWinWithMs.Ui, StringComparison.Ordinal);
+        Assert.DoesNotContain("Microsoft YaHei", zhCnNonWinWithMs.Ui, StringComparison.Ordinal);
+        Assert.DoesNotContain("Yu Gothic", jaJpNonWinWithMs.Ui, StringComparison.Ordinal);
+        Assert.DoesNotContain("Microsoft YaHei", enUsNonWinWithMs.Ui, StringComparison.Ordinal);
+        Assert.Contains("fonts:CtrlShiftEsc#CseUiSC", enUsNonWinWithMs.Ui, StringComparison.Ordinal);
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.True(
+                zhCnNonWinWithMs.Ui.IndexOf("SF Pro Text", StringComparison.Ordinal) <
+                zhCnNonWinWithMs.Ui.IndexOf("PingFang SC", StringComparison.Ordinal),
+                $"Expected compact Latin/symbol SF Pro Text ahead of PingFang SC .ttc on macOS: {zhCnNonWinWithMs.Ui}");
+        }
+
+        // 3. Stock non-Windows machine WITHOUT proprietary Microsoft fonts installed:
+        //    Western locales promote bundled Selawik (Segoe UI twin) + CseUiSC + native Latin/Cyrillic fallback before OS CJK;
+        //    CJK locales promote clean unified CFF CJK sans-serif (never splitting Latin Selawik ahead of CJK).
         if (!OperatingSystem.IsWindows())
         {
             var stockCatalog = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -1259,6 +1287,75 @@ public sealed class PerformanceAndAnimationTests
         trimmer.Dispose();
         await Task.Delay(90, TestContext.Current.CancellationToken);
         Assert.Equal(2, Volatile.Read(ref trimCount));
+
+        // 6. Cross-platform native malloc allocator trim must execute safely without throwing.
+        BackgroundMemoryTrimmer.TrimNativeMallocAllocator();
+    }
+
+    [Fact]
+    public async Task GpuPurgeScheduler_DebounceEscalationCancelCooldownAndImmediate_WorkDeterministically()
+    {
+        long nowMs = 1_000;
+        var dispatched = new System.Collections.Concurrent.ConcurrentQueue<GpuPurgeMode>();
+        var firstEvent = new TaskCompletionSource<GpuPurgeMode>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondEvent = new TaskCompletionSource<GpuPurgeMode>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int dispatchCount = 0;
+
+        using var scheduler = new GpuPurgeScheduler(
+            onDispatch: mode =>
+            {
+                dispatched.Enqueue(mode);
+                int n = Interlocked.Increment(ref dispatchCount);
+                if (n == 1) firstEvent.TrySetResult(mode);
+                else if (n == 2) secondEvent.TrySetResult(mode);
+            },
+            idleDebounce: TimeSpan.FromMilliseconds(40),
+            fullDebounce: TimeSpan.FromMilliseconds(40),
+            idleCooldown: TimeSpan.FromSeconds(5),
+            fullCooldown: TimeSpan.FromSeconds(10),
+            clockMsProvider: () => Volatile.Read(ref nowMs));
+
+        // 1. Schedule + CancelPending before debounce -> zero dispatches (zero focus-return interruption).
+        scheduler.ScheduleIdleScratch();
+        scheduler.CancelPending();
+        await Task.Delay(90, TestContext.Current.CancellationToken);
+        Assert.Empty(dispatched);
+
+        // 2. IdleScratch escalated by FullUnlocked, followed by another IdleScratch (must NOT downgrade!).
+        scheduler.ScheduleIdleScratch();
+        scheduler.ScheduleFullUnlocked();
+        scheduler.ScheduleIdleScratch();
+        Task completed1 = await Task.WhenAny(firstEvent.Task, Task.Delay(2_000, TestContext.Current.CancellationToken));
+        Assert.Same(firstEvent.Task, completed1);
+        Assert.Equal(GpuPurgeMode.FullUnlocked, await firstEvent.Task);
+
+        // 3. Cooldown suppresses rapid repeat dispatches inside 5s/10s windows.
+        Volatile.Write(ref nowMs, 3_000);
+        scheduler.ScheduleIdleScratch();
+        scheduler.ScheduleFullUnlocked();
+        await Task.Delay(90, TestContext.Current.CancellationToken);
+        Assert.Equal(1, Volatile.Read(ref dispatchCount));
+
+        // 4. Advance clock past idle cooldown (5s) -> IdleScratch fires cleanly.
+        Volatile.Write(ref nowMs, 7_000);
+        scheduler.ScheduleIdleScratch();
+        Task completed2 = await Task.WhenAny(secondEvent.Task, Task.Delay(2_000, TestContext.Current.CancellationToken));
+        Assert.Same(secondEvent.Task, completed2);
+        Assert.Equal(GpuPurgeMode.IdleScratch, await secondEvent.Task);
+
+        // 5. RequestImmediate bypasses debounce and cooldown cleanly; None is ignored.
+        scheduler.RequestImmediate(GpuPurgeMode.None);
+        Assert.Equal(2, Volatile.Read(ref dispatchCount));
+        scheduler.RequestImmediate(GpuPurgeMode.FullUnlocked);
+        Assert.Equal(3, Volatile.Read(ref dispatchCount));
+
+        // 6. Dispose cancels any pending work and ignores subsequent schedules.
+        Volatile.Write(ref nowMs, 50_000);
+        scheduler.ScheduleFullUnlocked();
+        scheduler.Dispose();
+        scheduler.ScheduleFullUnlocked();
+        await Task.Delay(90, TestContext.Current.CancellationToken);
+        Assert.Equal(3, Volatile.Read(ref dispatchCount));
     }
 
     [AvaloniaFact]

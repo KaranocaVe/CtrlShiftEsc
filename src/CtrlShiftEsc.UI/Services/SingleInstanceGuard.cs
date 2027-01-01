@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace CtrlShiftEsc.UI.Services;
@@ -9,7 +10,9 @@ namespace CtrlShiftEsc.UI.Services;
 /// On Windows uses a per-user named <see cref="Mutex"/> + <see cref="NamedPipeServerStream"/>;
 /// on Linux uses a Unix domain socket in <c>XDG_RUNTIME_DIR</c> (fallback <c>/tmp</c>);
 /// on macOS LaunchServices enforces single-instance natively and delivers <c>Reopen</c> via
-/// <c>IActivatableLifetime</c>.
+/// <c>IActivatableLifetime</c>. When an explicit <c>instanceScopeId</c> is supplied (e.g., via
+/// <c>--profile-dir</c> in isolated E2E runs), uses a scoped IPC endpoint on all OSes so tests
+/// never collide with a user's live desktop instance.
 /// </summary>
 public sealed class SingleInstanceGuard : IDisposable
 {
@@ -18,15 +21,17 @@ public sealed class SingleInstanceGuard : IDisposable
     private static readonly byte[] WakeBytes = Encoding.UTF8.GetBytes("ACTIVATE");
 
     private readonly Mutex? _winMutex;
+    private readonly string _winPipeName;
     private readonly Socket? _unixListener;
     private readonly string? _unixSocketPath;
     private readonly CancellationTokenSource _cts = new();
     private Action? _onActivate;
     private bool _disposed;
 
-    private SingleInstanceGuard(Mutex? winMutex, Socket? unixListener, string? unixSocketPath)
+    private SingleInstanceGuard(Mutex? winMutex, string winPipeName, Socket? unixListener, string? unixSocketPath)
     {
         _winMutex = winMutex;
+        _winPipeName = winPipeName;
         _unixListener = unixListener;
         _unixSocketPath = unixSocketPath;
     }
@@ -34,21 +39,41 @@ public sealed class SingleInstanceGuard : IDisposable
     public bool IsPrimaryInstance => true;
 
     /// <summary>
+    /// Derives a short, deterministic, filesystem-safe scope token for an isolated profile directory.
+    /// </summary>
+    public static string DeriveScopeId(string profileDir)
+    {
+        string canonical = Path.GetFullPath(profileDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonical));
+        return Convert.ToHexStringLower(hash.AsSpan(0, 6));
+    }
+
+    /// <summary>
     /// Attempts to acquire primary-instance ownership. Returns <see langword="null"/> if another
     /// instance is already running (after signaling it to restore/focus its window).
     /// </summary>
-    public static SingleInstanceGuard? TryAcquireOrSignalExisting()
+    public static SingleInstanceGuard? TryAcquireOrSignalExisting(string? instanceScopeId = null)
     {
+        string? scope = string.IsNullOrWhiteSpace(instanceScopeId) ? null : instanceScopeId.Trim();
+
+        if (OperatingSystem.IsWindows())
+        {
+            string mutexName = scope is null ? MutexName : $"{MutexName}.{scope}";
+            string pipeName = scope is null ? PipeName : $"{PipeName}.{scope}";
+            return TryAcquireWindows(mutexName, pipeName);
+        }
+
+        if (scope is not null)
+        {
+            // Keep scoped Unix socket short (<40 bytes) so macOS 104-byte sun_path limit is never exceeded.
+            return TryAcquireUnixSocket(Path.Combine("/tmp", $"cse-si-{scope}.sock"));
+        }
+
         if (OperatingSystem.IsMacOS())
         {
             // macOS LaunchServices enforces single-instance for .app bundles and routes relaunches
             // through NSApplicationDelegate applicationShouldHandleReopen -> IActivatableLifetime.
-            return new SingleInstanceGuard(null, null, null);
-        }
-
-        if (OperatingSystem.IsWindows())
-        {
-            return TryAcquireWindows();
+            return new SingleInstanceGuard(null, PipeName, null, null);
         }
 
         if (OperatingSystem.IsLinux())
@@ -56,7 +81,7 @@ public sealed class SingleInstanceGuard : IDisposable
             return TryAcquireLinux();
         }
 
-        return new SingleInstanceGuard(null, null, null);
+        return new SingleInstanceGuard(null, PipeName, null, null);
     }
 
     public void StartListening(Action onActivate)
@@ -66,27 +91,27 @@ public sealed class SingleInstanceGuard : IDisposable
         {
             _ = Task.Run(() => ListenWindowsPipeAsync(_cts.Token));
         }
-        else if (OperatingSystem.IsLinux() && _unixListener is not null)
+        else if (_unixListener is not null)
         {
             _ = Task.Run(() => ListenUnixSocketAsync(_cts.Token));
         }
     }
 
-    private static SingleInstanceGuard? TryAcquireWindows()
+    private static SingleInstanceGuard? TryAcquireWindows(string mutexName, string pipeName)
     {
         try
         {
-            var mutex = new Mutex(initiallyOwned: true, name: MutexName, out bool createdNew);
+            var mutex = new Mutex(initiallyOwned: true, name: mutexName, out bool createdNew);
             if (createdNew)
             {
-                return new SingleInstanceGuard(mutex, null, null);
+                return new SingleInstanceGuard(mutex, pipeName, null, null);
             }
 
             mutex.Dispose();
             try
             {
-                using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
-                client.Connect(timeout: 600);
+                using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out);
+                client.Connect(timeout: 1500);
                 client.Write(WakeBytes, 0, WakeBytes.Length);
                 client.Flush();
             }
@@ -99,13 +124,15 @@ public sealed class SingleInstanceGuard : IDisposable
         }
         catch
         {
-            return new SingleInstanceGuard(null, null, null);
+            return new SingleInstanceGuard(null, pipeName, null, null);
         }
     }
 
-    private static SingleInstanceGuard? TryAcquireLinux()
+    private static SingleInstanceGuard? TryAcquireLinux() =>
+        TryAcquireUnixSocket(GetLinuxSocketPath());
+
+    internal static SingleInstanceGuard? TryAcquireUnixSocket(string sockPath)
     {
-        string sockPath = GetLinuxSocketPath();
         // First try connecting to an existing live listener.
         if (File.Exists(sockPath))
         {
@@ -141,11 +168,11 @@ public sealed class SingleInstanceGuard : IDisposable
             var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             listener.Bind(new UnixDomainSocketEndPoint(sockPath));
             listener.Listen(8);
-            return new SingleInstanceGuard(null, listener, sockPath);
+            return new SingleInstanceGuard(null, PipeName, listener, sockPath);
         }
         catch
         {
-            return new SingleInstanceGuard(null, null, null);
+            return new SingleInstanceGuard(null, PipeName, null, null);
         }
     }
 
@@ -168,7 +195,7 @@ public sealed class SingleInstanceGuard : IDisposable
             try
             {
                 await using var server = new NamedPipeServerStream(
-                    PipeName,
+                    _winPipeName,
                     PipeDirection.In,
                     maxNumberOfServerInstances: 1,
                     PipeTransmissionMode.Byte,

@@ -284,10 +284,27 @@ jobs:
         run: just test-dotnet
 
       - name: Publish Test Summary to Job Summary
-        if: always() && matrix.run_tests && runner.os != 'Windows'
+        if: always() && matrix.run_tests
         env:
           SUITE_LABEL: ".NET Test Results (${{ matrix.name }})"
         run: just test-summary "$SUITE_LABEL" "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - name: Collect .NET Code Coverage (Linux x64)
+        if: matrix.run_tests && matrix.rid == 'linux-x64'
+        run: just test-coverage "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - name: Upload .NET Code Coverage Artifact (Linux x64)
+        if: matrix.run_tests && matrix.rid == 'linux-x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-linux-x64
+          path: |
+            TestResults/coverage/**/coverage.info
+            TestResults/coverage/**/coverage.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Install Linux packaging validators for PR smoke check
         if: matrix.smoke_package && github.event_name == 'pull_request' && runner.os == 'Linux'
