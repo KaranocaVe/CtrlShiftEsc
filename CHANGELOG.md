@@ -4,6 +4,13 @@ All notable changes to **CtrlShiftEsc** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.5](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.4...v0.18.5) (2027-01-01)
+
+
+### Bug Fixes
+
+* harden core, FFI, persistence, and UI lifecycle with deep fuzz, stress, and E2E suites ([d342980](https://github.com/KaranocaVe/CtrlShiftEsc/commit/d342980e2f1ab79da485cbbef0c5d583ec728fa5))
+
 ## [0.18.4](https://github.com/KaranocaVe/CtrlShiftEsc/compare/v0.18.3...v0.18.4) (2027-01-01)
 
 
